@@ -134,6 +134,9 @@ func (s *service) effectiveSendLimit(mailbox *domain.Mailbox, laneLimit int) int
 }
 
 func (s *service) checkPublicSendBurst(ctx context.Context, mailbox *domain.Mailbox) error {
+	if mailbox != nil && isPublicMailboxManuallyFrozen(mailbox.ID) {
+		return ErrMailSendLimitReached
+	}
 	if !s.enforcePublicDomainGuardrails(mailbox) || s.publicLimits.burst == nil {
 		return nil
 	}

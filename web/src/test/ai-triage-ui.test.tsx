@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MailboxesRoute } from '@/features/mailbox/components/mailboxes-route';
 import type { InboxFilters } from '@/features/mailbox/types';
@@ -162,6 +162,15 @@ let queryClient: QueryClient;
 const originalResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
 
 describe('unified inbox AI triage', () => {
+  beforeAll(async () => {
+    configure({ asyncUtilTimeout: 10_000 });
+    await Promise.all([
+      import('@/features/mailbox/components/inbox-reading-pane'),
+      import('@/features/mailbox/components/inbox-triage'),
+      import('@/features/mailbox/components/compose-dialog'),
+    ]);
+  }, 60_000);
+
   beforeEach(() => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     toast.success.mockReset();

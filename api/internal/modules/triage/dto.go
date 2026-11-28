@@ -68,6 +68,12 @@ func toMailTriageResponse(triage *domain.MailTriage) *MailTriageResponse {
 	return res
 }
 
+// CreateReplyDraftRequest carries optional tone and instructions when generating a reply draft.
+type CreateReplyDraftRequest struct {
+	Tone         string `json:"tone"`
+	Instructions string `json:"instructions"`
+}
+
 // ReplyDraftBasisDTO names one thread message or template the draft relied on.
 type ReplyDraftBasisDTO struct {
 	Kind  string `json:"kind"`

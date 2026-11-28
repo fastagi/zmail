@@ -54,6 +54,11 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 		auth.GET("/mail-message-stats", h.ListStats).Name("mail_message_stats.index")
 		auth.GET("/inbox-messages", h.ListInboxMessages).Name("inbox_messages.index")
 		auth.GET("/inbox-message-counts", h.InboxMessageCounts).Name("inbox_message_counts.index")
+		auth.GET("/mail-briefing", h.GetMailBriefing).Name("mail_briefing.show")
+		auth.POST("/mail-ai-chat", h.MailAIChat).Name("mail_ai_chat.store")
+		auth.GET("/mail-bot-settings", h.GetMailBotSettings).Name("mail_bot_settings.show")
+		auth.PUT("/mail-bot-settings", h.UpdateMailBotSettings).Name("mail_bot_settings.update")
+		auth.POST("/mail-bot-settings/test", h.TestMailBotSettings).Name("mail_bot_settings.test.store")
 
 		auth.GET("/mail-roles", h.ListMailRoles).Name("mail_roles.index")
 		auth.POST("/mail-roles", h.CreateMailRole).Name("mail_roles.store")

@@ -276,6 +276,26 @@ TABLE mail_attachments
   COLUMN content_id character varying(250) NOT NULL DEFAULT ''::character varying
   COLUMN inline boolean NOT NULL DEFAULT false
 
+TABLE mail_bot_settings
+  COLUMN id bigint NOT NULL DEFAULT nextval('mail_bot_settings_id_seq'::regclass)
+  COLUMN organization_id bigint NOT NULL
+  COLUMN user_id bigint NOT NULL
+  COLUMN enabled boolean NOT NULL DEFAULT false
+  COLUMN encrypted_feishu_webhook text NOT NULL DEFAULT ''::text
+  COLUMN feishu_webhook_masked character varying(255) NOT NULL DEFAULT ''::character varying
+  COLUMN encrypted_feishu_secret text NOT NULL DEFAULT ''::text
+  COLUMN whatsapp_webhook_url character varying(1024) NOT NULL DEFAULT ''::character varying
+  COLUMN filter_mode character varying(32) NOT NULL DEFAULT 'important_only'::character varying
+  COLUMN dnd_enabled boolean NOT NULL DEFAULT true
+  COLUMN dnd_start character varying(5) NOT NULL DEFAULT '23:00'::character varying
+  COLUMN dnd_end character varying(5) NOT NULL DEFAULT '08:00'::character varying
+  COLUMN timezone character varying(64) NOT NULL DEFAULT 'Asia/Shanghai'::character varying
+  COLUMN morning_brief_time character varying(5) NOT NULL DEFAULT '09:30'::character varying
+  COLUMN evening_brief_time character varying(5) NOT NULL DEFAULT '18:00'::character varying
+  COLUMN last_brief_sent_at timestamp with time zone
+  COLUMN created_at timestamp with time zone NOT NULL DEFAULT now()
+  COLUMN updated_at timestamp with time zone NOT NULL DEFAULT now()
+
 TABLE mail_broadcast_recipients
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_broadcast_recipients_id_seq'::regclass)
   COLUMN broadcast_id bigint NOT NULL
@@ -1225,6 +1245,7 @@ CONSTRAINT mail_attachments.chk_mail_attachments_content_id CHECK (((content_id)
 CONSTRAINT mail_attachments.chk_mail_attachments_size CHECK (((size >= 0) AND (size = octet_length(content))))
 CONSTRAINT mail_attachments.fk_mail_attachments_message FOREIGN KEY (message_id) REFERENCES mail_messages(id) ON UPDATE CASCADE ON DELETE CASCADE
 CONSTRAINT mail_attachments.mail_attachments_pkey PRIMARY KEY (id)
+CONSTRAINT mail_bot_settings.mail_bot_settings_pkey PRIMARY KEY (id)
 CONSTRAINT mail_broadcast_recipients.chk_mail_broadcast_recipients_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'sent'::character varying, 'failed'::character varying, 'skipped'::character varying, 'canceled'::character varying])::text[])))
 CONSTRAINT mail_broadcast_recipients.fk_mail_broadcast_recipients_broadcast FOREIGN KEY (broadcast_id) REFERENCES mail_broadcasts(id) ON UPDATE CASCADE ON DELETE CASCADE
 CONSTRAINT mail_broadcast_recipients.mail_broadcast_recipients_pkey PRIMARY KEY (id)
@@ -1618,6 +1639,8 @@ INDEX CREATE UNIQUE INDEX idx_mail_app_passwords_secret ON mail_app_passwords US
 INDEX CREATE UNIQUE INDEX mail_app_passwords_pkey ON mail_app_passwords USING btree (id)
 INDEX CREATE INDEX idx_mail_attachments_message ON mail_attachments USING btree (message_id)
 INDEX CREATE UNIQUE INDEX mail_attachments_pkey ON mail_attachments USING btree (id)
+INDEX CREATE UNIQUE INDEX idx_mail_bot_settings_org_user ON mail_bot_settings USING btree (organization_id, user_id)
+INDEX CREATE UNIQUE INDEX mail_bot_settings_pkey ON mail_bot_settings USING btree (id)
 INDEX CREATE UNIQUE INDEX idx_mail_broadcast_recipients_contact ON mail_broadcast_recipients USING btree (broadcast_id, contact_id)
 INDEX CREATE INDEX idx_mail_broadcast_recipients_message ON mail_broadcast_recipients USING btree (message_id) WHERE (message_id IS NOT NULL)
 INDEX CREATE INDEX idx_mail_broadcast_recipients_pending ON mail_broadcast_recipients USING btree (broadcast_id, id) WHERE ((status)::text = 'pending'::text)

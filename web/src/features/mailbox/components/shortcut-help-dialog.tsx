@@ -28,6 +28,7 @@ const rows: readonly (readonly [MailShortcut, readonly string[]])[] = [
   ['search', ['/']],
   ['help', ['?']],
   ['palette', ['⌘K', 'Ctrl K']],
+  ['copilot', ['⌘J', 'Ctrl J']],
   ['escape', ['Esc']],
 ];
 

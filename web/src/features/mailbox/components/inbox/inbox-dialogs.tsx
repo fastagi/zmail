@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { PaletteCommand } from '@/features/mailbox/components/command-palette';
 import type { ComposeDraft } from '@/features/mailbox/components/compose-drafts';
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
+import type { BriefingMessageSelection } from '@/features/mailbox/components/inbox-briefing-dialog';
 import type { ReadyScope } from '@/features/mailbox/components/inbox/inbox-url';
 import { InboxListHeaderSkeleton, InboxListSkeleton } from '@/features/mailbox/components/inbox-list';
 import {
@@ -82,6 +83,14 @@ const ClaimPublicMailboxDialog = lazy(async () => ({
   default: (await import('@/features/mailbox/components/claim-public-mailbox-dialog'))
     .ClaimPublicMailboxDialog,
 }));
+const InboxBriefingDialog = lazy(async () => ({
+  default: (await import('@/features/mailbox/components/inbox-briefing-dialog'))
+    .InboxBriefingDialog,
+}));
+const MailBotSettingsDialog = lazy(async () => ({
+  default: (await import('@/features/mailbox/components/mail-bot-settings-dialog'))
+    .MailBotSettingsDialog,
+}));
 
 export interface ActiveDraft {
   mailbox: Mailbox;
@@ -103,6 +112,7 @@ export interface InboxSidebarSharedProps {
   role: InboxRoleFilter | null;
   onManageRoles: () => void;
   onShortcuts: () => void;
+  onBriefing?: () => void;
   drafts: { count: number | undefined; onOpen: () => void } | null;
   publicMailbox?: InboxSidebarPublicMailbox | null;
 }
@@ -239,6 +249,14 @@ export function InboxOverlayDialogs({
   onClaimPublicOpenChange,
   publicMailboxOptions = null,
   onPublicMailboxClaimed,
+  briefingMounted = false,
+  briefingOpen = false,
+  onBriefingOpenChange,
+  botSettingsMounted = false,
+  botSettingsOpen = false,
+  onBotSettingsOpenChange,
+  onOpenBotSettings,
+  onSelectAiMessage,
 }: {
   scope: ReadyScope;
   organizationId: number;
@@ -281,6 +299,14 @@ export function InboxOverlayDialogs({
   onClaimPublicOpenChange?: (open: boolean) => void;
   publicMailboxOptions?: PublicMailboxOptions | null;
   onPublicMailboxClaimed?: (mailbox: Mailbox) => void;
+  briefingMounted?: boolean;
+  briefingOpen?: boolean;
+  onBriefingOpenChange?: (open: boolean) => void;
+  botSettingsMounted?: boolean;
+  botSettingsOpen?: boolean;
+  onBotSettingsOpenChange?: (open: boolean) => void;
+  onOpenBotSettings?: () => void;
+  onSelectAiMessage?: (selection: BriefingMessageSelection) => void;
 }) {
   const t = useT('mailbox');
   /** In the sheet, every choice also closes it. */
@@ -391,6 +417,29 @@ export function InboxOverlayDialogs({
             organizationId={organizationId}
             options={publicMailboxOptions}
             onClaimed={onPublicMailboxClaimed}
+          />
+        </Suspense>
+      ) : null}
+
+      {briefingMounted && onBriefingOpenChange && onOpenBotSettings && onSelectAiMessage ? (
+        <Suspense fallback={null}>
+          <InboxBriefingDialog
+            organizationId={organizationId}
+            open={briefingOpen}
+            onOpenChange={onBriefingOpenChange}
+            onSelectMessage={onSelectAiMessage}
+            onSelectMailbox={onBox}
+            onOpenBotSettings={onOpenBotSettings}
+          />
+        </Suspense>
+      ) : null}
+
+      {botSettingsMounted && onBotSettingsOpenChange ? (
+        <Suspense fallback={null}>
+          <MailBotSettingsDialog
+            organizationId={organizationId}
+            open={botSettingsOpen}
+            onOpenChange={onBotSettingsOpenChange}
           />
         </Suspense>
       ) : null}

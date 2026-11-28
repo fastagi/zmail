@@ -289,6 +289,7 @@ type AIConfig struct {
 	MaxResponseBytes    int64
 	MaxStreamEventBytes int
 	OpenAI              AIProviderConfig
+	Gemini              AIProviderConfig
 	// To add a new provider: add a field here, wire it in config.Load,
 	// and register the provider in ai.NewManager.
 }
@@ -745,6 +746,10 @@ func loadAIConfig() AIConfig {
 			APIKey:  env.Get("OPENAI_API_KEY", ""),
 			BaseURL: env.Get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
 		},
+		Gemini: AIProviderConfig{
+			APIKey:  env.Get("GEMINI_API_KEY", ""),
+			BaseURL: env.Get("GEMINI_BASE_URL", DefaultGeminiBaseURL),
+		},
 	}
 }
 
@@ -942,23 +947,7 @@ func validateAIConfig(aiConfig AIConfig, production bool) error {
 	if !validAIIdentifier(strings.TrimSpace(aiConfig.DefaultModel), 256) {
 		return fmt.Errorf("AI_DEFAULT_MODEL must be an explicit valid provider model identifier when AI is enabled")
 	}
-	if provider != "openai" {
-		return fmt.Errorf("AI_DEFAULT_PROVIDER %q is not registered by this scaffold", provider)
-	}
-	if strings.TrimSpace(aiConfig.OpenAI.APIKey) == "" {
-		return fmt.Errorf("OPENAI_API_KEY is required when AI_ENABLED is true and AI_DEFAULT_PROVIDER is openai")
-	}
-	endpoint, err := url.Parse(strings.TrimSpace(aiConfig.OpenAI.BaseURL))
-	if err != nil || !endpoint.IsAbs() || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-		return fmt.Errorf("OPENAI_BASE_URL must be an absolute http or https URL without credentials, query, or fragment")
-	}
-	if endpoint.Scheme != "https" && endpoint.Scheme != "http" {
-		return fmt.Errorf("OPENAI_BASE_URL must use http or https")
-	}
-	if production && endpoint.Scheme != "https" {
-		return fmt.Errorf("OPENAI_BASE_URL must use https in production")
-	}
-	return nil
+	return validateSelectedAIProvider(provider, aiConfig, production)
 }
 
 func validAIIdentifier(value string, maxBytes int) bool {

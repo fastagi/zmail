@@ -23,6 +23,7 @@ import (
 	"github.com/fastagi/zmail/api/internal/infra/metrics"
 	"github.com/fastagi/zmail/api/internal/infra/ratelimit"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
+	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
 const (
@@ -97,6 +98,9 @@ type Service interface {
 	TriageService
 	AgentGrantService
 	PublicMailboxService
+	BotSettingsService
+	BriefingService
+	AIChatService
 }
 
 type service struct {
@@ -217,6 +221,14 @@ type service struct {
 	publicMailboxes publicMailboxStore
 	// publicLimits bounds public mailbox availability checks, claims, and shared-domain send bursts.
 	publicLimits publicMailboxLimits
+	// botSettings stores per-member Feishu/WhatsApp bot push and briefing schedule preferences.
+	botSettings domain.MailBotSettingsRepository
+	// feishuSender delivers interactive cards to Feishu custom bot webhooks; tests fake it.
+	feishuSender feishuBotSender
+	// aiGenerator executes bounded LLM calls for executive briefings and the mail chat copilot.
+	aiGenerator triage.TextGenerator
+	aiProvider  string
+	aiModelName string
 }
 
 var _ Service = (*service)(nil)
@@ -312,6 +324,11 @@ func NewService(
 	if seam, ok := repo.(publicMailboxStore); ok {
 		publicMailboxes = seam
 	}
+	var botSettings domain.MailBotSettingsRepository
+	if seam, ok := repo.(domain.MailBotSettingsRepository); ok {
+		botSettings = seam
+	}
+	aiGen, aiProv, aiMod := newMailboxAIGenerator(settings)
 	var encryptor *crypto.AESEncryptor
 	var fingerprintKey []byte
 	if settings.SecretEncryptionKey != "" {
@@ -328,7 +345,7 @@ func NewService(
 		background: func(run func()) { go run() },
 		mxResolver: net.DefaultResolver, nsResolver: net.DefaultResolver,
 		recordAudit: auditstarter.RecordChange,
-		triage:      triage, triageModel: newTriageModel(settings.Triage), signatures: signatures, drafts: drafts,
+		triage:      triage, triageModel: newTriageModel(settings.Triage, settings.AI), signatures: signatures, drafts: drafts,
 		assignments:  assignments,
 		notes:        notes,
 		externalMail: externalMail, externalConnectors: newExternalMailRegistry(settings.ExternalMail),
@@ -343,6 +360,11 @@ func NewService(
 		welcome:         welcome,
 		publicMailboxes: publicMailboxes,
 		publicLimits:    newPublicMailboxLimits(limits),
+		botSettings:     botSettings,
+		feishuSender:    newHTTPFeishuBotSender(),
+		aiGenerator:     aiGen,
+		aiProvider:      aiProv,
+		aiModelName:     aiMod,
 	}
 }
 

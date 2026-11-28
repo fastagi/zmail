@@ -49,6 +49,9 @@ const ClaimPublicMailboxCard = lazy(async () => ({
   default: (await import('@/features/mailbox/components/claim-public-mailbox-card'))
     .ClaimPublicMailboxCard,
 }));
+const AiMailChatPanel = lazy(async () => ({
+  default: (await import('@/features/mailbox/components/ai-mail-chat-panel')).AiMailChatPanel,
+}));
 
 /**
  * The default mail page: every mailbox the user reads in one list, as three panes (§11.0: the
@@ -286,6 +289,8 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
         onQuickAction={state.runQuickAction}
         onBulkAction={state.runBulkAction}
         onSnooze={state.runSnooze}
+        copilotOpen={state.copilotOpen}
+        onToggleCopilot={state.toggleCopilot}
       />
 
       <InboxReadingSection
@@ -306,6 +311,19 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
         onTriageMenuOpenChange={state.setTriageMenuOpen}
         onUseTriageDraft={state.useTriageDraft}
       />
+
+      {state.copilotMounted && state.copilotOpen ? (
+        <Suspense fallback={null}>
+          <AiMailChatPanel
+            organizationId={state.organizationId}
+            narrowedMailbox={state.narrowedTo}
+            openItem={state.openItem}
+            onClose={() => state.setCopilotOpen(false)}
+            onSelectMessage={state.selectAiMessage}
+            onOpenSuggestedDraft={state.openSuggestedDraft}
+          />
+        </Suspense>
+      ) : null}
 
       {externalDialogs}
 
@@ -357,6 +375,14 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
           state.setClaimPublicOpen(false);
           state.onBox(mailbox.id);
         }}
+        briefingMounted={state.briefingMounted}
+        briefingOpen={state.briefingOpen}
+        onBriefingOpenChange={state.setBriefingOpen}
+        botSettingsMounted={state.botSettingsMounted}
+        botSettingsOpen={state.botSettingsOpen}
+        onBotSettingsOpenChange={state.setBotSettingsOpen}
+        onOpenBotSettings={state.openBotSettings}
+        onSelectAiMessage={state.selectAiMessage}
       />
     </div>
   );

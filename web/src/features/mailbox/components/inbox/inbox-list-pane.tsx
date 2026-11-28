@@ -110,6 +110,8 @@ export function InboxListPane({
   onQuickAction,
   onBulkAction,
   onSnooze,
+  copilotOpen = false,
+  onToggleCopilot,
 }: {
   organizationId: number;
   title: string;
@@ -155,6 +157,8 @@ export function InboxListPane({
   onQuickAction?: (item: InboxItem, action: InboxQuickAction) => void;
   onBulkAction?: (action: InboxBulkAction) => void;
   onSnooze?: (item: InboxItem, snoozedUntil: string | null) => void;
+  copilotOpen?: boolean;
+  onToggleCopilot?: () => void;
 }) {
   const t = useT('mailbox');
 
@@ -298,6 +302,8 @@ export function InboxListPane({
         }
         onShowSidebar={onShowSidebar}
         searchRef={searchRef}
+        copilotOpen={copilotOpen}
+        onToggleCopilot={onToggleCopilot}
       />
       {connectionList.some(connection => connection.status === 'needs_reconnect') ? (
         <Suspense fallback={null}>

@@ -21,6 +21,7 @@ import {
   MailOpen,
   PanelLeft,
   RefreshCw,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -28,6 +29,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Kbd } from '@/components/ui/kbd';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   canArchiveInboxItem,
@@ -124,9 +126,13 @@ export function InboxListHeader({
   searchRef,
   onRefresh,
   refreshing,
+  copilotOpen = false,
+  onToggleCopilot,
 }: {
   onRefresh: () => void;
   refreshing: boolean;
+  copilotOpen?: boolean;
+  onToggleCopilot?: () => void;
   title: string;
   mailboxSelected: boolean;
   copyAddress?: string | null;
@@ -223,6 +229,25 @@ export function InboxListHeader({
           ) : null}
           {subtitle ? <span className="shrink-0 text-text-muted">{subtitle}</span> : null}
         </div>
+        {onToggleCopilot ? (
+          <Button
+            type="button"
+            size="xs"
+            variant={copilotOpen ? 'secondary' : 'outline'}
+            data-copilot-toggle=""
+            aria-pressed={copilotOpen}
+            aria-label={t('copilot.headerButtonAria')}
+            title={`${t('copilot.headerButton')} (⌘J)`}
+            className="shrink-0 gap-1.5"
+            onClick={onToggleCopilot}
+          >
+            <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
+            <span>{t('copilot.headerButton')}</span>
+            <Kbd aria-hidden="true" className="max-sm:hidden">
+              ⌘J
+            </Kbd>
+          </Button>
+        ) : null}
         <Button
           type="button"
           isIcon

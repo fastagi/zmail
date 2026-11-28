@@ -30,6 +30,8 @@ export function ConsoleHeader() {
     '/console/organizations': t('navigation.organizations'),
     '/console/notifications': t('navigation.notifications'),
     '/console/operations': t('navigation.operations'),
+    '/console/operations/anomalies': t('navigation.anomalies'),
+    '/console/operations/public-mailboxes': t('navigation.publicMailboxes'),
   };
   const currentPage =
     pageTitles[pathname] ??

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -13,11 +14,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
+import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useMailReplyDraft, useOverrideMailTriage } from '@/features/mailbox/hooks/use-mail-triage';
 import {
   MAIL_TRIAGE_OVERRIDE_CATEGORIES,
+  type MailReplyDraftInput,
+  type MailReplyDraftTone,
   type MailTriageOverrideCategory,
 } from '@/features/mailbox/triage-schemas';
 import type { InboxItem, MailMessage } from '@/features/mailbox/types';
@@ -27,7 +31,7 @@ import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
 
 /** The error copy of a triage request; a model or switch failure has its own words. */
-function triageErrorKey(error: unknown) {
+export function triageErrorKey(error: unknown) {
   if (error instanceof ApiError) {
     if (error.errorCode === ApiErrorCode.MAILBOX_TRIAGE_UNAVAILABLE) {
       return 'triage.errors.unavailable' as const;
@@ -64,6 +68,7 @@ export function InboxTriagePanel({
   const organizationId = useMailOrganizationId();
   const override = useOverrideMailTriage(organizationId);
   const draft = useMailReplyDraft(organizationId);
+  const [selectedTone, setSelectedTone] = useState<MailReplyDraftTone | null>(null);
   const triage = item.triage ?? null;
 
   const choose = (category: MailTriageOverrideCategory) =>
@@ -74,8 +79,21 @@ export function InboxTriagePanel({
         onError: failure => toast.error(t(triageErrorKey(failure))),
       }
     );
-  const generate = () => {
-    if (replyTarget) draft.mutate({ mailboxId: item.mailbox_id, messageId: replyTarget.id });
+
+  const generate = (input?: MailReplyDraftInput) => {
+    if (!replyTarget) return;
+    setSelectedTone(input?.tone ?? null);
+    const hasOptions = Boolean(input?.tone || input?.instructions);
+    if (hasOptions) {
+      draft.mutate({
+        mailboxId: item.mailbox_id,
+        messageId: replyTarget.id,
+        ...(input?.tone ? { tone: input.tone } : {}),
+        ...(input?.instructions ? { instructions: input.instructions } : {}),
+      });
+    } else {
+      draft.mutate({ mailboxId: item.mailbox_id, messageId: replyTarget.id });
+    }
   };
 
   return (
@@ -119,7 +137,7 @@ export function InboxTriagePanel({
       {canSend && replyTarget ? (
         draft.data ? (
           <div
-            className="space-y-2 rounded-[10px] border border-border-subtle bg-bg-canvas p-3"
+            className="space-y-2.5 rounded-[10px] border border-border-subtle bg-bg-canvas p-3"
             data-reply-draft=""
           >
             <p className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">
@@ -134,6 +152,11 @@ export function InboxTriagePanel({
                 })}
               </p>
             ) : null}
+            <AiReplyIntentBar
+              disabled={draft.isPending}
+              activeTone={selectedTone}
+              onGenerate={generate}
+            />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -147,24 +170,31 @@ export function InboxTriagePanel({
                 size="xs"
                 variant="ghost"
                 disabled={draft.isPending}
-                onClick={generate}
+                onClick={() => generate(selectedTone ? { tone: selectedTone } : undefined)}
               >
                 {t('triage.draft.again')}
               </Button>
             </div>
           </div>
         ) : (
-          <div className="space-y-1">
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              icon={<Sparkles className="size-3.5" />}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                icon={<Sparkles className="size-3.5" />}
+                disabled={draft.isPending}
+                onClick={() => generate()}
+              >
+                {draft.isPending ? t('triage.draft.generating') : t('triage.draft.generate')}
+              </Button>
+            </div>
+            <AiReplyIntentBar
               disabled={draft.isPending}
-              onClick={generate}
-            >
-              {draft.isPending ? t('triage.draft.generating') : t('triage.draft.generate')}
-            </Button>
+              activeTone={selectedTone}
+              onGenerate={generate}
+            />
             {draft.error ? (
               <p role="alert" className="text-xs text-error">
                 {t(triageErrorKey(draft.error))}

@@ -1,7 +1,10 @@
 package triage
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -99,7 +102,14 @@ func (h *Handler) CreateReplyDraft(c *gin.Context) {
 	if !ok {
 		return
 	}
-	draft, err := h.service.DraftReplyPort(c.Request.Context(), viewer, mailboxID, messageID)
+	req, ok := bindOptionalReplyDraftRequest(c)
+	if !ok {
+		return
+	}
+	draft, err := h.service.DraftReplyPort(c.Request.Context(), viewer, mailboxID, messageID, domain.MailReplyDraftInput{
+		Tone:         req.Tone,
+		Instructions: req.Instructions,
+	})
 	if err != nil {
 		respondTriageError(c, "Failed to draft a reply", err)
 		return
@@ -114,6 +124,30 @@ func (h *Handler) CreateReplyDraft(c *gin.Context) {
 	}
 	privateResponse(c)
 	response.Success(c, ReplyDraftResponse{Body: draft.Body, Basis: basis})
+}
+
+func bindOptionalReplyDraftRequest(c *gin.Context) (CreateReplyDraftRequest, bool) {
+	var req CreateReplyDraftRequest
+	if c.Request == nil || c.Request.Body == nil {
+		return req, true
+	}
+	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 16*1024))
+	if err != nil {
+		httphandler.WriteBodyError(c, err)
+		return req, false
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return req, true
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(&req); err != nil {
+		if errors.Is(err, io.EOF) {
+			return CreateReplyDraftRequest{}, true
+		}
+		httphandler.WriteBodyError(c, err)
+		return req, false
+	}
+	return req, true
 }
 
 func organizationScope(c *gin.Context) (domain.OrganizationContext, bool) {

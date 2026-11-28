@@ -60,4 +60,13 @@ func TestAITriageConfigRejectsUnknownProviderAndCap(t *testing.T) {
 	if !fake.Available() || fake.ModelLabel() != "fake-rules" {
 		t.Fatalf("fake config: available=%v label=%q", fake.Available(), fake.ModelLabel())
 	}
+	for _, liveProvider := range []string{AITriageProviderOpenAI, AITriageProviderOpenAICompat, AITriageProviderGemini} {
+		live := AITriageConfig{Provider: liveProvider, DailyCap: 250, Model: "gemini-2.5-flash"}
+		if err := validateAITriageConfig(live, true); err != nil {
+			t.Fatalf("live provider %s in production: %v", liveProvider, err)
+		}
+		if !live.Available() || !live.IsAIProvider() {
+			t.Fatalf("live provider %s: available=%v isAI=%v", liveProvider, live.Available(), live.IsAIProvider())
+		}
+	}
 }

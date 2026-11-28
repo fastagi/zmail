@@ -1,6 +1,10 @@
 package mailbox
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -164,6 +168,12 @@ func (h *Handler) UpdateMessageTriage(c *gin.Context) {
 	response.Success(c, toMailTriageResponse(triage))
 }
 
+// CreateReplyDraftRequest carries optional tone and instructions when drafting a reply.
+type CreateReplyDraftRequest struct {
+	Tone         string `json:"tone"`
+	Instructions string `json:"instructions"`
+}
+
 // CreateReplyDraft drafts a reply to an inbound message. The draft is returned once and never
 // stored.
 func (h *Handler) CreateReplyDraft(c *gin.Context) {
@@ -171,7 +181,24 @@ func (h *Handler) CreateReplyDraft(c *gin.Context) {
 	if !ok {
 		return
 	}
-	draft, err := h.triage.DraftReply(c.Request.Context(), viewer, mailboxID, messageID)
+	var req CreateReplyDraftRequest
+	if c.Request != nil && c.Request.Body != nil {
+		raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 16*1024))
+		if err != nil {
+			httphandler.WriteBodyError(c, err)
+			return
+		}
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if err := json.NewDecoder(bytes.NewReader(raw)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+				httphandler.WriteBodyError(c, err)
+				return
+			}
+		}
+	}
+	draft, err := h.triage.DraftReply(c.Request.Context(), viewer, mailboxID, messageID, DraftReplyOptions{
+		Tone:         req.Tone,
+		Instructions: req.Instructions,
+	})
 	if err != nil {
 		respondOrganizeError(c, "Failed to draft a reply", err)
 		return

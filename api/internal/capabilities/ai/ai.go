@@ -28,6 +28,15 @@ import (
 const (
 	// ProviderOpenAI is the built-in OpenAI Responses-API provider.
 	ProviderOpenAI = "openai"
+	// ProviderOpenAICompat is the OpenAI-compatible Chat Completions provider.
+	ProviderOpenAICompat = "openai_compat"
+	// ProviderGemini is the Gemini OpenAI-compatible Chat Completions provider.
+	ProviderGemini = "gemini"
+
+	// DefaultOpenAIBaseURL is the default base URL for OpenAI endpoints.
+	DefaultOpenAIBaseURL = "https://api.openai.com/v1"
+	// DefaultGeminiBaseURL is the default OpenAI-compatible base URL for Google Gemini.
+	DefaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 	// DefaultRequestTimeout bounds both one-shot calls and complete streaming sessions.
 	DefaultRequestTimeout = 120 * time.Second
@@ -114,6 +123,8 @@ type Config struct {
 	RequestTimeout  time.Duration
 	Limits          RequestLimits
 	OpenAI          ProviderConfig
+	OpenAICompat    ProviderConfig
+	Gemini          ProviderConfig
 }
 
 // TextRequest is a provider-neutral text generation request.
@@ -187,6 +198,28 @@ func NewManager(cfg Config) *Manager {
 
 	if strings.TrimSpace(cfg.OpenAI.APIKey) != "" {
 		manager.providers[ProviderOpenAI] = NewOpenAIProvider(cfg.OpenAI, timeout, limits)
+	}
+
+	compatCfg := cfg.OpenAICompat
+	if strings.TrimSpace(compatCfg.APIKey) == "" {
+		compatCfg.APIKey = cfg.OpenAI.APIKey
+	}
+	if strings.TrimSpace(compatCfg.BaseURL) == "" {
+		compatCfg.BaseURL = cfg.OpenAI.BaseURL
+	}
+	if strings.TrimSpace(compatCfg.APIKey) != "" {
+		manager.providers[ProviderOpenAICompat] = NewChatCompletionsProvider(ProviderOpenAICompat, compatCfg, timeout, limits)
+	}
+
+	geminiCfg := cfg.Gemini
+	if strings.TrimSpace(geminiCfg.APIKey) == "" && defaultProvider == ProviderGemini {
+		geminiCfg.APIKey = cfg.OpenAI.APIKey
+	}
+	if strings.TrimSpace(geminiCfg.BaseURL) == "" {
+		geminiCfg.BaseURL = DefaultGeminiBaseURL
+	}
+	if strings.TrimSpace(geminiCfg.APIKey) != "" {
+		manager.providers[ProviderGemini] = NewChatCompletionsProvider(ProviderGemini, geminiCfg, timeout, limits)
 	}
 
 	return manager

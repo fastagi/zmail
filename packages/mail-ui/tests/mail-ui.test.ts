@@ -339,6 +339,13 @@ test('createMailUiAgent snapshot() and act() execute deterministic full-lifecycl
   assert.equal(workRes.snapshot.mode, 'work');
   assert.equal(workRes.snapshot.unreadTotal, 1);
   assert.equal(agent.act({ type: 'search', query: '' }).snapshot.activeMessageId, 'm1');
+
+  const focusPersonal = agent.act({ type: 'focus_message', messageId: 'm2' });
+  assert.equal(focusPersonal.ok, true);
+  assert.equal(focusPersonal.snapshot.mode, 'personal');
+  assert.equal(focusPersonal.snapshot.activeAccountId, 'acc_gmail');
+  assert.equal(focusPersonal.snapshot.openedMessageId, 'm2');
+  assert.equal(agent.act({ type: 'focus_message', messageId: 'missing_id' }).ok, false);
   agent.destroy();
 });
 

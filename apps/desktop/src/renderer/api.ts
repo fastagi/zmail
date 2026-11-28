@@ -1,91 +1,55 @@
 import type { CachedMailMessage, MailPlacement } from '../shared/ipc-channels.ts';
+import {
+  buildLocalBriefing,
+  runLocalAiMailChat,
+  type AiBulkArchivePreview,
+  type AiMailChatResponse,
+  type AiMailChatTurn,
+  type AiMailCitation,
+  type AiReplyDraftSuggestion,
+  type BriefingAccountRef,
+  type BriefingActionItem,
+  type BriefingBillItem,
+  type BriefingNoiseItem,
+  type MailBriefingSnapshot,
+} from './local-ai.ts';
+import {
+  DEFAULT_API_BASE,
+  INITIAL_ACCOUNTS,
+  LOCAL_DEV_API_BASE,
+  PRODUCTION_API_BASE,
+  SEED_MESSAGES,
+  type DesktopAccountConfig,
+} from './seed-data.ts';
+import {
+  subscribeSyncFeedSSE,
+  type SyncFeedEvent,
+  type SyncFeedSubscription,
+} from './sse-feed.ts';
 
-export interface DesktopAccountConfig {
-  id: string;
-  email: string;
-  displayName: string;
-  workspace: 'personal' | 'work';
-  providerId?: string;
-  apiBaseUrl: string;
-  unreadCount: number;
-}
-
-export const DEFAULT_API_BASE = 'http://127.0.0.1:8080';
-
-export const INITIAL_ACCOUNTS: DesktopAccountConfig[] = [
-  {
-    id: 'acct-work-primary',
-    email: 'alex@zmail.dev',
-    displayName: 'Alex (Work)',
-    workspace: 'work',
-    apiBaseUrl: DEFAULT_API_BASE,
-    unreadCount: 2,
-  },
-  {
-    id: 'acct-personal-main',
-    email: 'alex.personal@zmail.dev',
-    displayName: 'Alex (Personal)',
-    workspace: 'personal',
-    apiBaseUrl: DEFAULT_API_BASE,
-    unreadCount: 1,
-  },
-];
-
-export const SEED_MESSAGES: CachedMailMessage[] = [
-  {
-    id: 1001,
-    accountId: 'acct-work-primary',
-    mailboxId: 1,
-    threadId: 501,
-    from: 'release-bot@zmail.dev',
-    to: ['alex@zmail.dev'],
-    cc: [],
-    subject: 'Zmail Desktop v0.1 signed build ready',
-    snippet: 'Direct Go /v1 sync, OS Keychain storage, and offline search are ready for QA.',
-    bodyText:
-      'Direct Go /v1 sync, OS Keychain storage, and offline full-text search are ready for desktop QA across macOS, Windows, and Linux.',
-    read: false,
-    starred: true,
-    placement: 'default',
-    attachmentCount: 1,
-    createdAt: '2026-11-24T19:15:00Z',
-  },
-  {
-    id: 1002,
-    accountId: 'acct-work-primary',
-    mailboxId: 1,
-    threadId: 502,
-    from: 'design@zmail.dev',
-    to: ['alex@zmail.dev'],
-    cc: ['product@zmail.dev'],
-    subject: 'Personal / Work 3-pane MailMaster layout tokens',
-    snippet: 'Updated spacing and keyboard focus indicators for 30-account sidebar.',
-    bodyText:
-      'We updated the 3-pane layout tokens and keyboard focus indicators so switching across up to 30 Personal and Work accounts stays crisp.',
-    read: false,
-    starred: false,
-    placement: 'default',
-    attachmentCount: 0,
-    createdAt: '2026-11-24T17:40:00Z',
-  },
-  {
-    id: 2001,
-    accountId: 'acct-personal-main',
-    mailboxId: 2,
-    threadId: 601,
-    from: 'receipts@cloud.example',
-    to: ['alex.personal@zmail.dev'],
-    cc: [],
-    subject: 'Monthly backup receipt - November',
-    snippet: 'Your encrypted archive completed without warnings.',
-    bodyText: 'Your encrypted monthly backup completed without warnings. Total size: 4.2 GB.',
-    read: false,
-    starred: false,
-    placement: 'default',
-    attachmentCount: 1,
-    createdAt: '2026-11-24T15:05:00Z',
-  },
-];
+export {
+  DEFAULT_API_BASE,
+  INITIAL_ACCOUNTS,
+  LOCAL_DEV_API_BASE,
+  PRODUCTION_API_BASE,
+  SEED_MESSAGES,
+  buildLocalBriefing,
+  runLocalAiMailChat,
+  subscribeSyncFeedSSE,
+  type AiBulkArchivePreview,
+  type AiMailChatResponse,
+  type AiMailChatTurn,
+  type AiMailCitation,
+  type AiReplyDraftSuggestion,
+  type BriefingAccountRef,
+  type BriefingActionItem,
+  type BriefingBillItem,
+  type BriefingNoiseItem,
+  type DesktopAccountConfig,
+  type MailBriefingSnapshot,
+  type SyncFeedEvent,
+  type SyncFeedSubscription,
+};
 
 interface RawInboxRecord {
   id: number;
@@ -97,6 +61,7 @@ interface RawInboxRecord {
   subject: string;
   snippet?: string;
   body_text?: string;
+  text?: string;
   read?: boolean;
   starred?: boolean;
   placement?: MailPlacement;
@@ -104,16 +69,39 @@ interface RawInboxRecord {
   created_at: string;
 }
 
-interface DirectV1SyncResult {
+export interface DirectV1SyncResult {
   messages: CachedMailMessage[];
   nextCursor: string | null;
 }
 
+export interface V1LoginResult {
+  accessToken: string;
+  tokenType: string;
+  expiresIn?: number;
+  organizationId?: string;
+  user?: {
+    id: string | number;
+    email: string;
+    name?: string;
+  };
+}
+
 function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '');
+  return (baseUrl.trim() || PRODUCTION_API_BASE).replace(/\/+$/, '');
+}
+
+function buildAuthHeaders(bearerToken: string, organizationId?: string, json = false): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${bearerToken}`,
+    Accept: 'application/json',
+  };
+  if (organizationId?.trim()) headers['Organization-Id'] = organizationId.trim();
+  if (json) headers['Content-Type'] = 'application/json';
+  return headers;
 }
 
 function toCachedMessage(accountId: string, raw: RawInboxRecord): CachedMailMessage {
+  const body = raw.body_text ?? raw.text ?? raw.snippet ?? '';
   return {
     id: raw.id,
     accountId,
@@ -123,8 +111,8 @@ function toCachedMessage(accountId: string, raw: RawInboxRecord): CachedMailMess
     to: Array.isArray(raw.to) ? raw.to : [],
     cc: Array.isArray(raw.cc) ? raw.cc : [],
     subject: raw.subject || '(No Subject)',
-    snippet: raw.snippet ?? (raw.body_text ?? '').slice(0, 140),
-    bodyText: raw.body_text ?? raw.snippet ?? '',
+    snippet: raw.snippet ?? body.slice(0, 140),
+    bodyText: body,
     read: Boolean(raw.read),
     starred: Boolean(raw.starred),
     placement: raw.placement ?? 'default',
@@ -133,48 +121,99 @@ function toCachedMessage(accountId: string, raw: RawInboxRecord): CachedMailMess
   };
 }
 
-/**
- * Direct Go `/v1` API client using OS-keychain Bearer Token (bypasses Next.js BFF).
- */
+export async function loginWithPasswordOnV1(params: {
+  apiBaseUrl: string;
+  email: string;
+  password: string;
+  totpCode?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<V1LoginResult> {
+  const fx = params.fetchImpl ?? fetch;
+  const base = normalizeBaseUrl(params.apiBaseUrl);
+  const bodyPayload = {
+    email: params.email.trim(),
+    username: params.email.trim(),
+    password: params.password,
+    ...(params.totpCode ? { totp_code: params.totpCode.trim() } : {}),
+  };
+
+  let response = await fx(`${base}/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(bodyPayload),
+  });
+  if (response.status === 404) {
+    response = await fx(`${base}/v1/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(bodyPayload),
+    });
+  }
+  if (!response.ok) throw new Error(`Zmail /v1 login failed with HTTP ${response.status}`);
+
+  const envelope = (await response.json()) as {
+    data?: {
+      access_token?: string;
+      token?: string;
+      token_type?: string;
+      expires_in?: number;
+      organization_id?: string | number;
+      user?: { id: string | number; email?: string; name?: string; nickname?: string };
+    };
+  };
+  const data = envelope.data ?? {};
+  const accessToken = data.access_token ?? data.token ?? '';
+  if (!accessToken) throw new Error('Zmail /v1 login succeeded without access_token');
+  return {
+    accessToken,
+    tokenType: data.token_type ?? 'Bearer',
+    expiresIn: data.expires_in,
+    organizationId: data.organization_id !== undefined ? String(data.organization_id) : undefined,
+    user: data.user
+      ? {
+          id: data.user.id,
+          email: data.user.email ?? params.email.trim(),
+          name: data.user.name ?? data.user.nickname,
+        }
+      : undefined,
+  };
+}
+
 export async function syncInboxFromV1(params: {
   accountId: string;
   apiBaseUrl: string;
   bearerToken: string;
+  organizationId?: string;
   cursor: string | null;
+  fetchImpl?: typeof fetch;
 }): Promise<DirectV1SyncResult> {
+  const fx = params.fetchImpl ?? fetch;
   const base = normalizeBaseUrl(params.apiBaseUrl);
-  const url = new URL(`${base}/v1/inbox`);
-  url.searchParams.set('per_page', '50');
-  if (params.cursor) {
-    url.searchParams.set('cursor', params.cursor);
-  }
+  const buildUrl = (endpoint: string): string => {
+    const url = new URL(`${base}${endpoint}`);
+    url.searchParams.set('per_page', '50');
+    if (params.cursor) url.searchParams.set('cursor', params.cursor);
+    return url.toString();
+  };
 
-  const response = await fetch(url.toString(), {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${params.bearerToken}`,
-      Accept: 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Zmail /v1 sync failed with HTTP ${response.status}`);
+  const headers = buildAuthHeaders(params.bearerToken, params.organizationId);
+  let response = await fx(buildUrl('/v1/inbox-messages'), { method: 'GET', headers });
+  if (response.status === 404) {
+    response = await fx(buildUrl('/v1/inbox'), { method: 'GET', headers });
   }
+  if (!response.ok) throw new Error(`Zmail /v1 sync failed with HTTP ${response.status}`);
 
   const payload = (await response.json()) as {
     data?: RawInboxRecord[] | { items?: RawInboxRecord[]; next_cursor?: string | null };
     meta?: { next_cursor?: string | null };
   };
-
   const rows = Array.isArray(payload.data)
     ? payload.data
     : Array.isArray(payload.data?.items)
       ? payload.data.items
       : [];
-
   const nextCursor =
-    payload.meta?.next_cursor ??
-    (!Array.isArray(payload.data) ? (payload.data?.next_cursor ?? null) : null);
+    payload.meta?.next_cursor ?? (!Array.isArray(payload.data) ? (payload.data?.next_cursor ?? null) : null);
 
   return {
     messages: rows.map((row) => toCachedMessage(params.accountId, row)),
@@ -185,46 +224,111 @@ export async function syncInboxFromV1(params: {
 export async function patchMessageOnV1(params: {
   apiBaseUrl: string;
   bearerToken: string;
+  organizationId?: string;
   messageId: number;
   patch: { read?: boolean; starred?: boolean; placement?: MailPlacement };
+  fetchImpl?: typeof fetch;
 }): Promise<void> {
+  const fx = params.fetchImpl ?? fetch;
   const base = normalizeBaseUrl(params.apiBaseUrl);
-  const response = await fetch(`${base}/v1/inbox/messages/${params.messageId}`, {
+  const response = await fx(`${base}/v1/inbox/messages/${params.messageId}`, {
     method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${params.bearerToken}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    headers: buildAuthHeaders(params.bearerToken, params.organizationId, true),
     body: JSON.stringify(params.patch),
   });
-  if (!response.ok) {
-    throw new Error(`Zmail /v1 message update failed with HTTP ${response.status}`);
-  }
+  if (!response.ok) throw new Error(`Zmail /v1 message update failed with HTTP ${response.status}`);
 }
 
 export async function sendMessageOnV1(params: {
   apiBaseUrl: string;
   bearerToken: string;
+  organizationId?: string;
   to: string[];
   subject: string;
   bodyText: string;
+  fetchImpl?: typeof fetch;
 }): Promise<void> {
+  const fx = params.fetchImpl ?? fetch;
   const base = normalizeBaseUrl(params.apiBaseUrl);
-  const response = await fetch(`${base}/v1/inbox/messages`, {
+  const response = await fx(`${base}/v1/inbox/messages`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.bearerToken}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      to: params.to,
-      subject: params.subject,
-      body_text: params.bodyText,
-    }),
+    headers: buildAuthHeaders(params.bearerToken, params.organizationId, true),
+    body: JSON.stringify({ to: params.to, subject: params.subject, body_text: params.bodyText }),
   });
-  if (!response.ok) {
-    throw new Error(`Zmail /v1 send failed with HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Zmail /v1 send failed with HTTP ${response.status}`);
+}
+
+export async function fetchMailBriefingOnV1(params: {
+  apiBaseUrl: string;
+  bearerToken: string | null;
+  organizationId?: string;
+  windowHours?: number;
+  fallbackMessages?: readonly CachedMailMessage[];
+  fallbackAccounts?: readonly BriefingAccountRef[];
+  fetchImpl?: typeof fetch;
+}): Promise<MailBriefingSnapshot> {
+  const hours = params.windowHours ?? 24;
+  if (!params.bearerToken) {
+    return buildLocalBriefing(params.fallbackMessages ?? [], params.fallbackAccounts ?? [], hours);
+  }
+  const fx = params.fetchImpl ?? fetch;
+  const base = normalizeBaseUrl(params.apiBaseUrl);
+  const url = new URL(`${base}/v1/mail-briefing`);
+  url.searchParams.set('window_hours', String(hours));
+
+  try {
+    const response = await fx(url.toString(), {
+      method: 'GET',
+      headers: buildAuthHeaders(params.bearerToken, params.organizationId),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = (await response.json()) as { data?: Partial<MailBriefingSnapshot> };
+    const local = buildLocalBriefing(params.fallbackMessages ?? [], params.fallbackAccounts ?? [], hours);
+    return { ...local, ...payload.data, source: 'live', windowHours: hours };
+  } catch (err) {
+    if (params.fallbackMessages) {
+      return buildLocalBriefing(params.fallbackMessages, params.fallbackAccounts ?? [], hours);
+    }
+    throw err;
+  }
+}
+
+export async function sendAiMailChatOnV1(params: {
+  apiBaseUrl: string;
+  bearerToken: string | null;
+  organizationId?: string;
+  message: string;
+  history?: readonly AiMailChatTurn[];
+  fallbackMessages?: readonly CachedMailMessage[];
+  fallbackAccounts?: readonly BriefingAccountRef[];
+  fetchImpl?: typeof fetch;
+}): Promise<AiMailChatResponse> {
+  const history = params.history ?? [];
+  if (!params.bearerToken) {
+    return runLocalAiMailChat(params.message, params.fallbackMessages ?? [], params.fallbackAccounts ?? [], history);
+  }
+  const fx = params.fetchImpl ?? fetch;
+  const base = normalizeBaseUrl(params.apiBaseUrl);
+  try {
+    const response = await fx(`${base}/v1/mail-ai-chat`, {
+      method: 'POST',
+      headers: buildAuthHeaders(params.bearerToken, params.organizationId, true),
+      body: JSON.stringify({ message: params.message, history }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = (await response.json()) as { data?: Partial<AiMailChatResponse> & { reply?: string } };
+    const data = payload.data ?? {};
+    return {
+      answer: data.answer ?? data.reply ?? '',
+      source: 'live',
+      citations: data.citations ?? [],
+      archivePreview: data.archivePreview ?? null,
+      replyDraftSuggestion: data.replyDraftSuggestion ?? null,
+    };
+  } catch (err) {
+    if (params.fallbackMessages) {
+      return runLocalAiMailChat(params.message, params.fallbackMessages, params.fallbackAccounts ?? [], history);
+    }
+    throw err;
   }
 }

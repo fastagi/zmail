@@ -58,16 +58,20 @@ func (mailboxSecretMasker) MaskText(text string) (string, bool) {
 	return maskSecretsInText(text)
 }
 
-func newTriageModel(cfg config.AITriageConfig) TriageModel {
-	return triage.NewModel(cfg)
+func newTriageModel(cfg config.AITriageConfig, aiCfg ...config.AIConfig) TriageModel {
+	return triage.NewModel(cfg, aiCfg...)
 }
 
 func buildTriageInput(message *domain.MailMessage, roleName string, examples []domain.MailTriageExample) TriageInput {
 	return triage.BuildInput(message, roleName, examples, mailboxSecretMasker{})
 }
 
-func buildDraftInput(thread []*domain.MailMessage, templates []*domain.MailTemplate, roleName string) DraftInput {
-	return triage.BuildDraftInput(thread, templates, roleName, mailboxSecretMasker{})
+func buildDraftInput(thread []*domain.MailMessage, templates []*domain.MailTemplate, roleName string, opts ...DraftReplyOptions) DraftInput {
+	input := triage.BuildDraftInput(thread, templates, roleName, mailboxSecretMasker{})
+	if len(opts) > 0 {
+		input = triage.ApplyDraftOptions(input, opts[0].Tone, opts[0].Instructions, mailboxSecretMasker{})
+	}
+	return input
 }
 
 func validateTriageOutput(output TriageOutput, now time.Time) (domain.MailTriageCategory, string, *time.Time) {

@@ -5,13 +5,17 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "baseUrl": ".",
+    "rootDir": "../..",
     "paths": {
-      "@shared/*": ["src/shared/*"],
-      "@zmail/mail-ui": ["../../packages/mail-ui/src/index.ts"]
+      "@shared/*": ["./src/shared/*"],
+      "@zmail/mail-ui": ["../../packages/mail-ui/src/index.ts"],
+      "electron": ["./node_modules/electron", "./src/shared/electron-types.d.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"]
     },
     "outDir": "dist",
     "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -21,6 +25,6 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", "dist", "release"]
 }

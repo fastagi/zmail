@@ -65,13 +65,18 @@ function makeMessage(overrides: Partial<CachedMailMessage> & { id: number; accou
 }
 
 describe('IPC channel contract', () => {
-  it('defines unique channel names for every IPC endpoint', () => {
+  it('defines unique channel names for every IPC endpoint including OTP, Briefing, Spotlight, and Copilot', () => {
     const values = Object.values(IPC_CHANNELS);
     const unique = new Set(values);
     assert.equal(unique.size, values.length);
     for (const channel of values) {
       assert.match(channel, /^zmail:[a-z]+:[a-z-]+$/);
     }
+    assert.equal(IPC_CHANNELS.APP_COPY_SECRET, 'zmail:app:copy-secret');
+    assert.equal(IPC_CHANNELS.APP_UPDATE_BRIEF_SUMMARY, 'zmail:app:update-brief-summary');
+    assert.equal(IPC_CHANNELS.EVENT_SPOTLIGHT_TOGGLED, 'zmail:event:spotlight-toggled');
+    assert.equal(IPC_CHANNELS.EVENT_BRIEFING_REQUESTED, 'zmail:event:briefing-requested');
+    assert.equal(IPC_CHANNELS.EVENT_COPILOT_REQUESTED, 'zmail:event:copilot-requested');
   });
 });
 

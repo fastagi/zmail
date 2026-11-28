@@ -5,6 +5,7 @@ import { apiErrorResponse, apiJsonBodyErrorResponse } from '@/app/api/_shared/er
 import { readJsonBody } from '@/app/api/_shared/json-body';
 import { guardSameOriginMutation } from '@/app/api/_shared/mock-bff';
 import { apiSuccessResponse } from '@/app/api/_shared/success-response';
+import { declaredBodyLength, readBoundedBody } from '@/server/http/bounded-body';
 import { env } from '@/config/env';
 import { isWebFeatureEnabled } from '@/config/features';
 import { isMockBffEnabled } from '@/config/mock-bff';
@@ -199,6 +200,43 @@ export async function jsonObject(
     return { ok: false, response: invalidInput('Malformed JSON body') };
   }
   return { ok: true, value: value as Record<string, unknown> };
+}
+
+/** Parses an optional JSON object body; an absent or empty body resolves to `null`. */
+export async function optionalJsonObject(
+  request: Request,
+  maxBytes: number
+): Promise<Parsed<Record<string, unknown> | null>> {
+  const declaredLength = declaredBodyLength(request.headers, maxBytes);
+  if (declaredLength !== 'accepted') {
+    return {
+      ok: false,
+      response: privateMailboxResponse(apiJsonBodyErrorResponse(declaredLength)),
+    };
+  }
+  if (request.body === null || request.headers.get('content-length') === '0') {
+    return { ok: true, value: null };
+  }
+  const body = await readBoundedBody(request.body, maxBytes);
+  if (!body.ok) {
+    return {
+      ok: false,
+      response: privateMailboxResponse(apiJsonBodyErrorResponse(body.error)),
+    };
+  }
+  if (body.text.trim() === '') return { ok: true, value: null };
+  try {
+    const parsed = JSON.parse(body.text) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return { ok: false, response: invalidInput('Malformed JSON body') };
+    }
+    return { ok: true, value: parsed as Record<string, unknown> };
+  } catch {
+    return {
+      ok: false,
+      response: privateMailboxResponse(apiJsonBodyErrorResponse('invalid')),
+    };
+  }
 }
 
 export function positiveId(value: unknown): value is number {

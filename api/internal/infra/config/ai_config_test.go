@@ -43,6 +43,17 @@ func TestValidateAIConfig(t *testing.T) {
 		{name: "endpoint credentials rejected", mutate: func(cfg *AIConfig) { cfg.OpenAI.BaseURL = "https://user:pass@provider.example/v1" }, wantError: "without credentials"},
 		{name: "endpoint query rejected", mutate: func(cfg *AIConfig) { cfg.OpenAI.BaseURL = "https://provider.example/v1?secret=value" }, wantError: "query"},
 		{name: "production HTTPS", production: true, mutate: func(cfg *AIConfig) { cfg.OpenAI.BaseURL = "http://provider.example/v1" }, wantError: "https in production"},
+		{name: "valid openai_compat", mutate: func(cfg *AIConfig) { cfg.DefaultProvider = "openai_compat" }},
+		{name: "valid gemini with key", mutate: func(cfg *AIConfig) {
+			cfg.DefaultProvider = "gemini"
+			cfg.OpenAI.APIKey = ""
+			cfg.Gemini = AIProviderConfig{APIKey: "gemini-key", BaseURL: DefaultGeminiBaseURL}
+		}},
+		{name: "gemini key required", mutate: func(cfg *AIConfig) {
+			cfg.DefaultProvider = "gemini"
+			cfg.OpenAI.APIKey = ""
+			cfg.Gemini = AIProviderConfig{BaseURL: DefaultGeminiBaseURL}
+		}, wantError: "GEMINI_API_KEY"},
 	}
 
 	for _, tt := range tests {

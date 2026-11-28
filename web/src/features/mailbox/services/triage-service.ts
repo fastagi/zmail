@@ -4,8 +4,11 @@ import { mailboxSchema, mailTriageSchema } from '@/features/mailbox/schemas';
 import {
   mailReplyDraftSchema,
   mailTriageSettingSchema,
+  MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX,
+  MAIL_REPLY_DRAFT_TONES,
   MAIL_TRIAGE_OVERRIDE_CATEGORIES,
   type MailReplyDraft,
+  type MailReplyDraftInput,
   type MailTriageOverrideInput,
   type MailTriageSetting,
   type MailTriageSettingInput,
@@ -96,14 +99,29 @@ export const triageService = {
   async replyDraft(
     organizationId: number,
     mailboxId: number,
-    messageId: number
+    messageId: number,
+    input?: MailReplyDraftInput
   ): Promise<MailReplyDraft> {
     validId(mailboxId);
     validId(messageId);
+    if (
+      input?.tone !== undefined &&
+      !(MAIL_REPLY_DRAFT_TONES as readonly string[]).includes(input.tone)
+    ) {
+      throw invalidResponse();
+    }
+    const instructions = input?.instructions?.trim();
+    if (instructions && instructions.length > MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX) {
+      throw invalidResponse();
+    }
+    const payload: MailReplyDraftInput = {
+      ...(input?.tone ? { tone: input.tone } : {}),
+      ...(instructions ? { instructions } : {}),
+    };
     const parsed = mailReplyDraftSchema.safeParse(
-      await request.post<unknown>(
+      await request.post<unknown, MailReplyDraftInput | undefined>(
         `/mailboxes/${mailboxId}/messages/${messageId}/reply-drafts`,
-        undefined,
+        Object.keys(payload).length > 0 ? payload : undefined,
         { headers: organizationHeaders(organizationId) }
       )
     );

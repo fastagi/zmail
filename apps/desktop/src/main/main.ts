@@ -2,7 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   IPC_CHANNELS,
+  type BriefSummaryTrayPayload,
   type CachedMailMessage,
+  type CopySecretRequest,
   type DeleteMessageRequest,
   type DeltaCursorState,
   type ListMessagesQuery,
@@ -15,6 +17,16 @@ import {
 } from '../shared/ipc-channels.ts';
 import { KeychainStore, createFileKeychainBackend } from './keychain.ts';
 import { LocalMailStore, createFileStorePersistence } from './local-store.ts';
+import {
+  createSecretClipboardGuard,
+  extractVerificationCode,
+  maskVerificationCode,
+} from './otp-extractor.ts';
+import {
+  buildExecutiveTrayMenuTemplate,
+  formatExecutiveTrayStatus,
+  registerSpotlightShortcuts,
+} from './tray-and-shortcuts.ts';
 
 export const ZMAIL_PROTOCOL = 'zmail';
 
@@ -36,16 +48,12 @@ export interface HardenedWindowOptions {
   };
 }
 
-/**
- * Builds the hardened Electron BrowserWindow options required by Zmail desktop
- * security boundaries (isolated context, sandboxed renderer, no Node globals).
- */
 export function createHardenedWindowOptions(preloadPath: string): HardenedWindowOptions {
   return {
-    width: 1320,
-    height: 860,
-    minWidth: 960,
-    minHeight: 620,
+    width: 1380,
+    height: 880,
+    minWidth: 980,
+    minHeight: 640,
     title: 'Zmail',
     titleBarStyle: 'hiddenInset',
     show: false,
@@ -60,10 +68,6 @@ export function createHardenedWindowOptions(preloadPath: string): HardenedWindow
   };
 }
 
-/**
- * Parses `zmail://oauth/callback?code=...&state=...&account=...` deep links.
- * Returns null for unrecognized schemes or paths.
- */
 export function parseOAuthDeepLink(rawUrl: string): OAuthCallbackPayload | null {
   try {
     const parsed = new URL(rawUrl);
@@ -86,9 +90,6 @@ export function parseOAuthDeepLink(rawUrl: string): OAuthCallbackPayload | null 
   }
 }
 
-/**
- * Validates that an external OAuth URL is safe to hand off to the OS browser.
- */
 export function isAllowedExternalOAuthUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
@@ -115,7 +116,19 @@ function extractDeepLinkArg(argv: readonly string[]): string | null {
 
 export async function bootstrapDesktopApp(): Promise<void> {
   const electron = await import('electron');
-  const { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, safeStorage, shell, Tray } = electron;
+  const {
+    app,
+    BrowserWindow,
+    clipboard,
+    globalShortcut,
+    ipcMain,
+    Menu,
+    nativeImage,
+    Notification,
+    safeStorage,
+    shell,
+    Tray,
+  } = electron;
 
   const gotSingleInstanceLock = app.requestSingleInstanceLock();
   if (!gotSingleInstanceLock) {
@@ -136,47 +149,14 @@ export async function bootstrapDesktopApp(): Promise<void> {
   const localStore = new LocalMailStore(
     createFileStorePersistence(path.join(userDataDir, 'mail-cache.json'))
   );
+  const secretClipboard = createSecretClipboardGuard(clipboard);
+  const notifiedOtpKeys = new Set<string>();
 
   let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
   let tray: InstanceType<typeof Tray> | null = null;
   let unreadCount = localStore.getUnreadCount();
+  let briefSummary: BriefSummaryTrayPayload | null = null;
   let pendingDeepLink: OAuthCallbackPayload | null = null;
-
-  const updateTrayAndBadge = (nextUnread: number): void => {
-    unreadCount = Math.max(0, Math.floor(nextUnread));
-    app.setBadgeCount(unreadCount);
-    if (!tray) return;
-    const label = unreadCount > 0 ? `Zmail (${unreadCount} unread)` : 'Zmail';
-    tray.setToolTip(label);
-    if (process.platform === 'darwin') {
-      tray.setTitle(unreadCount > 0 ? ` ${unreadCount}` : '');
-    }
-    tray.setContextMenu(
-      Menu.buildFromTemplate([
-        { label, enabled: false },
-        { type: 'separator' },
-        {
-          label: 'Quick Compose',
-          click: () => {
-            showMainWindow();
-            mainWindow?.webContents.send(IPC_CHANNELS.EVENT_COMPOSE_REQUESTED);
-          },
-        },
-        {
-          label: 'Sync Now',
-          click: () => {
-            mainWindow?.webContents.send(IPC_CHANNELS.EVENT_SYNC_REQUESTED);
-          },
-        },
-        {
-          label: 'Open Zmail',
-          click: () => showMainWindow(),
-        },
-        { type: 'separator' },
-        { label: 'Quit Zmail', role: 'quit' },
-      ])
-    );
-  };
 
   const showMainWindow = (): void => {
     if (!mainWindow) return;
@@ -185,6 +165,32 @@ export async function bootstrapDesktopApp(): Promise<void> {
     }
     mainWindow.show();
     mainWindow.focus();
+  };
+
+  const emitWindowEvent = (channel: string): void => {
+    showMainWindow();
+    mainWindow?.webContents.send(channel);
+  };
+
+  const updateTrayAndBadge = (nextUnread: number): void => {
+    unreadCount = Math.max(0, Math.floor(nextUnread));
+    app.setBadgeCount(unreadCount);
+    if (!tray) return;
+    const statusLine = formatExecutiveTrayStatus(unreadCount, briefSummary);
+    tray.setToolTip(`Zmail — ${statusLine}`);
+    if (process.platform === 'darwin') {
+      const actionBadge = briefSummary?.actionRequiredCount ?? 0;
+      tray.setTitle(actionBadge > 0 ? ` 🔴${actionBadge}` : unreadCount > 0 ? ` ${unreadCount}` : '');
+    }
+    const menuItems = buildExecutiveTrayMenuTemplate(unreadCount, briefSummary, {
+      onOpenBriefing: () => emitWindowEvent(IPC_CHANNELS.EVENT_BRIEFING_REQUESTED),
+      onOpenCopilot: () => emitWindowEvent(IPC_CHANNELS.EVENT_COPILOT_REQUESTED),
+      onToggleSpotlight: () => emitWindowEvent(IPC_CHANNELS.EVENT_SPOTLIGHT_TOGGLED),
+      onQuickCompose: () => emitWindowEvent(IPC_CHANNELS.EVENT_COMPOSE_REQUESTED),
+      onSyncNow: () => mainWindow?.webContents.send(IPC_CHANNELS.EVENT_SYNC_REQUESTED),
+      onOpenWindow: () => showMainWindow(),
+    });
+    tray.setContextMenu(Menu.buildFromTemplate(menuItems));
   };
 
   const dispatchDeepLink = (rawUrl: string): void => {
@@ -236,6 +242,29 @@ export async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
+  const notifyIfFreshOtp = (messages: readonly CachedMailMessage[]): void => {
+    if (!Notification.isSupported()) return;
+    for (const msg of messages) {
+      if (msg.read || msg.placement !== 'default') continue;
+      const key = `${msg.accountId}:${msg.id}`;
+      if (notifiedOtpKeys.has(key)) continue;
+      const hit = extractVerificationCode(msg.subject, `${msg.snippet}\n${msg.bodyText}`);
+      if (hit && hit.kind === 'otp') {
+        notifiedOtpKeys.add(key);
+        const n = new Notification({
+          title: `验证码 ${maskVerificationCode(hit.code)} · 点击复制`,
+          body: msg.subject,
+          silent: false,
+        });
+        n.on('click', () => {
+          secretClipboard.copySecret({ text: hit.code });
+          showMainWindow();
+        });
+        n.show();
+      }
+    }
+  };
+
   const registerIpcHandlers = (): void => {
     ipcMain.handle(IPC_CHANNELS.AUTH_GET_TOKEN, (_event, accountId: string) => keychain.getToken(accountId));
     ipcMain.handle(IPC_CHANNELS.AUTH_SET_TOKEN, (_event, req: SetTokenRequest) => {
@@ -256,6 +285,7 @@ export async function bootstrapDesktopApp(): Promise<void> {
 
     ipcMain.handle(IPC_CHANNELS.STORE_UPSERT_MESSAGES, (_event, messages: CachedMailMessage[]) => {
       const count = localStore.upsertMessages(messages);
+      notifyIfFreshOtp(messages);
       updateTrayAndBadge(localStore.getUnreadCount());
       return { count };
     });
@@ -293,6 +323,12 @@ export async function bootstrapDesktopApp(): Promise<void> {
       notification.show();
       return { shown: true };
     });
+    ipcMain.handle(IPC_CHANNELS.APP_COPY_SECRET, (_event, req: CopySecretRequest) => secretClipboard.copySecret(req));
+    ipcMain.handle(IPC_CHANNELS.APP_UPDATE_BRIEF_SUMMARY, (_event, payload: BriefSummaryTrayPayload) => {
+      briefSummary = payload;
+      updateTrayAndBadge(payload.unreadCount);
+      return { updated: true };
+    });
   };
 
   if (process.defaultApp && process.argv.length >= 2 && process.argv[1]) {
@@ -304,9 +340,7 @@ export async function bootstrapDesktopApp(): Promise<void> {
   app.on('second-instance', (_event, commandLine) => {
     showMainWindow();
     const deepLink = extractDeepLinkArg(commandLine);
-    if (deepLink) {
-      dispatchDeepLink(deepLink);
-    }
+    if (deepLink) dispatchDeepLink(deepLink);
   });
 
   app.on('open-url', (event, url) => {
@@ -320,10 +354,10 @@ export async function bootstrapDesktopApp(): Promise<void> {
   updateTrayAndBadge(unreadCount);
   await createMainWindow();
 
+  registerSpotlightShortcuts(globalShortcut, () => emitWindowEvent(IPC_CHANNELS.EVENT_SPOTLIGHT_TOGGLED));
+
   const initialDeepLink = extractDeepLinkArg(process.argv);
-  if (initialDeepLink) {
-    dispatchDeepLink(initialDeepLink);
-  }
+  if (initialDeepLink) dispatchDeepLink(initialDeepLink);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -331,6 +365,11 @@ export async function bootstrapDesktopApp(): Promise<void> {
     } else {
       showMainWindow();
     }
+  });
+
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    secretClipboard.dispose();
   });
 
   app.on('window-all-closed', () => {

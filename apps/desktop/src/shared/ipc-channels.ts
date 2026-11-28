@@ -22,10 +22,15 @@ export const IPC_CHANNELS = {
 
   APP_SET_BADGE_COUNT: 'zmail:app:set-badge-count',
   APP_NOTIFY: 'zmail:app:notify',
+  APP_COPY_SECRET: 'zmail:app:copy-secret',
+  APP_UPDATE_BRIEF_SUMMARY: 'zmail:app:update-brief-summary',
 
   EVENT_OAUTH_CALLBACK: 'zmail:event:oauth-callback',
   EVENT_COMPOSE_REQUESTED: 'zmail:event:compose-requested',
   EVENT_SYNC_REQUESTED: 'zmail:event:sync-requested',
+  EVENT_SPOTLIGHT_TOGGLED: 'zmail:event:spotlight-toggled',
+  EVENT_BRIEFING_REQUESTED: 'zmail:event:briefing-requested',
+  EVENT_COPILOT_REQUESTED: 'zmail:event:copilot-requested',
 } as const;
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -103,6 +108,22 @@ export interface NativeNotificationPayload {
   silent?: boolean;
 }
 
+export interface CopySecretRequest {
+  text: string;
+  clearAfterMs?: number;
+}
+
+export interface CopySecretResult {
+  copied: boolean;
+  clearAfterMs: number;
+}
+
+export interface BriefSummaryTrayPayload {
+  summary: string;
+  actionRequiredCount: number;
+  unreadCount: number;
+}
+
 export interface OAuthCallbackPayload {
   code: string | null;
   state: string | null;
@@ -153,8 +174,13 @@ export interface ZmailDesktopBridge {
 
   setBadgeCount(count: number): Promise<{ count: number }>;
   notify(payload: NativeNotificationPayload): Promise<{ shown: boolean }>;
+  copySecretToClipboard(request: CopySecretRequest): Promise<CopySecretResult>;
+  updateBriefSummary(payload: BriefSummaryTrayPayload): Promise<{ updated: boolean }>;
 
   onOAuthCallback(listener: (payload: OAuthCallbackPayload) => void): () => void;
   onComposeRequested(listener: () => void): () => void;
   onSyncRequested(listener: () => void): () => void;
+  onSpotlightToggled(listener: () => void): () => void;
+  onBriefingRequested(listener: () => void): () => void;
+  onCopilotRequested(listener: () => void): () => void;
 }

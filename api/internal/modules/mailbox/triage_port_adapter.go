@@ -43,8 +43,11 @@ func (s *service) OverrideTriagePort(ctx context.Context, viewer domain.Organiza
 	})
 }
 
-func (s *service) DraftReplyPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint) (domain.MailReplyDraft, error) {
-	draft, err := s.DraftReply(ctx, viewer, mailboxID, messageID)
+func (s *service) DraftReplyPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, input domain.MailReplyDraftInput) (domain.MailReplyDraft, error) {
+	draft, err := s.DraftReply(ctx, viewer, mailboxID, messageID, DraftReplyOptions{
+		Tone:         input.Tone,
+		Instructions: input.Instructions,
+	})
 	if err != nil {
 		return domain.MailReplyDraft{}, err
 	}

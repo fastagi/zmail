@@ -1,0 +1,394 @@
+package mailbox
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/fastagi/zmail/api/internal/capabilities/crypto"
+	"github.com/fastagi/zmail/api/internal/domain"
+	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
+)
+
+const (
+	botCipherPrefixProd = "enc:v1:"
+	botCipherPrefixDev  = "dev:v1:"
+	devBotFallbackKey   = "zmail-local-dev-bot-settings-fallback-key"
+)
+
+var (
+	hhmmPattern       = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+	validBotFilters   = []string{"important_only", "all", "urgent_only", "action_required"}
+	validBotTestKinds = []string{"briefing", "new_mail"}
+)
+
+// BotSettingsService manages per-member Feishu / WhatsApp bot preferences and test pushes.
+type BotSettingsService interface {
+	GetMailBotSettings(ctx context.Context, viewer domain.OrganizationContext) (domain.MailBotSettings, error)
+	UpdateMailBotSettings(ctx context.Context, viewer domain.OrganizationContext, input UpdateMailBotSettingsInput) (domain.MailBotSettings, error)
+	TestMailBotSettings(ctx context.Context, viewer domain.OrganizationContext, kind string) (MailBotTestResult, error)
+}
+
+// UpdateMailBotSettingsInput carries partial or full updates to a member's bot preferences.
+// Nil pointer fields preserve the stored value; an empty string on webhook/secret clears it.
+type UpdateMailBotSettingsInput struct {
+	Enabled            *bool
+	FeishuWebhookURL   *string
+	FeishuSecret       *string
+	WhatsAppWebhookURL *string
+	FilterMode         *string
+	DNDEnabled         *bool
+	DNDStart           *string
+	DNDEnd             *string
+	Timezone           *string
+	MorningBriefTime   *string
+	EveningBriefTime   *string
+}
+
+// MailBotTestResult reports whether a test card was delivered to Feishu plus its rendered preview.
+type MailBotTestResult struct {
+	Delivered   bool              `json:"delivered"`
+	PreviewCard FeishuCardPreview `json:"preview_card"`
+}
+
+func (s *service) botSettingsStore() (domain.MailBotSettingsRepository, error) {
+	if s.botSettings == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	return s.botSettings, nil
+}
+
+func (s *service) GetMailBotSettings(ctx context.Context, viewer domain.OrganizationContext) (domain.MailBotSettings, error) {
+	store, err := s.botSettingsStore()
+	if err != nil {
+		return domain.MailBotSettings{}, err
+	}
+	return store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
+}
+
+func (s *service) UpdateMailBotSettings(
+	ctx context.Context,
+	viewer domain.OrganizationContext,
+	input UpdateMailBotSettingsInput,
+) (domain.MailBotSettings, error) {
+	store, err := s.botSettingsStore()
+	if err != nil {
+		return domain.MailBotSettings{}, err
+	}
+	current, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
+	if err != nil {
+		return domain.MailBotSettings{}, err
+	}
+	next := current
+	next.OrganizationID = viewer.OrganizationID
+	next.UserID = viewer.UserID
+
+	invalid := &ValidationError{}
+
+	if input.Enabled != nil {
+		next.Enabled = *input.Enabled
+	}
+	if input.DNDEnabled != nil {
+		next.DNDEnabled = *input.DNDEnabled
+	}
+	if input.FeishuWebhookURL != nil {
+		rawWebhook := strings.TrimSpace(*input.FeishuWebhookURL)
+		switch {
+		case rawWebhook == "":
+			next.EncryptedFeishuWebhook = ""
+			next.FeishuWebhookMasked = ""
+		case current.FeishuWebhookMasked != "" && rawWebhook == current.FeishuWebhookMasked:
+			// Client echoed back the masked display value; keep existing encrypted webhook.
+		default:
+			if validateBotWebhookURL("feishu_webhook_url", rawWebhook, s.settings.Production, invalid) {
+				sealed, sealErr := s.sealBotSecret(rawWebhook)
+				if sealErr != nil {
+					return domain.MailBotSettings{}, sealErr
+				}
+				next.EncryptedFeishuWebhook = sealed
+				next.FeishuWebhookMasked = maskWebhookURL(rawWebhook)
+			}
+		}
+	}
+	if input.FeishuSecret != nil {
+		rawSecret := strings.TrimSpace(*input.FeishuSecret)
+		if rawSecret == "" {
+			next.EncryptedFeishuSecret = ""
+		} else {
+			sealed, sealErr := s.sealBotSecret(rawSecret)
+			if sealErr != nil {
+				return domain.MailBotSettings{}, sealErr
+			}
+			next.EncryptedFeishuSecret = sealed
+		}
+	}
+	if input.WhatsAppWebhookURL != nil {
+		rawWA := strings.TrimSpace(*input.WhatsAppWebhookURL)
+		if rawWA == "" {
+			next.WhatsAppWebhookURL = ""
+		} else if len(rawWA) > 1024 {
+			invalid.add("whatsapp_webhook_url", "must be at most 1024 characters")
+		} else if validateBotWebhookURL("whatsapp_webhook_url", rawWA, s.settings.Production, invalid) {
+			next.WhatsAppWebhookURL = rawWA
+		}
+	}
+	if input.FilterMode != nil {
+		mode := strings.ToLower(strings.TrimSpace(*input.FilterMode))
+		if mode == "" {
+			mode = domain.DefaultMailBotFilterMode
+		}
+		if !slices.Contains(validBotFilters, mode) {
+			invalid.add("filter_mode", "must be one of: important_only, all, urgent_only, action_required")
+		} else {
+			next.FilterMode = mode
+		}
+	}
+	if input.DNDStart != nil {
+		if v, ok := normalizeHHMM(*input.DNDStart, domain.DefaultMailBotDNDStart); !ok {
+			invalid.add("dnd_start", "must be HH:MM in 24-hour format")
+		} else {
+			next.DNDStart = v
+		}
+	}
+	if input.DNDEnd != nil {
+		if v, ok := normalizeHHMM(*input.DNDEnd, domain.DefaultMailBotDNDEnd); !ok {
+			invalid.add("dnd_end", "must be HH:MM in 24-hour format")
+		} else {
+			next.DNDEnd = v
+		}
+	}
+	if input.MorningBriefTime != nil {
+		if v, ok := normalizeHHMM(*input.MorningBriefTime, domain.DefaultMailBotMorningBriefTime); !ok {
+			invalid.add("morning_brief_time", "must be HH:MM in 24-hour format")
+		} else {
+			next.MorningBriefTime = v
+		}
+	}
+	if input.EveningBriefTime != nil {
+		if v, ok := normalizeHHMM(*input.EveningBriefTime, domain.DefaultMailBotEveningBriefTime); !ok {
+			invalid.add("evening_brief_time", "must be HH:MM in 24-hour format")
+		} else {
+			next.EveningBriefTime = v
+		}
+	}
+	if input.Timezone != nil {
+		tz := strings.TrimSpace(*input.Timezone)
+		if tz == "" {
+			tz = domain.DefaultMailBotTimezone
+		}
+		if len(tz) > 64 {
+			invalid.add("timezone", "must be at most 64 characters")
+		} else if _, tzErr := time.LoadLocation(tz); tzErr != nil {
+			invalid.add("timezone", "must be a valid IANA timezone such as Asia/Shanghai or UTC")
+		} else {
+			next.Timezone = tz
+		}
+	}
+	if err := invalid.orNil(); err != nil {
+		return domain.MailBotSettings{}, err
+	}
+
+	saved, err := store.SaveMailBotSettings(ctx, next, s.now().UTC())
+	if err != nil {
+		return domain.MailBotSettings{}, err
+	}
+	s.auditChange(ctx, auditstarter.Change{
+		Action: "update", Resource: "mail_bot_settings", TargetType: "user", TargetID: uintText(viewer.UserID),
+		Result: domain.AuditResultSuccess,
+		Changes: map[string]domain.AuditValueChange{
+			"enabled":     {Before: current.Enabled, After: saved.Enabled},
+			"filter_mode": {Before: current.FilterMode, After: saved.FilterMode},
+		},
+	})
+	return saved, nil
+}
+
+func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.OrganizationContext, kind string) (MailBotTestResult, error) {
+	store, err := s.botSettingsStore()
+	if err != nil {
+		return MailBotTestResult{}, err
+	}
+	normalizedKind := strings.ToLower(strings.TrimSpace(kind))
+	if normalizedKind == "" {
+		normalizedKind = "briefing"
+	}
+	if !slices.Contains(validBotTestKinds, normalizedKind) {
+		invalid := &ValidationError{}
+		invalid.add("kind", "must be briefing or new_mail")
+		return MailBotTestResult{}, invalid
+	}
+
+	settings, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
+	if err != nil {
+		return MailBotTestResult{}, err
+	}
+
+	var card FeishuCard
+	switch normalizedKind {
+	case "briefing":
+		briefing, briefErr := s.GetMailBriefing(ctx, viewer, DefaultBriefingWindowHours)
+		if briefErr != nil {
+			return MailBotTestResult{}, briefErr
+		}
+		card = BuildFeishuBriefingCard(briefing)
+	case "new_mail":
+		addr, msg := s.latestReadableInboundForTest(ctx, viewer)
+		card = BuildFeishuNewMailCard(addr, msg)
+	}
+
+	preview := FeishuCardPreview{Title: card.Title, Summary: card.Summary}
+	if !settings.HasFeishuWebhook() {
+		return MailBotTestResult{Delivered: false, PreviewCard: preview}, nil
+	}
+
+	webhookURL, err := s.openBotSecret(settings.EncryptedFeishuWebhook)
+	if err != nil {
+		return MailBotTestResult{}, err
+	}
+	secret := ""
+	if settings.HasFeishuSecret() {
+		if secret, err = s.openBotSecret(settings.EncryptedFeishuSecret); err != nil {
+			return MailBotTestResult{}, err
+		}
+	}
+
+	now := s.now().UTC()
+	sender := s.feishuSender
+	if sender == nil {
+		sender = newHTTPFeishuBotSender()
+	}
+	if err := sender.SendCard(ctx, webhookURL, secret, card, now); err != nil {
+		return MailBotTestResult{}, err
+	}
+
+	if normalizedKind == "briefing" {
+		settings.LastBriefSentAt = &now
+		_, _ = store.SaveMailBotSettings(ctx, settings, now)
+	}
+	return MailBotTestResult{Delivered: true, PreviewCard: preview}, nil
+}
+
+func (s *service) latestReadableInboundForTest(ctx context.Context, viewer domain.OrganizationContext) (string, *domain.MailMessage) {
+	messages, _, err := s.ListLog(ctx, viewer, domain.MailLogFilter{
+		Direction: domain.MailDirectionInbound,
+		Page:      1,
+		PerPage:   1,
+	})
+	if err == nil && len(messages) > 0 {
+		full, findErr := s.repo.FindMessage(ctx, messages[0].MailboxID, messages[0].ID)
+		if findErr == nil {
+			return messages[0].MailboxAddress, full
+		}
+		return messages[0].MailboxAddress, messages[0]
+	}
+	return "inbox@" + s.Domain(), &domain.MailMessage{
+		Direction:   domain.MailDirectionInbound,
+		FromName:    "Zmail Chief of Staff",
+		FromAddress: "copilot@" + s.Domain(),
+		Subject:     "飞书推送连通性测试",
+		TextBody:    "恭喜！Zmail 飞书机器人已成功连接，重要邮件与早晚简报将按您的免打扰规则送达。",
+	}
+}
+
+func (s *service) sealBotSecret(plaintext string) (string, error) {
+	if s.encryptor != nil {
+		cipher, err := s.encryptor.Encrypt([]byte(plaintext))
+		if err != nil {
+			return "", err
+		}
+		return botCipherPrefixProd + base64.StdEncoding.EncodeToString(cipher), nil
+	}
+	if s.settings.Production {
+		return "", fmt.Errorf("%w: MAILBOX_SECRET_ENCRYPTION_KEY is required in production", domain.ErrServiceUnavailable)
+	}
+	devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
+	cipher, err := devEnc.Encrypt([]byte(plaintext))
+	if err != nil {
+		return "", err
+	}
+	return botCipherPrefixDev + base64.StdEncoding.EncodeToString(cipher), nil
+}
+
+func (s *service) openBotSecret(stored string) (string, error) {
+	switch {
+	case strings.HasPrefix(stored, botCipherPrefixProd):
+		if s.encryptor == nil {
+			return "", fmt.Errorf("%w: encryption key missing", domain.ErrServiceUnavailable)
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixProd))
+		if err != nil {
+			return "", err
+		}
+		plain, err := s.encryptor.Decrypt(raw)
+		return string(plain), err
+	case strings.HasPrefix(stored, botCipherPrefixDev):
+		if s.settings.Production {
+			return "", fmt.Errorf("%w: dev cipher rejected in production", domain.ErrServiceUnavailable)
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixDev))
+		if err != nil {
+			return "", err
+		}
+		devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
+		plain, err := devEnc.Decrypt(raw)
+		return string(plain), err
+	default:
+		if s.encryptor != nil {
+			if plain, err := s.encryptor.DecryptString(stored); err == nil {
+				return plain, nil
+			}
+		}
+		return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
+	}
+}
+
+func validateBotWebhookURL(field, raw string, production bool, invalid *ValidationError) bool {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
+		invalid.add(field, "must be a valid absolute URL without credentials or fragment")
+		return false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
+	if scheme == "https" {
+		return true
+	}
+	if !production && scheme == "http" && (host == "127.0.0.1" || host == "localhost" || host == "::1") {
+		return true
+	}
+	invalid.add(field, "must use https")
+	return false
+}
+
+func maskWebhookURL(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Host == "" {
+		return "****"
+	}
+	path := strings.Trim(parsed.Path, "/")
+	tail := ""
+	if len(path) >= 4 {
+		tail = path[len(path)-4:]
+	}
+	masked := fmt.Sprintf("%s://%s/.../****%s", strings.ToLower(parsed.Scheme), strings.ToLower(parsed.Host), tail)
+	if len(masked) > 255 {
+		masked = masked[:255]
+	}
+	return masked
+}
+
+func normalizeHHMM(raw, defaultValue string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return defaultValue, true
+	}
+	if !hhmmPattern.MatchString(trimmed) {
+		return "", false
+	}
+	return trimmed, true
+}

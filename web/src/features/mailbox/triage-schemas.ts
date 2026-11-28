@@ -25,6 +25,15 @@ export const MAIL_REPLY_DRAFT_MAX_LENGTH = 20_000;
 export const MAIL_REPLY_DRAFT_MAX_BASIS = 60;
 /** The categories a reader may choose; `review` is the model's alone. */
 export const MAIL_TRIAGE_OVERRIDE_CATEGORIES = ['reply', 'deadline', 'fyi'] as const;
+/** Quick reply tones accepted by `POST /mailboxes/:id/messages/:messageId/reply-drafts`. */
+export const MAIL_REPLY_DRAFT_TONES = [
+  'confirm',
+  'decline',
+  'clarify',
+  'english',
+  'concise',
+] as const;
+export const MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX = 500;
 
 /** The organization's AI triage switches; `available` is false when the instance has no model. */
 export const mailTriageSettingSchema = strictObject({
@@ -53,6 +62,12 @@ export type MailTriageSetting = Infer<typeof mailTriageSettingSchema>;
 export type MailReplyDraft = Infer<typeof mailReplyDraftSchema>;
 export type MailReplyDraftBasis = Infer<typeof mailReplyDraftBasisSchema>;
 export type MailTriageOverrideCategory = (typeof MAIL_TRIAGE_OVERRIDE_CATEGORIES)[number];
+export type MailReplyDraftTone = (typeof MAIL_REPLY_DRAFT_TONES)[number];
+
+export interface MailReplyDraftInput {
+  tone?: MailReplyDraftTone;
+  instructions?: string;
+}
 
 export interface MailTriageSettingInput {
   enabled: boolean;

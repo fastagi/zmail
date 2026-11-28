@@ -39,6 +39,12 @@ type MailReplyDraftBasis struct {
 	Label string
 }
 
+// MailReplyDraftInput carries optional tone and custom instructions for reply drafting.
+type MailReplyDraftInput struct {
+	Tone         string
+	Instructions string
+}
+
 // MailReplyDraft is a one-shot AI-generated reply draft; it is never persisted.
 type MailReplyDraft struct {
 	Body  string
@@ -50,5 +56,5 @@ type MailTriagePort interface {
 	GetTriageSettingPort(ctx context.Context, viewer OrganizationContext) (MailTriageSettingView, error)
 	SaveTriageSettingPort(ctx context.Context, viewer OrganizationContext, input MailTriageSettingInput) (MailTriageSettingView, error)
 	OverrideTriagePort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, input MailTriageOverrideInput) (*MailTriage, error)
-	DraftReplyPort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint) (MailReplyDraft, error)
+	DraftReplyPort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, input MailReplyDraftInput) (MailReplyDraft, error)
 }

@@ -176,3 +176,10 @@ export {
   updateMailDraftRoute,
   deleteMailDraftRoute,
 } from './collaboration-route';
+export {
+  getMailBriefingRoute,
+  getMailBotSettingsRoute,
+  updateMailBotSettingsRoute,
+  testMailBotSettingsRoute,
+  postMailAiChatRoute,
+} from './ai-copilot-route';

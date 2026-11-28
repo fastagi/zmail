@@ -6,6 +6,7 @@ import { LOCAL_ERROR_HANDLING_META } from '@/config/query-meta';
 import { mailboxKeys, validId } from '@/features/mailbox/hooks/use-mailbox';
 import { triageService } from '@/features/mailbox/services/triage-service';
 import type {
+  MailReplyDraftInput,
   MailTriageOverrideInput,
   MailTriageSettingInput,
 } from '@/features/mailbox/triage-schemas';
@@ -80,8 +81,18 @@ export function useOverrideMailTriage(organizationId: number) {
 /** Generates a reply draft on request; the draft lives only in this mutation's result. */
 export function useMailReplyDraft(organizationId: number) {
   return useMutation({
-    mutationFn: ({ mailboxId, messageId }: { mailboxId: number; messageId: number }) =>
-      triageService.replyDraft(organizationId, mailboxId, messageId),
+    mutationFn: ({
+      mailboxId,
+      messageId,
+      tone,
+      instructions,
+    }: { mailboxId: number; messageId: number } & MailReplyDraftInput) =>
+      triageService.replyDraft(
+        organizationId,
+        mailboxId,
+        messageId,
+        tone !== undefined || instructions !== undefined ? { tone, instructions } : undefined
+      ),
     meta: LOCAL_ERROR_HANDLING_META,
   });
 }

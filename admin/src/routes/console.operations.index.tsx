@@ -23,6 +23,8 @@ export const Route = createFileRoute('/console/operations/')({
         onOpenDay={(date) =>
           void navigate({ to: '/console/operations/organizations', search: { date } })
         }
+        onOpenAnomalies={() => void navigate({ to: '/console/operations/anomalies' })}
+        onOpenPublicMailboxes={() => void navigate({ to: '/console/operations/public-mailboxes' })}
       />
     );
   },

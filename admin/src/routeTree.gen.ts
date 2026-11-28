@@ -19,9 +19,11 @@ import { Route as ConsolePreferencesRouteImport } from './routes/console.prefere
 import { Route as ConsoleSettingsRouteImport } from './routes/console.settings'
 import { Route as ConsoleUsersRouteImport } from './routes/console.users'
 import { Route as ConsoleOperationsIndexRouteImport } from './routes/console.operations.index'
+import { Route as ConsoleOperationsAnomaliesRouteImport } from './routes/console.operations.anomalies'
 import { Route as ConsoleOperationsContentAccessRouteImport } from './routes/console.operations.content-access'
 import { Route as ConsoleOperationsMessagesRouteImport } from './routes/console.operations.messages'
 import { Route as ConsoleOperationsOrganizationsRouteImport } from './routes/console.operations.organizations'
+import { Route as ConsoleOperationsPublicMailboxesRouteImport } from './routes/console.operations.public-mailboxes'
 import { Route as ConsoleOrganizationsIndexRouteImport } from './routes/console.organizations.index'
 import { Route as ConsoleOrganizationsOrganizationIdRouteImport } from './routes/console.organizations.$organizationId'
 
@@ -75,6 +77,12 @@ const ConsoleOperationsIndexRoute = ConsoleOperationsIndexRouteImport.update({
   path: '/operations/',
   getParentRoute: () => ConsoleRoute,
 } as any)
+const ConsoleOperationsAnomaliesRoute =
+  ConsoleOperationsAnomaliesRouteImport.update({
+    id: '/operations/anomalies',
+    path: '/operations/anomalies',
+    getParentRoute: () => ConsoleRoute,
+  } as any)
 const ConsoleOperationsContentAccessRoute =
   ConsoleOperationsContentAccessRouteImport.update({
     id: '/operations/content-access',
@@ -91,6 +99,12 @@ const ConsoleOperationsOrganizationsRoute =
   ConsoleOperationsOrganizationsRouteImport.update({
     id: '/operations/organizations',
     path: '/operations/organizations',
+    getParentRoute: () => ConsoleRoute,
+  } as any)
+const ConsoleOperationsPublicMailboxesRoute =
+  ConsoleOperationsPublicMailboxesRouteImport.update({
+    id: '/operations/public-mailboxes',
+    path: '/operations/public-mailboxes',
     getParentRoute: () => ConsoleRoute,
   } as any)
 const ConsoleOrganizationsIndexRoute =
@@ -116,9 +130,11 @@ export interface FileRoutesByFullPath {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/users': typeof ConsoleUsersRoute
   '/console/': typeof ConsoleIndexRoute
+  '/console/operations/anomalies': typeof ConsoleOperationsAnomaliesRoute
   '/console/operations/content-access': typeof ConsoleOperationsContentAccessRoute
   '/console/operations/messages': typeof ConsoleOperationsMessagesRoute
   '/console/operations/organizations': typeof ConsoleOperationsOrganizationsRoute
+  '/console/operations/public-mailboxes': typeof ConsoleOperationsPublicMailboxesRoute
   '/console/organizations/$organizationId': typeof ConsoleOrganizationsOrganizationIdRoute
   '/console/operations/': typeof ConsoleOperationsIndexRoute
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
@@ -132,9 +148,11 @@ export interface FileRoutesByTo {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/users': typeof ConsoleUsersRoute
   '/console': typeof ConsoleIndexRoute
+  '/console/operations/anomalies': typeof ConsoleOperationsAnomaliesRoute
   '/console/operations/content-access': typeof ConsoleOperationsContentAccessRoute
   '/console/operations/messages': typeof ConsoleOperationsMessagesRoute
   '/console/operations/organizations': typeof ConsoleOperationsOrganizationsRoute
+  '/console/operations/public-mailboxes': typeof ConsoleOperationsPublicMailboxesRoute
   '/console/organizations/$organizationId': typeof ConsoleOrganizationsOrganizationIdRoute
   '/console/operations': typeof ConsoleOperationsIndexRoute
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
@@ -150,9 +168,11 @@ export interface FileRoutesById {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/users': typeof ConsoleUsersRoute
   '/console/': typeof ConsoleIndexRoute
+  '/console/operations/anomalies': typeof ConsoleOperationsAnomaliesRoute
   '/console/operations/content-access': typeof ConsoleOperationsContentAccessRoute
   '/console/operations/messages': typeof ConsoleOperationsMessagesRoute
   '/console/operations/organizations': typeof ConsoleOperationsOrganizationsRoute
+  '/console/operations/public-mailboxes': typeof ConsoleOperationsPublicMailboxesRoute
   '/console/organizations/$organizationId': typeof ConsoleOrganizationsOrganizationIdRoute
   '/console/operations/': typeof ConsoleOperationsIndexRoute
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
@@ -169,9 +189,11 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/users'
     | '/console/'
+    | '/console/operations/anomalies'
     | '/console/operations/content-access'
     | '/console/operations/messages'
     | '/console/operations/organizations'
+    | '/console/operations/public-mailboxes'
     | '/console/organizations/$organizationId'
     | '/console/operations/'
     | '/console/organizations/'
@@ -185,9 +207,11 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/users'
     | '/console'
+    | '/console/operations/anomalies'
     | '/console/operations/content-access'
     | '/console/operations/messages'
     | '/console/operations/organizations'
+    | '/console/operations/public-mailboxes'
     | '/console/organizations/$organizationId'
     | '/console/operations'
     | '/console/organizations'
@@ -202,9 +226,11 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/users'
     | '/console/'
+    | '/console/operations/anomalies'
     | '/console/operations/content-access'
     | '/console/operations/messages'
     | '/console/operations/organizations'
+    | '/console/operations/public-mailboxes'
     | '/console/organizations/$organizationId'
     | '/console/operations/'
     | '/console/organizations/'
@@ -288,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleOperationsIndexRouteImport
       parentRoute: typeof ConsoleRoute
     }
+    '/console/operations/anomalies': {
+      id: '/console/operations/anomalies'
+      path: '/operations/anomalies'
+      fullPath: '/console/operations/anomalies'
+      preLoaderRoute: typeof ConsoleOperationsAnomaliesRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
     '/console/operations/content-access': {
       id: '/console/operations/content-access'
       path: '/operations/content-access'
@@ -307,6 +340,13 @@ declare module '@tanstack/react-router' {
       path: '/operations/organizations'
       fullPath: '/console/operations/organizations'
       preLoaderRoute: typeof ConsoleOperationsOrganizationsRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/console/operations/public-mailboxes': {
+      id: '/console/operations/public-mailboxes'
+      path: '/operations/public-mailboxes'
+      fullPath: '/console/operations/public-mailboxes'
+      preLoaderRoute: typeof ConsoleOperationsPublicMailboxesRouteImport
       parentRoute: typeof ConsoleRoute
     }
     '/console/organizations/': {
@@ -333,9 +373,11 @@ interface ConsoleRouteChildren {
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
   ConsoleUsersRoute: typeof ConsoleUsersRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
+  ConsoleOperationsAnomaliesRoute: typeof ConsoleOperationsAnomaliesRoute
   ConsoleOperationsContentAccessRoute: typeof ConsoleOperationsContentAccessRoute
   ConsoleOperationsMessagesRoute: typeof ConsoleOperationsMessagesRoute
   ConsoleOperationsOrganizationsRoute: typeof ConsoleOperationsOrganizationsRoute
+  ConsoleOperationsPublicMailboxesRoute: typeof ConsoleOperationsPublicMailboxesRoute
   ConsoleOrganizationsOrganizationIdRoute: typeof ConsoleOrganizationsOrganizationIdRoute
   ConsoleOperationsIndexRoute: typeof ConsoleOperationsIndexRoute
   ConsoleOrganizationsIndexRoute: typeof ConsoleOrganizationsIndexRoute
@@ -348,9 +390,11 @@ const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsoleSettingsRoute: ConsoleSettingsRoute,
   ConsoleUsersRoute: ConsoleUsersRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
+  ConsoleOperationsAnomaliesRoute: ConsoleOperationsAnomaliesRoute,
   ConsoleOperationsContentAccessRoute: ConsoleOperationsContentAccessRoute,
   ConsoleOperationsMessagesRoute: ConsoleOperationsMessagesRoute,
   ConsoleOperationsOrganizationsRoute: ConsoleOperationsOrganizationsRoute,
+  ConsoleOperationsPublicMailboxesRoute: ConsoleOperationsPublicMailboxesRoute,
   ConsoleOrganizationsOrganizationIdRoute:
     ConsoleOrganizationsOrganizationIdRoute,
   ConsoleOperationsIndexRoute: ConsoleOperationsIndexRoute,

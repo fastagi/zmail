@@ -1,4 +1,4 @@
-import { Building2, ChartColumn, Mailbox, Send, Users } from 'lucide-react';
+import { Activity, Building2, ChartColumn, Mailbox, Send, ShieldAlert, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SectionCard } from '@/components/layout/section-card';
 import { Button } from '@/components/ui/button';
@@ -15,9 +15,19 @@ interface MailOverviewPageProps {
   onSearchChange: (search: MailDaySearch) => void;
   /** Opens the organization list for one day. */
   onOpenDay: (date: string) => void;
+  /** Opens the real-time HTTP anomaly & slow request monitor. */
+  onOpenAnomalies?: (() => void) | undefined;
+  /** Opens the public mailbox bounce & abuse circuit-breaker panel. */
+  onOpenPublicMailboxes?: (() => void) | undefined;
 }
 
-export function MailOverviewPage({ search, onSearchChange, onOpenDay }: MailOverviewPageProps) {
+export function MailOverviewPage({
+  search,
+  onSearchChange,
+  onOpenDay,
+  onOpenAnomalies,
+  onOpenPublicMailboxes,
+}: MailOverviewPageProps) {
   const { t } = useTranslation();
   const overview = useMailOverview(search.date);
 
@@ -47,7 +57,12 @@ export function MailOverviewPage({ search, onSearchChange, onOpenDay }: MailOver
           />
         </Card>
       ) : (
-        <OverviewContent metrics={overview.data} onOpenDay={onOpenDay} />
+        <OverviewContent
+          metrics={overview.data}
+          onOpenDay={onOpenDay}
+          onOpenAnomalies={onOpenAnomalies}
+          onOpenPublicMailboxes={onOpenPublicMailboxes}
+        />
       )}
     </div>
   );
@@ -56,9 +71,13 @@ export function MailOverviewPage({ search, onSearchChange, onOpenDay }: MailOver
 function OverviewContent({
   metrics,
   onOpenDay,
+  onOpenAnomalies,
+  onOpenPublicMailboxes,
 }: {
   metrics: MailMetrics;
   onOpenDay: (date: string) => void;
+  onOpenAnomalies?: (() => void) | undefined;
+  onOpenPublicMailboxes?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const totals = [
@@ -196,6 +215,46 @@ function OverviewContent({
           </ul>
         </SectionCard>
       </div>
+
+      {onOpenAnomalies || onOpenPublicMailboxes ? (
+        <div className="content-grid">
+          {onOpenAnomalies ? (
+            <SectionCard
+              icon={Activity}
+              titleId="mail-ops-anomalies-link"
+              title={t('observability.links.anomaliesTitle')}
+              description={t('observability.links.anomaliesDescription')}
+              actions={
+                <Button type="button" variant="outline" size="sm" onClick={onOpenAnomalies}>
+                  {t('observability.links.openAnomalies')}
+                </Button>
+              }
+            >
+              <p className="text-xs text-muted-foreground">
+                {t('observability.links.anomaliesHint')}
+              </p>
+            </SectionCard>
+          ) : null}
+
+          {onOpenPublicMailboxes ? (
+            <SectionCard
+              icon={ShieldAlert}
+              titleId="mail-ops-public-mailboxes-link"
+              title={t('observability.links.publicMailboxesTitle')}
+              description={t('observability.links.publicMailboxesDescription')}
+              actions={
+                <Button type="button" variant="outline" size="sm" onClick={onOpenPublicMailboxes}>
+                  {t('observability.links.openPublicMailboxes')}
+                </Button>
+              }
+            >
+              <p className="text-xs text-muted-foreground">
+                {t('observability.links.publicMailboxesHint')}
+              </p>
+            </SectionCard>
+          ) : null}
+        </div>
+      ) : null}
     </>
   );
 }

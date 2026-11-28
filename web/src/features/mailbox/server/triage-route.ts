@@ -2,8 +2,11 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import {
+  MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX,
+  MAIL_REPLY_DRAFT_TONES,
   MAIL_TRIAGE_DAILY_CAP_MAX,
   MAIL_TRIAGE_OVERRIDE_CATEGORIES,
+  type MailReplyDraftInput,
   type MailTriageOverrideCategory,
 } from '@/features/mailbox/triage-schemas';
 import { mockTriageStore } from '@/features/mailbox/server/mock-triage-store';
@@ -12,10 +15,13 @@ import { ApiErrorCode } from '@/http/codes';
 import { forwardAuthenticatedGoApi } from '@/server/api-adapter/authenticated-route';
 import {
   maxAccessBodyBytes,
+  maxOrganizeBodyBytes,
   resolveMailboxReadRoute,
   resolveMailboxMutationRoute,
   viewerOf,
   jsonObject,
+  optionalJsonObject,
+  boundedString,
   parseRouteId,
   parseMessageIds,
   isOneOf,
@@ -186,7 +192,7 @@ export async function updateMailMessageTriageRoute(
 
 /**
  * Drafts a reply to an inbound message; needs `send` and the organization's draft switch. The
- * draft is answered once and never stored. The request has no body.
+ * draft is answered once and never stored. Optional `{ tone, instructions }` guides the style.
  */
 export async function createMailReplyDraftRoute(
   request: Request,
@@ -198,13 +204,49 @@ export async function createMailReplyDraftRoute(
   const ids = parseMessageIds(rawMailboxId, rawMessageId);
   if (!ids.ok) return ids.response;
 
+  const parsedBody = await optionalJsonObject(request, maxOrganizeBodyBytes);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  let draftInput: MailReplyDraftInput | undefined;
+  if (parsedBody.value !== null) {
+    const { tone, instructions } = parsedBody.value;
+    const errors: Record<string, string[]> = {};
+    if (
+      tone !== undefined &&
+      tone !== '' &&
+      (typeof tone !== 'string' || !isOneOf(MAIL_REPLY_DRAFT_TONES, tone))
+    ) {
+      errors.tone = ['Invalid reply draft tone'];
+    }
+    if (
+      instructions !== undefined &&
+      !boundedString(instructions, MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX)
+    ) {
+      errors.instructions = [
+        `Instructions must be at most ${MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX} characters`,
+      ];
+    }
+    if (Object.keys(errors).length > 0) return validationFailed(errors);
+    const trimmedInstructions = typeof instructions === 'string' ? instructions.trim() : '';
+    const nextInput: MailReplyDraftInput = {
+      ...(typeof tone === 'string' && isOneOf(MAIL_REPLY_DRAFT_TONES, tone) ? { tone } : {}),
+      ...(trimmedInstructions ? { instructions: trimmedInstructions } : {}),
+    };
+    if (Object.keys(nextInput).length > 0) draftInput = nextInput;
+  }
+
   if (target.backend === 'go-api') {
-    // The API reads no body here, so none is forwarded.
     return forwardAuthenticatedGoApi(request, {
       method: 'POST',
       path: `mailboxes/${ids.value.mailboxId}/messages/${ids.value.messageId}/reply-drafts`,
       accessToken: target.accessToken,
       organizationId: String(target.organizationId),
+      ...(draftInput
+        ? {
+            body: draftInput,
+            fieldMap: { tone: 'tone', instructions: 'instructions' },
+          }
+        : {}),
     });
   }
   const viewer = viewerOf(target);
@@ -223,7 +265,7 @@ export async function createMailReplyDraftRoute(
   if (found.message.direction !== 'inbound') {
     return validationFailed({ message: ['Only inbound mail gets a reply draft'] });
   }
-  return success(mockTriageStore.draft(found.message));
+  return success(mockTriageStore.draft(found.message, draftInput));
 }
 
 function triageFailure(error: 'unavailable' | 'forbidden'): NextResponse {

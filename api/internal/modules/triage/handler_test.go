@@ -17,8 +17,9 @@ import (
 )
 
 type fakeTriagePort struct {
-	setting domain.MailTriageSettingView
-	err     error
+	setting   domain.MailTriageSettingView
+	lastDraft domain.MailReplyDraftInput
+	err       error
 }
 
 func (f *fakeTriagePort) GetTriageSettingPort(_ context.Context, _ domain.OrganizationContext) (domain.MailTriageSettingView, error) {
@@ -49,12 +50,17 @@ func (f *fakeTriagePort) OverrideTriagePort(_ context.Context, _ domain.Organiza
 	}, nil
 }
 
-func (f *fakeTriagePort) DraftReplyPort(_ context.Context, _ domain.OrganizationContext, _, msgID uint) (domain.MailReplyDraft, error) {
+func (f *fakeTriagePort) DraftReplyPort(_ context.Context, _ domain.OrganizationContext, _, msgID uint, input domain.MailReplyDraftInput) (domain.MailReplyDraft, error) {
+	f.lastDraft = input
 	if f.err != nil {
 		return domain.MailReplyDraft{}, f.err
 	}
+	body := "Thanks for reaching out!"
+	if input.Tone != "" {
+		body = "[" + input.Tone + "] " + body
+	}
 	return domain.MailReplyDraft{
-		Body: "Thanks for reaching out!",
+		Body: body,
 		Basis: []domain.MailReplyDraftBasis{
 			{Kind: "message", ID: msgID, Label: "Original thread"},
 		},
@@ -124,11 +130,21 @@ func TestTriageHandlerFunctionalFlow(t *testing.T) {
 		t.Fatalf("PUT message triage: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 4. POST /v1/mailboxes/1/messages/9/reply-drafts
+	// 4. POST /v1/mailboxes/1/messages/9/reply-drafts (empty body backwards compatibility)
 	rec = httptest.NewRecorder()
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/mailboxes/1/messages/9/reply-drafts", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST reply-drafts: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 4b. POST /v1/mailboxes/1/messages/9/reply-drafts with tone + instructions
+	body, _ = json.Marshal(map[string]any{"tone": "confirm", "instructions": "Confirm Friday 3pm"})
+	req = httptest.NewRequest(http.MethodPost, "/v1/mailboxes/1/messages/9/reply-drafts", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || port.lastDraft.Tone != "confirm" || port.lastDraft.Instructions != "Confirm Friday 3pm" {
+		t.Fatalf("POST reply-drafts with options: status=%d draft=%+v body=%s", rec.Code, port.lastDraft, rec.Body.String())
 	}
 
 	// 5. Error mapping: ErrMailTriageUnavailable -> 409

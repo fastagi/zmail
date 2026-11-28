@@ -33,5 +33,6 @@ func Logger() gin.HandlerFunc {
 			"method":    method,
 			"path":      path,
 		})
+		DefaultAnomalyRecorder.RecordFromContext(c, latency)
 	}
 }

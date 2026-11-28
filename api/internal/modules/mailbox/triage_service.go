@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
+	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
 // triageClaimLease is how long a claimed row stays with its worker before another may take it.
@@ -44,7 +48,13 @@ type TriageService interface {
 	// OverrideTriage records a reader's decision on an inbound message; it needs view.
 	OverrideTriage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, input TriageOverrideInput) (*domain.MailTriage, error)
 	// DraftReply drafts a reply to an inbound message; it needs send and stores nothing.
-	DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint) (DraftOutput, error)
+	DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, opts ...DraftReplyOptions) (DraftOutput, error)
+}
+
+// DraftReplyOptions carries optional tone and instructions when drafting a reply.
+type DraftReplyOptions struct {
+	Tone         string
+	Instructions string
 }
 
 // TriageSetting is the organization's switches with what the instance offers.
@@ -260,13 +270,20 @@ func (s *service) OverrideTriage(
 	return triage, nil
 }
 
-func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint) (DraftOutput, error) {
+func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, opts ...DraftReplyOptions) (DraftOutput, error) {
 	settings, err := s.activeTriageSettings(ctx, viewer.OrganizationID)
 	if err != nil {
 		return DraftOutput{}, err
 	}
 	if !settings.DraftEnabled {
 		return DraftOutput{}, fmt.Errorf("%w: reply drafts are off for the organization", ErrTriageUnavailable)
+	}
+	var resolvedOpts DraftReplyOptions
+	if len(opts) > 0 {
+		resolvedOpts = opts[0]
+	}
+	if err := validateDraftReplyOptions(&resolvedOpts); err != nil {
+		return DraftOutput{}, err
 	}
 	mailbox, message, err := s.inboundMessage(ctx, viewer, mailboxID, messageID, canSend)
 	if err != nil {
@@ -302,7 +319,7 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 			roleName = role.Name
 		}
 	}
-	input := buildDraftInput(thread, templates, roleName)
+	input := buildDraftInput(thread, templates, roleName, resolvedOpts)
 	callContext, cancel := context.WithTimeout(ctx, triageCallTimeout)
 	defer cancel()
 	output, err := s.triageModel.Draft(callContext, input)
@@ -323,6 +340,23 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 		slog.Int("basis", len(draft.Basis)),
 	)
 	return draft, nil
+}
+
+func validateDraftReplyOptions(opts *DraftReplyOptions) error {
+	invalid := &ValidationError{}
+	tone := strings.ToLower(strings.TrimSpace(opts.Tone))
+	if tone != "" && !slices.Contains(triage.ValidDraftTones, tone) {
+		invalid.add("tone", "must be one of: confirm, decline, clarify, english, concise")
+	}
+	opts.Tone = tone
+	instructions := strings.TrimSpace(opts.Instructions)
+	if !utf8.ValidString(instructions) {
+		invalid.add("instructions", "must be valid UTF-8")
+	} else if utf8.RuneCountInString(instructions) > triage.MaxDraftInstructionsLength {
+		invalid.add("instructions", fmt.Sprintf("must be at most %d characters", triage.MaxDraftInstructionsLength))
+	}
+	opts.Instructions = instructions
+	return invalid.orNil()
 }
 
 // triageOn reports whether the organization's readers see AI triage: a model is configured and

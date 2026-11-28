@@ -7,13 +7,21 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
 import {
   replyAllDraft,
   replyAllRecipients,
   replyDraft,
 } from '@/features/mailbox/components/compose-drafts';
+import { triageErrorKey } from '@/features/mailbox/components/inbox-triage-panel';
+import { useMailReplyDraft } from '@/features/mailbox/hooks/use-mail-triage';
 import { invalidateMail, useSendMailMessage } from '@/features/mailbox/hooks/use-mailbox';
 import { splitRecipients } from '@/features/mailbox/schemas';
+import type {
+  MailReplyDraftBasis,
+  MailReplyDraftInput,
+  MailReplyDraftTone,
+} from '@/features/mailbox/triage-schemas';
 import type { MailMessage, SendMailMessageInput } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
@@ -28,7 +36,7 @@ function formatSender(from: MailMessage['from']): string {
  * Gmail-style bottom action row and expandable inline reply box for the unified inbox reading pane.
  * Collapsed, it offers pill buttons for Reply, Reply all (only when there are multiple recipients),
  * and Forward. Clicking Reply or Reply all expands an inline reply composer right below the thread
- * without opening the floating compose window, with a Pop out button to hand off to the composer.
+ * with 1-click AI quick-intent pills, basis citations, and a Pop out button.
  */
 export function InlineQuickReply({
   organizationId,
@@ -52,8 +60,12 @@ export function InlineQuickReply({
   const t = useT('mailbox');
   const queryClient = useQueryClient();
   const sendMail = useSendMailMessage(organizationId, mailboxId);
+  const aiDraft = useMailReplyDraft(organizationId);
   const [mode, setMode] = useState<QuickReplyMode | null>(null);
   const [body, setBody] = useState('');
+  const [activeTone, setActiveTone] = useState<MailReplyDraftTone | null>(null);
+  const [basis, setBasis] = useState<readonly MailReplyDraftBasis[]>([]);
+  const [draftError, setDraftError] = useState<unknown>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const allRecipients = replyTarget
@@ -73,6 +85,33 @@ export function InlineQuickReply({
   const collapse = () => {
     setMode(null);
     setBody('');
+    setActiveTone(null);
+    setBasis([]);
+    setDraftError(null);
+  };
+
+  const handleGenerateAiDraft = (input: MailReplyDraftInput) => {
+    if (!replyTarget || aiDraft.isPending) return;
+    setActiveTone(input.tone ?? null);
+    setDraftError(null);
+    aiDraft.mutate(
+      {
+        mailboxId,
+        messageId: replyTarget.id,
+        ...(input.tone ? { tone: input.tone } : {}),
+        ...(input.instructions ? { instructions: input.instructions } : {}),
+      },
+      {
+        onSuccess: generated => {
+          setBody(generated.body);
+          setBasis(generated.basis);
+          textareaRef.current?.focus();
+        },
+        onError: failure => {
+          setDraftError(failure);
+        },
+      }
+    );
   };
 
   const handlePopOut = () => {
@@ -129,7 +168,7 @@ export function InlineQuickReply({
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (body.trim() === '') setMode(null);
+      if (body.trim() === '') collapse();
     }
   };
 
@@ -195,13 +234,36 @@ export function InlineQuickReply({
               </Button>
             </div>
           </div>
+
+          <div className="border-b border-border-subtle bg-bg-canvas/50 px-4 py-2.5">
+            <AiReplyIntentBar
+              disabled={aiDraft.isPending || sendMail.isPending}
+              activeTone={activeTone}
+              onGenerate={handleGenerateAiDraft}
+            />
+            {basis.length > 0 ? (
+              <p className="mt-1.5 text-[11px] text-text-muted" data-inline-reply-basis="">
+                {t('triage.draft.basis', {
+                  items: basis.map(item => item.label || `#${item.id}`).join(' · '),
+                })}
+              </p>
+            ) : null}
+            {draftError ? (
+              <p role="alert" className="mt-1.5 text-[11px] text-error">
+                {t(triageErrorKey(draftError))}
+              </p>
+            ) : null}
+          </div>
+
           <div className="p-3">
             <Textarea
               ref={textareaRef}
               value={body}
               rows={4}
               aria-label={t('quickReply.placeholder')}
-              placeholder={t('quickReply.placeholder')}
+              placeholder={
+                aiDraft.isPending ? t('triage.draft.generating') : t('quickReply.placeholder')
+              }
               disabled={sendMail.isPending}
               className="min-h-[96px] border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-0"
               onChange={event => setBody(event.target.value)}

@@ -57,6 +57,10 @@ type Settings struct {
 	TransactionalKeyPerSecond       int
 	// Triage selects the AI triage model and its instance cap; the zero value is disabled.
 	Triage config.AITriageConfig
+	// AI holds provider credentials and limits for AI triage, briefing, and mail copilot.
+	AI config.AIConfig
+	// Production reports whether the instance runs in a production environment.
+	Production bool
 	// ExternalMail enables read-only external mailboxes; the zero value is off.
 	ExternalMail config.ExternalMailConfig
 	// MailAgent bounds agent feed retention and agent reads; the zero value takes the defaults.
@@ -127,6 +131,8 @@ func SettingsFromConfig(cfg *config.Config) Settings {
 	settings.TransactionalRecipientPerMinute = resolved.TransactionalRecipientPerMinute
 	settings.TransactionalKeyPerSecond = resolved.TransactionalKeyPerSecond
 	settings.Triage = cfg.AITriage
+	settings.AI = cfg.AI
+	settings.Production = cfg.IsProduction()
 	settings.ExternalMail = cfg.ExternalMail
 	settings.MailAgent = cfg.MailAgent
 	settings.AppPasswordPepper = resolved.AppPasswordPepper

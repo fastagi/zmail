@@ -1,3 +1,6 @@
+@import './briefing.css';
+@import './copilot-spotlight.css';
+
 :root {
   color-scheme: light dark;
   --bg-app: #f7f8fa;

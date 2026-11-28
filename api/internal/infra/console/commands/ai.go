@@ -104,6 +104,10 @@ func aiRuntimeConfig(cfg config.AIConfig) ai.Config {
 			APIKey:  cfg.OpenAI.APIKey,
 			BaseURL: cfg.OpenAI.BaseURL,
 		},
+		Gemini: ai.ProviderConfig{
+			APIKey:  cfg.Gemini.APIKey,
+			BaseURL: cfg.Gemini.BaseURL,
+		},
 	}
 }
 

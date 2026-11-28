@@ -2,6 +2,7 @@ import 'server-only';
 
 import type {
   MailReplyDraft,
+  MailReplyDraftInput,
   MailTriageOverrideCategory,
   MailTriageSetting,
   MailTriageSettingInput,
@@ -192,10 +193,35 @@ export class MockTriageStore {
   }
 
   /** A short canned reply naming the message it answers; the caller checked `send` and drafts. */
-  draft(message: MailMessage): MailReplyDraft {
+  draft(message: MailMessage, input?: MailReplyDraftInput): MailReplyDraft {
     const subject = message.subject || '(no subject)';
+    const sender = message.from.name || message.from.address.split('@')[0] || 'there';
+    const note = input?.instructions?.trim();
+    let body: string;
+    switch (input?.tone) {
+      case 'confirm':
+        body = `Hi ${sender},\n\nThank you for reaching out regarding "${subject}". Confirmed — we have noted the details and will proceed accordingly.${note ? `\n\n${note}` : ''}\n\nBest regards`;
+        break;
+      case 'decline':
+        body = `Hi ${sender},\n\nThank you for thinking of us regarding "${subject}". Unfortunately, we won't be able to accommodate this at the moment, though we appreciate your understanding.${note ? `\n\n${note}` : ''}\n\nBest regards`;
+        break;
+      case 'clarify':
+        body = `Hi ${sender},\n\nThanks for your note on "${subject}". Before we move forward, could you share a few more details on timeline and scope so we can give an accurate answer?${note ? `\n\n${note}` : ''}\n\nBest regards`;
+        break;
+      case 'english':
+        body = `Hello ${sender},\n\nThank you for your email regarding "${subject}". We have reviewed your message and will follow up with the next steps shortly.${note ? `\n\n${note}` : ''}\n\nWarm regards`;
+        break;
+      case 'concise':
+        body = `Got your note on "${subject}" — reviewing now and will follow up shortly.${note ? ` ${note}` : ''}`;
+        break;
+      default:
+        body = note
+          ? `Thanks for your message about "${subject}". ${note}`
+          : `Thanks for your message about "${subject}". I will get back to you shortly.`;
+        break;
+    }
     return {
-      body: `Thanks for your message about "${subject}". I will get back to you shortly.`,
+      body,
       basis: [{ kind: 'message', id: message.id, label: message.subject }],
     };
   }

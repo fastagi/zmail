@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
 import type { PaletteCommand } from '@/features/mailbox/components/command-palette';
+import { useInboxCopilot } from '@/features/mailbox/components/inbox/use-inbox-copilot';
 import {
   emptyDraft,
   forwardDraft,
@@ -399,6 +400,15 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
 
   const sendable = allMailboxes.filter(canComposeFrom);
   const sendableIds = new Set(sendable.map(mailbox => mailbox.id));
+  const copilot = useInboxCopilot({
+    organizationId,
+    box: urlState.box,
+    rows,
+    sendable,
+    setHeld,
+    setDraft,
+    replaceParams,
+  });
   const scopeKey = JSON.stringify([
     urlState.view,
     urlState.box,
@@ -516,6 +526,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
       setPaletteMounted(true);
       setPaletteOpen(open => !open);
     },
+    copilot: copilot.toggleCopilot,
     escape: () => {
       if (openItem) setOpenParam(null);
       else if (rowActions.checkedIds.size > 0) rowActions.clearSelection();
@@ -554,6 +565,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     role: urlState.role,
     onManageRoles: () => setManagingRoles(true),
     onShortcuts: showHelp,
+    onBriefing: copilot.openBriefing,
     drafts:
       sendable.length > 0
         ? {
@@ -703,6 +715,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     setClaimPublicOpen,
     claimPublicMounted,
     openClaimPublic,
+    ...copilot,
     showMailbox: urlState.box === null && (mailboxList?.length ?? 0) > 1,
     isFetchingNextPage,
     checkedIds: rowActions.checkedIds,

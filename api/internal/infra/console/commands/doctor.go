@@ -162,11 +162,17 @@ func (r *doctorReport) addConfigChecks(cfg *config.Config) {
 	switch provider {
 	case "":
 		r.add(checkWarning, "AI enabled but AI_DEFAULT_PROVIDER is empty", "select a registered provider")
-	case ai.ProviderOpenAI:
+	case ai.ProviderOpenAI, ai.ProviderOpenAICompat:
 		if strings.TrimSpace(cfg.AI.OpenAI.APIKey) == "" {
 			r.add(checkWarning, "AI enabled but OPENAI_API_KEY is empty", "ai:chat will fail for the built-in OpenAI provider")
 		} else {
 			r.add(checkOK, "OPENAI_API_KEY is set", "")
+		}
+	case ai.ProviderGemini:
+		if strings.TrimSpace(cfg.AI.Gemini.APIKey) == "" && strings.TrimSpace(cfg.AI.OpenAI.APIKey) == "" {
+			r.add(checkWarning, "AI enabled but GEMINI_API_KEY is empty", "ai:chat will fail for the Gemini provider")
+		} else {
+			r.add(checkOK, "GEMINI_API_KEY is set", "")
 		}
 	default:
 		r.add(

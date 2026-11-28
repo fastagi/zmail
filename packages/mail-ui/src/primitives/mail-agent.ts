@@ -5,6 +5,7 @@ import {
   computeUnreadByAccount,
   filterAccountsForMode,
   filterMessagesForMode,
+  resolveAccountMode,
 } from '../selectors.ts';
 import type { MailUiAccount, MailUiMessage, WorkspaceMode } from '../types.ts';
 import { createAccountRailController, type AccountRailController } from './account-rail.ts';
@@ -29,6 +30,7 @@ export type MailUiAgentIntent =
   | { type: 'toggle_select'; messageId?: string }
   | { type: 'archive_selected' }
   | { type: 'open_active' }
+  | { type: 'focus_message'; messageId: string }
   | { type: 'search'; query: string };
 
 export interface MailUiAgentActResult {
@@ -176,6 +178,29 @@ export function createMailUiAgent(options: MailUiAgentOptions): MailUiAgent {
         messages = messages.map((m) => (m.id === current.id ? { ...m, read: true } : m));
         options.onOpen?.(current);
         list.setMessages(visibleMessages());
+        return { ok: true, intent: intent.type, snapshot: snapshot() };
+      }
+      case 'focus_message': {
+        const target = messages.find((m) => m.id === intent.messageId);
+        if (!target) {
+          return {
+            ok: false,
+            intent: intent.type,
+            snapshot: snapshot(),
+            error: `Message ${intent.messageId} not found`,
+          };
+        }
+        const ownerAccount = accounts.find((a) => a.id === target.accountId);
+        const targetMode = ownerAccount ? resolveAccountMode(ownerAccount) : mode;
+        mode = targetMode;
+        accountRail.setAccounts(filterAccountsForMode(accounts, mode));
+        accountRail.selectAccount(ownerAccount ? ownerAccount.id : null);
+        searchQuery = '';
+        openedMessageId = target.id;
+        messages = messages.map((m) => (m.id === target.id ? { ...m, read: true } : m));
+        list.setMessages(visibleMessages());
+        list.setActiveById(target.id);
+        options.onOpen?.(target);
         return { ok: true, intent: intent.type, snapshot: snapshot() };
       }
       case 'search':

@@ -18,6 +18,7 @@ export type MailShortcut =
   | 'search'
   | 'help'
   | 'palette'
+  | 'copilot'
   | 'escape';
 
 /** Keys pressed without a modifier (Shift aside, which `#` and `?` need). */
@@ -57,13 +58,10 @@ function modalOpen(): boolean {
 }
 
 function shortcutOf(event: KeyboardEvent): MailShortcut | null {
-  if (
-    (event.metaKey || event.ctrlKey) &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === 'k'
-  ) {
-    return 'palette';
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const lower = event.key.toLowerCase();
+    if (lower === 'k') return 'palette';
+    if (lower === 'j') return 'copilot';
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
   if (event.key === 'Escape') return 'escape';

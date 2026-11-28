@@ -28,7 +28,23 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 			metrics.Use(requireCapability(domain.OperatorCapabilityMailMetrics))
 			h.registerMetricsRoutes(metrics)
 		})
+		operator.Group("", func(observability *router.Router) {
+			observability.Use(requireCapability(domain.OperatorCapabilityMailMetrics, domain.OperatorCapabilityManage))
+			observability.GET("/http-anomalies", h.ListHTTPAnomalies).Name("operator.http-anomalies.index")
+		})
 		if h.mailMetrics != nil {
+			operator.Group("", func(publicGuard *router.Router) {
+				publicGuard.Use(requireCapability(domain.OperatorCapabilityMailMetrics, domain.OperatorCapabilityManage))
+				publicGuard.GET("/public-mailboxes", h.mailMetrics.ListPublicMailboxes).
+					Name("operator.public-mailboxes.index")
+			})
+			operator.Group("", func(publicManage *router.Router) {
+				publicManage.Use(requireCapability(domain.OperatorCapabilityManage))
+				publicManage.POST("/public-mailboxes/:mailbox_id/freeze", h.mailMetrics.FreezePublicMailbox).
+					Name("operator.public-mailboxes.freeze").WhereNumber("mailbox_id")
+				publicManage.POST("/public-mailboxes/:mailbox_id/unfreeze", h.mailMetrics.UnfreezePublicMailbox).
+					Name("operator.public-mailboxes.unfreeze").WhereNumber("mailbox_id")
+			})
 			operator.Group("", func(content *router.Router) {
 				content.Use(requireCapability(domain.OperatorCapabilityMailContent))
 				content.POST("/outbound-messages/:organization_id/:message_id/content", h.mailMetrics.ReadBroadcastContent).

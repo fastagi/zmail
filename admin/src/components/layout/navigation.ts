@@ -1,4 +1,5 @@
 import {
+  Activity,
   BellRing,
   Building2,
   FileSearch,
@@ -6,6 +7,7 @@ import {
   Gauge,
   History,
   Settings2,
+  ShieldAlert,
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
@@ -38,6 +40,12 @@ const operatorNavigation = isFeatureEnabled('operator')
         capability: 'operator:manage',
       },
       {
+        icon: Activity,
+        labelKey: 'navigation.anomalies',
+        to: '/console/operations/anomalies',
+        capability: ['operator:manage', 'mail_metrics:read'],
+      },
+      {
         icon: SlidersHorizontal,
         labelKey: 'navigation.settings',
         to: '/console/settings',
@@ -60,6 +68,12 @@ const starterNavigation = [
           labelKey: 'navigation.contentAccess',
           to: '/console/operations/content-access',
           capability: ['mail_content:read', 'operator:manage'],
+        },
+        {
+          icon: ShieldAlert,
+          labelKey: 'navigation.publicMailboxes',
+          to: '/console/operations/public-mailboxes',
+          capability: ['mail_metrics:read', 'operator:manage'],
         },
       ] as const)
     : []),

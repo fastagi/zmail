@@ -137,7 +137,7 @@ export function createInboxListController(
     { multiple: boolean },
     SelectionState,
     'selectedIds',
-    SelectionReason
+    string
   >(selCtx, {
     key: 'selectedIds',
     multiple: () => true,
