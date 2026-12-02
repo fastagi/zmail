@@ -42,13 +42,20 @@ const baseMessage = {
   mailbox_address: 'team@mail.example',
   from_address: 'team@mail.example',
   status: 'sent',
+  outbound_provider: 'cloudflare',
   failure_code: '',
   last_event: 'delivered',
   created_at: '2026-11-18T09:30:00Z',
   send_attempted_at: '2026-11-18T09:30:01Z',
 };
 const broadcastMessage = { ...baseMessage, id: 41, subject: 'Launch', broadcast_id: 5 };
-const personalMessage = { ...baseMessage, id: 42, subject: 'Invoice', broadcast_id: null };
+const personalMessage = {
+  ...baseMessage,
+  id: 42,
+  subject: 'Invoice',
+  outbound_provider: 'ses',
+  broadcast_id: null,
+};
 
 const content = {
   access_id: 9,
@@ -88,6 +95,8 @@ describe('Broadcast content', () => {
 
     const broadcastRow = (await screen.findByText('Launch')).closest('tr') as HTMLElement;
     const personalRow = screen.getByText('Invoice').closest('tr') as HTMLElement;
+    expect(within(broadcastRow).getByText('Cloudflare')).toBeInTheDocument();
+    expect(within(personalRow).getByText('Amazon SES')).toBeInTheDocument();
     expect(within(broadcastRow).getByRole('button', { name: /view content/i })).toBeInTheDocument();
     expect(within(personalRow).queryByRole('button')).not.toBeInTheDocument();
   });

@@ -608,6 +608,7 @@ const messages = {
     empty: '邮件服务暂未就绪，请稍后再试或联系客服。',
     sending: '发信',
     providerCloudflare: '正常投递',
+    providerSes: '正常投递（Amazon SES）',
     providerLog: '不投递（测试环境）',
     providerHintLog: '此环境中发出的邮件只做记录，不会送达收件人。',
     inbound: '收信',

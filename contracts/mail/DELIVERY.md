@@ -919,6 +919,30 @@ event adds the recipient to the organization's suppression list (see
 [Transactional Mail](#transactional-mail)); `rejected` never does. Opens and clicks are not tracked.
 Messages sent with the development `log` provider have no provider id and never receive events.
 
+#### Amazon SES Event Intake (SNS)
+
+`POST /v1/mail-delivery-events/ses` accepts Amazon SNS HTTPS notifications for Amazon SES events
+(`SubscriptionConfirmation` and `Notification`, delivered as `text/plain` or `application/json`),
+at most 256 KiB. Requests are authenticated by the SNS X.509 RSA signature (`SignatureVersion` `1`
+or `2`, certificate host validated against `sns.<region>.amazonaws.com` without following HTTP
+redirects), an exact `TopicArn` match against `MAILBOX_SES_SNS_TOPIC_ARN`, and a fresh envelope
+`Timestamp` (within 1 hour, max 5 minutes clock skew). Non-tracked notifications such as
+`AmazonSnsSubscriptionSucceeded`, `Open`, and `Click` are acknowledged with `200` and `recorded: 0`.
+
+| Condition | Response |
+|---|---|
+| `SubscriptionConfirmation` verified and confirmed | `200` `{ "type": "SubscriptionConfirmation", "confirmed": true, "event_type": "", "recorded": 0, "duplicates": 0, "unmatched": 0 }` |
+| `Notification` verified and processed | `200` `{ "type": "Notification", "confirmed": false, "event_type", "recorded", "duplicates", "unmatched" }` |
+| Missing/invalid signature, untrusted cert URL, or wrong `TopicArn` | `401 MAILBOX.INBOUND_SIGNATURE_INVALID` |
+| Body exceeds 256 KiB | `413 MAILBOX.INBOUND_TOO_LARGE` |
+| Malformed SNS or SES JSON payload | `422 MAILBOX.DELIVERY_EVENT_INVALID` |
+| `MAILBOX_SES_SNS_TOPIC_ARN` not configured | `503 MAILBOX.INBOUND_DISABLED` |
+
+Permanent `Bounce` and `Complaint` events ingest into the same suppression pipeline as Cloudflare
+events (`mail_suppressions` and broadcast contact suppression). Transient bounces and
+`DeliveryDelay` record `deferred` without suppressing. `Delivery` records `delivered` into message
+status (`last_event`). Every recipient event is idempotent by SNS message ID and recipient.
+
 ## Inbound Delivery
 
 `POST /v1/inbound-mail-messages` carries one raw RFC 5322 message (`Content-Type: message/rfc822`,

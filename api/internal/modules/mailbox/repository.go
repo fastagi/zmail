@@ -540,15 +540,17 @@ func (r *repository) UpdateMessageDelivery(
 	messageID string,
 	rfcMessageID string,
 	failureCode string,
+	outboundProvider string,
 ) error {
 	if r.db == nil {
 		return domain.ErrServiceUnavailable
 	}
 	return r.conn(ctx).Model(&MailMessagePO{}).Where("id = ?", id).Updates(map[string]any{
-		"status":         string(status),
-		"message_id":     messageID,
-		"rfc_message_id": rfcMessageID,
-		"failure_code":   failureCode,
+		"status":            string(status),
+		"message_id":        messageID,
+		"rfc_message_id":    rfcMessageID,
+		"failure_code":      failureCode,
+		"outbound_provider": outboundProvider,
 	}).Error
 }
 
@@ -708,18 +710,22 @@ func (r *repository) OrganizationSendPolicy(ctx context.Context, organizationID 
 		return domain.OrganizationSendPolicy{}, domain.ErrServiceUnavailable
 	}
 	var rows []struct {
-		CreatedAt      time.Time
-		Suspended      bool
-		DailySendLimit *int
+		CreatedAt              time.Time
+		Suspended              bool
+		DailySendLimit         *int
+		OutboundProviderPolicy string
 	}
 	err := r.conn(ctx).Table("organizations").
-		Select("created_at, suspended_at IS NOT NULL AS suspended, daily_send_limit").
+		Select("created_at, suspended_at IS NOT NULL AS suspended, daily_send_limit, outbound_provider_policy").
 		Where("id = ?", organizationID).Limit(1).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return domain.OrganizationSendPolicy{}, err
 	}
 	return domain.OrganizationSendPolicy{
-		CreatedAt: rows[0].CreatedAt, Suspended: rows[0].Suspended, DailySendLimit: rows[0].DailySendLimit,
+		CreatedAt:              rows[0].CreatedAt,
+		Suspended:              rows[0].Suspended,
+		DailySendLimit:         rows[0].DailySendLimit,
+		OutboundProviderPolicy: domain.OutboundProviderPolicy(rows[0].OutboundProviderPolicy).Normalized(),
 	}, nil
 }
 

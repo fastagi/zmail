@@ -161,6 +161,7 @@ type MailMessagePO struct {
 	InReplyTo              string  `gorm:"size:998;not null;default:''"`
 	DedupeKey              *string `gorm:"size:64;uniqueIndex:idx_mail_messages_dedupe,priority:2,where:dedupe_key IS NOT NULL"`
 	FailureCode            string  `gorm:"size:120;not null;default:''"`
+	OutboundProvider       string  `gorm:"size:32;not null;default:''"`
 	IdempotencyKey         *string `gorm:"size:255;uniqueIndex:idx_mail_messages_idempotency,priority:2,where:idempotency_key IS NOT NULL"`
 	IdempotencyFingerprint string  `gorm:"size:64;not null;default:''"`
 	LastEvent              string  `gorm:"size:16;not null;default:''"`
@@ -293,9 +294,10 @@ func (po *MailMessagePO) toDomain() *domain.MailMessage {
 		Subject:     po.Subject,
 		TextBody:    po.TextBody,
 		HTMLBody:    po.HTMLBody,
-		MessageID:   po.MessageID,
-		InReplyTo:   po.InReplyTo,
-		FailureCode: po.FailureCode,
+		MessageID:        po.MessageID,
+		InReplyTo:        po.InReplyTo,
+		FailureCode:      po.FailureCode,
+		OutboundProvider: po.OutboundProvider,
 		// Outbound mail is read for everyone; inbound read state is the viewer's, filled by the service.
 		Read:      po.Direction == string(domain.MailDirectionOutbound),
 		CreatedAt: po.CreatedAt,
@@ -362,9 +364,10 @@ func newMailMessagePO(message *domain.MailMessage) *MailMessagePO {
 		Subject:      message.Subject,
 		TextBody:     message.TextBody,
 		HTMLBody:     message.HTMLBody,
-		MessageID:    message.MessageID,
-		InReplyTo:    message.InReplyTo,
-		FailureCode:  message.FailureCode,
+		MessageID:        message.MessageID,
+		InReplyTo:        message.InReplyTo,
+		FailureCode:      message.FailureCode,
+		OutboundProvider: message.OutboundProvider,
 	}
 	if message.DedupeKey != "" {
 		key := message.DedupeKey

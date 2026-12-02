@@ -42,6 +42,7 @@ func NewStarterManifest(handler *Handler) assembly.StarterManifest {
 			"2026_12_24_110000_add_mail_client_feature_grants",
 			"2026_12_27_090000_add_organization_controls",
 			"2026_12_28_090000_add_member_developer_grants",
+			"2027_01_03_090000_add_organization_outbound_provider_policy",
 		),
 	)
 }

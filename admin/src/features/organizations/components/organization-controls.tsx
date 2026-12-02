@@ -14,11 +14,20 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useOrganizationControl } from '@/features/organizations/hooks/use-organizations';
 import { parseSendLimit } from '@/features/organizations/send-limit';
 import {
   maxSuspensionReasonLength,
+  outboundProviderPolicies,
   type OperatorOrganization,
+  type OutboundProviderPolicy,
 } from '@/features/organizations/types';
 import { ApiError } from '@/http/client';
 import { ApiErrorCode } from '@/http/codes';
@@ -40,15 +49,21 @@ export function OrganizationControls({ organization }: { organization: OperatorO
   const { t } = useTranslation();
   const control = useOrganizationControl(organization.id);
   const limitControl = useOrganizationControl(organization.id);
+  const providerControl = useOrganizationControl(organization.id);
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonTouched, setReasonTouched] = useState(false);
   const [limit, setLimit] = useState(organization.daily_send_limit?.toString() ?? '');
   const [limitTouched, setLimitTouched] = useState(false);
+  const [policy, setPolicy] = useState<OutboundProviderPolicy>(
+    organization.outbound_provider_policy,
+  );
   const reasonId = useId();
   const reasonHintId = useId();
   const limitId = useId();
   const limitHintId = useId();
+  const providerId = useId();
+  const providerHintId = useId();
   const suspended = organization.suspended_at !== null;
   const action = suspended ? 'restore' : 'suspend';
   const trimmedReason = reason.trim();
@@ -56,6 +71,7 @@ export function OrganizationControls({ organization }: { organization: OperatorO
     trimmedReason === '' || [...trimmedReason].length > maxSuspensionReasonLength;
   const parsedLimit = parseSendLimit(limit);
   const limitUnchanged = parsedLimit === organization.daily_send_limit;
+  const policyUnchanged = policy === organization.outbound_provider_policy;
 
   const closeDialog = () => {
     setConfirming(false);
@@ -98,6 +114,24 @@ export function OrganizationControls({ organization }: { organization: OperatorO
       return;
     }
     saveLimit(parsedLimit);
+  };
+
+  const submitPolicy = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (policyUnchanged) {
+      return;
+    }
+    providerControl.mutate(
+      { action: 'setOutboundProvider', policy },
+      {
+        onSuccess: (updated) => {
+          setPolicy(updated.outbound_provider_policy);
+          toast.success(
+            t('organizations.controls.done.setOutboundProvider', { name: updated.name }),
+          );
+        },
+      },
+    );
   };
 
   return (
@@ -182,6 +216,46 @@ export function OrganizationControls({ organization }: { organization: OperatorO
           {limitControl.isError ? (
             <p role="alert" className="text-xs text-destructive">
               {t(controlErrorKey(limitControl.error))}
+            </p>
+          ) : null}
+        </form>
+
+        <form onSubmit={submitPolicy} className="grid gap-1.5" noValidate>
+          <Label htmlFor={providerId}>{t('organizations.controls.providerLabel')}</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              name="outbound_provider_policy"
+              value={policy}
+              onValueChange={(value) => {
+                setPolicy(value as OutboundProviderPolicy);
+                providerControl.reset();
+              }}
+            >
+              <SelectTrigger id={providerId} aria-describedby={providerHintId} className="w-72">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {outboundProviderPolicies.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(`organizations.outboundProvider.${value}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={providerControl.isPending || policyUnchanged}
+            >
+              {t('organizations.controls.saveProvider')}
+            </Button>
+          </div>
+          <p id={providerHintId} className="text-xs text-muted-foreground">
+            {t('organizations.controls.providerHint')}
+          </p>
+          {providerControl.isError ? (
+            <p role="alert" className="text-xs text-destructive">
+              {t(controlErrorKey(providerControl.error))}
             </p>
           ) : null}
         </form>

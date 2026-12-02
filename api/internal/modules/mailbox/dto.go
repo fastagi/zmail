@@ -585,6 +585,16 @@ type DeliveryEventResponse struct {
 	Duplicate   bool   `json:"duplicate"`
 }
 
+// SESDeliveryEventResponse acknowledges one verified Amazon SNS notification for SES events.
+type SESDeliveryEventResponse struct {
+	Type       string `json:"type"`
+	Confirmed  bool   `json:"confirmed"`
+	EventType  string `json:"event_type"`
+	Recorded   int    `json:"recorded"`
+	Duplicates int    `json:"duplicates"`
+	Unmatched  int    `json:"unmatched"`
+}
+
 func toMailEventResponses(events []domain.MailEvent) []MailEventResponse {
 	responses := make([]MailEventResponse, 0, len(events))
 	for _, event := range events {

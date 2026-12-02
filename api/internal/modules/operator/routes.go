@@ -99,6 +99,8 @@ func (h *Handler) registerManageRoutes(operator *router.Router) {
 			Name("operator.organization-suspension.destroy").WhereNumber("id")
 		operator.PUT("/organizations/:id/send-limit", h.organizations.SetSendLimit).
 			Name("operator.organization-send-limit.update").WhereNumber("id")
+		operator.PUT("/organizations/:id/outbound-provider", h.organizations.SetOutboundProvider).
+			Name("operator.organization-outbound-provider.update").WhereNumber("id")
 	}
 	if h.notifications != nil {
 		operator.GET("/notification-deliveries", h.notifications.ListDeliveries).

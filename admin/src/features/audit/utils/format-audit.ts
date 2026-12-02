@@ -25,6 +25,11 @@ const ACTION_RULES: readonly (readonly [RegExp, string, string])[] = [
   [/suspend.*org|org.*suspend/, '暂停组织服务', 'Suspend organization'],
   [/resume.*org|org.*resume/, '恢复组织服务', 'Resume organization'],
   [/quota.*org|org.*quota/, '调整组织发送配额', 'Update organization quota'],
+  [
+    /set[-_]outbound[-_]provider|outbound[-_]provider/,
+    '修改组织发信通道策略',
+    'Update organization outbound provider',
+  ],
   [/external[-_]mail/, '外部邮箱同步配置', 'External mail sync configuration'],
   [/mailbox/, '邮箱配置变更', 'Mailbox configuration'],
   [/broadcast/, '邮件群发', 'Email broadcast'],

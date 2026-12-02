@@ -3,7 +3,9 @@ import {
   assertContract,
   type Accepts,
   type ContractData,
+  type ContractRequest,
   type ContractResponse,
+  type Sends,
 } from '@/http/contract';
 import { http } from '@/http/client';
 import {
@@ -14,6 +16,7 @@ import {
   type OperatorOrganization,
   type OperatorOrganizationPage,
   type OrganizationSearch,
+  type OutboundProviderPolicy,
 } from '@/features/organizations/types';
 
 export const organizationsService = {
@@ -67,6 +70,18 @@ export const organizationsService = {
       { schema: operatorOrganizationSchema },
     );
   },
+
+  setOutboundProvider(
+    organizationId: number,
+    policy: OutboundProviderPolicy,
+    signal?: AbortSignal,
+  ): Promise<OperatorOrganization> {
+    return http.put(
+      `/v1/operator/organizations/${organizationId}/outbound-provider`,
+      { outbound_provider_policy: policy },
+      { schema: operatorOrganizationSchema, ...(signal ? { signal } : {}) },
+    );
+  },
 };
 
 // Fails type-check when contracts/openapi.yaml allows a body these schemas would reject.
@@ -101,5 +116,17 @@ assertContract<
   Accepts<
     z.input<typeof operatorOrganizationSchema>,
     ContractData<'setOperatorOrganizationSendLimit', 200>
+  >
+>();
+assertContract<
+  Sends<
+    { outbound_provider_policy: OutboundProviderPolicy },
+    ContractRequest<'setOperatorOrganizationOutboundProvider'>
+  >
+>();
+assertContract<
+  Accepts<
+    z.input<typeof operatorOrganizationSchema>,
+    ContractData<'setOperatorOrganizationOutboundProvider', 200>
   >
 >();

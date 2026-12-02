@@ -1223,6 +1223,16 @@ describe('mail domain console', () => {
     expect(screen.getByText(/team addresses end in @mail\.example\.com/u)).toBeInTheDocument();
   });
 
+  it('says an Amazon SES domain delivers', () => {
+    state.domains.data = [domain({ provider: 'ses', inbound_enabled: true })];
+    renderDomain();
+
+    const provider = screen.getByTestId('mail-domain-provider');
+    expect(provider).toHaveTextContent('Delivering (Amazon SES)');
+    expect(provider).toHaveAttribute('data-state', 'on');
+    expect(screen.queryByText(/Nothing reaches a recipient/u)).toBeNull();
+  });
+
   it('warns that a test environment does not deliver and that inbound mail is off', () => {
     state.domains.data = [domain({ provider: 'log', inbound_enabled: false })];
     renderDomain();
@@ -1237,8 +1247,8 @@ describe('mail domain console', () => {
   });
 
   it('never shows operator settings, Cloudflare account steps, or placeholders', () => {
-    for (const provider of ['cloudflare', 'log']) {
-      state.domains.data = [domain({ provider, inbound_enabled: provider === 'cloudflare' })];
+    for (const provider of ['cloudflare', 'ses', 'log']) {
+      state.domains.data = [domain({ provider, inbound_enabled: provider !== 'log' })];
       const view = renderDomain();
       const page = document.body.textContent ?? '';
       expect(page).not.toMatch(/MAILBOX_|YOUR_API_HOST|Email Worker|Cloudflare setup/u);

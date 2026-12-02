@@ -636,13 +636,13 @@ func (r *fakeRepository) CreateInboundMessage(ctx context.Context, message *doma
 	return true, err
 }
 
-func (r *fakeRepository) UpdateMessageDelivery(_ context.Context, id uint, status domain.MailStatus, messageID, rfcMessageID, failureCode string) error {
+func (r *fakeRepository) UpdateMessageDelivery(_ context.Context, id uint, status domain.MailStatus, messageID, rfcMessageID, failureCode, outboundProvider string) error {
 	message, ok := r.messages[id]
 	if !ok {
 		return ErrMailMessageNotFound
 	}
 	message.RFCMessageID = rfcMessageID
-	message.Status, message.MessageID, message.FailureCode = status, messageID, failureCode
+	message.Status, message.MessageID, message.FailureCode, message.OutboundProvider = status, messageID, failureCode, outboundProvider
 	return nil
 }
 
@@ -1233,9 +1233,9 @@ type cancelingRepository struct {
 	updateContextErr error
 }
 
-func (r *cancelingRepository) UpdateMessageDelivery(ctx context.Context, id uint, status domain.MailStatus, messageID, rfcMessageID, failureCode string) error {
+func (r *cancelingRepository) UpdateMessageDelivery(ctx context.Context, id uint, status domain.MailStatus, messageID, rfcMessageID, failureCode, outboundProvider string) error {
 	r.updateContextErr = ctx.Err()
-	return r.fakeRepository.UpdateMessageDelivery(ctx, id, status, messageID, rfcMessageID, failureCode)
+	return r.fakeRepository.UpdateMessageDelivery(ctx, id, status, messageID, rfcMessageID, failureCode, outboundProvider)
 }
 
 func TestSendMessageValidatesInput(t *testing.T) {

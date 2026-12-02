@@ -342,7 +342,7 @@ func (s *service) sendTransactionalAttempt(ctx context.Context, message *domain.
 		metrics.ObserveTransactionalDispatch(now.Sub(message.CreatedAt))
 		events := sendEvents(result, true, now)
 		return s.recordTransactional(recordContext, message, lease, domain.TransactionalOutcome{
-			Status: domain.TransactionalStatusSent, ProviderMessageID: result.MessageID, SentAt: &now,
+			Status: domain.TransactionalStatusSent, ProviderMessageID: result.MessageID, OutboundProvider: result.Provider, SentAt: &now,
 		}, events, providerNotifications(events, now))
 	}
 	var transportErr *mailtransport.Error
@@ -352,7 +352,7 @@ func (s *service) sendTransactionalAttempt(ctx context.Context, message *domain.
 		// The provider's own list; Zmail's suppression list is not written (D35).
 		events := sendEvents(result, false, now)
 		return s.recordTransactional(recordContext, message, lease,
-			domain.TransactionalOutcome{Status: domain.TransactionalStatusSuppressed, ProviderMessageID: result.MessageID},
+			domain.TransactionalOutcome{Status: domain.TransactionalStatusSuppressed, ProviderMessageID: result.MessageID, OutboundProvider: result.Provider},
 			events, []TransactionalNotification{{Type: WebhookEmailSuppressed, Reason: "suppressed", OccurredAt: now}})
 	case isTransportErr && !transportErr.Permanent && transportErr.Responded:
 		if delay, retry := transactionalRetryDelay(message.Attempts); retry {
@@ -385,7 +385,7 @@ func (s *service) sendTransactionalAttempt(ctx context.Context, message *domain.
 func (s *service) failTransactional(ctx context.Context, message *domain.TransactionalMessage, lease time.Time, code string, result mailtransport.Result, now time.Time) error {
 	events := sendEvents(result, false, now)
 	return s.recordTransactional(ctx, message, lease,
-		domain.TransactionalOutcome{Status: domain.TransactionalStatusFailed, FailureCode: code, ProviderMessageID: result.MessageID},
+		domain.TransactionalOutcome{Status: domain.TransactionalStatusFailed, FailureCode: code, ProviderMessageID: result.MessageID, OutboundProvider: result.Provider},
 		events, []TransactionalNotification{{Type: WebhookEmailFailed, Reason: code, OccurredAt: now}})
 }
 

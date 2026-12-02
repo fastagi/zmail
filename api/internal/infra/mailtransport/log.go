@@ -3,6 +3,8 @@ package mailtransport
 import (
 	"context"
 	"log/slog"
+
+	"github.com/fastagi/zmail/api/internal/infra/config"
 )
 
 // Log records outbound mail instead of delivering it. It exists for local development and
@@ -33,5 +35,5 @@ func (l *Log) Send(ctx context.Context, mail Message) (Result, error) {
 	)
 	// Nothing is delivered, so nothing is reported per recipient, and it never fails with an
 	// *Error (so it never reports Responded).
-	return Result{}, nil
+	return Result{Provider: config.MailboxProviderLog}, nil
 }

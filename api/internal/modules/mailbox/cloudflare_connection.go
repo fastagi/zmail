@@ -206,7 +206,16 @@ func isRoutingMX(host string) bool {
 }
 
 func (s *service) sendWithConnection(ctx context.Context, org uint, message mailtransport.Message) (mailtransport.Result, error) {
-	if s.domains != nil {
+	policy := domain.OutboundProviderPolicyCloudflare
+	if org != 0 && s.repo != nil {
+		orgPolicy, err := s.repo.OrganizationSendPolicy(ctx, org)
+		if err != nil {
+			return mailtransport.Result{}, err
+		}
+		policy = orgPolicy.OutboundProviderPolicy.Normalized()
+	}
+	primary := s.transport
+	if policy != domain.OutboundProviderPolicySES && s.domains != nil {
 		_, name, _ := strings.Cut(message.FromAddress, "@")
 		d, err := s.domains.FindDomainByName(ctx, name)
 		if err != nil && !errors.Is(err, ErrMailDomainNotFound) {
@@ -220,10 +229,18 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 			if err != nil {
 				return mailtransport.Result{}, err
 			}
-			return mailtransport.NewCloudflare(cfg).Send(ctx, message)
+			primary = mailtransport.NewCloudflare(cfg)
 		}
 	}
-	return s.transport.Send(ctx, message)
+	secondary := s.sesTransport
+	if _, primaryIsSES := primary.(*mailtransport.SES); primaryIsSES || (primary == s.transport && s.settings.Provider == config.MailboxProviderSES) {
+		secondary = nil
+	}
+	result, err := mailtransport.RouteSend(ctx, string(policy), primary, secondary, message)
+	if err == nil && result.Provider == "" && s.settings.Provider != "" {
+		result.Provider = s.settings.Provider
+	}
+	return result, err
 }
 
 // Tenant administrators enable routing for each receiving domain once in their own

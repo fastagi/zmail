@@ -30,4 +30,6 @@ type OrganizationSendPolicy struct {
 	// DailySendLimit, when set by a platform operator, replaces the instance limit of every lane and
 	// the new-organization cap.
 	DailySendLimit *int
+	// OutboundProviderPolicy selects which outbound provider(s) send the organization's mail.
+	OutboundProviderPolicy OutboundProviderPolicy
 }

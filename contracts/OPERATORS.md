@@ -185,9 +185,10 @@ has), so the mail metrics views can open an organization's member list.
 | List members | `GET /v1/operator/organizations/:id/members?page=&per_page=` | `200` paginated `operator member` list |
 
 An operator organization is `{ id, name, slug, created_by, member_count, suspended_at,
-suspension_reason, daily_send_limit, created_at, updated_at }`. `suspended_at` is `null` unless the
-organization is suspended, `suspension_reason` is `""` unless it is, and `daily_send_limit` is
-`null` unless an operator set one.
+suspension_reason, daily_send_limit, outbound_provider_policy, created_at, updated_at }`.
+`suspended_at` is `null` unless the organization is suspended, `suspension_reason` is `""` unless it
+is, `daily_send_limit` is `null` unless an operator set one, and `outbound_provider_policy` is
+`cloudflare` (default), `ses`, or `cloudflare_then_ses`.
 An operator member is `{ id, user_id, username, nickname, email, role, joined_at }`, where `id` is
 the membership ID and `role` is `owner`, `admin`, or `member`. Memberships of deleted accounts are
 excluded from both the list and `member_count`.
@@ -202,14 +203,15 @@ excluded from both the list and `member_count`.
 
 These routes need `operator:manage`; unsafe methods also require `Origin` and `X-CSRF-Token`. Each
 answers `200 operator organization` after the change and records one audit entry (`action`
-`suspend`, `restore`, or `set_send_limit`, `resource` `organizations`) with the before and after
-values.
+`suspend`, `restore`, `set_send_limit`, or `set_outbound_provider`, `resource` `organizations`) with
+the before and after values.
 
 | Operation | Method and path | Request |
 |---|---|---|
 | Suspend | `POST /v1/operator/organizations/:id/suspend` | `{ "reason": "…" }` |
 | Restore | `POST /v1/operator/organizations/:id/restore` | — |
 | Set send limit | `PUT /v1/operator/organizations/:id/send-limit` | `{ "daily_send_limit": 5000 }` or `null` |
+| Set outbound provider | `PUT /v1/operator/organizations/:id/outbound-provider` | `{ "outbound_provider_policy": "cloudflare" \| "ses" \| "cloudflare_then_ses" }` |
 
 - A suspended organization answers every request that names it in `Organization-Id`, browser
   session or API key, with `403 ORGANIZATION.SUSPENDED`. Nothing more is sent for it: broadcasts
@@ -222,6 +224,11 @@ values.
   `422 COMMON.VALIDATION_FAILED`; a body that is not a JSON object is `400 COMMON.INVALID_INPUT`.
   A limit replaces the instance limit of every send lane (personal, broadcast, transactional) and
   the new-organization cap; `null` returns the organization to them.
+- `outbound_provider_policy` is required and must be `cloudflare`, `ses`, or `cloudflare_then_ses`,
+  otherwise `422 COMMON.VALIDATION_FAILED`. `cloudflare` (default) preserves existing Cloudflare
+  sending; `ses` routes outbound sends through Amazon SES; `cloudflare_then_ses` fails over to
+  Amazon SES only on Cloudflare quota/rate-limit (`429`) or `5xx` responses, never on `4xx` content
+  rejections or unknown-outcome network failures.
 - An unknown organization returns `404 ORGANIZATION.NOT_FOUND`.
 
 ## Mail Metrics
@@ -270,11 +277,14 @@ matching `q` is listed, including those with zero mail, ordered by `sent` descen
 ascending organization ID.
 
 An outbound message is `{ id, organization_id, organization_name, mailbox_id, mailbox_address,
-from_address, subject, status, failure_code, last_event, created_at, send_attempted_at, broadcast_id }`,
+from_address, subject, status, failure_code, last_event, outbound_provider, created_at,
+send_attempted_at, broadcast_id }`,
 ordered by `created_at` and then `id`, both descending. `last_event` summarizes the delivery receipts
-as in [`MAILBOXES.md`](MAILBOXES.md) and is empty when none arrived; `send_attempted_at` may be
-`null`. `broadcast_id` names the broadcast of the same organization that created the message, or is
-`null`; only such a message has a readable body ([Broadcast Content](#broadcast-content)).
+as in [`MAILBOXES.md`](MAILBOXES.md) and is empty when none arrived; `outbound_provider` names the
+provider that sent the message (`cloudflare`, `ses`, `log`, or `""` before a send finishes);
+`send_attempted_at` may be `null`. `broadcast_id` names the broadcast of the same organization that
+created the message, or is `null`; only such a message has a readable body
+([Broadcast Content](#broadcast-content)).
 
 ## Broadcast Content
 

@@ -56,6 +56,28 @@ describe('format-audit utilities', () => {
         'zh-Hans',
       ),
     ).toBe('发送事务邮件');
+    expect(
+      formatAuditTitle(
+        {
+          action: 'set_outbound_provider',
+          resource: 'organization',
+          method: 'PUT',
+          path: '/v1/operator/organizations/7/outbound-provider',
+        },
+        'zh-Hans',
+      ),
+    ).toBe('修改组织发信通道策略');
+    expect(
+      formatAuditTitle(
+        {
+          action: 'set_outbound_provider',
+          resource: 'organization',
+          method: 'PUT',
+          path: '/v1/operator/organizations/7/outbound-provider',
+        },
+        'en-US',
+      ),
+    ).toBe('Update organization outbound provider');
   });
 
   it('humanizes unknown snake_case and kebab-case tokens cleanly', () => {

@@ -18,10 +18,11 @@ import (
 // mailboxOwnerPO stands in for the organizations table so the owner rows exist without
 // importing another module.
 type mailboxOwnerPO struct {
-	ID             uint `gorm:"primaryKey"`
-	CreatedAt      time.Time
-	SuspendedAt    *time.Time
-	DailySendLimit *int
+	ID                     uint `gorm:"primaryKey"`
+	CreatedAt              time.Time
+	SuspendedAt            *time.Time
+	DailySendLimit         *int
+	OutboundProviderPolicy string `gorm:"size:32;not null;default:'cloudflare'"`
 }
 
 func (mailboxOwnerPO) TableName() string { return "organizations" }
@@ -278,7 +279,7 @@ func TestRepositoryRecordsDeliveryReadStateAndDeletion(t *testing.T) {
 		t.Fatalf("CreateMessage: %v", err)
 	}
 
-	if err := repo.UpdateMessageDelivery(ctx, message.ID, domain.MailStatusFailed, "", message.RFCMessageID, "provider.http_500"); err != nil {
+	if err := repo.UpdateMessageDelivery(ctx, message.ID, domain.MailStatusFailed, "", message.RFCMessageID, "provider.http_500", "cloudflare"); err != nil {
 		t.Fatalf("UpdateMessageDelivery: %v", err)
 	}
 	readAt := time.Now().UTC().Truncate(time.Microsecond)
@@ -682,7 +683,7 @@ func TestRepositoryTransactionCommitsOrRollsBackTogether(t *testing.T) {
 		t.Fatalf("CreateMessage: %v", err)
 	}
 	change := func(tx context.Context) error {
-		if err := repo.UpdateMessageDelivery(tx, message.ID, domain.MailStatusSent, "prov-tx@mail.example", "prov-tx@mail.example", ""); err != nil {
+		if err := repo.UpdateMessageDelivery(tx, message.ID, domain.MailStatusSent, "prov-tx@mail.example", "prov-tx@mail.example", "", "cloudflare"); err != nil {
 			return err
 		}
 		_, _, err := repo.AddMessageEvents(tx, message.ID, []domain.MailEvent{{Type: domain.MailEventAccepted, OccurredAt: time.Now().UTC()}})

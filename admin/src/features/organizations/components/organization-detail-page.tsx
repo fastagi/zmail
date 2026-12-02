@@ -105,6 +105,12 @@ export function OrganizationDetailPage({
               </dd>
             </div>
             <div className="definition-row">
+              <dt>{t('organizations.fields.outboundProvider')}</dt>
+              <dd>
+                {t(`organizations.outboundProvider.${organization.data.outbound_provider_policy}`)}
+              </dd>
+            </div>
+            <div className="definition-row">
               <dt>{t('organizations.fields.slug')}</dt>
               <dd>{organization.data.slug}</dd>
             </div>

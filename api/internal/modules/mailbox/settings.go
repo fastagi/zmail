@@ -23,6 +23,9 @@ type Settings struct {
 	Provider         string
 	InboundSecret    string
 	InboundTolerance time.Duration
+	// SESSNSTopicARN is the allowed Amazon SNS TopicArn for SES delivery/bounce/complaint events.
+	// Empty disables the SES SNS webhook endpoint.
+	SESSNSTopicARN string
 	// DailySendLimit is the personal lane limit: console sends, replies, API outbound messages, and
 	// template tests one organization may attempt per rolling 24 hours.
 	DailySendLimit int
@@ -109,6 +112,7 @@ func SettingsFromConfig(cfg *config.Config) Settings {
 	settings.PublicMaxRecipients = resolved.PublicMaxRecipients
 	settings.Provider = resolved.Provider
 	settings.InboundSecret = resolved.InboundSecret
+	settings.SESSNSTopicARN = resolved.SESSNSTopicARN
 	settings.PublicURL = resolved.PublicURL
 	settings.CustomDomainsEnabled = resolved.CustomDomainsEnabled
 	settings.EmailWorker = resolved.CloudflareEmailWorker

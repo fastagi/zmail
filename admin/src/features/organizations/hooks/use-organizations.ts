@@ -1,6 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { organizationsService } from '@/features/organizations/services/organizations-service';
-import type { OperatorOrganization, OrganizationSearch } from '@/features/organizations/types';
+import type {
+  OperatorOrganization,
+  OrganizationSearch,
+  OutboundProviderPolicy,
+} from '@/features/organizations/types';
 
 export const organizationsQueryKey = ['operator', 'organizations'] as const;
 
@@ -30,7 +34,8 @@ export function useOrganizationMembers(organizationId: number, page: number) {
 export type OrganizationControl =
   | { action: 'suspend'; reason: string }
   | { action: 'restore' }
-  | { action: 'setSendLimit'; dailySendLimit: number | null };
+  | { action: 'setSendLimit'; dailySendLimit: number | null }
+  | { action: 'setOutboundProvider'; policy: OutboundProviderPolicy };
 
 export function useOrganizationControl(organizationId: number) {
   const queryClient = useQueryClient();
@@ -43,6 +48,8 @@ export function useOrganizationControl(organizationId: number) {
           return organizationsService.restore(organizationId);
         case 'setSendLimit':
           return organizationsService.setSendLimit(organizationId, control.dailySendLimit);
+        case 'setOutboundProvider':
+          return organizationsService.setOutboundProvider(organizationId, control.policy);
       }
     },
     onSuccess: (organization) => {

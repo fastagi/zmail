@@ -39,6 +39,7 @@ interface OutboundMessagesPageProps {
 const ANY = 'any';
 
 const statusTone = { sent: 'success', failed: 'danger', queued: 'neutral' } as const;
+const providerTone = { cloudflare: 'neutral', ses: 'brand', log: 'warning' } as const;
 const knownReceipts = [
   'accepted',
   'delivered',
@@ -146,6 +147,19 @@ export function OutboundMessagesPage({
           ) : null}
         </>
       ),
+    },
+    {
+      id: 'provider',
+      header: t('mailOperations.messages.columns.provider'),
+      className: 'whitespace-nowrap',
+      cell: (message) =>
+        message.outbound_provider ? (
+          <StatusBadge tone={providerTone[message.outbound_provider]}>
+            {t(`mailOperations.provider.${message.outbound_provider}`)}
+          </StatusBadge>
+        ) : (
+          <span className="text-muted-foreground">{t('mailOperations.provider.none')}</span>
+        ),
     },
     {
       id: 'receipts',

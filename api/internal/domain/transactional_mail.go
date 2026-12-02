@@ -108,6 +108,8 @@ type TransactionalMessage struct {
 	// RFCMessageID is the Message-ID header Zmail generated, without angle brackets.
 	RFCMessageID string
 	FailureCode  string
+	// OutboundProvider names the provider that sent the message (cloudflare, ses, log), or empty before a send finishes.
+	OutboundProvider string
 	// LastEvent summarizes the delivery events; empty before any.
 	LastEvent MailEventType
 	CreatedAt time.Time
@@ -127,6 +129,7 @@ type TransactionalOutcome struct {
 	Status            TransactionalStatus
 	FailureCode       string
 	ProviderMessageID string
+	OutboundProvider  string
 	SentAt            *time.Time
 }
 

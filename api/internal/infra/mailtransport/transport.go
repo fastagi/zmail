@@ -3,6 +3,7 @@ package mailtransport
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/fastagi/zmail/api/internal/infra/config"
 )
@@ -55,6 +56,10 @@ type Error struct {
 	// false the provider may have accepted the message before the answer was lost or unreadable, so
 	// a resend could deliver it twice.
 	Responded bool
+	// StatusCode is the HTTP status returned by the provider when Responded is true.
+	StatusCode int
+	// RateLimited tells that the provider rejected the send due to rate limiting or quota limits.
+	RateLimited bool
 }
 
 func (e *Error) Error() string {
@@ -64,9 +69,25 @@ func (e *Error) Error() string {
 	return "mail transport failed: " + e.Code
 }
 
+// FailoverEligible reports whether this error is safe and appropriate to fail over to a secondary
+// transport: the primary provider definitively rejected the send with a rate-limit/quota error or
+// a 5xx server failure, so it did not accept the message.
+func (e *Error) FailoverEligible() bool {
+	return e != nil && e.Responded &&
+		(e.RateLimited || e.StatusCode == http.StatusTooManyRequests || (e.StatusCode >= 500 && e.StatusCode < 600))
+}
+
+// ShouldFailover reports whether err wraps a failover-eligible *Error.
+func ShouldFailover(err error) bool {
+	var transportErr *Error
+	return errors.As(err, &transportErr) && transportErr.FailoverEligible()
+}
+
 // Result is what the provider reported when it accepted a message. A recipient appears in at
 // most one list; a provider that reports nothing per recipient leaves them all empty.
 type Result struct {
+	// Provider names the outbound transport that processed the message (e.g. "cloudflare", "ses", "log").
+	Provider string
 	// RFCMessageID is the wire identifier when the provider assigns it.
 	RFCMessageID string
 	// MessageID is the provider's identifier for the message, without angle brackets. Later
@@ -98,11 +119,26 @@ func New(cfg *config.Config) Transport {
 	switch mailbox.Provider {
 	case config.MailboxProviderCloudflare:
 		return NewCloudflare(mailbox)
+	case config.MailboxProviderSES:
+		return NewSES(mailbox)
 	case config.MailboxProviderLog:
 		return NewLog(nil)
 	default:
 		return unconfigured{}
 	}
+}
+
+// NewSESFromConfig builds an Amazon SES transport when SES credentials are configured, or returns
+// nil when SES is not configured for this process.
+func NewSESFromConfig(cfg *config.Config) *SES {
+	if cfg == nil {
+		return nil
+	}
+	mailbox := cfg.Mailbox.Resolved(cfg.IsProduction())
+	if !mailbox.SESConfigured() {
+		return nil
+	}
+	return NewSES(mailbox)
 }
 
 type unconfigured struct{}
