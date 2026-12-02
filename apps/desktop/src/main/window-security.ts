@@ -263,7 +263,7 @@ export function isTrustedIpcEvent(
   if (!frame || frame.parent != null) {
     return false;
   }
-  if (expectedWebContents.mainFrame != null && frame !== expectedWebContents.mainFrame) {
+  if (!expectedWebContents.mainFrame || frame !== expectedWebContents.mainFrame) {
     return false;
   }
   if (typeof frame.url !== 'string') {

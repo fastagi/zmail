@@ -206,6 +206,18 @@ describe('ZMAIL-10: Electron navigation, webview, CSP, and IPC sender hardening'
       isTrustedIpcEvent({ sender: destroyedContents, senderFrame: mainFrame }, destroyedContents, policy),
       false
     );
+
+    // Fail closed when expectedWebContents.mainFrame is null or undefined
+    const nullMainFrameContents = { mainFrame: null, isDestroyed: () => false };
+    assert.equal(
+      isTrustedIpcEvent({ sender: nullMainFrameContents, senderFrame: mainFrame }, nullMainFrameContents, policy),
+      false
+    );
+    const missingMainFrameContents = { isDestroyed: () => false };
+    assert.equal(
+      isTrustedIpcEvent({ sender: missingMainFrameContents, senderFrame: mainFrame }, missingMainFrameContents, policy),
+      false
+    );
   });
 
   it('builds strict production CSP and replaces existing response CSP headers case-insensitively', () => {
