@@ -68,9 +68,10 @@ func (c AITriageConfig) ModelLabel() string {
 	return c.Provider
 }
 
-// validateAITriageConfig refuses unknown providers, the fake provider in production, and caps
-// outside 1..MaxAITriageDailyCap. A zero value (a config built in code) is the disabled default.
-func validateAITriageConfig(c AITriageConfig, production bool) error {
+// validateAITriageConfig refuses unknown providers, the fake provider in production, caps
+// outside 1..MaxAITriageDailyCap, and live AI providers missing credentials or production HTTPS.
+// A zero value (a config built in code) is the disabled default.
+func validateAITriageConfig(c AITriageConfig, aiConfig AIConfig, production bool) error {
 	if c == (AITriageConfig{}) {
 		return nil
 	}
@@ -91,10 +92,13 @@ func validateAITriageConfig(c AITriageConfig, production bool) error {
 	if len(c.Model) > maxAITriageModelLength {
 		return fmt.Errorf("AI_TRIAGE_MODEL must be at most %d characters", maxAITriageModelLength)
 	}
+	if c.IsAIProvider() {
+		return validateSelectedAIProvider(c.Provider, aiConfig, production, "AI_TRIAGE_PROVIDER")
+	}
 	return nil
 }
 
-func validateSelectedAIProvider(provider string, aiConfig AIConfig, production bool) error {
+func validateSelectedAIProvider(provider string, aiConfig AIConfig, production bool, sourceEnv string) error {
 	var keyEnv, urlEnv, apiKey, rawURL string
 	switch provider {
 	case AITriageProviderOpenAI, AITriageProviderOpenAICompat:
@@ -111,10 +115,13 @@ func validateSelectedAIProvider(provider string, aiConfig AIConfig, production b
 			rawURL = DefaultGeminiBaseURL
 		}
 	default:
-		return fmt.Errorf("AI_DEFAULT_PROVIDER %q is not registered by this scaffold", provider)
+		return fmt.Errorf("%s %q is not registered by this scaffold", sourceEnv, provider)
 	}
 	if apiKey == "" {
-		return fmt.Errorf("%s is required when AI_ENABLED is true and AI_DEFAULT_PROVIDER is %s", keyEnv, provider)
+		if sourceEnv == "AI_DEFAULT_PROVIDER" {
+			return fmt.Errorf("%s is required when AI_ENABLED is true and AI_DEFAULT_PROVIDER is %s", keyEnv, provider)
+		}
+		return fmt.Errorf("%s is required when %s is %s", keyEnv, sourceEnv, provider)
 	}
 	endpoint, err := url.Parse(rawURL)
 	if err != nil || !endpoint.IsAbs() || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
