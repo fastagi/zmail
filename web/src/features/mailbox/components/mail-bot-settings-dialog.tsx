@@ -99,10 +99,16 @@ export function MailBotSettingsDialog({
 
   const buildPayload = (): MailBotSettingsInput => ({
     enabled,
-    ...(feishuWebhookUrl.trim() !== '' ? { feishu_webhook_url: feishuWebhookUrl.trim() } : {}),
-    ...(feishuSecret.trim() !== '' ? { feishu_secret: feishuSecret.trim() } : {}),
+    ...(!clearFeishuWebhook && feishuWebhookUrl.trim() !== ''
+      ? { feishu_webhook_url: feishuWebhookUrl.trim() }
+      : {}),
+    ...(!clearFeishuWebhook && feishuSecret.trim() !== ''
+      ? { feishu_secret: feishuSecret.trim() }
+      : {}),
     ...(clearFeishuWebhook ? { clear_feishu_webhook: true } : {}),
-    ...(whatsappWebhookUrl.trim() !== '' ? { whatsapp_webhook_url: whatsappWebhookUrl.trim() } : {}),
+    ...(!clearWhatsappWebhook && whatsappWebhookUrl.trim() !== ''
+      ? { whatsapp_webhook_url: whatsappWebhookUrl.trim() }
+      : {}),
     ...(clearWhatsappWebhook ? { clear_whatsapp_webhook: true } : {}),
     filter_mode: filterMode,
     dnd_enabled: dndEnabled,
