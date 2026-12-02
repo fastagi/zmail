@@ -17,6 +17,8 @@ const (
 	MailboxProviderLog = "log"
 	// MailboxProviderCloudflare delivers through the Cloudflare Email Sending REST API.
 	MailboxProviderCloudflare = "cloudflare"
+	// MailboxProviderSES delivers through the Amazon SESv2 REST API.
+	MailboxProviderSES = "ses"
 
 	// MaxMailboxZonesPerOrganization is the highest MAILBOX_MAX_ZONES_PER_ORGANIZATION accepted. It
 	// equals domain.MaxMailZonesPerOrganization; config may not import domain, so a mailbox test
@@ -101,10 +103,18 @@ type MailboxConfig struct {
 	// shared domains for mailboxes younger than 7 days and aged 7+ days respectively.
 	PublicMaxRecipientsNew int
 	PublicMaxRecipients    int
-	// Provider selects the outbound transport: "log" or "cloudflare".
+	// Provider selects the outbound transport: "log", "cloudflare", or "ses".
 	Provider            string
 	CloudflareAccountID string
 	CloudflareAPIToken  string
+	// Amazon SESv2 transport credentials and optional configuration.
+	SESRegion           string
+	SESAccessKeyID      string `json:"-"`
+	SESSecretAccessKey  string `json:"-"`
+	SESSessionToken     string `json:"-"`
+	SESConfigurationSet string
+	SESEndpoint         string
+	SESSNSTopicARN      string
 	RequestTimeout      time.Duration
 	// InboundSecret signs deliveries from the mail edge. Empty disables inbound mail.
 	InboundSecret string
@@ -172,6 +182,13 @@ func loadMailboxConfig() MailboxConfig {
 		Provider:                env.Get("MAILBOX_PROVIDER", ""),
 		CloudflareAccountID:     env.Get("MAILBOX_CLOUDFLARE_ACCOUNT_ID", ""),
 		CloudflareAPIToken:      env.Get("MAILBOX_CLOUDFLARE_API_TOKEN", ""),
+		SESRegion:               env.Get("MAILBOX_SES_REGION", ""),
+		SESAccessKeyID:          env.Get("MAILBOX_SES_ACCESS_KEY_ID", ""),
+		SESSecretAccessKey:      env.Get("MAILBOX_SES_SECRET_ACCESS_KEY", ""),
+		SESSessionToken:         env.Get("MAILBOX_SES_SESSION_TOKEN", ""),
+		SESConfigurationSet:     env.Get("MAILBOX_SES_CONFIGURATION_SET", ""),
+		SESEndpoint:             env.Get("MAILBOX_SES_ENDPOINT", ""),
+		SESSNSTopicARN:          env.Get("MAILBOX_SES_SNS_TOPIC_ARN", ""),
 		RequestTimeout:          env.GetDuration("MAILBOX_REQUEST_TIMEOUT", DefaultMailboxRequestTimeout),
 		InboundSecret:           env.Get("MAILBOX_INBOUND_SECRET", ""),
 		DailySendLimit:          env.GetInt("MAILBOX_DAILY_SEND_LIMIT", DefaultMailboxDailySendLimit),
@@ -209,6 +226,13 @@ func (m MailboxConfig) Resolved(production bool) MailboxConfig {
 	m.Provider = strings.ToLower(strings.TrimSpace(m.Provider))
 	m.CloudflareAccountID = strings.TrimSpace(m.CloudflareAccountID)
 	m.CloudflareAPIToken = strings.TrimSpace(m.CloudflareAPIToken)
+	m.SESRegion = strings.ToLower(strings.TrimSpace(m.SESRegion))
+	m.SESAccessKeyID = strings.TrimSpace(m.SESAccessKeyID)
+	m.SESSecretAccessKey = strings.TrimSpace(m.SESSecretAccessKey)
+	m.SESSessionToken = strings.TrimSpace(m.SESSessionToken)
+	m.SESConfigurationSet = strings.TrimSpace(m.SESConfigurationSet)
+	m.SESEndpoint = strings.TrimRight(strings.TrimSpace(m.SESEndpoint), "/")
+	m.SESSNSTopicARN = strings.TrimSpace(m.SESSNSTopicARN)
 	m.InboundSecret = strings.TrimSpace(m.InboundSecret)
 	m.PublicURL = strings.TrimRight(strings.TrimSpace(m.PublicURL), "/")
 	m.CloudflareEmailWorker = strings.TrimSpace(m.CloudflareEmailWorker)
@@ -287,7 +311,19 @@ func (m MailboxConfig) Resolved(production bool) MailboxConfig {
 	return m
 }
 
-var mailboxWorkerPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+// SESConfigured reports whether the Amazon SES region and static credentials are set.
+func (m MailboxConfig) SESConfigured() bool {
+	return strings.TrimSpace(m.SESRegion) != "" &&
+		strings.TrimSpace(m.SESAccessKeyID) != "" &&
+		strings.TrimSpace(m.SESSecretAccessKey) != ""
+}
+
+var (
+	mailboxWorkerPattern   = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+	sesRegionPattern       = regexp.MustCompile(`^[a-z]{2}(?:-[a-z]+)+-\d+$`)
+	sesConfigSetPattern    = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	sesSNSTopicARNPattern  = regexp.MustCompile(`^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+$`)
+)
 
 // ValidMailboxDomain reports whether name is an accepted lowercase mailbox domain.
 func ValidMailboxDomain(name string) bool {
@@ -315,12 +351,19 @@ func validateMailboxConfig(mailbox MailboxConfig, selected, production bool) err
 		if resolved.CloudflareAccountID == "" || resolved.CloudflareAPIToken == "" {
 			return fmt.Errorf("MAILBOX_CLOUDFLARE_ACCOUNT_ID and MAILBOX_CLOUDFLARE_API_TOKEN are required when MAILBOX_PROVIDER is cloudflare")
 		}
+	case MailboxProviderSES:
+		if !resolved.SESConfigured() {
+			return fmt.Errorf("MAILBOX_SES_REGION, MAILBOX_SES_ACCESS_KEY_ID, and MAILBOX_SES_SECRET_ACCESS_KEY are required when MAILBOX_PROVIDER is ses")
+		}
 	case MailboxProviderLog:
 		if production {
-			return fmt.Errorf("MAILBOX_PROVIDER must be cloudflare in production: the log provider does not deliver mail")
+			return fmt.Errorf("MAILBOX_PROVIDER must be cloudflare or ses in production: the log provider does not deliver mail")
 		}
 	default:
-		return fmt.Errorf("MAILBOX_PROVIDER must be %q or %q", MailboxProviderLog, MailboxProviderCloudflare)
+		return fmt.Errorf("MAILBOX_PROVIDER must be %q, %q, or %q", MailboxProviderLog, MailboxProviderCloudflare, MailboxProviderSES)
+	}
+	if err := validateMailboxSES(resolved, production); err != nil {
+		return err
 	}
 	if resolved.RequestTimeout <= 0 || resolved.RequestTimeout > 60*time.Second {
 		return fmt.Errorf("MAILBOX_REQUEST_TIMEOUT must be greater than 0 and no more than 60s")
@@ -384,6 +427,32 @@ func validateMailboxConfig(mailbox MailboxConfig, selected, production bool) err
 		if resolved.MaxZonesPerOrganization < 1 || resolved.MaxZonesPerOrganization > MaxMailboxZonesPerOrganization {
 			return fmt.Errorf("MAILBOX_MAX_ZONES_PER_ORGANIZATION must be between 1 and %d", MaxMailboxZonesPerOrganization)
 		}
+	}
+	return nil
+}
+
+// validateMailboxSES validates Amazon SES transport configuration even when SES is configured
+// alongside another primary provider (for example, as a failover target).
+func validateMailboxSES(resolved MailboxConfig, production bool) error {
+	anyCore := resolved.SESRegion != "" || resolved.SESAccessKeyID != "" || resolved.SESSecretAccessKey != ""
+	if anyCore && !resolved.SESConfigured() {
+		return fmt.Errorf("MAILBOX_SES_REGION, MAILBOX_SES_ACCESS_KEY_ID, and MAILBOX_SES_SECRET_ACCESS_KEY must all be set together")
+	}
+	if resolved.SESRegion != "" && !sesRegionPattern.MatchString(resolved.SESRegion) {
+		return fmt.Errorf("MAILBOX_SES_REGION must be a valid AWS region identifier")
+	}
+	if resolved.SESConfigurationSet != "" && (len(resolved.SESConfigurationSet) > 64 || !sesConfigSetPattern.MatchString(resolved.SESConfigurationSet)) {
+		return fmt.Errorf("MAILBOX_SES_CONFIGURATION_SET must be 1 to 64 ASCII letters, digits, underscores, or hyphens")
+	}
+	if resolved.SESEndpoint != "" {
+		parsed, err := url.Parse(resolved.SESEndpoint)
+		if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
+			(parsed.Scheme != "https" && (production || parsed.Scheme != "http")) {
+			return fmt.Errorf("MAILBOX_SES_ENDPOINT must be an https URL without credentials, query, or fragment")
+		}
+	}
+	if resolved.SESSNSTopicARN != "" && !sesSNSTopicARNPattern.MatchString(resolved.SESSNSTopicARN) {
+		return fmt.Errorf("MAILBOX_SES_SNS_TOPIC_ARN must be a valid Amazon SNS topic ARN")
 	}
 	return nil
 }

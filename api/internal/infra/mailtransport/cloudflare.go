@@ -70,13 +70,15 @@ type cloudflareAttachment struct {
 	ContentID string `json:"contentId,omitempty"`
 }
 
+type cloudflareAPIError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
 type cloudflareSendResponse struct {
-	Success bool `json:"success"`
-	Errors  []struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `json:"errors"`
-	Result *struct {
+	Success bool                 `json:"success"`
+	Errors  []cloudflareAPIError `json:"errors"`
+	Result  *struct {
 		MessageID            string   `json:"message_id"`
 		Delivered            []string `json:"delivered"`
 		PermanentBounces     []string `json:"permanent_bounces"`
@@ -175,14 +177,24 @@ func (c *Cloudflare) Send(ctx context.Context, mail Message) (Result, error) {
 				code = reason
 			}
 		}
+		rateLimited := response.StatusCode == http.StatusTooManyRequests ||
+			(decodeErr == nil && isCloudflareQuotaError(parsed.Errors))
 		permanent := response.StatusCode >= 400 && response.StatusCode < 500 &&
-			response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusRequestTimeout
-		return Result{}, &Error{Code: code, Permanent: permanent, Responded: true}
+			response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusRequestTimeout &&
+			!rateLimited
+		return Result{}, &Error{
+			Code:        code,
+			Permanent:   permanent,
+			Responded:   true,
+			StatusCode:  response.StatusCode,
+			RateLimited: rateLimited,
+		}
 	}
 	if decodeErr != nil || parsed.Result == nil {
 		return Result{}, &Error{Code: failureInvalidResponse}
 	}
 	result := Result{
+		Provider:   config.MailboxProviderCloudflare,
 		MessageID:  normalizeProviderMessageID(parsed.Result.MessageID),
 		Delivered:  parsed.Result.Delivered,
 		Queued:     parsed.Result.Queued,
@@ -193,9 +205,9 @@ func (c *Cloudflare) Send(ctx context.Context, mail Message) (Result, error) {
 		// Nobody was accepted. The result still tells the caller who was refused and why.
 		switch {
 		case len(result.Bounced) > 0:
-			return result, &Error{Code: failurePermanentBounce, Permanent: true, Responded: true}
+			return result, &Error{Code: failurePermanentBounce, Permanent: true, Responded: true, StatusCode: response.StatusCode}
 		case len(result.Suppressed) > 0:
-			return result, &Error{Code: failureSuppressed, Permanent: true, Responded: true}
+			return result, &Error{Code: failureSuppressed, Permanent: true, Responded: true, StatusCode: response.StatusCode}
 		}
 	}
 	result.RFCMessageID = result.MessageID
@@ -260,4 +272,31 @@ func sanitizeFailureCode(reason string) string {
 		}
 	}
 	return reason
+}
+
+// isCloudflareQuotaError reports whether any Cloudflare API error explicitly signals a rate limit
+// or quota exhaustion. Message size, attachment, recipient, and content rejections never match.
+func isCloudflareQuotaError(errs []cloudflareAPIError) bool {
+	for _, item := range errs {
+		msg := strings.ToLower(strings.TrimSpace(item.Message))
+		if msg == "" {
+			continue
+		}
+		if strings.Contains(msg, "message size") ||
+			strings.Contains(msg, "attachment") ||
+			strings.Contains(msg, "recipient") ||
+			strings.Contains(msg, "content") {
+			continue
+		}
+		if strings.Contains(msg, "rate limit") ||
+			strings.Contains(msg, "rate_limit") ||
+			strings.Contains(msg, "quota") ||
+			strings.Contains(msg, "daily limit") ||
+			strings.Contains(msg, "daily_limit") ||
+			strings.Contains(msg, "too many requests") ||
+			strings.Contains(msg, "throttled") {
+			return true
+		}
+	}
+	return false
 }
