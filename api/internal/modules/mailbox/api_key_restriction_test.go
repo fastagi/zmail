@@ -49,8 +49,16 @@ func TestDomainRestrictedKeySendsTransactionalOnlyFromItsDomains(t *testing.T) {
 	}
 
 	allowed := domain.WithAPIKeyRestriction(context.Background(), domain.APIKeyRestriction{OrganizationID: 10, SendingDomains: []string{"mail.example"}})
-	if _, _, err := f.service.SendTransactional(allowed, liveActor(), codeInput("restricted-2", "lilei@example.com", "482913")); err != nil {
+	sent, _, err := f.service.SendTransactional(allowed, liveActor(), codeInput("restricted-2", "lilei@example.com", "482913"))
+	if err != nil {
 		t.Fatalf("transactional send from an allowed domain: %v", err)
+	}
+
+	if _, err := f.service.GetTransactional(ctx, liveActor().Viewer, domain.APIKeyModeLive, sent.ID); !errors.Is(err, ErrTransactionalMessageNotFound) {
+		t.Fatalf("transactional read from another domain error = %v; want ErrTransactionalMessageNotFound", err)
+	}
+	if got, err := f.service.GetTransactional(allowed, liveActor().Viewer, domain.APIKeyModeLive, sent.ID); err != nil || got.ID != sent.ID {
+		t.Fatalf("transactional read from an allowed domain = %+v, %v", got, err)
 	}
 }
 

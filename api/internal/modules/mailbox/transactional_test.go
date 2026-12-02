@@ -264,24 +264,26 @@ func TestKeyReadsOnlyItsOwnMode(t *testing.T) {
 	ctx := context.Background()
 	live, _ := f.send(t, liveActor(), codeInput("k1", "lilei@example.com", "482913"))
 	test, _ := f.send(t, testActor(), codeInput("k1", "lilei@example.com", "482913"))
-	if got, err := f.service.GetTransactional(ctx, 10, domain.APIKeyModeLive, live.ID); err != nil || got.ID != live.ID || got.Events == nil {
+	viewer := liveActor().Viewer
+	otherOrgViewer := viewerOf(11, txUser, domain.OrganizationRoleOwner)
+	if got, err := f.service.GetTransactional(ctx, viewer, domain.APIKeyModeLive, live.ID); err != nil || got.ID != live.ID || got.Events == nil {
 		t.Fatalf("live read = %+v, %v", got, err)
 	}
 	for name, read := range map[string]func() error{
 		"test key reads live": func() error {
-			_, err := f.service.GetTransactional(ctx, 10, domain.APIKeyModeTest, live.ID)
+			_, err := f.service.GetTransactional(ctx, viewer, domain.APIKeyModeTest, live.ID)
 			return err
 		},
 		"live key reads test": func() error {
-			_, err := f.service.GetTransactional(ctx, 10, domain.APIKeyModeLive, test.ID)
+			_, err := f.service.GetTransactional(ctx, viewer, domain.APIKeyModeLive, test.ID)
 			return err
 		},
 		"another organization": func() error {
-			_, err := f.service.GetTransactional(ctx, 11, domain.APIKeyModeLive, live.ID)
+			_, err := f.service.GetTransactional(ctx, otherOrgViewer, domain.APIKeyModeLive, live.ID)
 			return err
 		},
 		"unknown message": func() error {
-			_, err := f.service.GetTransactional(ctx, 10, domain.APIKeyModeLive, test.ID+100)
+			_, err := f.service.GetTransactional(ctx, viewer, domain.APIKeyModeLive, test.ID+100)
 			return err
 		},
 	} {

@@ -3996,7 +3996,7 @@ export interface paths {
         };
         /**
          * Get one transactional message with its events
-         * @description The key must hold the `mail:transactional` scope; test keys are accepted. A live key reads only live messages and a test key only test messages; a message of the other mode, or of another organization, is `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
+         * @description The key must hold the `mail:transactional` scope; test keys are accepted. A member's key requires the `developer` grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test key only test messages; a message of the other mode, of another organization, or from a sender domain outside the key owner's developer scope or the key's `sending_domains` is `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
          */
         get: operations["getTransactionalMessage"];
         put?: never;
@@ -19381,7 +19381,7 @@ export interface operations {
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
-            /** @description The key lacks `mail:transactional` (`PERMISSION.DENIED`). */
+            /** @description The key lacks `mail:transactional` (`PERMISSION.DENIED`), is bound to another organization (`API_KEY.ORGANIZATION_MISMATCH`), or its owner lacks the `api_keys` or `developer` grant (`ORGANIZATION.FEATURE_NOT_GRANTED`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19390,7 +19390,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or no message of this organization and mode has the id (`MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`). */
+            /** @description The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or no message of this organization, mode, and allowed sender domain scope has the id (`MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`). */
             404: {
                 headers: {
                     [name: string]: unknown;
