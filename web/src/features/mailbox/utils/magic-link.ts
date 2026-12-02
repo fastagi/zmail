@@ -5,9 +5,6 @@ export interface MagicLoginLink {
   host: string;
 }
 
-const ANCHOR_RE =
-  /<a\b([^>]*)\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))([^>]*)>([\s\S]*?)<\/a>/giu;
-
 const PLAIN_URL_RE = /https?:\/\/[^\s<>()"'\]]+/giu;
 
 const REDACTED_RE =
@@ -30,33 +27,181 @@ const SECONDARY_AUTH_LABEL_RE =
 const AUTH_URL_PATH_RE =
   /\/(?:magic(?:[-_][a-z0-9]+)?|login|log-in|signin|sign-in|auth|verify(?:[-_][a-z0-9]+)?|confirm(?:[-_][a-z0-9]+)?|sso|oauth|callback|activate)(?:\/|$)/iu;
 
-const AUTH_URL_QUERY_RE =
-  /[?&](?:[a-z0-9_-]*_)?token=[^&\s]+/iu;
+const AUTH_URL_QUERY_RE = /[?&](?:[a-z0-9_-]*_)?token=[^&\s]+/iu;
 
 const LOCALHOST_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
-function safeFromCodePoint(n: number): string {
-  if (!Number.isInteger(n) || n <= 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) {
-    return '\uFFFD';
+const NON_RENDERED_TAGS = new Set([
+  'embed',
+  'head',
+  'iframe',
+  'math',
+  'noembed',
+  'noframes',
+  'noscript',
+  'object',
+  'script',
+  'style',
+  'svg',
+  'template',
+  'textarea',
+  'title',
+  'xmp',
+]);
+
+function stripCssComments(style: string): string {
+  let out = '';
+  for (let i = 0; i < style.length; ) {
+    if (style[i] === '/' && style[i + 1] === '*') {
+      const end = style.indexOf('*/', i + 2);
+      if (end < 0) break;
+      i = end + 2;
+      continue;
+    }
+    out += style[i];
+    i += 1;
   }
-  return String.fromCodePoint(n);
+  return out;
 }
 
-function decodeHtmlEntities(value: string): string {
-  return value
-    .replace(/&amp;/giu, '&')
-    .replace(/&lt;/giu, '<')
-    .replace(/&gt;/giu, '>')
-    .replace(/&quot;/giu, '"')
-    .replace(/&#0*39;|&apos;/giu, "'")
-    .replace(/&nbsp;/giu, ' ')
-    .replace(/&#(\d+);/gu, (_, code: string) => safeFromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/giu, (_, hex: string) => safeFromCodePoint(Number.parseInt(hex, 16)));
+function parseInlineStyle(styleAttr: string | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!styleAttr) return map;
+  const cleaned = stripCssComments(styleAttr);
+  for (const part of cleaned.split(';')) {
+    const colon = part.indexOf(':');
+    if (colon <= 0) continue;
+    const key = part.slice(0, colon).trim().toLowerCase();
+    const val = part
+      .slice(colon + 1)
+      .replace(/!\s*important\s*$/iu, '')
+      .trim()
+      .toLowerCase();
+    if (key && val) {
+      map.set(key, val);
+    }
+  }
+  return map;
 }
 
-function stripTagsAndNormalize(htmlFragment: string): string {
-  const withoutTags = htmlFragment.replace(/<[^>]*>/gu, ' ');
-  return decodeHtmlEntities(withoutTags).replace(/\s+/gu, ' ').trim();
+function isZeroCssLength(value: string | undefined): boolean {
+  if (!value) return false;
+  return /^(?:0+(?:\.0+)?|\.\s*0+)(?:[a-z%]+)?$/iu.test(value.trim());
+}
+
+function isZeroOpacity(value: string | undefined): boolean {
+  if (!value) return false;
+  const num = Number.parseFloat(value);
+  return Number.isFinite(num) && num <= 0;
+}
+
+function isElementDirectlyHidden(el: Element, styles: Map<string, string>): boolean {
+  if (NON_RENDERED_TAGS.has(el.tagName.toLowerCase())) return true;
+  if (el.hasAttribute('hidden')) return true;
+  if (el.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true') return true;
+
+  if (styles.get('display') === 'none') return true;
+  const visibility = styles.get('visibility');
+  if (visibility === 'hidden' || visibility === 'collapse') return true;
+  if (isZeroOpacity(styles.get('opacity'))) return true;
+  if (styles.get('mso-hide') === 'all') return true;
+
+  const clip = styles.get('clip');
+  if (clip && /^rect\(\s*0(?:[a-z%]+)?[\s,]+0(?:[a-z%]+)?[\s,]+0(?:[a-z%]+)?[\s,]+0(?:[a-z%]+)?\s*\)$/iu.test(clip)) {
+    return true;
+  }
+  const clipPath = styles.get('clip-path');
+  if (clipPath && /inset\(\s*(?:50%|100%)/iu.test(clipPath)) return true;
+
+  if (styles.get('overflow') === 'hidden' || styles.get('overflow-y') === 'hidden') {
+    if (
+      isZeroCssLength(styles.get('max-height')) ||
+      isZeroCssLength(styles.get('height')) ||
+      isZeroCssLength(styles.get('width'))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isHiddenInTree(el: Element, root: Node): boolean {
+  let effectiveFontSize: string | undefined;
+  let current: Element | null = el;
+  while (current && current !== root) {
+    const styles = parseInlineStyle(current.getAttribute('style'));
+    if (isElementDirectlyHidden(current, styles)) return true;
+    if (effectiveFontSize === undefined && styles.has('font-size')) {
+      effectiveFontSize = styles.get('font-size');
+    }
+    const parent: Node | null = current.parentNode;
+    current = parent && parent.nodeType === 1 ? (parent as Element) : null;
+  }
+  return isZeroCssLength(effectiveFontSize);
+}
+
+function collectVisibleText(node: Node, inheritedZeroFont: boolean): string {
+  if (node.nodeType === 3) {
+    return inheritedZeroFont ? '' : (node.textContent ?? '');
+  }
+  if (node.nodeType !== 1) {
+    return '';
+  }
+  const el = node as Element;
+  const styles = parseInlineStyle(el.getAttribute('style'));
+  if (isElementDirectlyHidden(el, styles)) return '';
+  const fontSize = styles.get('font-size');
+  const zeroFont = fontSize !== undefined ? isZeroCssLength(fontSize) : inheritedZeroFont;
+
+  if (el.tagName.toLowerCase() === 'img') {
+    return zeroFont ? '' : (el.getAttribute('alt') ?? '');
+  }
+  let out = '';
+  for (const child of Array.from(el.childNodes)) {
+    const chunk = collectVisibleText(child, zeroFont);
+    if (chunk) {
+      out += (out ? ' ' : '') + chunk;
+    }
+  }
+  return out;
+}
+
+function extractVisibleAnchorText(anchor: Element): string {
+  const parts: string[] = [];
+  for (const child of Array.from(anchor.childNodes)) {
+    const chunk = collectVisibleText(child, false);
+    if (chunk) parts.push(chunk);
+  }
+  return parts.join(' ').replace(/\s+/gu, ' ').trim();
+}
+
+function parseInertHtmlRoot(html: string): { root: Node; anchors: Element[] } | null {
+  if (typeof document !== 'undefined' && typeof document.implementation?.createHTMLDocument === 'function') {
+    try {
+      const inertDoc = document.implementation.createHTMLDocument('');
+      const template = inertDoc.createElement('template');
+      template.innerHTML = html;
+      return {
+        root: template.content,
+        anchors: Array.from(template.content.querySelectorAll('a[href]')),
+      };
+    } catch {
+      return null;
+    }
+  }
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      if (!doc.body) return null;
+      return {
+        root: doc.body,
+        anchors: Array.from(doc.body.querySelectorAll('a[href]')),
+      };
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 function parseSafeAuthUrl(rawUrl: string): { url: string; host: string; parsed: URL } | null {
@@ -110,17 +255,19 @@ function scoreCandidate(parsed: URL, label: string): number {
 }
 
 function extractFromHtml(html: string): MagicLoginLink | null {
-  let best: (MagicLoginLink & { score: number }) | null = null;
-  ANCHOR_RE.lastIndex = 0;
+  const parsedDom = parseInertHtmlRoot(html);
+  if (!parsedDom) return null;
 
-  let match: RegExpExecArray | null;
-  while ((match = ANCHOR_RE.exec(html)) !== null) {
-    const rawHref = match[2] ?? match[3] ?? match[4] ?? '';
-    const decodedHref = decodeHtmlEntities(rawHref);
-    const parsedResult = parseSafeAuthUrl(decodedHref);
+  let best: (MagicLoginLink & { score: number }) | null = null;
+  for (const anchor of parsedDom.anchors) {
+    if (isHiddenInTree(anchor, parsedDom.root)) continue;
+
+    const rawHref = anchor.getAttribute('href') ?? '';
+    const parsedResult = parseSafeAuthUrl(rawHref);
     if (!parsedResult) continue;
 
-    const label = stripTagsAndNormalize(match[6] ?? '');
+    const label = extractVisibleAnchorText(anchor);
+    if (!label) continue;
     if (isExcludedLink(parsedResult.parsed, label)) continue;
 
     const score = scoreCandidate(parsedResult.parsed, label);
@@ -129,7 +276,7 @@ function extractFromHtml(html: string): MagicLoginLink | null {
     if (!best || score > best.score) {
       best = {
         url: parsedResult.url,
-        label: label || parsedResult.host,
+        label,
         host: parsedResult.host,
         score,
       };
@@ -183,7 +330,8 @@ function extractFromPlainText(text: string): MagicLoginLink | null {
 
 /**
  * Extracts a sign-in / magic login link from an email's HTML or plain-text body.
- * Returns null for ordinary newsletters, non-auth links, or masked/redacted placeholders.
+ * Returns null for ordinary newsletters, non-auth links, hidden/commented markup,
+ * or masked/redacted placeholders.
  */
 export function extractMagicLoginLink(
   html?: string | null,

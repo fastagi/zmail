@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { extractMagicLoginLink } from '@/features/mailbox/utils/magic-link';
 
@@ -116,5 +116,79 @@ If you didn't request this, contact support at https://support.notion.so/help.
     expect(() => extractMagicLoginLink(surrogatesAndNul, null)).not.toThrow();
     expect(extractMagicLoginLink(decimalCrash, null)).toBeNull();
     expect(extractMagicLoginLink(hexCrash, null)).toBeNull();
+  });
+
+  it('ignores links inside HTML comments, non-rendered tags, and element attributes (ZMAIL-31)', () => {
+    const cases = [
+      '<!-- <a href="https://evil.example/login">Sign in</a> -->',
+      '<script>const x = \'<a href="https://evil.example/login">Sign in</a>\';</script>',
+      '<style>.x { content: "<a href=https://evil.example/login>Sign in</a>"; }</style>',
+      '<template><a href="https://evil.example/login">Sign in</a></template>',
+      '<noscript><a href="https://evil.example/login">Sign in</a></noscript>',
+      '<textarea><a href="https://evil.example/login">Sign in</a></textarea>',
+      '<title><a href="https://evil.example/login">Sign in</a></title>',
+      '<div title=\'<a href="https://evil.example/login">Sign in</a>\'>Hello</div>',
+    ];
+    for (const html of cases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+  });
+
+  it('ignores hidden links, hidden label text, empty anchors, and relative hrefs while keeping email layout tables (ZMAIL-31)', () => {
+    const hiddenCases = [
+      '<a hidden href="https://evil.example/login">Sign in</a>',
+      '<div hidden><a href="https://evil.example/login">Sign in</a></div>',
+      '<a aria-hidden="true" href="https://evil.example/login">Sign in</a>',
+      '<a style="display:none" href="https://evil.example/login">Sign in</a>',
+      '<div style="/*x*/display: none !important"><a href="https://evil.example/login">Sign in</a></div>',
+      '<div style="visibility:hidden"><a href="https://evil.example/login">Sign in</a></div>',
+      '<a style="opacity:0" href="https://evil.example/login">Sign in</a>',
+      '<a style="font-size:0px" href="https://evil.example/login">Sign in</a>',
+      '<div style="max-height:0;overflow:hidden"><a href="https://evil.example/login">Sign in</a></div>',
+      '<a href="https://evil.example/promo"><span style="display:none">Sign in</span>Read article</a>',
+      '<a href="https://evil.example/login"></a>',
+      '<a href="/login?token=abc">Sign in</a>',
+    ];
+    for (const html of hiddenCases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+
+    // Legitimate email layout table resetting font-size on the visible CTA link
+    const layoutTable = `
+      <table><tr><td style="font-size:0">
+        <a style="font-size:16px" href="https://app.example.com/login?token=ok">Sign in</a>
+      </td></tr></table>
+    `;
+    expect(extractMagicLoginLink(layoutTable, null)).toEqual({
+      url: 'https://app.example.com/login?token=ok',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+  });
+
+  it('falls back safely to plain text when DOM parsing is unavailable (ZMAIL-31)', () => {
+    vi.stubGlobal('DOMParser', undefined);
+    const origCreate = document.implementation.createHTMLDocument;
+    Object.defineProperty(document.implementation, 'createHTMLDocument', {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      const commented = '<!-- <a href="https://evil.example/login">Sign in</a> -->';
+      expect(extractMagicLoginLink(commented, null)).toBeNull();
+      expect(
+        extractMagicLoginLink(commented, 'Sign in here: https://app.example.com/login?token=safe')
+      ).toEqual({
+        url: 'https://app.example.com/login?token=safe',
+        label: 'app.example.com',
+        host: 'app.example.com',
+      });
+    } finally {
+      Object.defineProperty(document.implementation, 'createHTMLDocument', {
+        value: origCreate,
+        configurable: true,
+      });
+      vi.unstubAllGlobals();
+    }
   });
 });
