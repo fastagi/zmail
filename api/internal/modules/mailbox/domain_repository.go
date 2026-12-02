@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/domainsetup"
@@ -45,8 +46,28 @@ func (r *repository) FindDomainByName(ctx context.Context, name string) (*domain
 	return r.domainSetupRepo().FindDomainByName(ctx, name)
 }
 
+func (r *repository) ListDomainsByName(ctx context.Context, name string) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListDomainsByName(ctx, name)
+}
+
+func (r *repository) ListVerifiedDomainsByApex(ctx context.Context, apex string) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListVerifiedDomainsByApex(ctx, apex)
+}
+
+func (r *repository) ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListPendingExternalDNSDomains(ctx, limit)
+}
+
+func (r *repository) ListVerifiedExternalDNSDomainsForAudit(ctx context.Context, checkedBefore time.Time, limit int) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListVerifiedExternalDNSDomainsForAudit(ctx, checkedBefore, limit)
+}
+
 func (r *repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
 	return r.domainSetupRepo().UpdateDomain(ctx, mailDomain)
+}
+
+func (r *repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
+	return r.domainSetupRepo().VerifyDomain(ctx, mailDomain)
 }
 
 func (r *repository) DeleteDomain(ctx context.Context, organizationID, id uint) error {

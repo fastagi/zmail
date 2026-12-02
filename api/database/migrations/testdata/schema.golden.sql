@@ -421,6 +421,11 @@ TABLE mail_domains
   COLUMN cloudflare_connection_id uuid
   COLUMN last_error_code character varying(64) NOT NULL DEFAULT ''::character varying
   COLUMN is_default boolean NOT NULL DEFAULT false
+  COLUMN dns_mode character varying(32) NOT NULL DEFAULT 'cloudflare_operator'::character varying
+  COLUMN inbound_transition character varying(16) NOT NULL DEFAULT 'none'::character varying
+  COLUMN verification_token character varying(64) NOT NULL DEFAULT ''::character varying
+  COLUMN ses_dkim_tokens jsonb NOT NULL DEFAULT '[]'::jsonb
+  COLUMN ses_region character varying(32) NOT NULL DEFAULT ''::character varying
 
 TABLE mail_drafts
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_drafts_id_seq'::regclass)
@@ -1284,6 +1289,8 @@ CONSTRAINT mail_deleted_sends.mail_deleted_sends_organization_id_fkey FOREIGN KE
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_pkey PRIMARY KEY (id)
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_recipient_count_check CHECK ((recipient_count >= 1))
 CONSTRAINT mail_domains.chk_mail_domains_capability CHECK (((capability)::text = ANY ((ARRAY['send_receive'::character varying, 'send_only'::character varying])::text[])))
+CONSTRAINT mail_domains.chk_mail_domains_dns_mode CHECK (((dns_mode)::text = ANY ((ARRAY['cloudflare_operator'::character varying, 'cloudflare_managed'::character varying, 'cloudflare_byo'::character varying, 'external_dns_ses'::character varying])::text[])))
+CONSTRAINT mail_domains.chk_mail_domains_inbound_transition CHECK (((inbound_transition)::text = ANY ((ARRAY['none'::character varying, 'dual'::character varying])::text[])))
 CONSTRAINT mail_domains.chk_mail_domains_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'verified'::character varying])::text[])))
 CONSTRAINT mail_domains.fk_mail_domains_mail_zone FOREIGN KEY (mail_zone_id) REFERENCES mail_zones(id)
 CONSTRAINT mail_domains.fk_mail_domains_organization FOREIGN KEY (organization_id) REFERENCES organizations(id) ON UPDATE CASCADE ON DELETE CASCADE
@@ -1687,8 +1694,9 @@ INDEX CREATE INDEX idx_mail_deleted_sends_message_id ON mail_deleted_sends USING
 INDEX CREATE UNIQUE INDEX mail_deleted_sends_pkey ON mail_deleted_sends USING btree (id)
 INDEX CREATE UNIQUE INDEX idx_mail_domains_default ON mail_domains USING btree (organization_id) WHERE is_default
 INDEX CREATE INDEX idx_mail_domains_mail_zone ON mail_domains USING btree (mail_zone_id)
-INDEX CREATE UNIQUE INDEX idx_mail_domains_name ON mail_domains USING btree (name)
+INDEX CREATE UNIQUE INDEX idx_mail_domains_org_name ON mail_domains USING btree (organization_id, name)
 INDEX CREATE INDEX idx_mail_domains_organization ON mail_domains USING btree (organization_id)
+INDEX CREATE UNIQUE INDEX idx_mail_domains_verified_name ON mail_domains USING btree (name) WHERE ((status)::text = 'verified'::text)
 INDEX CREATE UNIQUE INDEX mail_domains_pkey ON mail_domains USING btree (id)
 INDEX CREATE INDEX idx_mail_drafts_mailbox ON mail_drafts USING btree (mailbox_id)
 INDEX CREATE INDEX idx_mail_drafts_owner ON mail_drafts USING btree (organization_id, user_id, updated_at DESC, id DESC)

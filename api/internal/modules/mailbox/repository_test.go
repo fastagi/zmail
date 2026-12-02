@@ -56,6 +56,10 @@ var repositoryConstraints = []string{
 		FOREIGN KEY (role_id) REFERENCES mail_roles(id) ON DELETE SET NULL`,
 	`ALTER TABLE mail_message_reads ADD CONSTRAINT mail_message_reads_message_fk
 		FOREIGN KEY (message_id) REFERENCES mail_messages(id) ON DELETE CASCADE`,
+	`ALTER TABLE mail_domains ADD CONSTRAINT chk_mail_domains_dns_mode
+		CHECK (dns_mode IN ('cloudflare_operator','cloudflare_managed','cloudflare_byo','external_dns_ses'))`,
+	`ALTER TABLE mail_domains ADD CONSTRAINT chk_mail_domains_inbound_transition
+		CHECK (inbound_transition IN ('none','dual'))`,
 }
 
 // openRepository lends a pooled schema with the repository's tables and constraints.

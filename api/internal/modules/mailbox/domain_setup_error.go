@@ -7,6 +7,8 @@ import "github.com/fastagi/zmail/api/internal/modules/mailbox/domainsetup"
 const (
 	DomainErrorPermissionDenied    = domainsetup.DomainErrorPermissionDenied
 	DomainErrorProviderUnavailable = domainsetup.DomainErrorProviderUnavailable
+	DomainErrorProviderPropagating = domainsetup.DomainErrorProviderPropagating
+	DomainErrorDNSDrift            = domainsetup.DomainErrorDNSDrift
 	DomainErrorRoutingRefused      = domainsetup.DomainErrorRoutingRefused
 	DomainErrorSendingRefused      = domainsetup.DomainErrorSendingRefused
 	DomainErrorDNSRecordRefused    = domainsetup.DomainErrorDNSRecordRefused

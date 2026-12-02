@@ -17,11 +17,16 @@ import (
 type MailDomainPO struct {
 	CloudflareConnectionID *string `gorm:"type:uuid"`
 	ID                     uint    `gorm:"primaryKey"`
-	OrganizationID         uint    `gorm:"not null;index:idx_mail_domains_organization;uniqueIndex:idx_mail_domains_default,where:is_default"`
-	Name                   string  `gorm:"size:253;not null;uniqueIndex:idx_mail_domains_name"`
+	OrganizationID         uint    `gorm:"not null;index:idx_mail_domains_organization;uniqueIndex:idx_mail_domains_default,where:is_default;uniqueIndex:idx_mail_domains_org_name,priority:1"`
+	Name                   string  `gorm:"size:253;not null;uniqueIndex:idx_mail_domains_verified_name,where:status = 'verified';uniqueIndex:idx_mail_domains_org_name,priority:2"`
 	ZoneID                 string  `gorm:"size:64;not null"`
 	ZoneName               string  `gorm:"size:253;not null"`
 	MailZoneID             *uint   `gorm:"index:idx_mail_domains_mail_zone"`
+	DNSMode                string  `gorm:"column:dns_mode;size:32;not null;default:'cloudflare_operator'"`
+	InboundTransition      string  `gorm:"column:inbound_transition;size:16;not null;default:'none'"`
+	VerificationToken      string  `gorm:"column:verification_token;size:64;not null;default:''"`
+	SESDKIMTokens          string  `gorm:"column:ses_dkim_tokens;type:jsonb;not null;default:'[]'"`
+	SESRegion              string  `gorm:"column:ses_region;size:32;not null;default:''"`
 	Capability             string  `gorm:"size:20;not null;default:'send_receive'"`
 	SendingTag             string  `gorm:"size:64;not null;default:''"`
 	Status                 string  `gorm:"size:20;not null;default:'pending'"`
@@ -40,7 +45,34 @@ func (MailDomainPO) TableName() string {
 	return "mail_domains"
 }
 
+func defaultDNSMode(mailDomain *domain.MailDomain) domain.MailDomainDNSMode {
+	if mailDomain.DNSMode != "" {
+		return mailDomain.DNSMode
+	}
+	if mailDomain.CloudflareConnectionID != nil {
+		return domain.MailDomainDNSModeCloudflareBYO
+	}
+	if mailDomain.MailZoneID != nil {
+		return domain.MailDomainDNSModeCloudflareManaged
+	}
+	return domain.MailDomainDNSModeCloudflareOperator
+}
+
 func (po *MailDomainPO) toDomain() *domain.MailDomain {
+	dnsMode := domain.MailDomainDNSMode(po.DNSMode)
+	if dnsMode == "" {
+		if po.CloudflareConnectionID != nil {
+			dnsMode = domain.MailDomainDNSModeCloudflareBYO
+		} else if po.MailZoneID != nil {
+			dnsMode = domain.MailDomainDNSModeCloudflareManaged
+		} else {
+			dnsMode = domain.MailDomainDNSModeCloudflareOperator
+		}
+	}
+	transition := domain.MailDomainInboundTransition(po.InboundTransition)
+	if transition == "" {
+		transition = domain.MailDomainInboundTransitionNone
+	}
 	mailDomain := &domain.MailDomain{
 		CloudflareConnectionID: po.CloudflareConnectionID,
 		ID:                     po.ID,
@@ -49,6 +81,10 @@ func (po *MailDomainPO) toDomain() *domain.MailDomain {
 		ZoneID:                 po.ZoneID,
 		ZoneName:               po.ZoneName,
 		MailZoneID:             po.MailZoneID,
+		DNSMode:                dnsMode,
+		InboundTransition:      transition,
+		VerificationToken:      po.VerificationToken,
+		SESRegion:              po.SESRegion,
 		Capability:             domain.MailDomainCapability(po.Capability),
 		SendingTag:             po.SendingTag,
 		Status:                 domain.MailDomainStatus(po.Status),
@@ -70,6 +106,14 @@ func (po *MailDomainPO) toDomain() *domain.MailDomain {
 	if mailDomain.Records == nil {
 		mailDomain.Records = []domain.MailDomainRecord{}
 	}
+	if po.SESDKIMTokens != "" {
+		if err := json.Unmarshal([]byte(po.SESDKIMTokens), &mailDomain.SESDKIMTokens); err != nil {
+			mailDomain.SESDKIMTokens = nil
+		}
+	}
+	if mailDomain.SESDKIMTokens == nil {
+		mailDomain.SESDKIMTokens = []string{}
+	}
 	return mailDomain
 }
 
@@ -82,6 +126,14 @@ func mailDomainPO(mailDomain *domain.MailDomain) (*MailDomainPO, error) {
 	if err != nil {
 		return nil, err
 	}
+	dkimTokens := mailDomain.SESDKIMTokens
+	if dkimTokens == nil {
+		dkimTokens = []string{}
+	}
+	encodedDKIM, err := json.Marshal(dkimTokens)
+	if err != nil {
+		return nil, err
+	}
 	status := mailDomain.Status
 	if status == "" {
 		status = domain.MailDomainStatusPending
@@ -90,14 +142,23 @@ func mailDomainPO(mailDomain *domain.MailDomain) (*MailDomainPO, error) {
 	if capability == "" {
 		capability = domain.MailDomainSendReceive
 	}
+	transition := mailDomain.InboundTransition
+	if transition == "" {
+		transition = domain.MailDomainInboundTransitionNone
+	}
 	return &MailDomainPO{
 		CloudflareConnectionID: mailDomain.CloudflareConnectionID,
 		ID:                     mailDomain.ID,
 		OrganizationID:         mailDomain.OrganizationID,
-		Name:                   mailDomain.Name,
+		Name:                   strings.ToLower(mailDomain.Name),
 		ZoneID:                 mailDomain.ZoneID,
 		ZoneName:               mailDomain.ZoneName,
 		MailZoneID:             mailDomain.MailZoneID,
+		DNSMode:                string(defaultDNSMode(mailDomain)),
+		InboundTransition:      string(transition),
+		VerificationToken:      mailDomain.VerificationToken,
+		SESDKIMTokens:          string(encodedDKIM),
+		SESRegion:              mailDomain.SESRegion,
 		Capability:             string(capability),
 		SendingTag:             mailDomain.SendingTag,
 		Status:                 string(status),
@@ -124,12 +185,31 @@ func (r *Repository) CreateDomain(ctx context.Context, mailDomain *domain.MailDo
 		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('mail_domain_owner'), ?)`, int32(mailDomain.OrganizationID)).Error; err != nil { //nolint:gosec // lock key only needs to be stable per organization
 			return err
 		}
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('mail_domain_name'), hashtext(?))`, po.Name).Error; err != nil {
+			return err
+		}
 		var owned int64
 		if err := tx.Model(&MailDomainPO{}).Where("organization_id = ?", mailDomain.OrganizationID).Count(&owned).Error; err != nil {
 			return err
 		}
 		if owned >= int64(limit) {
 			return r.errs.DomainLimitReached
+		}
+		var existing int64
+		if po.DNSMode == string(domain.MailDomainDNSModeExternalDNSSES) {
+			// Competing pending own-DNS claims across organizations are allowed until one verifies.
+			if err := tx.Model(&MailDomainPO{}).
+				Where("name = ? AND status = ?", po.Name, string(domain.MailDomainStatusVerified)).
+				Count(&existing).Error; err != nil {
+				return err
+			}
+		} else {
+			if err := tx.Model(&MailDomainPO{}).Where("name = ?", po.Name).Count(&existing).Error; err != nil {
+				return err
+			}
+		}
+		if existing > 0 {
+			return r.errs.DomainTaken
 		}
 		if err := tx.Create(po).Error; err != nil {
 			if isUniqueViolation(err) {
@@ -178,13 +258,99 @@ func (r *Repository) FindDomainByName(ctx context.Context, name string) (*domain
 		return nil, domain.ErrServiceUnavailable
 	}
 	var po MailDomainPO
-	if err := r.conn(ctx).Where("name = ?", strings.ToLower(name)).First(&po).Error; err != nil {
+	if err := r.conn(ctx).
+		Where("name = ?", strings.ToLower(name)).
+		Order("CASE WHEN status = 'verified' THEN 0 ELSE 1 END, id ASC").
+		First(&po).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, r.errs.DomainNotFound
 		}
 		return nil, err
 	}
 	return po.toDomain(), nil
+}
+
+// fastbuild:bounded-list max=100 reason=at most one row per organization claims the same domain name
+func (r *Repository) ListDomainsByName(ctx context.Context, name string) ([]*domain.MailDomain, error) {
+	if r.db == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	var rows []MailDomainPO
+	if err := r.conn(ctx).
+		Where("name = ?", strings.ToLower(name)).
+		Order("CASE WHEN status = 'verified' THEN 0 ELSE 1 END, id ASC").
+		Limit(100).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	domains := make([]*domain.MailDomain, 0, len(rows))
+	for i := range rows {
+		domains = append(domains, rows[i].toDomain())
+	}
+	return domains, nil
+}
+
+// fastbuild:bounded-list max=100 reason=verified domains sharing one apex are bounded by per-organization domain limits
+func (r *Repository) ListVerifiedDomainsByApex(ctx context.Context, apex string) ([]*domain.MailDomain, error) {
+	if r.db == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	apex = strings.ToLower(apex)
+	var rows []MailDomainPO
+	if err := r.conn(ctx).
+		Where("status = ? AND (name = ? OR name LIKE ?)",
+			string(domain.MailDomainStatusVerified), apex, "%."+escapeLike(apex)).
+		Order("id asc").Limit(100).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	domains := make([]*domain.MailDomain, 0, len(rows))
+	for i := range rows {
+		domains = append(domains, rows[i].toDomain())
+	}
+	return domains, nil
+}
+
+func (r *Repository) ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*domain.MailDomain, error) {
+	if r.db == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
+	var rows []MailDomainPO
+	if err := r.conn(ctx).
+		Where("dns_mode = ? AND status = ?",
+			string(domain.MailDomainDNSModeExternalDNSSES), string(domain.MailDomainStatusPending)).
+		Order("checked_at ASC NULLS FIRST, id ASC").
+		Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	domains := make([]*domain.MailDomain, 0, len(rows))
+	for i := range rows {
+		domains = append(domains, rows[i].toDomain())
+	}
+	return domains, nil
+}
+
+func (r *Repository) ListVerifiedExternalDNSDomainsForAudit(ctx context.Context, checkedBefore time.Time, limit int) ([]*domain.MailDomain, error) {
+	if r.db == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
+	var rows []MailDomainPO
+	if err := r.conn(ctx).
+		Where("dns_mode = ? AND status = ? AND (checked_at IS NULL OR checked_at < ?)",
+			string(domain.MailDomainDNSModeExternalDNSSES), string(domain.MailDomainStatusVerified), checkedBefore).
+		Order("checked_at ASC NULLS FIRST, id ASC").
+		Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	domains := make([]*domain.MailDomain, 0, len(rows))
+	for i := range rows {
+		domains = append(domains, rows[i].toDomain())
+	}
+	return domains, nil
 }
 
 func (r *Repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
@@ -199,6 +365,8 @@ func (r *Repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDo
 		Where("id = ? AND organization_id = ?", mailDomain.ID, mailDomain.OrganizationID).
 		Updates(map[string]any{
 			"sending_tag":     po.SendingTag,
+			"ses_dkim_tokens": po.SESDKIMTokens,
+			"ses_region":      po.SESRegion,
 			"status":          po.Status,
 			"records":         po.Records,
 			"last_error":      po.LastError,
@@ -208,12 +376,98 @@ func (r *Repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDo
 			"updated_at":      time.Now(),
 		})
 	if result.Error != nil {
+		if isUniqueViolation(result.Error) {
+			return r.errs.DomainTaken
+		}
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
 		return r.errs.DomainNotFound
 	}
 	return nil
+}
+
+// VerifyDomain atomically marks a domain verified under idx_mail_domains_verified_name and deletes
+// competing pending claims held by other organizations on the same domain or its ancestor/descendant
+// hierarchy.
+func (r *Repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
+	if r.db == nil {
+		return domain.ErrServiceUnavailable
+	}
+	po, err := mailDomainPO(mailDomain)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	if po.VerifiedAt == nil {
+		po.VerifiedAt = &now
+	}
+	po.Status = string(domain.MailDomainStatusVerified)
+	po.LastError = ""
+	po.LastErrorCode = ""
+	return r.conn(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('mail_domain_name'), hashtext(?))`, po.Name).Error; err != nil {
+			return err
+		}
+		result := tx.Model(&MailDomainPO{}).
+			Where("id = ? AND organization_id = ?", mailDomain.ID, mailDomain.OrganizationID).
+			Updates(map[string]any{
+				"sending_tag":     po.SendingTag,
+				"ses_dkim_tokens": po.SESDKIMTokens,
+				"ses_region":      po.SESRegion,
+				"status":          po.Status,
+				"records":         po.Records,
+				"last_error":      po.LastError,
+				"last_error_code": po.LastErrorCode,
+				"checked_at":      po.CheckedAt,
+				"verified_at":     po.VerifiedAt,
+				"updated_at":      now,
+			})
+		if result.Error != nil {
+			if isUniqueViolation(result.Error) {
+				return r.errs.DomainTaken
+			}
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return r.errs.DomainNotFound
+		}
+		ancestors := domainAncestors(po.Name)
+		query := tx.Where("organization_id <> ? AND status = ?",
+			mailDomain.OrganizationID, string(domain.MailDomainStatusPending))
+		if len(ancestors) > 0 {
+			query = query.Where("name = ? OR name LIKE ? OR name IN ?", po.Name, "%."+escapeLike(po.Name), ancestors)
+		} else {
+			query = query.Where("name = ? OR name LIKE ?", po.Name, "%."+escapeLike(po.Name))
+		}
+		if err := query.Delete(&MailDomainPO{}).Error; err != nil {
+			return err
+		}
+		mailDomain.Status = domain.MailDomainStatusVerified
+		mailDomain.VerifiedAt = po.VerifiedAt
+		mailDomain.LastError = ""
+		mailDomain.LastErrorCode = ""
+		return nil
+	})
+}
+
+// domainAncestors returns proper ancestor domain names of name (for example "b.example.com" and
+// "example.com" for "a.b.example.com").
+func domainAncestors(name string) []string {
+	var ancestors []string
+	rest := strings.ToLower(strings.TrimSuffix(name, "."))
+	for {
+		dot := strings.IndexByte(rest, '.')
+		if dot < 0 {
+			break
+		}
+		rest = rest[dot+1:]
+		if !strings.Contains(rest, ".") {
+			break
+		}
+		ancestors = append(ancestors, rest)
+	}
+	return ancestors
 }
 
 // DeleteDomain refuses while a live mailbox has an address on the domain or a transactional

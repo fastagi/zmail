@@ -24,12 +24,15 @@ var (
 	ErrMailZoneCheckLimited     = errors.New("mail zone was checked too recently")
 )
 
-// MailDomainPreviewView describes a domain's apex and public MX records prior to connecting.
+// MailDomainPreviewView describes a domain's apex and public DNS state prior to connecting.
 type MailDomainPreviewView struct {
 	Name                string
 	Apex                string
 	ExistingMX          []string
 	SuggestedCapability MailDomainCapability
+	HasCNAMEConflict    bool
+	DetectedDNSProvider string
+	ExistingSPF         string
 }
 
 // MailDomainPort is the hexagonal port exposed to the top-level maildomain module.

@@ -3,6 +3,7 @@ package mailbox
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -204,5 +205,211 @@ func TestRepositoryCountsLiveMailboxesPerDomain(t *testing.T) {
 	}
 	if others, err := repo.CountMailboxesByDomain(ctx, 2); err != nil || len(others) != 0 {
 		t.Fatalf("another organization's counts = %v, %v", others, err)
+	}
+}
+
+func TestRepositoryOwnDNSCompetingPendingClaimsAndConcurrentVerify(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	claim1 := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "token-org-1",
+		SESRegion:         "ap-northeast-1",
+		SESDKIMTokens:     []string{"tok1", "tok2", "tok3"},
+		CreatedBy:         1,
+	}
+	claim2 := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "token-org-2",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, claim1, domain.MaxMailDomainsPerOrganization); err != nil {
+		t.Fatalf("CreateDomain org 1: %v", err)
+	}
+	if err := repo.CreateDomain(ctx, claim2, domain.MaxMailDomainsPerOrganization); err != nil {
+		t.Fatalf("CreateDomain org 2 competing pending claim: %v", err)
+	}
+	// Same organization cannot create a duplicate pending claim on the same domain.
+	dup := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "token-dup",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, dup, domain.MaxMailDomainsPerOrganization); !errors.Is(err, ErrMailDomainTaken) {
+		t.Fatalf("same-org duplicate claim err = %v; want ErrMailDomainTaken", err)
+	}
+
+	// Competing subdomain pending claim by org 2 should also be cleaned up when org 1 verifies example.com.
+	subClaim2 := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "sub.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "token-sub-2",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, subClaim2, domain.MaxMailDomainsPerOrganization); err != nil {
+		t.Fatalf("CreateDomain org 2 sub claim: %v", err)
+	}
+
+	// Concurrent VerifyDomain allows exactly one winner under idx_mail_domains_verified_name.
+	now := time.Now().UTC().Truncate(time.Second)
+	claim1.CheckedAt, claim1.VerifiedAt = &now, &now
+	claim2.CheckedAt, claim2.VerifiedAt = &now, &now
+
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i, target := range []*domain.MailDomain{claim1, claim2} {
+		wg.Add(1)
+		go func(idx int, d *domain.MailDomain) {
+			defer wg.Done()
+			<-start
+			errs[idx] = repo.VerifyDomain(ctx, d)
+		}(i, target)
+	}
+	close(start)
+	wg.Wait()
+
+	winners := 0
+	losers := 0
+	for _, err := range errs {
+		if err == nil {
+			winners++
+		} else if errors.Is(err, ErrMailDomainTaken) || errors.Is(err, ErrMailDomainNotFound) {
+			losers++
+		} else {
+			t.Fatalf("unexpected VerifyDomain error: %v", err)
+		}
+	}
+	if winners != 1 || losers != 1 {
+		t.Fatalf("concurrent VerifyDomain winners=%d losers=%d errs=%v", winners, losers, errs)
+	}
+
+	// FindDomainByName returns the verified winner, and competing pending claims from the loser are gone.
+	found, err := repo.FindDomainByName(ctx, "example.com")
+	if err != nil || found.Status != domain.MailDomainStatusVerified {
+		t.Fatalf("FindDomainByName = %+v, %v", found, err)
+	}
+	byName, err := repo.ListDomainsByName(ctx, "example.com")
+	if err != nil || len(byName) != 1 || byName[0].ID != found.ID {
+		t.Fatalf("ListDomainsByName after verify = %+v, %v", byName, err)
+	}
+	// A new pending claim on an already-verified domain is rejected.
+	otherOrg := uint(2)
+	if found.OrganizationID == 2 {
+		otherOrg = 1
+	}
+	if err := repo.CreateDomain(ctx, &domain.MailDomain{
+		OrganizationID:    otherOrg,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "late-claim",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         otherOrg,
+	}, domain.MaxMailDomainsPerOrganization); !errors.Is(err, ErrMailDomainTaken) {
+		t.Fatalf("new pending claim on verified domain err = %v; want ErrMailDomainTaken", err)
+	}
+}
+
+func TestRepositoryListsExternalDNSDomainsForHierarchyPollingAndAudit(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	old := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Second)
+	recent := time.Now().UTC().Add(-1 * time.Hour).Truncate(time.Second)
+
+	verifiedApex := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "corp.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-apex",
+		SESRegion:         "ap-northeast-1",
+		SESDKIMTokens:     []string{"d1", "d2", "d3"},
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, verifiedApex, 10); err != nil {
+		t.Fatalf("CreateDomain verifiedApex: %v", err)
+	}
+	verifiedApex.CheckedAt, verifiedApex.VerifiedAt = &old, &old
+	if err := repo.VerifyDomain(ctx, verifiedApex); err != nil {
+		t.Fatalf("VerifyDomain verifiedApex: %v", err)
+	}
+
+	verifiedRecent := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "mail.corp.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-sub",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, verifiedRecent, 10); err != nil {
+		t.Fatalf("CreateDomain verifiedRecent: %v", err)
+	}
+	verifiedRecent.CheckedAt, verifiedRecent.VerifiedAt = &recent, &recent
+	if err := repo.VerifyDomain(ctx, verifiedRecent); err != nil {
+		t.Fatalf("VerifyDomain verifiedRecent: %v", err)
+	}
+
+	pendingExt := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "pending.other.test",
+		ZoneName:          "other.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-pend",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, pendingExt, 10); err != nil {
+		t.Fatalf("CreateDomain pendingExt: %v", err)
+	}
+
+	// Cloudflare pending domain must not show up in external_dns_ses pending list.
+	cfPending := &domain.MailDomain{
+		OrganizationID: 2,
+		Name:           "cf.other.test",
+		ZoneID:         "z",
+		ZoneName:       "other.test",
+		DNSMode:        domain.MailDomainDNSModeCloudflareOperator,
+		CreatedBy:      2,
+	}
+	if err := repo.CreateDomain(ctx, cfPending, 10); err != nil {
+		t.Fatalf("CreateDomain cfPending: %v", err)
+	}
+
+	byApex, err := repo.ListVerifiedDomainsByApex(ctx, "example.com")
+	if err != nil || len(byApex) != 2 {
+		t.Fatalf("ListVerifiedDomainsByApex = %+v, %v", byApex, err)
+	}
+	if len(byApex[0].SESDKIMTokens) != 3 || byApex[0].SESDKIMTokens[0] != "d1" {
+		t.Fatalf("persisted SESDKIMTokens = %v", byApex[0].SESDKIMTokens)
+	}
+
+	pendingList, err := repo.ListPendingExternalDNSDomains(ctx, 10)
+	if err != nil || len(pendingList) != 1 || pendingList[0].ID != pendingExt.ID {
+		t.Fatalf("ListPendingExternalDNSDomains = %+v, %v", pendingList, err)
+	}
+
+	auditCutoff := time.Now().UTC().Add(-24 * time.Hour)
+	dueAudit, err := repo.ListVerifiedExternalDNSDomainsForAudit(ctx, auditCutoff, 10)
+	if err != nil || len(dueAudit) != 1 || dueAudit[0].ID != verifiedApex.ID {
+		t.Fatalf("ListVerifiedExternalDNSDomainsForAudit = %+v, %v", dueAudit, err)
 	}
 }

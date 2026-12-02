@@ -2,11 +2,14 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/fastagi/zmail/api/pkg/env"
 )
@@ -143,6 +146,18 @@ type MailboxConfig struct {
 	// MaxZonesPerOrganization bounds the zones Zmail adds to the Cloudflare account for one
 	// organization's apex domains, between 1 and MaxMailboxZonesPerOrganization.
 	MaxZonesPerOrganization int
+	// SESOwnDNSEnabled lets organizations connect custom domains without changing nameservers,
+	// using Amazon SES for outbound sending and S3+SQS for inbound delivery.
+	SESOwnDNSEnabled bool
+	// SESInboundBucket is the S3 bucket that stores raw MIME payloads delivered by SES.
+	SESInboundBucket string
+	// SESInboundPrefix is an optional S3 object key prefix for raw inbound SES payloads.
+	SESInboundPrefix string
+	// SESInboundQueueURL is the SQS queue URL that receives S3 object notifications for inbound mail.
+	SESInboundQueueURL string
+	// DNSResolvers lists optional DNS resolver endpoints (host:port or bare IP, normalized to :53)
+	// used when verifying organization-managed DNS records.
+	DNSResolvers []string
 	// MaxPerOrganization bounds the mailboxes one organization may own, between 1 and
 	// MailboxMaxPerOrganizationCeiling. Lowering it keeps every existing mailbox.
 	MaxPerOrganization int
@@ -202,6 +217,11 @@ func loadMailboxConfig() MailboxConfig {
 		CloudflareEmailWorker:         env.Get("MAILBOX_CLOUDFLARE_EMAIL_WORKER", ""),
 
 		MaxZonesPerOrganization: env.GetInt("MAILBOX_MAX_ZONES_PER_ORGANIZATION", DefaultMailboxMaxZonesPerOrganization),
+		SESOwnDNSEnabled:        env.GetBool("MAILBOX_SES_OWN_DNS_ENABLED", false),
+		SESInboundBucket:        env.Get("MAILBOX_SES_INBOUND_BUCKET", ""),
+		SESInboundPrefix:        env.Get("MAILBOX_SES_INBOUND_PREFIX", ""),
+		SESInboundQueueURL:      env.Get("MAILBOX_SES_INBOUND_QUEUE_URL", ""),
+		DNSResolvers:            env.GetSlice("MAILBOX_DNS_RESOLVERS", []string{}),
 		MaxPerOrganization:      env.GetInt("MAILBOX_MAX_PER_ORGANIZATION", DefaultMailboxMaxPerOrganization),
 
 		TransactionalEnabled:            env.GetBool("MAILBOX_TRANSACTIONAL_ENABLED", false),
@@ -236,6 +256,10 @@ func (m MailboxConfig) Resolved(production bool) MailboxConfig {
 	m.InboundSecret = strings.TrimSpace(m.InboundSecret)
 	m.PublicURL = strings.TrimRight(strings.TrimSpace(m.PublicURL), "/")
 	m.CloudflareEmailWorker = strings.TrimSpace(m.CloudflareEmailWorker)
+	m.SESInboundBucket = strings.TrimSpace(m.SESInboundBucket)
+	m.SESInboundPrefix = strings.TrimSpace(m.SESInboundPrefix)
+	m.SESInboundQueueURL = strings.TrimSpace(m.SESInboundQueueURL)
+	m.DNSResolvers = normalizeDNSResolvers(m.DNSResolvers)
 	m.SecretEncryptionKey = strings.TrimSpace(m.SecretEncryptionKey)
 	m.AppPasswordPepper = strings.TrimSpace(m.AppPasswordPepper)
 	m.ClientIMAPHost = strings.ToLower(strings.TrimSpace(m.ClientIMAPHost))
@@ -428,13 +452,75 @@ func validateMailboxConfig(mailbox MailboxConfig, selected, production bool) err
 			return fmt.Errorf("MAILBOX_MAX_ZONES_PER_ORGANIZATION must be between 1 and %d", MaxMailboxZonesPerOrganization)
 		}
 	}
+	if err := validateMailboxSESOwnDNS(resolved, production); err != nil {
+		return err
+	}
+	return nil
+}
+
+var mailboxSESRegionPattern = regexp.MustCompile(`^[a-z]{2}-[a-z]+-[0-9]+$`)
+
+func normalizeDNSResolvers(rawResolvers []string) []string {
+	resolvers := make([]string, 0, len(rawResolvers))
+	for _, raw := range rawResolvers {
+		entry := strings.TrimSpace(raw)
+		if entry == "" {
+			continue
+		}
+		if net.ParseIP(entry) != nil {
+			entry = net.JoinHostPort(entry, "53")
+		}
+		if !slices.Contains(resolvers, entry) {
+			resolvers = append(resolvers, entry)
+		}
+	}
+	return resolvers
+}
+
+// validateMailboxSESOwnDNS checks the Amazon SES own-DNS settings of a resolved config.
+func validateMailboxSESOwnDNS(resolved MailboxConfig, production bool) error {
+	if !resolved.SESOwnDNSEnabled {
+		return nil
+	}
+	if resolved.SESRegion == "" ||
+		!mailboxSESRegionPattern.MatchString(resolved.SESRegion) ||
+		strings.HasPrefix(resolved.SESRegion, "cn-") ||
+		strings.HasPrefix(resolved.SESRegion, "us-gov-") {
+		return fmt.Errorf("MAILBOX_SES_REGION must be a valid commercial AWS region when MAILBOX_SES_OWN_DNS_ENABLED is true")
+	}
+	if resolved.SESInboundBucket == "" || len(resolved.SESInboundBucket) > 63 ||
+		strings.ContainsAny(resolved.SESInboundBucket, "/\\") ||
+		strings.IndexFunc(resolved.SESInboundBucket, unicode.IsSpace) >= 0 {
+		return fmt.Errorf("MAILBOX_SES_INBOUND_BUCKET must be a non-empty bucket name (at most 63 characters, no whitespace or slashes) when MAILBOX_SES_OWN_DNS_ENABLED is true")
+	}
+	parsed, err := url.Parse(resolved.SESInboundQueueURL)
+	if err != nil || parsed.Host == "" || parsed.User != nil ||
+		parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" ||
+		strings.Contains(resolved.SESInboundQueueURL, "#") ||
+		(parsed.Scheme != "https" && (production || parsed.Scheme != "http")) {
+		return fmt.Errorf("MAILBOX_SES_INBOUND_QUEUE_URL must be an https URL without credentials, query, or fragment when MAILBOX_SES_OWN_DNS_ENABLED is true")
+	}
+	if resolved.SESInboundPrefix != "" &&
+		(strings.IndexFunc(resolved.SESInboundPrefix, unicode.IsSpace) >= 0 || strings.Contains(resolved.SESInboundPrefix, "..")) {
+		return fmt.Errorf("MAILBOX_SES_INBOUND_PREFIX must not contain whitespace or path traversal")
+	}
+	for _, resolver := range resolved.DNSResolvers {
+		host, portStr, err := net.SplitHostPort(resolver)
+		if err != nil || host == "" || strings.IndexFunc(host, unicode.IsSpace) >= 0 {
+			return fmt.Errorf("MAILBOX_DNS_RESOLVERS entries must be valid host:port or IP addresses")
+		}
+		port, err := strconv.ParseUint(portStr, 10, 16)
+		if err != nil || port < 1 || port > 65535 {
+			return fmt.Errorf("MAILBOX_DNS_RESOLVERS port must be between 1 and 65535")
+		}
+	}
 	return nil
 }
 
 // validateMailboxSES validates Amazon SES transport configuration even when SES is configured
 // alongside another primary provider (for example, as a failover target).
 func validateMailboxSES(resolved MailboxConfig, production bool) error {
-	anyCore := resolved.SESRegion != "" || resolved.SESAccessKeyID != "" || resolved.SESSecretAccessKey != ""
+	anyCore := (resolved.SESRegion != "" && !resolved.SESOwnDNSEnabled) || resolved.SESAccessKeyID != "" || resolved.SESSecretAccessKey != ""
 	if anyCore && !resolved.SESConfigured() {
 		return fmt.Errorf("MAILBOX_SES_REGION, MAILBOX_SES_ACCESS_KEY_ID, and MAILBOX_SES_SECRET_ACCESS_KEY must all be set together")
 	}
