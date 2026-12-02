@@ -388,7 +388,14 @@ def main() -> int:
         encoding="utf-8"
     )
     for marker in (
+        "pull_request:",
+        "schedule:",
+        "cron:",
         "workflow_dispatch:",
+        "api/go.mod",
+        "apps/desktop/pnpm-lock.yaml",
+        "packages/mail-ui/pnpm-lock.yaml",
+        "osv-scanner.toml",
         "bash scripts/dependency-security.sh sbom",
         "bash scripts/dependency-security.sh scan",
         "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1",

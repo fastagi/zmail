@@ -253,9 +253,12 @@ def main() -> int:
         """fromJSON('["22", "24"]') || fromJSON('["22"]')""",
         "node-version: ${{ matrix.node-version }}",
         "fail-fast: false",
+        "packages/",
+        "apps/desktop/",
+        "deploy/cloudflare/email-worker/",
     ):
         if marker not in ci_workflow:
-            failures.append(f"ci.yml must keep the Web Node 22/24 matrix marker {marker!r}")
+            failures.append(f"ci.yml must keep required marker {marker!r}")
     package_data = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
     package_manager = package_data.get("packageManager", "")
     if not re.fullmatch(r"pnpm@\d+\.\d+\.\d+", package_manager):

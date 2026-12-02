@@ -1,9 +1,24 @@
 name: Container
 
-# Pull requests run this only when the image's inputs change; every image is rebuilt and scanned
-# weekly, which also catches new vulnerabilities in unchanged base images.
-# Manual only: CI keeps the pull request gate minimal. Run from the Actions tab when needed.
+# Pull requests run this when container/security inputs change; every image is rebuilt and scanned
+# weekly to catch new vulnerabilities in unchanged base images and expiring .trivyignore.yaml rules.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - api/Dockerfile
+      - api/.dockerignore
+      - api/docker-compose.yml
+      - api/go.mod
+      - api/go.sum
+      - api/scripts/verify-container.sh
+      - api/scripts/verify-compose.sh
+      - scripts/container-security.sh
+      - scripts/validate-container-sbom.py
+      - .trivyignore.yaml
+      - .github/workflows/container.yml
+  schedule:
+    - cron: "30 4 * * 1"
   workflow_dispatch:
 
 permissions:
