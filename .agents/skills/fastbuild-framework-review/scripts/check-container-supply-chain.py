@@ -316,6 +316,20 @@ def check_kubernetes_secret_isolation(failures: list[str]) -> None:
     if "fastbuild-asset-secrets" not in asset_content:
         failures.append("deploy/kubernetes/components/asset/cronjob.yaml must mount fastbuild-asset-secrets")
 
+    notif_deploy = (ROOT / "deploy/kubernetes/components/notification/deployment.yaml").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in notif_deploy:
+        failures.append(
+            "deploy/kubernetes/components/notification/deployment.yaml must mount optional fastbuild-web-push-secrets for Web Push VAPID delivery"
+        )
+    notif_kust = (ROOT / "deploy/kubernetes/components/notification/kustomization.yaml").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in notif_kust:
+        failures.append(
+            "deploy/kubernetes/components/notification/kustomization.yaml must patch optional fastbuild-web-push-secrets onto Deployment/fastbuild-api"
+        )
+    k8s_readme = (ROOT / "deploy/kubernetes/README.md").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in k8s_readme:
+        failures.append("deploy/kubernetes/README.md must document fastbuild-web-push-secrets")
+
 
 def check_kubernetes_resource_bounds(failures: list[str]) -> None:
     pod_manifests = (

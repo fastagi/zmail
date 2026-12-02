@@ -43,6 +43,9 @@ spec:
             - secretRef:
                 name: fastbuild-mail-secrets
                 optional: true
+            - secretRef:
+                name: fastbuild-web-push-secrets
+                optional: true
           resources:
             requests:
               cpu: 50m

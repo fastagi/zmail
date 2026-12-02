@@ -53,11 +53,15 @@ takes replicas out of traffic without restarting them.
      --from-literal=DB_USERNAME=fastbuild_app \
      --from-literal=DB_PASSWORD='<app-password>'
 
-   # Optional API-only secrets (TOTP, Google OAuth, Web Push, AI, Sentry; mounted ONLY by API)
+   # Optional API-only secrets (TOTP, Google OAuth, AI, Sentry; mounted ONLY by API)
    kubectl -n fastbuild create secret generic fastbuild-api-secrets --from-env-file=api.secrets.env
 
    # Optional mail delivery credentials (mounted by API and notification-worker)
    kubectl -n fastbuild create secret generic fastbuild-mail-secrets --from-env-file=mail.secrets.env
+
+   # Optional Web Push VAPID credentials (WEB_PUSH_VAPID_PUBLIC_KEY, WEB_PUSH_VAPID_PRIVATE_KEY,
+   # WEB_PUSH_SUBJECT; mounted by API and notification-worker when the notification component is enabled)
+   kubectl -n fastbuild create secret generic fastbuild-web-push-secrets --from-env-file=web-push.secrets.env
 
    # Starter-scoped secrets (create only for enabled components)
    kubectl -n fastbuild create secret generic fastbuild-webhook-secrets \

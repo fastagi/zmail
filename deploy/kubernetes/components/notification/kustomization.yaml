@@ -1,7 +1,19 @@
-# Notification starter: the email delivery worker. Add it to an overlay's components and include
-# `notification` in OPTIONAL_STARTERS.
+# Notification starter: the email and Web Push delivery worker. Add it to an overlay's components
+# and include `notification` in OPTIONAL_STARTERS.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 
 resources:
   - deployment.yaml
+
+patches:
+  - target:
+      kind: Deployment
+      name: fastbuild-api
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          secretRef:
+            name: fastbuild-web-push-secrets
+            optional: true
