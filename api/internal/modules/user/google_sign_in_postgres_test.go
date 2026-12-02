@@ -566,3 +566,77 @@ func TestGoogleSignInRejectsUnsafeRedirectURI(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrInvalidInput, redirect)
 	}
 }
+
+func TestGoogleSignInEncryptsPKCEVerifierAtRest(t *testing.T) {
+	f := newGoogleSignInFixture(t)
+	ctx := context.Background()
+	identity := googleTestIdentity{Subject: "9505", Email: "pkce@example.com", EmailVerified: true, Name: "PKCE User"}
+
+	readStoredVerifier := func(state string) string {
+		t.Helper()
+		var stored string
+		err := f.db.Raw(`SELECT code_verifier FROM oauth_sign_in_states WHERE state_hash = ?`, capcrypto.SHA256Hex(state)).Scan(&stored).Error
+		require.NoError(t, err)
+		require.NotEmpty(t, stored)
+		return stored
+	}
+
+	t.Run("stored ciphertext is not plaintext and completes sign-in", func(t *testing.T) {
+		started, err := f.svc.StartGoogleSignIn(ctx, &GoogleAuthorizationRequest{RedirectURI: googleTestRedirectURI})
+		require.NoError(t, err)
+
+		parsed, err := url.Parse(started.AuthorizationURL)
+		require.NoError(t, err)
+		codeChallenge := parsed.Query().Get("code_challenge")
+		require.NotEmpty(t, codeChallenge)
+
+		stored := readStoredVerifier(started.State)
+		assert.LessOrEqual(t, len(stored), 128)
+		assert.NotEqual(t, codeChallenge, googlePKCEChallenge(stored), "code_verifier must not be stored in plaintext")
+
+		code := f.google.approve(t, started.AuthorizationURL, identity)
+		calls := f.google.tokenCalls
+		result, err := f.svc.CompleteGoogleSignIn(ctx, &GoogleSessionRequest{State: started.State, Code: code})
+		require.NoError(t, err)
+		require.NotNil(t, result.User)
+		assert.Equal(t, calls+1, f.google.tokenCalls, "token exchange receives decrypted verifier matching code_challenge")
+	})
+
+	t.Run("tampered code_verifier fails closed before calling Google", func(t *testing.T) {
+		started, err := f.svc.StartGoogleSignIn(ctx, &GoogleAuthorizationRequest{RedirectURI: googleTestRedirectURI})
+		require.NoError(t, err)
+		code := f.google.approve(t, started.AuthorizationURL, identity)
+
+		stored := readStoredVerifier(started.State)
+		tampered := "A" + stored[1:]
+		if tampered == stored {
+			tampered = "B" + stored[1:]
+		}
+		require.NoError(t, f.db.Exec(
+			`UPDATE oauth_sign_in_states SET code_verifier = ? WHERE state_hash = ?`,
+			tampered, capcrypto.SHA256Hex(started.State),
+		).Error)
+
+		calls := f.google.tokenCalls
+		_, err = f.svc.CompleteGoogleSignIn(ctx, &GoogleSessionRequest{State: started.State, Code: code})
+		assert.ErrorIs(t, err, domain.ErrGoogleStateInvalid)
+		assert.Equal(t, calls, f.google.tokenCalls, "tampered verifier must never reach Google token endpoint")
+	})
+
+	t.Run("plaintext code_verifier in DB fails closed without fallback", func(t *testing.T) {
+		started, err := f.svc.StartGoogleSignIn(ctx, &GoogleAuthorizationRequest{RedirectURI: googleTestRedirectURI})
+		require.NoError(t, err)
+		code := f.google.approve(t, started.AuthorizationURL, identity)
+
+		plaintextVerifier := "plaintext-verifier-must-fail-closed-0123456789"
+		require.NoError(t, f.db.Exec(
+			`UPDATE oauth_sign_in_states SET code_verifier = ? WHERE state_hash = ?`,
+			plaintextVerifier, capcrypto.SHA256Hex(started.State),
+		).Error)
+
+		calls := f.google.tokenCalls
+		_, err = f.svc.CompleteGoogleSignIn(ctx, &GoogleSessionRequest{State: started.State, Code: code})
+		assert.ErrorIs(t, err, domain.ErrGoogleStateInvalid)
+		assert.Equal(t, calls, f.google.tokenCalls, "plaintext verifier must never reach Google token endpoint")
+	})
+}

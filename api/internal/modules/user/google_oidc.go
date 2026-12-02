@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"crypto"
+	"crypto/hkdf"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -56,6 +57,10 @@ const (
 	googleJWKSMaxKeyBits      = 8192
 	googleJWKSMaxKeyIDLength  = 128
 	googleMaxAudienceListSize = 8
+
+	// googlePKCEVerifierKeyInfo domain-separates the AES-256 key derived from the OAuth client
+	// secret for encrypting pending PKCE verifiers at rest.
+	googlePKCEVerifierKeyInfo = "zmail.user.google_oidc.pkce_verifier.v1"
 )
 
 // googleIssuers are the issuers of Google-signed ID tokens.
@@ -68,31 +73,75 @@ var (
 	errGoogleIDTokenInvalid = errors.New("google sign-in: id token invalid")
 	// errGoogleNonceMismatch means the ID token was not issued for this sign-in.
 	errGoogleNonceMismatch = errors.New("google sign-in: nonce mismatch")
+	// errGoogleVerifierCipherUnavailable means the OIDC client cannot seal or open PKCE verifiers.
+	errGoogleVerifierCipherUnavailable = errors.New("google sign-in: pkce verifier cipher unavailable")
+	// errGoogleVerifierInvalid means a PKCE verifier or its stored ciphertext is malformed or tampered.
+	errGoogleVerifierInvalid = errors.New("google sign-in: pkce verifier invalid")
 )
 
 // googleOIDCClient is the OAuth client of "Sign in with Google". Endpoints are fields so tests point
 // them at a local fake provider.
 type googleOIDCClient struct {
-	clientID      string
-	clientSecret  string
-	authEndpoint  string
-	tokenEndpoint string
-	httpClient    *http.Client
-	keys          *googleKeySet
-	now           func() time.Time
+	clientID       string
+	clientSecret   string
+	verifierCipher *capcrypto.AESEncryptor
+	authEndpoint   string
+	tokenEndpoint  string
+	httpClient     *http.Client
+	keys           *googleKeySet
+	now            func() time.Time
 }
 
 func newGoogleOIDCClient(clientID, clientSecret string) *googleOIDCClient {
+	id := strings.TrimSpace(clientID)
+	secret := strings.TrimSpace(clientSecret)
+	var verifierCipher *capcrypto.AESEncryptor
+	if secret != "" {
+		if key, err := hkdf.Key(sha256.New, []byte(secret), []byte(id), googlePKCEVerifierKeyInfo, 32); err == nil {
+			if enc, encErr := capcrypto.NewAESEncryptor(key); encErr == nil {
+				verifierCipher = enc
+			}
+		}
+	}
 	httpClient := &http.Client{Timeout: googleRequestTimeout}
 	return &googleOIDCClient{
-		clientID:      strings.TrimSpace(clientID),
-		clientSecret:  strings.TrimSpace(clientSecret),
-		authEndpoint:  googleAuthEndpoint,
-		tokenEndpoint: googleTokenEndpoint,
-		httpClient:    httpClient,
-		keys:          &googleKeySet{url: googleJWKSURL, client: httpClient},
-		now:           time.Now,
+		clientID:       id,
+		clientSecret:   secret,
+		verifierCipher: verifierCipher,
+		authEndpoint:   googleAuthEndpoint,
+		tokenEndpoint:  googleTokenEndpoint,
+		httpClient:     httpClient,
+		keys:           &googleKeySet{url: googleJWKSURL, client: httpClient},
+		now:            time.Now,
 	}
+}
+
+// sealCodeVerifier encrypts a PKCE code verifier with AES-256-GCM before storing it at rest.
+// It fails closed when the cipher is unconfigured or the input is empty.
+func (g *googleOIDCClient) sealCodeVerifier(verifier string) (string, error) {
+	if g == nil || g.verifierCipher == nil {
+		return "", errGoogleVerifierCipherUnavailable
+	}
+	if verifier == "" {
+		return "", errGoogleVerifierInvalid
+	}
+	return g.verifierCipher.EncryptString(verifier)
+}
+
+// openCodeVerifier decrypts a stored PKCE code verifier. It fails closed on any decryption error,
+// empty input, or unconfigured cipher, never falling back to plaintext.
+func (g *googleOIDCClient) openCodeVerifier(sealed string) (string, error) {
+	if g == nil || g.verifierCipher == nil {
+		return "", errGoogleVerifierCipherUnavailable
+	}
+	if sealed == "" {
+		return "", errGoogleVerifierInvalid
+	}
+	plaintext, err := g.verifierCipher.DecryptString(sealed)
+	if err != nil || plaintext == "" {
+		return "", errGoogleVerifierInvalid
+	}
+	return plaintext, nil
 }
 
 // authURL is Google's account chooser and consent page for this sign-in.

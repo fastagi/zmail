@@ -116,3 +116,73 @@ func TestGoogleIDTokenVerification(t *testing.T) {
 	}
 	assert.LessOrEqual(t, fetches.Load()-before, int32(1), "unknown key ids refetch at most once per spacing")
 }
+
+func TestGooglePKCEVerifierSealAndOpen(t *testing.T) {
+	client := newGoogleOIDCClient(googleTestClientID, googleTestClientSecret)
+
+	verifier, err := randomGoogleToken()
+	require.NoError(t, err)
+
+	sealed1, err := client.sealCodeVerifier(verifier)
+	require.NoError(t, err)
+	assert.NotEqual(t, verifier, sealed1)
+	assert.LessOrEqual(t, len(sealed1), 128, "ciphertext must fit in oauth_sign_in_states.code_verifier varchar(128)")
+
+	sealed2, err := client.sealCodeVerifier(verifier)
+	require.NoError(t, err)
+	assert.NotEqual(t, sealed1, sealed2, "each seal must use a fresh random GCM nonce")
+
+	opened1, err := client.openCodeVerifier(sealed1)
+	require.NoError(t, err)
+	assert.Equal(t, verifier, opened1)
+
+	opened2, err := client.openCodeVerifier(sealed2)
+	require.NoError(t, err)
+	assert.Equal(t, verifier, opened2)
+
+	t.Run("wrong client secret fails", func(t *testing.T) {
+		other := newGoogleOIDCClient(googleTestClientID, "different-secret")
+		_, err := other.openCodeVerifier(sealed1)
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid)
+	})
+
+	t.Run("wrong client ID fails", func(t *testing.T) {
+		other := newGoogleOIDCClient("other.apps.googleusercontent.com", googleTestClientSecret)
+		_, err := other.openCodeVerifier(sealed1)
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid)
+	})
+
+	t.Run("tampered ciphertext and plaintext fail", func(t *testing.T) {
+		raw, err := base64.StdEncoding.DecodeString(sealed1)
+		require.NoError(t, err)
+		raw[len(raw)-1] ^= 0x01
+		tampered := base64.StdEncoding.EncodeToString(raw)
+
+		_, err = client.openCodeVerifier(tampered)
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid)
+
+		_, err = client.openCodeVerifier(verifier)
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid, "plaintext must never be accepted")
+	})
+
+	t.Run("empty input fails", func(t *testing.T) {
+		_, err := client.sealCodeVerifier("")
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid)
+		_, err = client.openCodeVerifier("")
+		assert.ErrorIs(t, err, errGoogleVerifierInvalid)
+	})
+
+	t.Run("nil cipher and nil client fail closed", func(t *testing.T) {
+		noSecret := newGoogleOIDCClient(googleTestClientID, "")
+		_, err := noSecret.sealCodeVerifier(verifier)
+		assert.ErrorIs(t, err, errGoogleVerifierCipherUnavailable)
+		_, err = noSecret.openCodeVerifier(sealed1)
+		assert.ErrorIs(t, err, errGoogleVerifierCipherUnavailable)
+
+		var nilClient *googleOIDCClient
+		_, err = nilClient.sealCodeVerifier(verifier)
+		assert.ErrorIs(t, err, errGoogleVerifierCipherUnavailable)
+		_, err = nilClient.openCodeVerifier(sealed1)
+		assert.ErrorIs(t, err, errGoogleVerifierCipherUnavailable)
+	})
+}
