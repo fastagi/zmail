@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ADMIN_ROOT = resolve(__dirname, '../..');
+const ADMIN_ROOT = process.cwd();
 const TEMPLATE_PATH = resolve(ADMIN_ROOT, 'deploy/nginx/templates/default.conf.template');
 const PROXY_INC_PATH = resolve(ADMIN_ROOT, 'deploy/nginx/templates/api-proxy.inc.template');
 const RENDER_SCRIPT_PATH = resolve(ADMIN_ROOT, 'deploy/nginx/05-admin-render-dir.sh');
@@ -87,7 +87,9 @@ describe('admin nginx trusted-proxy header hygiene (ZMAIL-22)', () => {
     expect(template).not.toContain('map $http_x_forwarded_proto');
     expect(template).toContain('include /tmp/nginx/trusted-proxy-geo.inc;');
     expect(template).toContain('include /tmp/nginx/trusted-proxies.inc;');
-    expect(template).toContain('map "$admin_trusted_proxy:$http_x_forwarded_proto" $admin_forwarded_proto');
+    expect(template).toContain(
+      'map "$admin_trusted_proxy:$http_x_forwarded_proto" $admin_forwarded_proto',
+    );
 
     expect(proxyInc).not.toContain('$proxy_add_x_forwarded_for');
     expect(proxyInc).not.toContain('$admin_real_ip');
@@ -117,7 +119,14 @@ describe('admin nginx trusted-proxy header hygiene (ZMAIL-22)', () => {
   });
 
   it('rejects wildcard CIDRs, malformed proxies, injection payloads, and unsupported real-ip headers', () => {
-    for (const bad of ['0.0.0.0/0', '::/0', 'all', '10.0.0.1; return 200;', '10.0.0.1,', '999.1.1.1']) {
+    for (const bad of [
+      '0.0.0.0/0',
+      '::/0',
+      'all',
+      '10.0.0.1; return 200;',
+      '10.0.0.1,',
+      '999.1.1.1',
+    ]) {
       expect(() => runRenderScript({ ADMIN_TRUSTED_PROXIES: bad })).toThrow();
     }
     expect(() =>
