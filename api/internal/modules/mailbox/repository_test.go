@@ -29,7 +29,7 @@ func (mailboxOwnerPO) TableName() string { return "organizations" }
 
 // repositoryModels are the tables openRepository creates with AutoMigrate.
 var repositoryModels = []any{
-	&mailboxOwnerPO{}, &MailboxPO{}, &MailboxMemberPO{}, &MailboxAccessEventPO{}, &MailRolePO{}, &MailFolderPO{}, &MailLabelPO{}, &MailMessagePO{}, &MailMessageReadPO{}, &MailMessageStarPO{}, &MailMessageLabelPO{}, &MailMessageEventPO{}, &MailDeletedSendPO{}, &MailAttachmentPO{}, &MailMessageSourcePO{}, &MailTemplatePO{}, &MailContactPO{}, &MailContactListPO{}, &MailContactListMemberPO{}, &MailBroadcastPO{}, &MailBroadcastRecipientPO{},
+	&mailboxOwnerPO{}, &MailboxPO{}, &MailboxOutboundFreezePO{}, &MailboxMemberPO{}, &MailboxAccessEventPO{}, &MailRolePO{}, &MailFolderPO{}, &MailLabelPO{}, &MailMessagePO{}, &MailMessageReadPO{}, &MailMessageStarPO{}, &MailMessageLabelPO{}, &MailMessageEventPO{}, &MailDeletedSendPO{}, &MailAttachmentPO{}, &MailMessageSourcePO{}, &MailTemplatePO{}, &MailContactPO{}, &MailContactListPO{}, &MailContactListMemberPO{}, &MailBroadcastPO{}, &MailBroadcastRecipientPO{},
 	// Triage reads a connected mailbox's connection status.
 	&ExternalMailConnectionPO{}, &ExternalMailAddressRecordPO{},
 	&MailAgentGrantPO{}, &MailAgentEventPO{}, &MailAgentAuditPO{}, &MailAgentDraftPO{}, &apikey.APIKeyPO{},

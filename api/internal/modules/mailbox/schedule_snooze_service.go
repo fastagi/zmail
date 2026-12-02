@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -40,17 +41,76 @@ func (s *service) queueForSchedule(
 	mailbox *domain.Mailbox,
 	message *domain.MailMessage,
 ) (*domain.MailMessage, bool, error) {
-	message.Status = domain.MailStatusQueued
-	message.QueuedReason = domain.MailQueuedForSchedule
-	message.SendAttemptedAt = nil
-	fingerprint := message.IdempotencyFingerprint
-	created, err := s.repo.CreateMessage(ctx, message)
+	var (
+		replayedMessage *domain.MailMessage
+		replayed        bool
+	)
+	err := s.repo.InTransaction(ctx, func(tx context.Context) error {
+		if lockErr := s.repo.LockSendLane(tx, mailbox.OrganizationID, message.SendLane); lockErr != nil {
+			return lockErr
+		}
+		if message.IdempotencyKey != "" {
+			existing, findErr := s.repo.FindMessageByIdempotencyKey(tx, mailbox.ID, message.IdempotencyKey)
+			if findErr == nil {
+				var replayErr error
+				replayedMessage, replayErr = replayOutbound(mailbox, existing, message.IdempotencyFingerprint)
+				replayed = true
+				return replayErr
+			}
+			if !errors.Is(findErr, ErrMailMessageNotFound) {
+				return findErr
+			}
+		}
+		laneLimit, limitErr := s.organizationLaneLimit(tx, mailbox.OrganizationID, message.SendLane)
+		if limitErr != nil {
+			return limitErr
+		}
+		effectiveLimit := s.effectiveSendLimit(mailbox, laneLimit)
+		cost := int64(message.EffectiveRecipientCount())
+		if effectiveLimit <= 0 || cost > int64(effectiveLimit) {
+			return ErrMailSendLimitReached
+		}
+		if freezeErr := s.checkPublicMailboxFrozen(tx, mailbox); freezeErr != nil {
+			return freezeErr
+		}
+		if s.enforcePublicDomainGuardrails(mailbox) {
+			scheduled, countErr := s.repo.CountScheduledSends(tx, mailbox.OrganizationID, mailbox.ID)
+			if countErr != nil {
+				return countErr
+			}
+			if scheduled+cost > int64(effectiveLimit) {
+				return ErrMailSendLimitReached
+			}
+		}
+		orgScheduled, countErr := s.repo.CountScheduledSends(tx, mailbox.OrganizationID, 0)
+		if countErr != nil {
+			return countErr
+		}
+		if orgScheduled+cost > int64(laneLimit) {
+			return ErrMailSendLimitReached
+		}
+
+		message.Status = domain.MailStatusQueued
+		message.QueuedReason = domain.MailQueuedForSchedule
+		message.SendAttemptedAt = nil
+		fingerprint := message.IdempotencyFingerprint
+		created, createErr := s.repo.CreateMessage(tx, message)
+		if createErr != nil {
+			return createErr
+		}
+		if !created {
+			var replayErr error
+			replayedMessage, replayErr = replayOutbound(mailbox, message, fingerprint)
+			replayed = true
+			return replayErr
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, false, err
 	}
-	if !created {
-		replayed, replayErr := replayOutbound(mailbox, message, fingerprint)
-		return replayed, false, replayErr
+	if replayed {
+		return replayedMessage, false, nil
 	}
 	// The stored copy keeps the attachments for the worker; the response carries metadata only.
 	for i := range message.Attachments {

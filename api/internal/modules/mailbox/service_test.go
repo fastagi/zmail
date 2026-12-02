@@ -804,6 +804,10 @@ func (r *fakeRepository) OrganizationSendPolicy(_ context.Context, organizationI
 	return policy, nil
 }
 
+func (r *fakeRepository) LockSendLane(context.Context, uint, domain.SendLane) error {
+	return nil
+}
+
 func (r *fakeRepository) CountOutboundSince(_ context.Context, organizationID uint, lane domain.SendLane, _ time.Time) (int64, error) {
 	var count int64
 	for _, message := range r.messages {
@@ -814,7 +818,7 @@ func (r *fakeRepository) CountOutboundSince(_ context.Context, organizationID ui
 		}
 		if ok && mailbox.OrganizationID == organizationID && message.Direction == domain.MailDirectionOutbound &&
 			message.QueuedReason == "" && messageLane == lane {
-			count++
+			count += int64(message.EffectiveRecipientCount())
 		}
 	}
 	return count, nil
@@ -844,10 +848,61 @@ func (r *fakeRepository) CountWaitingSends(_ context.Context, organizationID uin
 	for _, message := range r.messages {
 		mailbox, ok := r.mailboxes[message.MailboxID]
 		if ok && mailbox.OrganizationID == organizationID && message.QueuedReason == domain.MailQueuedForSendLimit {
-			count++
+			count += int64(message.EffectiveRecipientCount())
 		}
 	}
 	return count, nil
+}
+
+func (r *fakeRepository) CountLeasedSends(context.Context, uint, time.Time) (int64, error) {
+	return 0, nil
+}
+
+func (r *fakeRepository) CountScheduledSends(_ context.Context, organizationID, mailboxID uint) (int64, error) {
+	var count int64
+	for _, message := range r.messages {
+		mailbox, ok := r.mailboxes[message.MailboxID]
+		if !ok || mailbox.OrganizationID != organizationID || message.QueuedReason != domain.MailQueuedForSchedule || message.Placement == domain.MailPlacementTrash {
+			continue
+		}
+		if mailboxID != 0 && message.MailboxID != mailboxID {
+			continue
+		}
+		count += int64(message.EffectiveRecipientCount())
+	}
+	return count, nil
+}
+
+func (r *fakeRepository) DeferWaitingSend(_ context.Context, id uint, deferUntil time.Time) error {
+	if message, ok := r.messages[id]; ok && message.QueuedReason == domain.MailQueuedForSchedule {
+		at := deferUntil.UTC()
+		if message.ScheduledAt == nil || message.ScheduledAt.Before(at) {
+			message.ScheduledAt = &at
+		}
+	}
+	return nil
+}
+
+func (r *fakeRepository) PublicMailboxFreezeState(_ context.Context, mailboxID uint, since time.Time) (string, int, int, error) {
+	bounces, complaints := 0, 0
+	for msgID, events := range r.events {
+		msg, ok := r.messages[msgID]
+		if !ok || msg.MailboxID != mailboxID {
+			continue
+		}
+		for _, ev := range events {
+			if ev.OccurredAt.Before(since) {
+				continue
+			}
+			switch ev.Type {
+			case domain.MailEventBounced:
+				bounces++
+			case domain.MailEventComplained:
+				complaints++
+			}
+		}
+	}
+	return "", bounces, complaints, nil
 }
 
 func (r *fakeRepository) ListMessagesForOrganization(_ context.Context, organizationID uint, mailboxIDs []uint, filter domain.MailLogFilter) ([]*domain.MailMessage, int64, error) {
@@ -1738,6 +1793,7 @@ func TestStatsCoversEveryDayOfTheWindow(t *testing.T) {
 
 func TestSendMessageRecordsWhatTheProviderSaidPerRecipient(t *testing.T) {
 	fixture := newServiceFixture(t)
+	fixture.service.settings.DailySendLimit = 10
 	ctx := context.Background()
 	mailbox := fixture.mailbox(t, 1, "hello")
 	fixture.transport.result = mailtransport.Result{

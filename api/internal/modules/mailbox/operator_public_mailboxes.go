@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"sync"
@@ -58,6 +59,32 @@ func SetPublicMailboxFreeze(mailboxID uint, frozen bool, reason string, now time
 	}
 }
 
+func resolvePublicMailboxFreeze(
+	mailboxID uint,
+	state, reason string,
+	updatedAt *time.Time,
+	bounceCount, complaintCount int,
+) (bool, string, *time.Time) {
+	if state == domain.MailboxFreezeStateFrozen {
+		if strings.TrimSpace(reason) == "" {
+			reason = "operator_manual_freeze"
+		}
+		return true, reason, updatedAt
+	}
+	if state == "" {
+		return currentPublicMailboxFreeze(mailboxID, bounceCount, complaintCount)
+	}
+	// state == "unfrozen": SQL already excludes events at or before updatedAt, so any remaining
+	// counts represent new post-unfreeze abuse that must re-trip the circuit breaker.
+	if complaintCount >= publicMailboxComplaintTripThreshold {
+		return true, "complaint_circuit_breaker", nil
+	}
+	if bounceCount >= publicMailboxBounceTripThreshold {
+		return true, "bounce_circuit_breaker", nil
+	}
+	return false, "", updatedAt
+}
+
 func currentPublicMailboxFreeze(mailboxID uint, bounceCount, complaintCount int) (bool, string, *time.Time) {
 	publicFreezeMu.RLock()
 	rec, ok := publicFreezes[mailboxID]
@@ -102,6 +129,51 @@ type OperatorPublicMailboxRow struct {
 
 type operatorPublicMailboxStore interface {
 	listOperatorPublicMailboxes(ctx context.Context, since time.Time, search string) ([]OperatorPublicMailboxRow, error)
+	setPublicMailboxFreeze(ctx context.Context, mailboxID uint, frozen bool, reason string, now time.Time) error
+}
+
+func (r *repository) setPublicMailboxFreeze(
+	ctx context.Context,
+	mailboxID uint,
+	frozen bool,
+	reason string,
+	now time.Time,
+) error {
+	if r == nil || r.db == nil {
+		return domain.ErrServiceUnavailable
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	} else {
+		now = now.UTC()
+	}
+	state := domain.MailboxFreezeStateUnfrozen
+	normalizedReason := ""
+	if frozen {
+		state = domain.MailboxFreezeStateFrozen
+		normalizedReason = strings.TrimSpace(reason)
+		if normalizedReason == "" {
+			normalizedReason = "operator_manual_freeze"
+		}
+		if len(normalizedReason) > 255 {
+			normalizedReason = normalizedReason[:255]
+		}
+	}
+	var exists int64
+	if err := r.conn(ctx).Model(&MailboxPO{}).Where("id = ?", mailboxID).Count(&exists).Error; err != nil {
+		return err
+	}
+	if exists == 0 {
+		return ErrMailboxNotFound
+	}
+	return r.conn(ctx).Exec(`INSERT INTO mailbox_outbound_freezes (mailbox_id, state, reason, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (mailbox_id) DO UPDATE SET
+			state = EXCLUDED.state,
+			reason = EXCLUDED.reason,
+			updated_at = EXCLUDED.updated_at`,
+		mailboxID, state, normalizedReason, now,
+	).Error
 }
 
 func (r *repository) listOperatorPublicMailboxes(
@@ -113,22 +185,33 @@ func (r *repository) listOperatorPublicMailboxes(
 		return nil, domain.ErrServiceUnavailable
 	}
 	type rawRow struct {
-		ID             uint
-		Address        string
-		OwnerUserID    *uint
-		OwnerEmail     string
-		BounceCount    int
-		ComplaintCount int
-		DailySent      int
-		UpdatedAt      time.Time
+		ID                      uint
+		Address                 string
+		OwnerUserID             *uint
+		OwnerEmail              string
+		OutboundFreezeState     string
+		OutboundFreezeReason    string
+		OutboundFreezeUpdatedAt *time.Time
+		BounceCount             int
+		ComplaintCount          int
+		DailySent               int
+		UpdatedAt               time.Time
 	}
+	sinceUTC := since.UTC()
 	query := r.db.WithContext(ctx).Table("mailboxes m").
 		Select(`m.id, m.address, m.owner_user_id, COALESCE(u.email, '') AS owner_email, m.updated_at,
-			(SELECT COUNT(*) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.created_at >= ?) AS daily_sent,
-			(SELECT COUNT(*) FROM mail_delivery_events ev JOIN mail_messages msg2 ON msg2.id = ev.message_id WHERE msg2.mailbox_id = m.id AND ev.event_type = 'bounced' AND ev.occurred_at >= ?) AS bounce_count,
-			(SELECT COUNT(*) FROM mail_delivery_events ev2 JOIN mail_messages msg3 ON msg3.id = ev2.message_id WHERE msg3.mailbox_id = m.id AND ev2.event_type = 'complained' AND ev2.occurred_at >= ?) AS complaint_count`,
-			since, since, since).
+			COALESCE(f.state, '') AS outbound_freeze_state,
+			COALESCE(f.reason, '') AS outbound_freeze_reason,
+			f.updated_at AS outbound_freeze_updated_at,
+			(SELECT COALESCE(SUM(msg.recipient_count), 0) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.send_attempted_at >= ?)
+				+ (SELECT COALESCE(SUM(ds.recipient_count), 0) FROM mail_deleted_sends ds WHERE ds.mailbox_id = m.id AND ds.send_attempted_at >= ?) AS daily_sent,
+			(SELECT COUNT(*) FROM mail_message_events ev JOIN mail_messages msg2 ON msg2.id = ev.message_id WHERE msg2.mailbox_id = m.id AND ev.type = 'bounced' AND ev.occurred_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ev.occurred_at > f.updated_at))
+				+ (SELECT COUNT(*) FROM mail_deleted_sends ds2 WHERE ds2.mailbox_id = m.id AND ds2.bounced AND ds2.send_attempted_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ds2.send_attempted_at > f.updated_at)) AS bounce_count,
+			(SELECT COUNT(*) FROM mail_message_events ev2 JOIN mail_messages msg3 ON msg3.id = ev2.message_id WHERE msg3.mailbox_id = m.id AND ev2.type = 'complained' AND ev2.occurred_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ev2.occurred_at > f.updated_at))
+				+ (SELECT COUNT(*) FROM mail_deleted_sends ds3 WHERE ds3.mailbox_id = m.id AND ds3.complained AND ds3.send_attempted_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ds3.send_attempted_at > f.updated_at)) AS complaint_count`,
+			sinceUTC, sinceUTC, sinceUTC, sinceUTC, sinceUTC, sinceUTC).
 		Joins("LEFT JOIN users u ON u.id = m.owner_user_id").
+		Joins("LEFT JOIN mailbox_outbound_freezes f ON f.mailbox_id = m.id").
 		Where("m.deleted_at IS NULL AND m.origin = 'zmail' AND m.type = 'personal'")
 
 	if trimmed := strings.ToLower(strings.TrimSpace(search)); trimmed != "" {
@@ -143,7 +226,14 @@ func (r *repository) listOperatorPublicMailboxes(
 
 	out := make([]OperatorPublicMailboxRow, 0, len(rows))
 	for _, row := range rows {
-		frozen, reason, freezeTime := currentPublicMailboxFreeze(row.ID, row.BounceCount, row.ComplaintCount)
+		frozen, reason, freezeTime := resolvePublicMailboxFreeze(
+			row.ID,
+			row.OutboundFreezeState,
+			row.OutboundFreezeReason,
+			row.OutboundFreezeUpdatedAt,
+			row.BounceCount,
+			row.ComplaintCount,
+		)
 		status := "active"
 		if frozen {
 			status = "frozen"
@@ -267,7 +357,18 @@ func (h *OperatorMetricsHandler) mutatePublicMailboxFreeze(c *gin.Context, freez
 	if h.now != nil {
 		now = h.now().UTC()
 	}
-	SetPublicMailboxFreeze(mailboxID, freeze, req.Reason, now)
+	if store, ok := h.store.(operatorPublicMailboxStore); ok && h.store != nil {
+		if err := store.setPublicMailboxFreeze(c.Request.Context(), mailboxID, freeze, req.Reason, now); err != nil {
+			if !errors.Is(err, domain.ErrServiceUnavailable) {
+				response.HandleError(c, "Failed to update public mailbox freeze state", err)
+				return
+			}
+			// Fallback for unit tests with no database wired.
+			SetPublicMailboxFreeze(mailboxID, freeze, req.Reason, now)
+		}
+	} else {
+		SetPublicMailboxFreeze(mailboxID, freeze, req.Reason, now)
+	}
 	status := "active"
 	if freeze {
 		status = "frozen"

@@ -63,11 +63,11 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 	for _, msg := range r.messages {
 		box, ok := r.mailboxes[msg.MailboxID]
 		if ok && box.OrganizationID == organizationID && msg.Direction == domain.MailDirectionOutbound && msg.QueuedReason == "" {
-			attempts++
+			attempts += msg.EffectiveRecipientCount()
 		}
 	}
-	take := min(sendLimit-attempts, limit)
-	if take <= 0 {
+	room := sendLimit - attempts
+	if room <= 0 {
 		return nil, nil
 	}
 	var candidates []*domain.MailMessage
@@ -88,13 +88,46 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 		candidates = append(candidates, &copied)
 	}
 	slices.SortFunc(candidates, func(a, b *domain.MailMessage) int { return int(a.ID) - int(b.ID) })
-	if len(candidates) > take {
-		candidates = candidates[:take]
-	}
+	var selected []*domain.MailMessage
 	for _, msg := range candidates {
+		if len(selected) >= limit {
+			break
+		}
+		cost := msg.EffectiveRecipientCount()
+		if cost > sendLimit {
+			continue
+		}
+		if cost > room {
+			break
+		}
+		room -= cost
 		r.leases[msg.ID] = leaseUntil
+		selected = append(selected, msg)
 	}
-	return candidates, nil
+	return selected, nil
+}
+
+func (r *scheduleSnoozeRepo) CountLeasedSends(_ context.Context, organizationID uint, now time.Time) (int64, error) {
+	var held int64
+	for _, msg := range r.messages {
+		box, ok := r.mailboxes[msg.MailboxID]
+		if !ok || box.OrganizationID != organizationID || msg.QueuedReason == "" {
+			continue
+		}
+		if until, leased := r.leases[msg.ID]; leased && until.After(now) {
+			held += int64(msg.EffectiveRecipientCount())
+		}
+	}
+	return held, nil
+}
+
+func (r *scheduleSnoozeRepo) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {
+	if msg, ok := r.messages[id]; ok && msg.QueuedReason == domain.MailQueuedForSchedule {
+		delete(r.leases, id)
+	} else if ok && msg.QueuedReason != "" {
+		r.leases[id] = deferUntil.UTC()
+	}
+	return r.fakeRepository.DeferWaitingSend(ctx, id, deferUntil)
 }
 
 func (r *scheduleSnoozeRepo) StartWaitingSend(_ context.Context, id uint, attemptedAt time.Time) (bool, error) {

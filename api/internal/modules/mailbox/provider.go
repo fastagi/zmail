@@ -180,6 +180,8 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 			"2027_01_02_090000_add_mail_bot_settings",
 			"2027_01_03_090000_encrypt_mail_bot_whatsapp_webhook",
 			"2027_01_03_100000_add_outbound_message_provider",
+			"2027_01_04_090000_add_public_mailbox_freeze",
+			"2027_01_04_100000_add_mail_recipient_count",
 		),
 	)
 	return assembly.NewStaticStarterManifest(config.StarterMailbox, opts...)

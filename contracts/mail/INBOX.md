@@ -27,10 +27,15 @@ Part of the [Mailbox Contract](../MAILBOXES.md). Defines mailboxes, access contr
   operates the domain and may create them.
 - `display_name` is optional, at most 120 characters, and may not contain `<`, `>`, or `"`; a
   violation is also `422 MAILBOX.ADDRESS_INVALID`.
-- The address is `<local_part>@<domain>`. Without `domain`, or with the shared domain, it is the
-  instance's `MAILBOX_DOMAIN`. Any other `domain` must be a verified domain of the organization
-  (see Domains): a pending one is `422 MAILBOX.DOMAIN_NOT_VERIFIED`, and one the organization did
-  not connect is `404 MAILBOX.DOMAIN_NOT_FOUND`.
+- The address is `<local_part>@<domain>`. When custom domains are enabled or in production,
+  `POST /v1/mailboxes` rejects shared/public domains with `422 MAILBOX.DOMAIN_NOT_VERIFIED` —
+  public-domain mailboxes must be claimed through `POST /v1/public-mailbox/claim` (which enforces
+  per-user claim caps, minimum local-part length, brand-impersonation reserved handles, and claim
+  rate limits) and cannot be handed over (`409 MAILBOX.ACCESS_CONFLICT`). In development without
+  custom domains, omitting `domain` or passing the shared domain uses `MAILBOX_DOMAIN`. Any other
+  `domain` must be a verified domain of the organization (see Domains): a pending one is
+  `422 MAILBOX.DOMAIN_NOT_VERIFIED`, and one the organization did not connect is
+  `404 MAILBOX.DOMAIN_NOT_FOUND`.
 - `GET /v1/mailbox-domains` lists the shared domain first (`kind: "shared"`), then the
   organization's verified domains (`kind: "organization"`). Every item repeats the instance
   settings: `max_mailboxes` (per organization, across all domains), the outbound `provider`
@@ -764,6 +769,7 @@ answers:
 | No provider configured | `503 MAILBOX.SENDER_NOT_CONFIGURED` | `failed` |
 | Organization's rolling 24-hour personal lane limit reached | `202` with the message | `queued`, `queued_reason` `send_limit` |
 | Limit reached and as many messages already waiting as the limit | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
+| Scheduled send (`scheduled_at`) while organization is suspended, mailbox is frozen (manual operator freeze or abuse circuit breaker), or pending scheduled messages reach the mailbox/organization cap | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
 | At least 20 personal-lane attempts in the rolling 24 hours, and 5% or more of them bounced or 0.3% or more drew a spam complaint | `403 MAILBOX.SENDING_PAUSED` | nothing stored |
 
 The sending pause covers the personal lane only (broadcasts have their own health check) and lifts by
@@ -773,9 +779,9 @@ waiting for the send limit stay queued.
 A send is never reported as successful before the provider accepts it.
 
 The send limit is split into three lanes. Each lane is counted separately per organization over a
-rolling 24 hours by the instants provider calls started, failed attempts count toward it, and a
-full lane never consumes another lane's room. Every message belongs to exactly one lane, fixed when
-it is stored:
+rolling 24 hours by unique recipient attempts (`to` + `cc` + `bcc`, deduplicated per message) at the
+instants provider calls started, failed attempts count toward it, and a full lane never consumes
+another lane's room. Every message belongs to exactly one lane, fixed when it is stored:
 
 When `MAILBOX_NEW_ORGANIZATION_DAILY_SEND_LIMIT` is set, an organization created less than
 `MAILBOX_NEW_ORGANIZATION_PERIOD` ago gets at most that many attempts in each lane, and at most that
@@ -797,8 +803,9 @@ and the same webhooks). No webhook is published when a message starts waiting. A
 moved to the trash is never sent (see [Placements](#placements)); deleting its mailbox deletes it too. One
 that a handover seals is not sent: it becomes `failed` with `failure_code` `send.canceled`. Broadcasts
 never wait this way; they pause as described in [Broadcasts](DELIVERY.md#broadcasts). This applies to both
-send routes and to template test sends. The limit is a soft bound: concurrent requests may exceed it by the number of
-requests in flight. There is no automatic retry. A client that retries a `502` without an
+send routes and to template test sends. Quota checks and message reservation are serialized per
+organization and lane under a transaction-scoped database advisory lock so concurrent requests cannot
+exceed the daily limit or waiting queue cap. There is no automatic retry. A client that retries a `502` without an
 `Idempotency-Key` may send a duplicate when the first attempt reached the provider but the answer
 was lost (`failure_code` `transport.unreachable`); see [Idempotency](#idempotency).
 

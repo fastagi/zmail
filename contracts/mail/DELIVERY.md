@@ -401,11 +401,11 @@ every request and never cached:
 }
 ```
 
-`lanes` always has the three lanes in this order. `used` counts the lane's provider calls that
-started in the 24 hours before `computed_at`, failed attempts and those of messages deleted since
-included, exactly as the limit counts them, and may exceed `limit` by the requests that were in flight. `waiting` is the messages waiting
-for room in the transactional or personal lane, and for the broadcast lane the pending recipients
-of broadcasts paused because the lane was full.
+`lanes` always has the three lanes in this order. `used` counts the lane's unique recipient attempts
+whose provider calls started in the 24 hours before `computed_at`, failed attempts and those of
+messages deleted since included, exactly as the limit counts them. `waiting` is the recipients
+waiting for room in the personal lane, messages waiting in the transactional lane, and for the
+broadcast lane the pending recipients of broadcasts paused because the lane was full.
 
 ## Programmatic Sending
 

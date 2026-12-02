@@ -399,6 +399,7 @@ TABLE mail_deleted_sends
   COLUMN send_attempted_at timestamp with time zone NOT NULL
   COLUMN bounced boolean NOT NULL DEFAULT false
   COLUMN complained boolean NOT NULL DEFAULT false
+  COLUMN recipient_count integer NOT NULL DEFAULT 1
 
 TABLE mail_domains
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_domains_id_seq'::regclass)
@@ -534,6 +535,7 @@ TABLE mail_messages
   COLUMN scheduled_at timestamp with time zone
   COLUMN snoozed_until timestamp with time zone
   COLUMN outbound_provider character varying(32) NOT NULL DEFAULT ''::character varying
+  COLUMN recipient_count integer NOT NULL DEFAULT 1
 
 TABLE mail_roles
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_roles_id_seq'::regclass)
@@ -653,6 +655,12 @@ TABLE mailbox_members
   COLUMN granted_by bigint NOT NULL
   COLUMN created_at timestamp with time zone NOT NULL
   COLUMN updated_at timestamp with time zone NOT NULL
+
+TABLE mailbox_outbound_freezes
+  COLUMN mailbox_id bigint NOT NULL
+  COLUMN state character varying(16) NOT NULL
+  COLUMN reason character varying(255) NOT NULL DEFAULT ''::character varying
+  COLUMN updated_at timestamp with time zone NOT NULL DEFAULT now()
 
 TABLE mailbox_pending_members
   COLUMN id bigint NOT NULL DEFAULT nextval('mailbox_pending_members_id_seq'::regclass)
@@ -1274,6 +1282,7 @@ CONSTRAINT mail_content_access_audits.mail_content_access_audits_pkey PRIMARY KE
 CONSTRAINT mail_content_access_audits.mail_content_access_audits_reason_check CHECK ((btrim((reason)::text) <> ''::text))
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_pkey PRIMARY KEY (id)
+CONSTRAINT mail_deleted_sends.mail_deleted_sends_recipient_count_check CHECK ((recipient_count >= 1))
 CONSTRAINT mail_domains.chk_mail_domains_capability CHECK (((capability)::text = ANY ((ARRAY['send_receive'::character varying, 'send_only'::character varying])::text[])))
 CONSTRAINT mail_domains.chk_mail_domains_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'verified'::character varying])::text[])))
 CONSTRAINT mail_domains.fk_mail_domains_mail_zone FOREIGN KEY (mail_zone_id) REFERENCES mail_zones(id)
@@ -1327,6 +1336,7 @@ CONSTRAINT mail_messages.chk_mail_messages_status CHECK (((status)::text = ANY (
 CONSTRAINT mail_messages.fk_mail_messages_mailbox FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON UPDATE CASCADE ON DELETE CASCADE
 CONSTRAINT mail_messages.mail_messages_folder_id_fkey FOREIGN KEY (folder_id) REFERENCES mail_folders(id) ON DELETE SET NULL
 CONSTRAINT mail_messages.mail_messages_pkey PRIMARY KEY (id)
+CONSTRAINT mail_messages.mail_messages_recipient_count_check CHECK ((recipient_count >= 1))
 CONSTRAINT mail_roles.mail_roles_color_check CHECK (((color)::text = ANY ((ARRAY['gray'::character varying, 'red'::character varying, 'orange'::character varying, 'yellow'::character varying, 'green'::character varying, 'teal'::character varying, 'blue'::character varying, 'purple'::character varying, 'pink'::character varying])::text[])))
 CONSTRAINT mail_roles.mail_roles_name_check CHECK (((char_length(btrim((name)::text)) >= 1) AND (char_length(btrim((name)::text)) <= 64)))
 CONSTRAINT mail_roles.mail_roles_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
@@ -1377,6 +1387,9 @@ CONSTRAINT mailbox_members.mailbox_members_mailbox_id_fkey FOREIGN KEY (mailbox_
 CONSTRAINT mailbox_members.mailbox_members_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES organization_memberships(id) ON DELETE CASCADE
 CONSTRAINT mailbox_members.mailbox_members_permission_check CHECK (((permission)::text = ANY ((ARRAY['view'::character varying, 'send'::character varying, 'manage'::character varying])::text[])))
 CONSTRAINT mailbox_members.mailbox_members_pkey PRIMARY KEY (mailbox_id, membership_id)
+CONSTRAINT mailbox_outbound_freezes.mailbox_outbound_freezes_mailbox_id_fkey FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE
+CONSTRAINT mailbox_outbound_freezes.mailbox_outbound_freezes_pkey PRIMARY KEY (mailbox_id)
+CONSTRAINT mailbox_outbound_freezes.mailbox_outbound_freezes_state_check CHECK (((state)::text = ANY ((ARRAY['frozen'::character varying, 'unfrozen'::character varying])::text[])))
 CONSTRAINT mailbox_pending_members.mailbox_pending_members_mailbox_id_email_key UNIQUE (mailbox_id, email)
 CONSTRAINT mailbox_pending_members.mailbox_pending_members_mailbox_id_fkey FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE
 CONSTRAINT mailbox_pending_members.mailbox_pending_members_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
@@ -1751,6 +1764,8 @@ INDEX CREATE INDEX idx_mailbox_access_events_mailbox ON mailbox_access_events US
 INDEX CREATE UNIQUE INDEX mailbox_access_events_pkey ON mailbox_access_events USING btree (id)
 INDEX CREATE INDEX idx_mailbox_members_membership ON mailbox_members USING btree (membership_id, mailbox_id)
 INDEX CREATE UNIQUE INDEX mailbox_members_pkey ON mailbox_members USING btree (mailbox_id, membership_id)
+INDEX CREATE INDEX idx_mailbox_outbound_freezes_state ON mailbox_outbound_freezes USING btree (state)
+INDEX CREATE UNIQUE INDEX mailbox_outbound_freezes_pkey ON mailbox_outbound_freezes USING btree (mailbox_id)
 INDEX CREATE INDEX idx_mailbox_pending_members_org_email ON mailbox_pending_members USING btree (organization_id, email)
 INDEX CREATE UNIQUE INDEX mailbox_pending_members_mailbox_id_email_key ON mailbox_pending_members USING btree (mailbox_id, email)
 INDEX CREATE UNIQUE INDEX mailbox_pending_members_pkey ON mailbox_pending_members USING btree (id)

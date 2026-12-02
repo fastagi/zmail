@@ -22,6 +22,7 @@ func addresses(prefix string, n int) string {
 // not the binding layer's COMMON.VALIDATION_FAILED.
 func TestSendRecipientLimitsAnswerMessageInvalid(t *testing.T) {
 	fixture := newHandlerFixture(t, membership(domain.OrganizationRoleMember))
+	fixture.service.settings.DailySendLimit = 60
 	if _, err := fixture.service.CreateMailbox(t.Context(), as(7), sharedWithHandlerUser("helpdesk")); err != nil {
 		t.Fatalf("CreateMailbox: %v", err)
 	}

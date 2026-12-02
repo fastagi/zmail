@@ -6319,7 +6319,10 @@ paths:
                   - $ref: '#/components/schemas/ValidationErrorResponse'
                   - $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
+          description: The recipient-weighted send limit is full and the waiting queue is at capacity, a public
+            mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because
+            the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached
+            (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
           content:
             application/json:
               schema:
@@ -6819,9 +6822,10 @@ paths:
         '422':
           description: A field failed validation, the local part is invalid (`MAILBOX.ADDRESS_INVALID`) or
             a role address on the shared domain (`MAILBOX.ADDRESS_RESERVED`), the named domain is still pending
-            (`MAILBOX.DOMAIN_NOT_VERIFIED`), or the type, owner, or members are invalid
-            (`MAILBOX.ACCESS_INVALID`). A domain the organization did not connect is `404
-            MAILBOX.DOMAIN_NOT_FOUND`.
+            or targets a shared/public domain when public-domain guardrails are active
+            (`MAILBOX.DOMAIN_NOT_VERIFIED`; public-domain mailboxes must be claimed via `POST /v1/public-mailbox/claim`),
+            or the type, owner, or members are invalid (`MAILBOX.ACCESS_INVALID`). A domain the organization did
+            not connect is `404 MAILBOX.DOMAIN_NOT_FOUND`.
           content:
             application/json:
               schema:
@@ -7096,7 +7100,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The mailbox is already shared (`MAILBOX.ACCESS_CONFLICT`).
+          description: The mailbox is already shared, is a connected private mailbox, or is a guarded
+            public-domain mailbox that cannot be handed over (`MAILBOX.ACCESS_CONFLICT`).
           content:
             application/json:
               schema:
@@ -7922,7 +7927,10 @@ paths:
                   - $ref: '#/components/schemas/ValidationErrorResponse'
                   - $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
+          description: The recipient-weighted send limit is full and the waiting queue is at capacity, a public
+            mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because
+            the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached
+            (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
           content:
             application/json:
               schema:
@@ -9008,7 +9016,10 @@ paths:
                   - $ref: '#/components/schemas/ValidationErrorResponse'
                   - $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
+          description: The recipient-weighted send limit is full and the waiting queue is at capacity, a public
+            mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because
+            the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached
+            (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored.
           content:
             application/json:
               schema:
@@ -23398,12 +23409,13 @@ components:
           maximum: 100000
         used:
           type: integer
-          description: Provider calls of the lane that started in the window, failed attempts included.
+          description: Unique recipient attempts of the lane whose provider calls started in the window, failed attempts and deleted sends included.
           minimum: 0
         waiting:
           type: integer
-          description: For `transactional` and `personal`, messages waiting for room in the lane; for
-            `broadcast`, the pending recipients of broadcasts paused because the lane was full.
+          description: For `personal`, unique recipients waiting for room in the lane; for `transactional`,
+            messages waiting for room in the lane; for `broadcast`, the pending recipients of broadcasts paused
+            because the lane was full.
           minimum: 0
     MailSendLaneUsageList:
       type: object

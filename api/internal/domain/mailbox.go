@@ -254,6 +254,15 @@ func SummarizeMailEvents(events []MailEvent) MailEventType {
 	return summary
 }
 
+const (
+	// MailboxFreezeStateNone lets automatic abuse circuit breakers apply normally.
+	MailboxFreezeStateNone = ""
+	// MailboxFreezeStateFrozen blocks all outbound sends (direct and scheduled) on the mailbox.
+	MailboxFreezeStateFrozen = "frozen"
+	// MailboxFreezeStateUnfrozen records an explicit operator override of automatic circuit breakers.
+	MailboxFreezeStateUnfrozen = "unfrozen"
+)
+
 // Mailbox is one address an organization sends from and receives at. Who may read and send its
 // mail follows from its type: a personal mailbox's owner, or a shared mailbox's members. See
 // MailboxAccessFor.
@@ -391,6 +400,9 @@ type MailMessage struct {
 	SendAttemptedAt *time.Time
 	// SendLane is the lane the message counts against; personal when empty.
 	SendLane SendLane
+	// RecipientCount is the unique recipient count (To + Cc + Bcc, at least 1) charged to outbound
+	// send quotas.
+	RecipientCount int
 	// IdempotencyKey names an outbound message chosen by the sender; a later send with the same
 	// key in the same mailbox finds this message instead of sending again. Empty when unused.
 	IdempotencyKey string
@@ -422,6 +434,21 @@ type MailMessage struct {
 	RawSource []byte
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// EffectiveRecipientCount returns how many unique recipients this message counts as against
+// outbound send quotas (at least 1).
+func (m *MailMessage) EffectiveRecipientCount() int {
+	if m == nil {
+		return 1
+	}
+	if m.RecipientCount > 0 {
+		return m.RecipientCount
+	}
+	if n := len(m.To) + len(m.Cc) + len(m.Bcc); n > 0 {
+		return n
+	}
+	return 1
 }
 
 // MailAttachment is one file attached to a message.
@@ -1060,9 +1087,12 @@ type MailboxRepository interface {
 	// membership id 0 removes everyone's.
 	DeleteMailboxReads(ctx context.Context, mailboxID, membershipID uint) error
 	DeleteMessage(ctx context.Context, mailboxID, id uint) error
-	// CountOutboundSince counts the organization's outbound attempts in one lane since the given
-	// time, failed attempts included.
+	// CountOutboundSince counts the organization's outbound recipient attempts in one lane since the
+	// given time, failed attempts included.
 	CountOutboundSince(ctx context.Context, organizationID uint, lane SendLane, since time.Time) (int64, error)
+	// LockSendLane acquires a transaction-scoped advisory lock serializing quota checks and message
+	// inserts for one organization and lane.
+	LockSendLane(ctx context.Context, organizationID uint, lane SendLane) error
 	// CountPersonalOutcomesSince counts the organization's personal-lane attempts since the given
 	// time and, of those, the messages with a bounce and with a spam complaint.
 	CountPersonalOutcomesSince(ctx context.Context, organizationID uint, since time.Time) (attempted, bounced, complained int64, err error)
@@ -1071,6 +1101,18 @@ type MailboxRepository interface {
 	OrganizationSendPolicy(ctx context.Context, organizationID uint) (OrganizationSendPolicy, error)
 	// CountWaitingSends counts the organization's messages waiting for room in the send limit.
 	CountWaitingSends(ctx context.Context, organizationID uint) (int64, error)
+	// CountLeasedSends sums recipients of queued messages currently held under an active worker lease.
+	CountLeasedSends(ctx context.Context, organizationID uint, now time.Time) (int64, error)
+	// CountScheduledSends counts pending scheduled outbound messages outside the trash, scoped to
+	// mailboxID when non-zero or the whole organization when mailboxID is zero.
+	CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error)
+	// DeferWaitingSend releases the worker lease on a queued message and pushes scheduled_at forward
+	// to at least deferUntil for scheduled messages so throttled or frozen mailboxes do not block
+	// other mailboxes in the organization.
+	DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error
+	// PublicMailboxFreezeState returns the persisted operator freeze state ("", "frozen", "unfrozen")
+	// plus 24h bounce and complaint counts recorded for one mailbox since since.
+	PublicMailboxFreezeState(ctx context.Context, mailboxID uint, since time.Time) (state string, bounces, complaints int, err error)
 	// WaitingSendOrganizations lists the organizations that have messages waiting for the send limit.
 	WaitingSendOrganizations(ctx context.Context) ([]uint, error)
 	// LeaseWaitingSends leases, until leaseUntil, the organization's oldest waiting messages whose

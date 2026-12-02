@@ -100,11 +100,18 @@ func newPublicMailboxLimits(stores *ratelimit.Stores) publicMailboxLimits {
 	}
 }
 
+// publicDomainGuardrailsActive reports whether shared/public domains are guarded by production
+// anti-abuse rules (claim-only creation, daily/recipient/burst caps, no handover). Local/dev
+// tests without CustomDomainsEnabled or Production stay unaffected.
+func (s *service) publicDomainGuardrailsActive() bool {
+	return s.settings.CustomDomainsEnabled || s.settings.Production
+}
+
 // enforcePublicDomainGuardrails reports whether production shared-domain anti-abuse limits apply
-// to mailbox: enabled when custom domains are active and the mailbox is a Zmail address on a
-// shared/public domain. Local/dev tests without CustomDomainsEnabled stay unaffected.
+// to mailbox: enabled when custom domains are active or in production and the mailbox is a Zmail
+// address on a shared/public domain. Local/dev tests without CustomDomainsEnabled stay unaffected.
 func (s *service) enforcePublicDomainGuardrails(mailbox *domain.Mailbox) bool {
-	return mailbox != nil && !mailbox.Connected() && s.settings.CustomDomainsEnabled &&
+	return mailbox != nil && !mailbox.Connected() && s.publicDomainGuardrailsActive() &&
 		s.isSharedDomain(addressDomain(mailbox.Address))
 }
 
@@ -133,9 +140,32 @@ func (s *service) effectiveSendLimit(mailbox *domain.Mailbox, laneLimit int) int
 	return min(laneLimit, sharedLimit)
 }
 
-func (s *service) checkPublicSendBurst(ctx context.Context, mailbox *domain.Mailbox) error {
-	if mailbox != nil && isPublicMailboxManuallyFrozen(mailbox.ID) {
+func (s *service) checkPublicMailboxFrozen(ctx context.Context, mailbox *domain.Mailbox) error {
+	if mailbox == nil {
+		return nil
+	}
+	state, bounces, complaints, err := s.repo.PublicMailboxFreezeState(ctx, mailbox.ID, s.now().Add(-sendLimitWindow))
+	if err != nil {
+		return err
+	}
+	if state == domain.MailboxFreezeStateFrozen {
 		return ErrMailSendLimitReached
+	}
+	if state == "" && isPublicMailboxManuallyFrozen(mailbox.ID) {
+		return ErrMailSendLimitReached
+	}
+	if !s.enforcePublicDomainGuardrails(mailbox) {
+		return nil
+	}
+	if complaints >= publicMailboxComplaintTripThreshold || bounces >= publicMailboxBounceTripThreshold {
+		return ErrMailSendLimitReached
+	}
+	return nil
+}
+
+func (s *service) checkPublicSendBurst(ctx context.Context, mailbox *domain.Mailbox) error {
+	if err := s.checkPublicMailboxFrozen(ctx, mailbox); err != nil {
+		return err
 	}
 	if !s.enforcePublicDomainGuardrails(mailbox) || s.publicLimits.burst == nil {
 		return nil
