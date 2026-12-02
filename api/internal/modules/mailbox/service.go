@@ -191,6 +191,8 @@ type service struct {
 	agents domain.MailAgentRepository
 	// agentReads limits the agent route requests of each API key per minute.
 	agentReads ratelimit.Store
+	// agentDrafts applies a tighter per-key write rate limit on agent draft creation/updates.
+	agentDrafts ratelimit.Store
 	// pushStore keeps push subscriptions; nil when repo does not implement it.
 	pushStore domain.ExternalMailPushRepository
 	// pushLimits bounds each provider's authenticated notification requests per minute.
@@ -231,6 +233,8 @@ type service struct {
 	aiGenerator triage.TextGenerator
 	aiProvider  string
 	aiModelName string
+	// aiLimits bounds per-user and per-organization AI briefing, chat, and reply-draft traffic.
+	aiLimits mailAILimits
 }
 
 var _ Service = (*service)(nil)
@@ -356,7 +360,7 @@ func NewService(
 		notes:        notes,
 		externalMail: externalMail, externalConnectors: newExternalMailRegistry(settings.ExternalMail),
 		externalCredentialLimits: newExternalMailCredentialLimits(limits),
-		agents:                   agents, agentReads: newAgentReadLimit(limits, settings),
+		agents:                   agents, agentReads: newAgentReadLimit(limits, settings), agentDrafts: newAgentDraftLimit(limits, settings),
 		pushStore:    pushStore,
 		pushLimits:   newExternalMailPushLimit(limits, settings.ExternalMail.Push.RequestsPerMinute()),
 		pushRefusals: newExternalMailPushRefusals(), pushHandshakes: newExternalMailPushHandshakes(),
@@ -371,6 +375,7 @@ func NewService(
 		aiGenerator:     aiGen,
 		aiProvider:      aiProv,
 		aiModelName:     aiMod,
+		aiLimits:        newMailAILimits(limits),
 	}
 }
 

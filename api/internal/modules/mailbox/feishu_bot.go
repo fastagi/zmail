@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
@@ -178,6 +179,41 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 	return nil
 }
 
+var feishuLarkMDReplacer = strings.NewReplacer(
+	"&", "&#38;",
+	"<", "&#60;",
+	">", "&#62;",
+	"[", "&#91;",
+	"]", "&#93;",
+	"(", "&#40;",
+	")", "&#41;",
+	"*", "&#42;",
+	"_", "&#95;",
+	"~", "&#126;",
+	"`", "&#96;",
+	"\\", "&#92;",
+	"!", "&#33;",
+	"#", "&#35;",
+	"|", "&#124;",
+)
+
+// sanitizeFeishuPlainText collapses control characters and whitespace runs to a single line.
+func sanitizeFeishuPlainText(raw string) string {
+	cleaned := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, raw)
+	return strings.Join(strings.Fields(cleaned), " ")
+}
+
+// escapeFeishuLarkMD neutralizes newlines, control characters, and Feishu lark_md / HTML tag
+// syntax on untrusted text before interpolating it into a Feishu interactive card's lark_md block.
+func escapeFeishuLarkMD(raw string) string {
+	return feishuLarkMDReplacer.Replace(sanitizeFeishuPlainText(raw))
+}
+
 // BuildFeishuNewMailCard formats an inbound email into a Feishu interactive card with strict
 // SecretMasker protection: if any OTP, verification code, or sensitive magic link is detected,
 // the raw secret or link is never placed anywhere in the card.
@@ -190,25 +226,25 @@ func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) 
 			Note:           "Zmail AI 幕僚长",
 		}
 	}
-	// Always treat bot push content as inbound-sensitive so even test/synthetic messages are masked.
-	probe := *message
-	probe.Direction = domain.MailDirectionInbound
-	masked := maskInboundSecrets(&probe)
+	masked := maskMessageSecrets(message)
 
-	sender := probe.FromAddress
-	if probe.FromName != "" {
-		sender = probe.FromName + " <" + probe.FromAddress + ">"
+	sender := message.FromAddress
+	if message.FromName != "" {
+		sender = message.FromName + " <" + message.FromAddress + ">"
 	}
 	sender, senderMasked := maskSecretsInText(sender)
+	safeMailboxAddress := sanitizeFeishuPlainText(mailboxAddress)
+	safeSender := escapeFeishuLarkMD(sender)
+	plain, extraMasked := maskedPlainBody(masked)
 
-	if masked.Masked || senderMasked {
+	if masked.Masked || senderMasked || extraMasked {
 		title := "Zmail 安全邮件提醒"
-		if mailboxAddress != "" {
-			title = "Zmail 安全邮件提醒 · " + mailboxAddress
+		if safeMailboxAddress != "" {
+			title = "Zmail 安全邮件提醒 · " + safeMailboxAddress
 		}
 		summary := FeishuRedactedSecretNotice
-		if sender != "" {
-			summary = fmt.Sprintf("**发件人：** %s\n%s", sender, FeishuRedactedSecretNotice)
+		if safeSender != "" {
+			summary = fmt.Sprintf("**发件人：** %s\n%s", safeSender, FeishuRedactedSecretNotice)
 		}
 		return FeishuCard{
 			Title:          title,
@@ -218,26 +254,22 @@ func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) 
 		}
 	}
 
-	subject := strings.TrimSpace(masked.Subject)
+	subject := sanitizeFeishuPlainText(masked.Subject)
 	if subject == "" {
 		subject = "(无主题)"
-	}
-	plain := strings.TrimSpace(masked.TextBody)
-	if plain == "" {
-		plain = triage.HTMLText(masked.HTMLBody)
 	}
 	snippet := inboxSnippet(plain)
 	if snippet == "" {
 		snippet = "(无正文预览)"
 	}
 	var lines []string
-	if mailboxAddress != "" {
-		lines = append(lines, "**收件箱：** "+mailboxAddress)
+	if safeMailboxAddress != "" {
+		lines = append(lines, "**收件箱：** "+escapeFeishuLarkMD(safeMailboxAddress))
 	}
-	if sender != "" {
-		lines = append(lines, "**发件人：** "+sender)
+	if safeSender != "" {
+		lines = append(lines, "**发件人：** "+safeSender)
 	}
-	lines = append(lines, "**摘要：** "+snippet)
+	lines = append(lines, "**摘要：** "+escapeFeishuLarkMD(snippet))
 	return FeishuCard{
 		Title:          "新邮件 · " + triage.CutRunes(subject, 80),
 		HeaderTemplate: "blue",

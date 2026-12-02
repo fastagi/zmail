@@ -125,7 +125,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 				sourceMsg = full
 			}
 		}
-		masked := maskInboundSecrets(sourceMsg)
+		masked := maskMessageSecrets(sourceMsg)
 		from := formatMaskedSender(sourceMsg)
 		if fromFilter != "" && !strings.Contains(strings.ToLower(from), fromFilter) {
 			continue
@@ -134,10 +134,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 		if subj == "" {
 			subj = "(无主题)"
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		if lowerQuery != "" && !strings.Contains(strings.ToLower(from+"\n"+subj+"\n"+plain), lowerQuery) {
 			continue
 		}
@@ -208,14 +205,11 @@ func (b *viewerMailToolBackend) ReadThread(ctx context.Context, input mcp.ReadTh
 	outMsgs := make([]mcp.ThreadMessage, 0, len(thread))
 	subject := ""
 	for _, msg := range thread {
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		if subject == "" && strings.TrimSpace(masked.Subject) != "" {
 			subject = strings.TrimSpace(masked.Subject)
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		outMsgs = append(outMsgs, mcp.ThreadMessage{
 			MessageID: formatScopedID(mailboxID, msg.ID),
 			From:      formatMaskedSender(msg),
@@ -239,14 +233,23 @@ func (b *viewerMailToolBackend) TriageSummary(ctx context.Context, input mcp.Tri
 	if window > MaxBriefingWindowHours {
 		window = MaxBriefingWindowHours
 	}
-	briefing, err := b.svc.GetMailBriefing(ctx, b.viewer, window)
+	briefing, err := b.svc.buildMailBriefing(ctx, b.viewer, window, b.mailboxID, false)
 	if err != nil {
 		return mcp.TriageSummaryOutput{}, err
 	}
-	items := make([]mcp.TriageItem, 0, len(briefing.ActionRequired))
+	limit := input.Limit
+	if limit <= 0 {
+		limit = mcp.DefaultTriageLimit
+	}
+	if limit > mcp.MaxTriageLimit {
+		limit = mcp.MaxTriageLimit
+	}
+	truncated := briefing.Stats.ActionRequiredCount > limit
+	items := make([]mcp.TriageItem, 0, min(len(briefing.ActionRequired), limit))
 	for _, act := range briefing.ActionRequired {
-		if b.mailboxID != nil && act.MailboxID != *b.mailboxID {
-			continue
+		if len(items) >= limit {
+			truncated = true
+			break
 		}
 		items = append(items, mcp.TriageItem{
 			ThreadID: formatScopedID(act.MailboxID, act.ThreadID), Subject: act.Subject,
@@ -256,6 +259,7 @@ func (b *viewerMailToolBackend) TriageSummary(ctx context.Context, input mcp.Tri
 	}
 	return mcp.TriageSummaryOutput{
 		Folder: "inbox", WindowHours: window,
-		UnreadCount: briefing.Stats.UnreadTotal, UrgentCount: briefing.Stats.ActionRequiredCount, Items: items,
+		UnreadCount: briefing.Stats.UnreadTotal, UrgentCount: briefing.Stats.ActionRequiredCount,
+		Items: items, Truncated: truncated,
 	}, nil
 }

@@ -1,7 +1,10 @@
 package mailbox
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/fastagi/zmail/api/internal/domain"
 )
 
 func TestMaskSecretsInTextMasksCodesNearKeywords(t *testing.T) {
@@ -116,5 +119,66 @@ func TestMaskSnippetSourceDropsCutTail(t *testing.T) {
 	}
 	if got := maskSnippetSource("验证码 482913 有效", false); got != "验证码 •••••• 有效" {
 		t.Fatalf("snippet not masked: %q", got)
+	}
+}
+
+func TestMaskSecretsInHTMLMasksTitleTextareaAndCrossTagKeywords(t *testing.T) {
+	cases := []struct {
+		name      string
+		in        string
+		forbidden string
+	}{
+		{
+			name:      "title OTP",
+			in:        `<html><head><title>Your verification code is 482913</title></head><body>Hello</body></html>`,
+			forbidden: "482913",
+		},
+		{
+			name:      "textarea OTP",
+			in:        `<html><body><textarea>Use OTP 739104 to login</textarea></body></html>`,
+			forbidden: "739104",
+		},
+		{
+			name:      "textarea magic link",
+			in:        `<html><body><textarea>Sign in: https://auth.example.com/login/magic?token=secret999</textarea></body></html>`,
+			forbidden: "secret999",
+		},
+		{
+			name:      "cross-tag ASCII keyword preserves word boundary",
+			in:        `<table><tr><td>OTP</td><td>482913</td></tr></table>`,
+			forbidden: "482913",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, masked := maskSecretsInHTML(tc.in)
+			if !masked || strings.Contains(got, tc.forbidden) {
+				t.Fatalf("maskSecretsInHTML(%s) = %q (masked=%v), leaked %q", tc.name, got, masked, tc.forbidden)
+			}
+		})
+	}
+}
+
+func TestMaskMessageSecretsMasksOutboundWhileInboundOnlyPreservesUI(t *testing.T) {
+	outbound := &domain.MailMessage{
+		Direction: domain.MailDirectionOutbound,
+		Subject:   "Re: Your verification code is 482913",
+		TextBody:  "Forwarding your OTP 482913 and https://app.example.com/reset?token=topsecret",
+		HTMLBody:  `<p>Code <b>482913</b></p>`,
+	}
+	// Human-facing DTO masking leaves outbound intact.
+	dtoMasked := maskInboundSecrets(outbound)
+	if dtoMasked.Masked || !strings.Contains(dtoMasked.TextBody, "482913") {
+		t.Fatalf("maskInboundSecrets should leave outbound unchanged for UI, got %+v", dtoMasked)
+	}
+	// LLM/AI masking masks outbound messages too.
+	aiMasked := maskMessageSecrets(outbound)
+	if !aiMasked.Masked {
+		t.Fatalf("maskMessageSecrets should mask outbound secrets")
+	}
+	for _, field := range []string{aiMasked.Subject, aiMasked.TextBody, aiMasked.HTMLBody} {
+		if strings.Contains(field, "482913") || strings.Contains(field, "topsecret") {
+			t.Fatalf("maskMessageSecrets leaked outbound secret: %q", field)
+		}
 	}
 }

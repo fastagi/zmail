@@ -203,8 +203,27 @@ func deterministicBriefingHeadline(stats MailBriefingStats, windowHours int) str
 	)
 }
 
-func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBriefing) (string, bool) {
+func (s *service) enrichBriefingHeadline(
+	ctx context.Context,
+	organizationID uint,
+	briefing MailBriefing,
+	readable map[uint]*domain.Mailbox,
+) (string, bool) {
 	if s.aiGenerator == nil {
+		return "", false
+	}
+	settings, ok, err := s.orgAISettings(ctx, organizationID)
+	if err != nil || !ok {
+		return "", false
+	}
+	hasOptedInMailbox := false
+	for _, mb := range readable {
+		if mb != nil && mb.AITriageEnabled {
+			hasOptedInMailbox = true
+			break
+		}
+	}
+	if !hasOptedInMailbox {
 		return "", false
 	}
 	topSubjects := make([]string, 0, 5)
@@ -212,13 +231,17 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 		if len(topSubjects) >= 3 {
 			break
 		}
-		topSubjects = append(topSubjects, item.Subject)
+		if mb := readable[item.MailboxID]; mb != nil && mb.AITriageEnabled {
+			topSubjects = append(topSubjects, item.Subject)
+		}
 	}
 	for _, item := range briefing.BillsAndAlerts {
 		if len(topSubjects) >= 5 {
 			break
 		}
-		topSubjects = append(topSubjects, item.Subject)
+		if mb := readable[item.MailboxID]; mb != nil && mb.AITriageEnabled {
+			topSubjects = append(topSubjects, item.Subject)
+		}
 	}
 	payload, err := json.Marshal(map[string]any{
 		"window_hours": briefing.WindowHours,
@@ -226,6 +249,10 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 		"top_subjects": topSubjects,
 	})
 	if err != nil {
+		return "", false
+	}
+	reserved, reserveErr := s.reserveDailyAICall(ctx, settings)
+	if reserveErr != nil || !reserved {
 		return "", false
 	}
 	safeData := "<mail_data>" + strings.ReplaceAll(string(payload), "</mail_data>", `<\/mail_data>`) + "</mail_data>"
@@ -256,7 +283,7 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 	headline, _ := maskSecretsInText(briefing.Headline)
 	lines := []string{
-		headline,
+		escapeFeishuLarkMD(headline),
 		fmt.Sprintf(
 			"**核心指标：** 未读 `%d` · 需跟进 `%d` · 账单/告警 `%d` · 共享超时 `%d`",
 			briefing.Stats.UnreadTotal,
@@ -270,7 +297,14 @@ func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 			break
 		}
 		subj, _ := maskSecretsInText(item.Subject)
-		lines = append(lines, fmt.Sprintf("• [%s] %s — %s", item.MailboxAddress, triage.CutRunes(subj, 50), item.From))
+		subj = triage.CutRunes(sanitizeFeishuPlainText(subj), 50)
+		from, _ := maskSecretsInText(item.From)
+		lines = append(lines, fmt.Sprintf(
+			"• [%s] %s — %s",
+			escapeFeishuLarkMD(item.MailboxAddress),
+			escapeFeishuLarkMD(subj),
+			escapeFeishuLarkMD(from),
+		))
 	}
 	template := "indigo"
 	if briefing.Stats.OverdueSharedCount > 0 || briefing.Stats.ActionRequiredCount > 0 {

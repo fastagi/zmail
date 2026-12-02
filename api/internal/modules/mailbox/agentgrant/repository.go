@@ -356,12 +356,22 @@ func (r *Repository) AddAgentAudit(ctx context.Context, entry *domain.MailAgentA
 	return nil
 }
 
-func (r *Repository) ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, limit int) ([]*domain.MailAgentAuditEntry, error) {
+func (r *Repository) ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, filter domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error) {
 	if r.db == nil {
 		return nil, domain.ErrServiceUnavailable
 	}
+	limit := filter.Limit
+	if limit <= 0 || limit > domain.MaxMailAgentActivity {
+		limit = domain.MaxMailAgentActivity
+	}
 	var rows []MailAgentAuditPO
 	query := afterSeal(r.conn(ctx).Where("grant_id = ?", grantID), "created_at", sealedBefore)
+	if filter.Action != "" {
+		query = query.Where("action = ?", string(filter.Action))
+	}
+	if filter.BeforeID > 0 {
+		query = query.Where("id < ?", filter.BeforeID)
+	}
 	if err := query.Order("id DESC").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}

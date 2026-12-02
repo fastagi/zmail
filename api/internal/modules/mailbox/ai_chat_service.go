@@ -14,10 +14,13 @@ import (
 )
 
 const (
-	maxAIChatMessageRunes = 4000
-	maxAIChatHistoryTurns = 30
-	maxAIChatConfirmItems = 100
-	aiChatModelTimeout    = 20 * time.Second
+	maxAIChatBodyBytes        = 64 * 1024
+	maxAIChatMessageRunes     = 4000
+	maxAIChatHistoryTurns     = 20
+	maxAIChatHistoryTurnRunes = 1000
+	maxAIChatHistoryTotalRunes = 8000
+	maxAIChatConfirmItems     = 100
+	aiChatModelTimeout        = 20 * time.Second
 )
 
 var (
@@ -128,6 +131,9 @@ type MailAIChatResult struct {
 }
 
 func (s *service) MailAIChat(ctx context.Context, viewer domain.OrganizationContext, input MailAIChatInput) (MailAIChatResult, error) {
+	if err := s.takeAIChatRate(ctx, viewer); err != nil {
+		return MailAIChatResult{}, err
+	}
 	if err := validateMailAIChatInput(&input); err != nil {
 		return MailAIChatResult{}, err
 	}
@@ -180,8 +186,12 @@ func validateMailAIChatInput(input *MailAIChatInput) error {
 			invalid.add("history", "each turn role must be user or assistant")
 			break
 		}
+		if !utf8.ValidString(input.History[i].Content) {
+			invalid.add("history", "each turn content must be valid UTF-8")
+			break
+		}
 		input.History[i].Role = role
-		input.History[i].Content = triage.CutRunes(strings.TrimSpace(input.History[i].Content), maxAIChatMessageRunes)
+		input.History[i].Content = triage.CutRunes(strings.TrimSpace(input.History[i].Content), maxAIChatHistoryTurnRunes)
 	}
 	if input.ConfirmAction != nil {
 		if input.ConfirmAction.Type != "archive_messages" {
@@ -301,16 +311,13 @@ func (s *service) previewArchiveChatAction(
 		if mb == nil {
 			continue
 		}
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		from := formatMaskedSender(msg)
 		subj := strings.TrimSpace(masked.Subject)
 		if subj == "" {
 			subj = "(无主题)"
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		if !isNoiseMessage(from, subj, plain, nil) {
 			continue
 		}

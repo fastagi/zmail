@@ -10,6 +10,7 @@ import (
 var (
 	ErrMailTriageUnavailable = errors.New("ai triage is not configured")
 	ErrMailTriageModelFailed = errors.New("ai triage model failed")
+	ErrMailAIRateLimited     = errors.New("ai mail rate limit exceeded")
 )
 
 // MailTriageSettingView is an organization's AI triage configuration along with instance limits.

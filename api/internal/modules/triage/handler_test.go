@@ -22,6 +22,15 @@ type fakeTriagePort struct {
 	err       error
 }
 
+type fakeRetryAfterErr struct {
+	err   error
+	after time.Duration
+}
+
+func (e fakeRetryAfterErr) Error() string                     { return e.err.Error() }
+func (e fakeRetryAfterErr) Unwrap() error                     { return e.err }
+func (e fakeRetryAfterErr) RetryAfterDuration() time.Duration { return e.after }
+
 func (f *fakeTriagePort) GetTriageSettingPort(_ context.Context, _ domain.OrganizationContext) (domain.MailTriageSettingView, error) {
 	return f.setting, f.err
 }
@@ -153,5 +162,13 @@ func TestTriageHandlerFunctionalFlow(t *testing.T) {
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/mailboxes/1/messages/9/reply-drafts", nil))
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on ErrMailTriageUnavailable, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 6. Rate-limited / quota-exhausted reply draft -> 429 with Retry-After header
+	port.err = fakeRetryAfterErr{err: domain.ErrMailAIRateLimited, after: 45 * time.Second}
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/mailboxes/1/messages/9/reply-drafts", nil))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "45" {
+		t.Fatalf("expected 429 with Retry-After=45, got status=%d retry=%q body=%s", rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
 	}
 }

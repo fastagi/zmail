@@ -46,7 +46,7 @@ func parseTriageDue(raw string, now time.Time) (time.Time, bool) {
 type mailboxSecretMasker struct{}
 
 func (mailboxSecretMasker) MaskInbound(message *domain.MailMessage) triage.MaskedContent {
-	masked := maskInboundSecrets(message)
+	masked := maskMessageSecrets(message)
 	return triage.MaskedContent{
 		Subject:  masked.Subject,
 		TextBody: masked.TextBody,

@@ -832,7 +832,7 @@ func validate(cfg *Config) error {
 	if err := validateMailGatewayConfig(cfg.MailGateway, cfg.Mailbox, cfg.Starters.Selected(StarterMailbox)); err != nil {
 		return err
 	}
-	if err := validateAITriageConfig(cfg.AITriage, isProd); err != nil {
+	if err := validateAITriageConfig(cfg.AITriage, cfg.AI, isProd); err != nil {
 		return err
 	}
 	if err := validateExternalMailPushExposure(cfg.ExternalMail.Push, cfg.Server.TrustedProxies, isProd); err != nil {
@@ -947,7 +947,7 @@ func validateAIConfig(aiConfig AIConfig, production bool) error {
 	if !validAIIdentifier(strings.TrimSpace(aiConfig.DefaultModel), 256) {
 		return fmt.Errorf("AI_DEFAULT_MODEL must be an explicit valid provider model identifier when AI is enabled")
 	}
-	return validateSelectedAIProvider(provider, aiConfig, production)
+	return validateSelectedAIProvider(provider, aiConfig, production, "AI_DEFAULT_PROVIDER")
 }
 
 func validAIIdentifier(value string, maxBytes int) bool {

@@ -11,6 +11,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/fastagi/zmail/api/internal/domain"
+	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
 // Inbound mail often carries one-time codes and account links. Every response masks them; only
@@ -99,7 +100,9 @@ func maskSecretsInHTML(body string) (string, bool) {
 			}
 			text := string(tokenizer.Text())
 			replaced, changed := maskSecretsWithContext(context, text)
-			context = lastRunes(context+text, secretContextBefore)
+			if text != "" {
+				context = lastRunes(context+text+" ", secretContextBefore)
+			}
 			if !changed {
 				out.Write(raw)
 				continue
@@ -110,7 +113,7 @@ func maskSecretsInHTML(body string) (string, bool) {
 			token := tokenizer.Token()
 			if kind == html.StartTagToken {
 				switch token.Data {
-				case "style", "script", "textarea", "title":
+				case "style", "script":
 					rawTag = token.Data
 				}
 			}
@@ -410,19 +413,46 @@ type maskedContent struct {
 	Masked bool
 }
 
-// maskInboundSecrets masks the subject and bodies of an inbound message; any other message is
-// returned as stored. The message itself is not changed.
-func maskInboundSecrets(message *domain.MailMessage) maskedContent {
-	content := maskedContent{Subject: message.Subject, TextBody: message.TextBody, HTMLBody: message.HTMLBody}
-	if message.Direction != domain.MailDirectionInbound {
-		return content
+// maskMessageSecrets masks the subject and bodies of any message regardless of direction.
+// Use this for AI prompts, MCP tools, briefings, and bot notifications so outbound replies
+// quoting prior OTPs or magic links cannot leak secrets to external providers.
+func maskMessageSecrets(message *domain.MailMessage) maskedContent {
+	if message == nil {
+		return maskedContent{}
 	}
+	content := maskedContent{Subject: message.Subject, TextBody: message.TextBody, HTMLBody: message.HTMLBody}
 	var subjectMasked, textMasked, htmlMasked bool
 	content.Subject, subjectMasked = maskSecretsInText(message.Subject)
 	content.TextBody, textMasked = maskSecretsInText(message.TextBody)
 	content.HTMLBody, htmlMasked = maskSecretsInHTML(message.HTMLBody)
 	content.Masked = subjectMasked || textMasked || htmlMasked
 	return content
+}
+
+// maskedPlainBody returns the masked plain-text body for a masked message, falling back to
+// visible HTML text extraction followed by a defense-in-depth text masking pass (catching
+// secrets split across HTML tags).
+func maskedPlainBody(content maskedContent) (string, bool) {
+	if plain := strings.TrimSpace(content.TextBody); plain != "" {
+		return plain, false
+	}
+	plain := triage.HTMLText(content.HTMLBody)
+	if plain == "" {
+		return "", false
+	}
+	return maskSecretsInText(plain)
+}
+
+// maskInboundSecrets masks the subject and bodies of an inbound message; any other message is
+// returned as stored. The message itself is not changed.
+func maskInboundSecrets(message *domain.MailMessage) maskedContent {
+	if message == nil {
+		return maskedContent{}
+	}
+	if message.Direction != domain.MailDirectionInbound {
+		return maskedContent{Subject: message.Subject, TextBody: message.TextBody, HTMLBody: message.HTMLBody}
+	}
+	return maskMessageSecrets(message)
 }
 
 // maskedSubject is the subject a listing shows.

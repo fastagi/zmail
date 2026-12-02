@@ -22,10 +22,14 @@ const (
 const agentEventPruneBatch = 1000
 
 // ruleMailAgentReads names the per-key limit of the agent routes.
-const ruleMailAgentReads = "mail_agent_reads"
+const (
+	ruleMailAgentReads          = "mail_agent_reads"
+	ruleMailAgentDrafts         = "mail_agent_drafts"
+	defaultAgentDraftsPerMinute = 60
+)
 
 // ErrMailAgentRateLimited means an API key made too many agent requests in a minute.
-var ErrMailAgentRateLimited = errors.New("too many agent mail requests")
+var ErrMailAgentRateLimited = domain.ErrMailAgentRateLimited
 
 func newAgentReadLimit(stores *ratelimit.Stores, settings Settings) ratelimit.Store {
 	if stores == nil {
@@ -33,6 +37,19 @@ func newAgentReadLimit(stores *ratelimit.Stores, settings Settings) ratelimit.St
 	}
 	return stores.New(ratelimit.Rule{
 		Name: ruleMailAgentReads, Max: settings.MailAgent.Resolved().ReadsPerMinute, Window: time.Minute,
+	})
+}
+
+func newAgentDraftLimit(stores *ratelimit.Stores, settings Settings) ratelimit.Store {
+	if stores == nil {
+		stores = ratelimit.NewMemoryStores()
+	}
+	draftMax := min(defaultAgentDraftsPerMinute, settings.MailAgent.Resolved().ReadsPerMinute)
+	if draftMax < 1 {
+		draftMax = 1
+	}
+	return stores.New(ratelimit.Rule{
+		Name: ruleMailAgentDrafts, Max: draftMax, Window: time.Minute,
 	})
 }
 
@@ -48,6 +65,17 @@ func (s *service) takeAgentRead(ctx context.Context, keyID uint) error {
 	return &RetryAfterError{Err: ErrMailAgentRateLimited, RetryAfter: time.Until(resetAt)}
 }
 
+// takeAgentDraft enforces both the tighter per-key draft limit and the shared per-key agent budget.
+func (s *service) takeAgentDraft(ctx context.Context, keyID uint) error {
+	if s.agentDrafts != nil {
+		allowed, _, resetAt := s.agentDrafts.Take(ctx, fmt.Sprintf("key:%d", keyID))
+		if !allowed {
+			return &RetryAfterError{Err: ErrMailAgentRateLimited, RetryAfter: time.Until(resetAt)}
+		}
+	}
+	return s.takeAgentRead(ctx, keyID)
+}
+
 // AgentGrantService is agent grants as people manage them and as agents use them.
 type AgentGrantService interface {
 	// IssueAgentGrant lets an API key receive a mailbox's new mail. Only a personal or connected
@@ -57,8 +85,8 @@ type AgentGrantService interface {
 	ListAgentGrants(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, page, pageSize int) ([]*domain.MailAgentGrant, int64, error)
 	// RevokeAgentGrant ends a grant at once; revoking an ended grant changes nothing.
 	RevokeAgentGrant(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint) error
-	// AgentGrantActivity reads a grant's newest audit rows.
-	AgentGrantActivity(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint) ([]*domain.MailAgentAuditEntry, error)
+	// AgentGrantActivity reads a grant's audit rows, newest first, with optional filtering and cursor.
+	AgentGrantActivity(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint, filter ...domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error)
 	// ListAgentDrafts pages a mailbox's agent drafts for the people who may send from it.
 	ListAgentDrafts(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, page, pageSize int) ([]*domain.MailAgentDraft, int64, error)
 
@@ -411,7 +439,22 @@ func (s *service) revokeAgentGrants(ctx context.Context, revocation domain.MailA
 	return nil
 }
 
-func (s *service) AgentGrantActivity(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint) ([]*domain.MailAgentAuditEntry, error) {
+func (s *service) AgentGrantActivity(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint, filters ...domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error) {
+	var filter domain.MailAgentAuditFilter
+	if len(filters) > 0 {
+		filter = filters[0]
+	}
+	if filter.Action != "" &&
+		filter.Action != domain.MailAgentActionRead &&
+		filter.Action != domain.MailAgentActionReadRevealed &&
+		filter.Action != domain.MailAgentActionDraft {
+		return nil, fmt.Errorf("%w: action must be read, read_revealed, or draft", domain.ErrInvalidInput)
+	}
+	if filter.Limit == 0 {
+		filter.Limit = domain.MaxMailAgentActivity
+	} else if filter.Limit < 1 || filter.Limit > domain.MaxMailAgentActivity {
+		return nil, fmt.Errorf("%w: limit must be between 1 and %d", domain.ErrInvalidInput, domain.MaxMailAgentActivity)
+	}
 	mailbox, err := s.agentIssuerMailbox(ctx, viewer, mailboxID)
 	if err != nil {
 		return nil, err
@@ -419,7 +462,7 @@ func (s *service) AgentGrantActivity(ctx context.Context, viewer domain.Organiza
 	if _, err := s.agents.FindAgentGrant(ctx, mailbox.ID, grantID, mailbox.SealedBefore); err != nil {
 		return nil, err
 	}
-	return s.agents.ListAgentAudit(ctx, grantID, mailbox.SealedBefore, domain.MaxMailAgentActivity)
+	return s.agents.ListAgentAudit(ctx, grantID, mailbox.SealedBefore, filter)
 }
 
 func (s *service) ListAgentDrafts(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, page, pageSize int) ([]*domain.MailAgentDraft, int64, error) {
@@ -582,10 +625,17 @@ func (s *service) AgentMailMessage(ctx context.Context, viewer domain.Organizati
 }
 
 func (s *service) SaveAgentDraft(ctx context.Context, viewer domain.OrganizationContext, keyID uint, input AgentDraftInput) (*domain.MailAgentDraft, bool, error) {
+	if err := s.takeAgentDraft(ctx, keyID); err != nil {
+		return nil, false, err
+	}
 	if strings.TrimSpace(input.Text) == "" {
 		return nil, false, fmt.Errorf("%w: text is required", ErrMailMessageInvalid)
 	}
 	if len(input.Text) > domain.MaxMailAgentDraftBytes || len(input.HTML) > domain.MaxMailAgentDraftBytes {
+		return nil, false, fmt.Errorf("%w: text and html are at most %d bytes each", ErrMailMessageInvalid, domain.MaxMailAgentDraftBytes)
+	}
+	sanitizedHTML := sanitizeAgentDraftHTML(input.HTML)
+	if len(sanitizedHTML) > domain.MaxMailAgentDraftBytes {
 		return nil, false, fmt.Errorf("%w: text and html are at most %d bytes each", ErrMailMessageInvalid, domain.MaxMailAgentDraftBytes)
 	}
 	grants, err := s.agentMessageGrants(ctx, viewer, keyID, input.MessageID)
@@ -608,7 +658,7 @@ func (s *service) SaveAgentDraft(ctx context.Context, viewer domain.Organization
 	now := s.now().UTC()
 	draft := &domain.MailAgentDraft{
 		OrganizationID: viewer.OrganizationID, MailboxID: chosen.mailbox.ID, GrantID: chosen.grant.ID,
-		MessageID: input.MessageID, APIKeyID: keyID, TextBody: input.Text, HTMLBody: input.HTML, CreatedAt: now, UpdatedAt: now,
+		MessageID: input.MessageID, APIKeyID: keyID, TextBody: input.Text, HTMLBody: sanitizedHTML, CreatedAt: now, UpdatedAt: now,
 	}
 	var created bool
 	err = s.repo.InTransaction(ctx, func(tx context.Context) error {

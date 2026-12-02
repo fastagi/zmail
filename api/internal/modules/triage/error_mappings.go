@@ -11,4 +11,5 @@ import (
 func (h *Handler) RegisterErrorMappings(mapper *response.ErrorMapper) {
 	mapper.Register(domain.ErrMailTriageUnavailable, http.StatusConflict, domain.CodeMailTriageUnavailable)
 	mapper.Register(domain.ErrMailTriageModelFailed, http.StatusBadGateway, domain.CodeMailTriageModelFailed)
+	mapper.Register(domain.ErrMailAIRateLimited, http.StatusTooManyRequests, domain.CodeRateLimited)
 }

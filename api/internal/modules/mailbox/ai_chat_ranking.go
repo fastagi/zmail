@@ -74,7 +74,7 @@ func (s *service) proposeDraftChatResponse(
 	}
 
 	tone := detectChatTone(input.Message)
-	draftOut, err := toolBackend.DraftReply(ctx, mcp.DraftReplyInput{
+	draftOut, aiPowered, err := toolBackend.draftReplyWithMeta(ctx, mcp.DraftReplyInput{
 		ThreadID:     formatScopedID(chosen.Mailbox.ID, chosen.Message.ID),
 		Instructions: input.Message,
 		Tone:         tone,
@@ -99,7 +99,7 @@ func (s *service) proposeDraftChatResponse(
 	}
 	return MailAIChatResult{
 		Reply:     fmt.Sprintf("已针对「%s」为您拟好回复草稿（不会自动发送），您可在下方一键填入写信窗口后确认发送。", chosen.Subject),
-		AIPowered: s.aiGenerator != nil,
+		AIPowered: aiPowered,
 		Citations: []MailAIChatCitation{citation},
 		SuggestedDraft: &MailAIChatDraft{
 			MailboxID:        chosen.Mailbox.ID,
@@ -148,7 +148,10 @@ func (s *service) answerSearchOrBriefingChat(
 		}
 	}
 
-	briefing, _ := s.GetMailBriefing(ctx, viewer, 168)
+	briefing, err := s.buildMailBriefing(ctx, viewer, 168, input.MailboxID, false)
+	if err != nil {
+		return MailAIChatResult{}, err
+	}
 
 	citations := make([]MailAIChatCitation, 0, min(len(candidates), 8))
 	for i, c := range candidates {
@@ -172,7 +175,7 @@ func (s *service) answerSearchOrBriefingChat(
 	}
 
 	if s.aiGenerator != nil {
-		if aiReply, ok := s.generateAIChatAnswer(ctx, input, briefing, candidates); ok {
+		if aiReply, ok := s.generateAIChatAnswer(ctx, viewer, input, briefing, candidates); ok {
 			return MailAIChatResult{
 				Reply:     aiReply,
 				AIPowered: true,
@@ -190,16 +193,46 @@ func (s *service) answerSearchOrBriefingChat(
 
 func (s *service) generateAIChatAnswer(
 	ctx context.Context,
+	viewer domain.OrganizationContext,
 	input MailAIChatInput,
 	briefing MailBriefing,
 	candidates []chatMailCandidate,
 ) (string, bool) {
-	maskedQuestion, _ := maskSecretsInText(input.Message)
-	maskedHistory := make([]MailAIChatTurn, 0, len(input.History))
-	for _, turn := range input.History {
-		c, _ := maskSecretsInText(turn.Content)
-		maskedHistory = append(maskedHistory, MailAIChatTurn{Role: turn.Role, Content: c})
+	settings, ok, err := s.orgAISettings(ctx, viewer.OrganizationID)
+	if err != nil || !ok {
+		return "", false
 	}
+	if input.MailboxID != nil {
+		mb, authErr := s.authorizeMailbox(ctx, viewer, *input.MailboxID, canView)
+		if authErr != nil || !mb.AITriageEnabled {
+			return "", false
+		}
+	}
+	consentedCandidates := make([]chatMailCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		if c.Mailbox != nil && c.Mailbox.AITriageEnabled {
+			consentedCandidates = append(consentedCandidates, c)
+		}
+	}
+	if input.MailboxID == nil && len(consentedCandidates) == 0 {
+		readable, _, readErr := s.readableMailboxesForViewer(ctx, viewer)
+		if readErr != nil {
+			return "", false
+		}
+		hasOptedIn := false
+		for _, mb := range readable {
+			if mb != nil && mb.AITriageEnabled {
+				hasOptedIn = true
+				break
+			}
+		}
+		if !hasOptedIn {
+			return "", false
+		}
+	}
+
+	maskedQuestion, _ := maskSecretsInText(input.Message)
+	maskedHistory := boundedMaskedChatHistory(input.History)
 	type msgContext struct {
 		Mailbox string `json:"mailbox"`
 		From    string `json:"from"`
@@ -208,8 +241,8 @@ func (s *service) generateAIChatAnswer(
 		At      string `json:"at"`
 		Unread  bool   `json:"unread"`
 	}
-	docs := make([]msgContext, 0, min(len(candidates), 8))
-	for i, c := range candidates {
+	docs := make([]msgContext, 0, min(len(consentedCandidates), 8))
+	for i, c := range consentedCandidates {
 		if i >= 8 {
 			break
 		}
@@ -229,6 +262,10 @@ func (s *service) generateAIChatAnswer(
 		"messages":       docs,
 	})
 	if err != nil {
+		return "", false
+	}
+	reserved, reserveErr := s.reserveDailyAICall(ctx, settings)
+	if reserveErr != nil || !reserved {
 		return "", false
 	}
 
@@ -274,6 +311,27 @@ func deterministicChatAnswer(
 			i+1, c.MailboxAddress, triage.CutRunes(c.Subject, 60), c.From, c.ReceivedAt.Format("2006-01-02 15:04")))
 	}
 	return strings.Join(lines, "\n")
+}
+
+func boundedMaskedChatHistory(history []MailAIChatTurn) []MailAIChatTurn {
+	if len(history) == 0 {
+		return []MailAIChatTurn{}
+	}
+	// Keep the newest turns within maxAIChatHistoryTotalRunes.
+	kept := make([]MailAIChatTurn, 0, len(history))
+	remaining := maxAIChatHistoryTotalRunes
+	for i := len(history) - 1; i >= 0 && remaining > 0; i-- {
+		c, _ := maskSecretsInText(history[i].Content)
+		c = triage.CutRunes(c, min(maxAIChatHistoryTurnRunes, remaining))
+		runes := utf8.RuneCountInString(c)
+		if runes == 0 {
+			continue
+		}
+		kept = append(kept, MailAIChatTurn{Role: history[i].Role, Content: c})
+		remaining -= runes
+	}
+	slices.Reverse(kept)
+	return kept
 }
 
 func triageScopedJSON(data any) (string, error) {

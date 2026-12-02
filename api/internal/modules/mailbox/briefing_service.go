@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
-	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
 const (
@@ -91,6 +90,19 @@ type SharedMailboxHealthItem struct {
 }
 
 func (s *service) GetMailBriefing(ctx context.Context, viewer domain.OrganizationContext, windowHours int) (MailBriefing, error) {
+	if err := s.takeBriefingRate(ctx, viewer); err != nil {
+		return MailBriefing{}, err
+	}
+	return s.buildMailBriefing(ctx, viewer, windowHours, nil, true)
+}
+
+func (s *service) buildMailBriefing(
+	ctx context.Context,
+	viewer domain.OrganizationContext,
+	windowHours int,
+	mailboxID *uint,
+	enrichAI bool,
+) (MailBriefing, error) {
 	if windowHours == 0 {
 		windowHours = DefaultBriefingWindowHours
 	}
@@ -110,9 +122,21 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 		SharedMailboxHealth: []SharedMailboxHealthItem{},
 	}
 
-	readable, mailboxIDs, err := s.readableMailboxesForViewer(ctx, viewer)
-	if err != nil {
-		return MailBriefing{}, err
+	var readable map[uint]*domain.Mailbox
+	var mailboxIDs []uint
+	var err error
+	if mailboxID != nil {
+		mb, authErr := s.authorizeMailbox(ctx, viewer, *mailboxID, canView)
+		if authErr != nil {
+			return MailBriefing{}, authErr
+		}
+		readable = map[uint]*domain.Mailbox{mb.ID: mb}
+		mailboxIDs = []uint{mb.ID}
+	} else {
+		readable, mailboxIDs, err = s.readableMailboxesForViewer(ctx, viewer)
+		if err != nil {
+			return MailBriefing{}, err
+		}
 	}
 	if len(mailboxIDs) == 0 {
 		result.Headline = deterministicBriefingHeadline(result.Stats, windowHours)
@@ -132,8 +156,10 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 	}
 	triageByMsg := map[uint]*domain.MailTriage{}
 	if s.triage != nil && len(inboundIDs) > 0 {
-		if loaded, triageErr := s.triage.ListTriage(ctx, inboundIDs); triageErr == nil {
-			triageByMsg = loaded
+		if on, onErr := s.triageOn(ctx, viewer.OrganizationID); onErr == nil && on {
+			if loaded, triageErr := s.triage.ListTriage(ctx, inboundIDs); triageErr == nil {
+				triageByMsg = loaded
+			}
 		}
 	}
 
@@ -152,16 +178,13 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 			result.Stats.UnreadTotal++
 		}
 
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		from := formatMaskedSender(msg)
 		subject := strings.TrimSpace(masked.Subject)
 		if subject == "" {
 			subject = "(无主题)"
 		}
-		plainBody := strings.TrimSpace(masked.TextBody)
-		if plainBody == "" {
-			plainBody = triage.HTMLText(masked.HTMLBody)
-		}
+		plainBody, _ := maskedPlainBody(masked)
 		snippet := inboxSnippet(plainBody)
 		threadID := msg.ThreadID
 		if threadID == 0 {
@@ -234,9 +257,11 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 	}
 
 	result.Headline = deterministicBriefingHeadline(result.Stats, windowHours)
-	if aiHeadline, ok := s.enrichBriefingHeadline(ctx, result); ok {
-		result.Headline = aiHeadline
-		result.AIPowered = true
+	if enrichAI {
+		if aiHeadline, ok := s.enrichBriefingHeadline(ctx, viewer.OrganizationID, result, readable); ok {
+			result.Headline = aiHeadline
+			result.AIPowered = true
+		}
 	}
 	return result, nil
 }
