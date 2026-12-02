@@ -88,10 +88,11 @@ func (s *service) ensureCloudflareDomainAvailable(ctx context.Context, organizat
 	return nil
 }
 
-// storeDomainCheck persists a Cloudflare domain check result, using VerifyDomain on verification
-// so competing unverified claims are atomically pruned.
+// storeDomainCheck persists a Cloudflare domain check result. When SESOwnDNSEnabled is off,
+// behavior stays byte-for-byte identical via UpdateDomain; when enabled, verified Cloudflare
+// domains use VerifyDomain so competing unverified own-DNS claims are pruned atomically.
 func (s *service) storeDomainCheck(ctx context.Context, mailDomain *domain.MailDomain, verified bool) error {
-	if verified {
+	if verified && s.sesOwnDNSEnabled() {
 		return s.domains.VerifyDomain(ctx, mailDomain)
 	}
 	return s.domains.UpdateDomain(ctx, mailDomain)
@@ -227,7 +228,9 @@ func (s *service) enforcePendingExternalDNSCap(ctx context.Context, organization
 	}
 	pendingCount := 0
 	for _, d := range owned {
-		if d.DNSMode == domain.MailDomainDNSModeExternalDNSSES && d.Status == domain.MailDomainStatusPending {
+		if d.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+			d.Status == domain.MailDomainStatusPending &&
+			d.VerifiedAt == nil {
 			pendingCount++
 		}
 	}
@@ -345,6 +348,7 @@ func (s *service) checkExternalDNSMailDomain(ctx context.Context, mailDomain *do
 // driftAudit is true, transient DNS or SES errors do not regress an already-verified domain.
 func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailDomain, driftAudit bool) (*domain.MailDomain, error) {
 	now := s.now().UTC()
+	wasVerified := mailDomain.Status == domain.MailDomainStatusVerified
 	apex, err := apexDomain(mailDomain.Name)
 	if err != nil {
 		return nil, err
@@ -361,7 +365,7 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 	if len(mailDomain.SESDKIMTokens) == 0 {
 		verifyRec, verifyErr := verifyOwnershipToken(ctx, s.publicDNS, mailDomain.Name, apex, mailDomain.VerificationToken)
 		if verifyErr != nil {
-			return s.storeExternalDNSFailure(ctx, mailDomain, now, verifyErr, driftAudit)
+			return s.storeExternalDNSFailure(ctx, mailDomain, now, verifyErr, driftAudit, wasVerified)
 		}
 		if verifyRec.Status != domain.MailDomainRecordOK {
 			mailDomain.Records = []domain.MailDomainRecord{verifyRec}
@@ -369,14 +373,11 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 			mailDomain.Status = domain.MailDomainStatusPending
 			mailDomain.LastError = ""
 			mailDomain.LastErrorCode = ""
-			if err := s.domains.UpdateDomain(ctx, mailDomain); err != nil {
-				return nil, err
-			}
-			return mailDomain, nil
+			return s.persistExternalDNSPending(ctx, mailDomain, wasVerified)
 		}
 		identity, provErr := s.ensureSESIdentity(ctx, mailDomain.Name)
 		if provErr != nil {
-			return s.storeExternalDNSFailure(ctx, mailDomain, now, provErr, driftAudit)
+			return s.storeExternalDNSFailure(ctx, mailDomain, now, provErr, driftAudit, wasVerified)
 		}
 		mailDomain.SESDKIMTokens = identity.DKIMTokens
 		sesIdentity = &identity
@@ -389,19 +390,19 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 				if !driftAudit {
 					verifyRec, verifyErr := verifyOwnershipToken(ctx, s.publicDNS, mailDomain.Name, apex, mailDomain.VerificationToken)
 					if verifyErr != nil {
-						return s.storeExternalDNSFailure(ctx, mailDomain, now, verifyErr, driftAudit)
+						return s.storeExternalDNSFailure(ctx, mailDomain, now, verifyErr, driftAudit, wasVerified)
 					}
 					if verifyRec.Status == domain.MailDomainRecordOK {
 						reprovisioned, provErr := s.provisionSESIdentity(ctx, mailDomain.Name)
 						if provErr != nil {
-							return s.storeExternalDNSFailure(ctx, mailDomain, now, provErr, driftAudit)
+							return s.storeExternalDNSFailure(ctx, mailDomain, now, provErr, driftAudit, wasVerified)
 						}
 						mailDomain.SESDKIMTokens = reprovisioned.DKIMTokens
 						sesIdentity = &reprovisioned
 					}
 				}
 			} else {
-				return s.storeExternalDNSFailure(ctx, mailDomain, now, getErr, driftAudit)
+				return s.storeExternalDNSFailure(ctx, mailDomain, now, getErr, driftAudit, wasVerified)
 			}
 		} else {
 			if len(identity.DKIMTokens) > 0 {
@@ -413,7 +414,7 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 
 	eval, evalErr := evaluateExternalDNS(ctx, s.publicDNS, mailDomain, apex, sesIdentity)
 	if evalErr != nil {
-		return s.storeExternalDNSFailure(ctx, mailDomain, now, evalErr, driftAudit)
+		return s.storeExternalDNSFailure(ctx, mailDomain, now, evalErr, driftAudit, wasVerified)
 	}
 	mailDomain.Records = eval.Records
 	mailDomain.CheckedAt = &now
@@ -434,7 +435,6 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 		return mailDomain, nil
 	}
 
-	wasVerified := mailDomain.Status == domain.MailDomainStatusVerified
 	mailDomain.Status = domain.MailDomainStatusPending
 	mailDomain.LastError = ""
 	mailDomain.LastErrorCode = ""
@@ -445,8 +445,25 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 		mailDomain.LastError = "DNS records detected; waiting for Amazon SES to finish verification"
 		mailDomain.LastErrorCode = DomainErrorProviderPropagating
 	}
-	if err := s.domains.UpdateDomain(ctx, mailDomain); err != nil {
+	return s.persistExternalDNSPending(ctx, mailDomain, wasVerified)
+}
+
+// persistExternalDNSPending writes a pending check result. When the domain was not verified at the
+// start of the check, it uses UpdatePendingDomain so a stale poll cannot overwrite a concurrent
+// verification; if another caller verified the row in the meantime, the fresh row is returned.
+func (s *service) persistExternalDNSPending(ctx context.Context, mailDomain *domain.MailDomain, wasVerified bool) (*domain.MailDomain, error) {
+	if wasVerified {
+		if err := s.domains.UpdateDomain(ctx, mailDomain); err != nil {
+			return nil, err
+		}
+		return mailDomain, nil
+	}
+	updated, err := s.domains.UpdatePendingDomain(ctx, mailDomain)
+	if err != nil {
 		return nil, err
+	}
+	if !updated {
+		return s.domains.FindDomain(ctx, mailDomain.OrganizationID, mailDomain.ID)
 	}
 	return mailDomain, nil
 }
@@ -473,9 +490,10 @@ func (s *service) storeExternalDNSFailure(
 	now time.Time,
 	failure error,
 	driftAudit bool,
+	wasVerified bool,
 ) (*domain.MailDomain, error) {
 	mailDomain.CheckedAt = &now
-	if driftAudit && mailDomain.Status == domain.MailDomainStatusVerified {
+	if driftAudit && wasVerified {
 		// Transient resolver/SES failures during background drift audit must not regress a verified domain.
 		slog.WarnContext(ctx, "own-DNS drift audit skipped due to transient error",
 			slog.String("domain", mailDomain.Name), slog.String("error", failure.Error()))
@@ -487,10 +505,7 @@ func (s *service) storeExternalDNSFailure(
 	mailDomain.Status = domain.MailDomainStatusPending
 	mailDomain.LastError = failure.Error()
 	mailDomain.LastErrorCode = domainSetupErrorCode(failure)
-	if err := s.domains.UpdateDomain(ctx, mailDomain); err != nil {
-		return nil, err
-	}
-	return mailDomain, nil
+	return s.persistExternalDNSPending(ctx, mailDomain, wasVerified)
 }
 
 // enableExternalDNSReceiving upgrades a send_only external_dns_ses domain to send_receive without
@@ -506,7 +521,6 @@ func (s *service) enableExternalDNSReceiving(ctx context.Context, mailDomain *do
 		return nil, err
 	}
 	mailDomain.Capability = domain.MailDomainSendReceive
-	mailDomain.Status = domain.MailDomainStatusPending
 	checked, err := s.checkExternalDNS(ctx, mailDomain, false)
 	if err != nil {
 		return nil, err
@@ -654,29 +668,34 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 			updated, checkErr := s.checkExternalDNS(ctx, mailDomain, false)
 			if checkErr != nil {
 				if errors.Is(checkErr, ErrMailDomainTaken) && mailDomain.VerifiedAt == nil {
-					if delErr := s.domains.DeleteDomain(ctx, mailDomain.OrganizationID, mailDomain.ID); delErr != nil &&
-						!errors.Is(delErr, ErrMailDomainNotFound) {
+					deleted, delErr := s.domains.DeletePendingExternalDNSDomain(ctx, mailDomain.OrganizationID, mailDomain.ID)
+					if delErr != nil {
 						slog.WarnContext(ctx, "superseded own-DNS mail domain was not removed",
 							slog.String("domain", mailDomain.Name), slog.String("error", delErr.Error()))
-					} else if len(mailDomain.SESDKIMTokens) > 0 {
+					} else if deleted && len(mailDomain.SESDKIMTokens) > 0 {
 						s.cleanupSESIdentityIfUnused(ctx, mailDomain.Name)
 					}
 					continue
 				}
 				now := s.now().UTC()
 				mailDomain.CheckedAt = &now
-				_ = s.domains.UpdateDomain(ctx, mailDomain)
+				_, _ = s.domains.UpdatePendingDomain(ctx, mailDomain)
 				slog.WarnContext(ctx, "pending own-DNS mail domain check failed",
 					slog.String("domain", mailDomain.Name), slog.String("error", checkErr.Error()))
 				continue
 			}
 			if mailDomain.VerifiedAt == nil &&
 				updated.Status == domain.MailDomainStatusPending &&
+				updated.VerifiedAt == nil &&
 				s.now().UTC().Sub(mailDomain.CreatedAt) > pendingExternalDNSDomainLifetime {
-				if delErr := s.domains.DeleteDomain(ctx, mailDomain.OrganizationID, mailDomain.ID); delErr != nil &&
-					!errors.Is(delErr, ErrMailDomainNotFound) {
+				deleted, delErr := s.domains.DeletePendingExternalDNSDomain(ctx, mailDomain.OrganizationID, mailDomain.ID)
+				if delErr != nil {
 					slog.WarnContext(ctx, "expired own-DNS mail domain was not removed",
 						slog.String("domain", mailDomain.Name), slog.String("error", delErr.Error()))
+					continue
+				}
+				if !deleted {
+					// A concurrent check verified or removed the domain before expiry ran.
 					continue
 				}
 				if len(mailDomain.SESDKIMTokens) > 0 {

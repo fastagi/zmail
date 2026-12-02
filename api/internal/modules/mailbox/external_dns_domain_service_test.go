@@ -117,6 +117,7 @@ type fakePublicDNS struct {
 	txtErr   error
 	mxErr    error
 	cnameErr error
+	onTXT    func(ctx context.Context, name string)
 	onCNAME  func(ctx context.Context)
 	onNS     func(ctx context.Context)
 }
@@ -130,7 +131,13 @@ func newFakePublicDNS() *fakePublicDNS {
 	}
 }
 
-func (f *fakePublicDNS) LookupTXT(_ context.Context, name string) ([]string, error) {
+func (f *fakePublicDNS) LookupTXT(ctx context.Context, name string) ([]string, error) {
+	f.mu.Lock()
+	hook := f.onTXT
+	f.mu.Unlock()
+	if hook != nil {
+		hook(ctx, name)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.txtErr != nil {
@@ -902,5 +909,122 @@ func TestExternalDNSPreviewRunsLookupsConcurrentlyAndUsesPublicDNSForMX(t *testi
 		preview.SuggestedCapability != domain.MailDomainSendReceive ||
 		len(preview.ExistingMX) != 1 || preview.ExistingMX[0] != "inbound-smtp.ap-northeast-1.amazonaws.com" {
 		t.Fatalf("preview = %+v", preview)
+	}
+}
+
+func TestExternalDNSConcurrentVerifySurvivesStalePollAndExpiry(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	dom, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "race-verify.test", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	// Make claim >14 days old so a stale pending poll would try to expire it.
+	f.domains.domains[dom.ID].CreatedAt = f.now.Add(-15 * 24 * time.Hour)
+
+	// While CheckPendingZones is mid-lookup on the stale pending claim (seeing missing DNS),
+	// a concurrent CheckMailDomain verifies the domain in the repository.
+	var once sync.Once
+	f.dns.onTXT = func(_ context.Context, _ string) {
+		once.Do(func() {
+			verified := *f.domains.domains[dom.ID]
+			verified.CheckedAt = &f.now
+			verified.VerifiedAt = &f.now
+			if verifyErr := f.domains.VerifyDomain(ctx, &verified); verifyErr != nil {
+				t.Errorf("concurrent VerifyDomain: %v", verifyErr)
+			}
+		})
+	}
+
+	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
+		t.Fatalf("CheckPendingZones: %v", err)
+	}
+
+	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
+	if err != nil {
+		t.Fatalf("concurrently verified domain was deleted by stale poll expiry: %v", err)
+	}
+	if got.Status != domain.MailDomainStatusVerified || got.VerifiedAt == nil {
+		t.Fatalf("concurrently verified domain regressed or lost verified_at: %+v", got)
+	}
+	if len(f.ses.deleteCalls) != 0 {
+		t.Fatalf("SES identity was deleted for a concurrently verified domain: %v", f.ses.deleteCalls)
+	}
+}
+
+func TestCloudflareSubdomainVerifiesWhenFlagOffAndFlagOn(t *testing.T) {
+	for _, flagOn := range []bool{false, true} {
+		name := "flag_off"
+		if flagOn {
+			name = "flag_on"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newDomainFixture(t)
+			ctx := context.Background()
+			f.zones.zones["example.com"] = "cf-zone-1"
+			if flagOn {
+				f.service.settings.SESOwnDNSEnabled = true
+				f.service.settings.SESRegion = "ap-northeast-1"
+				f.service.sesIdentity = newFakeSESIdentityClient()
+				f.service.publicDNS = newFakePublicDNS()
+			}
+
+			// Org 1 verifies Cloudflare domain example.com.
+			org1, err := f.service.ConnectMailDomain(ctx, 1, 1, "example.com", domain.MailDomainSendOnly)
+			if err != nil || org1.Status != domain.MailDomainStatusVerified {
+				t.Fatalf("org1 connect example.com = %+v, %v", org1, err)
+			}
+			// Org 2 connects and verifies Cloudflare subdomain sub.example.com.
+			org2, err := f.service.ConnectMailDomain(ctx, 2, 2, "sub.example.com", domain.MailDomainSendOnly)
+			if err != nil {
+				t.Fatalf("org2 connect sub.example.com: %v", err)
+			}
+			if org2.Status != domain.MailDomainStatusVerified {
+				t.Fatalf("org2 sub.example.com status = %s (err=%s); want verified", org2.Status, org2.LastError)
+			}
+			checked, err := f.service.CheckMailDomain(ctx, 2, org2.ID)
+			if err != nil || checked.Status != domain.MailDomainStatusVerified {
+				t.Fatalf("org2 CheckMailDomain = %+v, %v", checked, err)
+			}
+		})
+	}
+}
+
+func TestExternalDNSPendingCapIgnoresPreviouslyVerifiedPendingDomains(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	// Org 1 verifies 3 send_only external_dns_ses domains, then upgrades all 3 to send_receive
+	// (putting all 3 temporarily in pending with VerifiedAt != nil).
+	for _, name := range []string{"v1.test", "v2.test", "v3.test"} {
+		dom, err := f.service.ConnectMailDomainWithMode(
+			ctx, 1, 1, name, domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+		)
+		if err != nil {
+			t.Fatalf("connect %s: %v", name, err)
+		}
+		f.dns.publishFullOwnDNS(name, "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+		f.ses.markVerified(name)
+		if _, err := f.service.CheckMailDomain(ctx, 1, dom.ID); err != nil {
+			t.Fatalf("verify %s: %v", name, err)
+		}
+		upgraded, err := f.service.EnableMailDomainReceiving(ctx, 1, dom.ID)
+		if err != nil || upgraded.Status != domain.MailDomainStatusPending || upgraded.VerifiedAt == nil {
+			t.Fatalf("upgrade %s = %+v, %v", name, upgraded, err)
+		}
+	}
+
+	// Connecting a new 4th domain must succeed because the org has 0 never-verified pending claims.
+	fourth, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "v4.test", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("connect 4th domain while 3 previously-verified domains are pending: %v", err)
+	}
+	if fourth.Name != "v4.test" {
+		t.Fatalf("fourth = %+v", fourth)
 	}
 }

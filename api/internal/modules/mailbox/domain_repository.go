@@ -70,12 +70,20 @@ func (r *repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDo
 	return r.domainSetupRepo().UpdateDomain(ctx, mailDomain)
 }
 
+func (r *repository) UpdatePendingDomain(ctx context.Context, mailDomain *domain.MailDomain) (bool, error) {
+	return r.domainSetupRepo().UpdatePendingDomain(ctx, mailDomain)
+}
+
 func (r *repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
 	return r.domainSetupRepo().VerifyDomain(ctx, mailDomain)
 }
 
 func (r *repository) DeleteDomain(ctx context.Context, organizationID, id uint) error {
 	return r.domainSetupRepo().DeleteDomain(ctx, organizationID, id)
+}
+
+func (r *repository) DeletePendingExternalDNSDomain(ctx context.Context, organizationID, id uint) (bool, error) {
+	return r.domainSetupRepo().DeletePendingExternalDNSDomain(ctx, organizationID, id)
 }
 
 func (r *repository) SetMailboxRoutingRule(ctx context.Context, mailboxID uint, ruleID string) error {

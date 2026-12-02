@@ -697,3 +697,147 @@ func TestRepositoryHierarchyConflictBeyondHundredSiblings(t *testing.T) {
 		t.Fatalf("hierarchy check beyond 100 siblings err = %v; want ErrMailDomainTaken", err)
 	}
 }
+
+func TestRepositoryUpdateDomainNeverErasesVerifiedAt(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	dom := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "keep-verified.test",
+		ZoneName:          "keep-verified.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-kv",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, dom, 10); err != nil {
+		t.Fatalf("CreateDomain: %v", err)
+	}
+	staleCopy := *dom
+	now := time.Now().UTC().Truncate(time.Second)
+	dom.CheckedAt, dom.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, dom); err != nil {
+		t.Fatalf("VerifyDomain: %v", err)
+	}
+
+	// Stale writer with VerifiedAt == nil must never erase an existing non-null verified_at.
+	staleCopy.Status = domain.MailDomainStatusPending
+	staleCopy.VerifiedAt = nil
+	staleCopy.CheckedAt = &now
+	if err := repo.UpdateDomain(ctx, &staleCopy); err != nil {
+		t.Fatalf("UpdateDomain(stale): %v", err)
+	}
+	reloaded, err := repo.FindDomain(ctx, 1, dom.ID)
+	if err != nil {
+		t.Fatalf("FindDomain: %v", err)
+	}
+	if reloaded.VerifiedAt == nil {
+		t.Fatalf("UpdateDomain erased non-null verified_at: %+v", reloaded)
+	}
+}
+
+func TestRepositoryUpdatePendingAndDeletePendingExternalDNSDomainGuards(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	dom := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "guarded.test",
+		ZoneName:          "guarded.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-g",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, dom, 10); err != nil {
+		t.Fatalf("CreateDomain: %v", err)
+	}
+	staleCopy := *dom
+	now := time.Now().UTC().Truncate(time.Second)
+	dom.CheckedAt, dom.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, dom); err != nil {
+		t.Fatalf("VerifyDomain: %v", err)
+	}
+
+	// UpdatePendingDomain must not overwrite a concurrently verified domain.
+	staleCopy.Status = domain.MailDomainStatusPending
+	staleCopy.LastError = "stale poll"
+	updated, err := repo.UpdatePendingDomain(ctx, &staleCopy)
+	if err != nil || updated {
+		t.Fatalf("UpdatePendingDomain on verified row = (%v, %v); want (false, nil)", updated, err)
+	}
+	// DeletePendingExternalDNSDomain must not delete a verified row.
+	deleted, err := repo.DeletePendingExternalDNSDomain(ctx, 1, dom.ID)
+	if err != nil || deleted {
+		t.Fatalf("DeletePendingExternalDNSDomain on verified row = (%v, %v); want (false, nil)", deleted, err)
+	}
+	// Even after regressing to pending, a previously-verified row (verified_at IS NOT NULL) must not be deleted.
+	dom.Status = domain.MailDomainStatusPending
+	if err := repo.UpdateDomain(ctx, dom); err != nil {
+		t.Fatalf("UpdateDomain regress to pending: %v", err)
+	}
+	deleted, err = repo.DeletePendingExternalDNSDomain(ctx, 1, dom.ID)
+	if err != nil || deleted {
+		t.Fatalf("DeletePendingExternalDNSDomain on previously-verified row = (%v, %v); want (false, nil)", deleted, err)
+	}
+	if _, err := repo.FindDomain(ctx, 1, dom.ID); err != nil {
+		t.Fatalf("previously-verified domain was deleted: %v", err)
+	}
+
+	// A never-verified pending external_dns_ses row IS deleted cleanly.
+	neverVerified := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "ephemeral.test",
+		ZoneName:          "ephemeral.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-e",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, neverVerified, 10); err != nil {
+		t.Fatalf("CreateDomain neverVerified: %v", err)
+	}
+	deleted, err = repo.DeletePendingExternalDNSDomain(ctx, 2, neverVerified.ID)
+	if err != nil || !deleted {
+		t.Fatalf("DeletePendingExternalDNSDomain on never-verified row = (%v, %v); want (true, nil)", deleted, err)
+	}
+}
+
+func TestRepositoryVerifyDomainAllowsCloudflareSubdomainsAcrossOrgs(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	org1 := &domain.MailDomain{
+		OrganizationID: 1,
+		Name:           "cf.example",
+		ZoneID:         "z1",
+		ZoneName:       "cf.example",
+		DNSMode:        domain.MailDomainDNSModeCloudflareOperator,
+		CreatedBy:      1,
+	}
+	if err := repo.CreateDomain(ctx, org1, 10); err != nil {
+		t.Fatalf("CreateDomain org1: %v", err)
+	}
+	org1.CheckedAt, org1.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org1); err != nil {
+		t.Fatalf("VerifyDomain org1: %v", err)
+	}
+
+	org2 := &domain.MailDomain{
+		OrganizationID: 2,
+		Name:           "sub.cf.example",
+		ZoneID:         "z1",
+		ZoneName:       "cf.example",
+		DNSMode:        domain.MailDomainDNSModeCloudflareOperator,
+		CreatedBy:      2,
+	}
+	if err := repo.CreateDomain(ctx, org2, 10); err != nil {
+		t.Fatalf("CreateDomain org2: %v", err)
+	}
+	org2.CheckedAt, org2.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org2); err != nil {
+		t.Fatalf("VerifyDomain org2 Cloudflare subdomain err = %v; want nil", err)
+	}
+}

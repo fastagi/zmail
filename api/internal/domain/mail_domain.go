@@ -152,8 +152,11 @@ type MailDomainRepository interface {
 	// ListVerifiedExternalDNSDomainsForAudit returns verified own-DNS domains due for a DNS drift check.
 	ListVerifiedExternalDNSDomainsForAudit(ctx context.Context, checkedBefore time.Time, limit int) ([]*MailDomain, error)
 	// UpdateDomain stores the result of a setup or check. It never writes the capability or the
-	// managed zone, so a setup that read the domain earlier cannot undo a capability change.
+	// managed zone, and never clears an existing verified_at timestamp.
 	UpdateDomain(ctx context.Context, domain *MailDomain) error
+	// UpdatePendingDomain stores a check result only while the row is still pending, preventing a
+	// stale poll from overwriting a concurrent verification. Returns false when no pending row matched.
+	UpdatePendingDomain(ctx context.Context, domain *MailDomain) (bool, error)
 	// VerifyDomain atomically marks a domain verified under the verified-only unique index and
 	// removes competing pending claims held by other organizations on the same domain or hierarchy.
 	VerifyDomain(ctx context.Context, domain *MailDomain) error
@@ -165,6 +168,9 @@ type MailDomainRepository interface {
 	CountMailboxesByDomain(ctx context.Context, organizationID uint) (map[string]int, error)
 	// DeleteDomain removes a domain that no live mailbox uses.
 	DeleteDomain(ctx context.Context, organizationID, id uint) error
+	// DeletePendingExternalDNSDomain atomically removes an external_dns_ses domain only while it
+	// is still pending and has never been verified, returning false when already verified or gone.
+	DeletePendingExternalDNSDomain(ctx context.Context, organizationID, id uint) (bool, error)
 	SetMailboxRoutingRule(ctx context.Context, mailboxID uint, ruleID string) error
 	// ListMailboxesWithoutRoutingRule returns the organization's live mailboxes on the domain
 	// that have no routing rule, such as those created while the domain only sent.
