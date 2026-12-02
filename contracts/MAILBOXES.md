@@ -160,6 +160,7 @@ recorded but has no special rights to it. A removed member loses access on their
 | Replace the mail client switch | `PUT /api/mail-client-settings` | `PUT /v1/mail-client-settings` | `200` envelope |
 | Inbound delivery | none | `POST /v1/inbound-mail-messages` | `201`, or `200` for a repeat |
 | Delivery event | none | `POST /v1/mail-delivery-events` | `201`, or `200` for a repeat |
+| SES delivery event (SNS) | none | `POST /v1/mail-delivery-events/ses` | `200` envelope |
 
 The Web production API adapter owns the HttpOnly API session credential and forwards only these
 fixed relative paths together with the `Organization-Id` header. Every member response is

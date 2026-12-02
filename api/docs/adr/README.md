@@ -21,3 +21,4 @@ dated update section instead of rewriting history.
 | [0014](0014-wire-maintenance-posture.md) | Wire Maintenance Posture |
 | [0015](0015-shared-postgresql-rate-limit-store.md) | Shared PostgreSQL Rate-Limit Store |
 | [0016](0016-own-dns-domain-onboarding.md) | Own-DNS Domain Onboarding Without Nameserver Delegation (Proposed) |
+| [0017](0017-outbound-mail-provider-boundary-and-ses-failover.md) | Outbound Mail Provider Boundary And Amazon SES Failover |

@@ -34,7 +34,7 @@ Part of the [Mailbox Contract](../MAILBOXES.md). Defines mailboxes, access contr
 - `GET /v1/mailbox-domains` lists the shared domain first (`kind: "shared"`), then the
   organization's verified domains (`kind: "organization"`). Every item repeats the instance
   settings: `max_mailboxes` (per organization, across all domains), the outbound `provider`
-  (`cloudflare` delivers; `log` only records and is for development), `inbound_enabled`,
+  (`cloudflare` or `ses` delivers; `log` only records and is for development), `inbound_enabled`,
   the per-organization lane limits `daily_send_limit` (personal), `daily_broadcast_limit`, and
   `daily_transactional_limit` (see [Send](#send)), `transactional_enabled`,
   `transactional_recipient_limit_per_minute`, `transactional_key_limit_per_second`, and

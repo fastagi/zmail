@@ -3582,6 +3582,56 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/organizations/{organization_id}/outbound-provider:
+    put:
+      operationId: setOperatorOrganizationOutboundProvider
+      summary: Set an organization's outbound mail provider policy
+      description: Requires `operator:manage`. Controls whether the organization sends outbound mail through Cloudflare (default), Amazon SES, or Cloudflare with failover to Amazon SES on quota/rate-limit (429) or 5xx responses.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/OperatorOrganizationID'
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - outbound_provider_policy
+              properties:
+                outbound_provider_policy:
+                  $ref: '#/components/schemas/OutboundProviderPolicy'
+      responses:
+        '200':
+          description: The organization after the change.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorOrganizationResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '404':
+          $ref: '#/components/responses/OperatorOrganizationNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/operator/organizations/{organization_id}/webhook-deliveries:
     get:
       operationId: listOperatorWebhookDeliveries
@@ -11602,6 +11652,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/mail-delivery-events/ses:
+    post:
+      operationId: receiveSESDeliveryEvent
+      summary: Accept one Amazon SNS notification carrying Amazon SES delivery events
+      description: "Called by Amazon SNS over HTTPS, not by browsers. Verifies the SNS X.509 RSA signature
+        and exact TopicArn allowlist (`MAILBOX_SES_SNS_TOPIC_ARN`), handles `SubscriptionConfirmation`,
+        ingests permanent `Bounce` and `Complaint` notifications into the suppression list, and records
+        `Delivery` into message status."
+      tags:
+        - Mailboxes
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: An Amazon SNS HTTPS JSON envelope (`SubscriptionConfirmation` or `Notification`).
+      responses:
+        '200':
+          description: The SNS subscription was confirmed or the SES notification events were processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SESDeliveryEventResponse'
+        '401':
+          description: The SNS signature is missing/invalid, the signing certificate URL is untrusted, or the TopicArn does not match (`MAILBOX.INBOUND_SIGNATURE_INVALID`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          description: The SNS or SES payload is malformed (`MAILBOX.DELIVERY_EVENT_INVALID`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), or the database is
+            unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerSession:
@@ -15476,6 +15572,7 @@ components:
         - suspended_at
         - suspension_reason
         - daily_send_limit
+        - outbound_provider_policy
         - created_at
         - updated_at
       properties:
@@ -15509,6 +15606,8 @@ components:
             - 'null'
           minimum: 1
           maximum: 1000000
+        outbound_provider_policy:
+          $ref: '#/components/schemas/OutboundProviderPolicy'
         created_at:
           type: string
           format: date-time
@@ -15688,6 +15787,7 @@ components:
         - status
         - failure_code
         - last_event
+        - outbound_provider
         - created_at
         - send_attempted_at
         - broadcast_id
@@ -15727,6 +15827,14 @@ components:
             - failed
             - rejected
             - complained
+        outbound_provider:
+          type: string
+          description: Outbound provider that sent the message, or empty before a send finishes.
+          enum:
+            - ''
+            - cloudflare
+            - ses
+            - log
         created_at:
           type: string
           format: date-time
@@ -16185,9 +16293,10 @@ components:
           maximum: 5000
         provider:
           type: string
-          description: Outbound transport. `cloudflare` delivers mail; `log` only records it and exists for development.
+          description: Outbound transport. `cloudflare` and `ses` deliver mail; `log` only records it and exists for development.
           enum:
             - cloudflare
+            - ses
             - log
         inbound_enabled:
           type: boolean
@@ -22767,6 +22876,56 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/MailDeliveryEvent'
+    OutboundProviderPolicy:
+      type: string
+      description: Per-organization outbound mail provider routing policy.
+      enum:
+        - cloudflare
+        - ses
+        - cloudflare_then_ses
+    SESDeliveryEventResult:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - confirmed
+        - event_type
+        - recorded
+        - duplicates
+        - unmatched
+      properties:
+        type:
+          type: string
+          description: SNS message type (`SubscriptionConfirmation` or `Notification`).
+        confirmed:
+          type: boolean
+          description: True when an SNS subscription confirmation was completed.
+        event_type:
+          type: string
+          description: SES notification or event type (for example `Bounce`, `Complaint`, `Delivery`), empty for subscription confirmations.
+        recorded:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
+        unmatched:
+          type: integer
+          minimum: 0
+    SESDeliveryEventResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SESDeliveryEventResult'
     TransactionalMode:
       type: string
       description: '`live` messages come from live keys and live console test sends; `test` messages come from

@@ -1304,6 +1304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail-delivery-events/ses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept one Amazon SNS notification carrying Amazon SES delivery events
+         * @description Called by Amazon SNS over HTTPS, not by browsers. Verifies the SNS X.509 RSA signature and exact TopicArn allowlist (`MAILBOX_SES_SNS_TOPIC_ARN`), handles `SubscriptionConfirmation`, ingests permanent `Bounce` and `Complaint` notifications into the suppression list, and records `Delivery` into message status.
+         */
+        post: operations["receiveSESDeliveryEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mail-domain-previews": {
         parameters: {
             query?: never;
@@ -2941,6 +2961,26 @@ export interface paths {
          */
         get: operations["listOperatorOrganizationMembers"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organizations/{organization_id}/outbound-provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an organization's outbound mail provider policy
+         * @description Requires `operator:manage`. Controls whether the organization sends outbound mail through Cloudflare (default), Amazon SES, or Cloudflare with failover to Amazon SES on quota/rate-limit (429) or 5xx responses.
+         */
+        put: operations["setOperatorOrganizationOutboundProvider"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5537,10 +5577,10 @@ export interface components {
             /** @description `MAILBOX_MAX_PER_ORGANIZATION`, the mailboxes one organization may own (default 50). */
             max_mailboxes: number;
             /**
-             * @description Outbound transport. `cloudflare` delivers mail; `log` only records it and exists for development.
+             * @description Outbound transport. `cloudflare` and `ses` deliver mail; `log` only records it and exists for development.
              * @enum {string}
              */
-            provider: "cloudflare" | "log";
+            provider: "cloudflare" | "ses" | "log";
             /** @description The domain whose addresses are simulated instead of sent (`delivered@`, `bounced@`, `soft-bounced@`, `complained@`, `suppressed@`, each with an optional `+tag`). */
             simulator_domain: string;
             /** @description Whether the instance accepts transactional messages (`MAILBOX_TRANSACTIONAL_ENABLED`). Instance-wide, repeated on every item. */
@@ -7263,6 +7303,7 @@ export interface components {
             id: components["schemas"]["PositiveID"];
             member_count: number;
             name: string;
+            outbound_provider_policy: components["schemas"]["OutboundProviderPolicy"];
             slug: string;
             /**
              * Format: date-time
@@ -7325,6 +7366,11 @@ export interface components {
             mailbox_id: components["schemas"]["PositiveID"];
             organization_id: components["schemas"]["PositiveID"];
             organization_name: string;
+            /**
+             * @description Outbound provider that sent the message, or empty before a send finishes.
+             * @enum {string}
+             */
+            outbound_provider: "" | "cloudflare" | "ses" | "log";
             /** Format: date-time */
             send_attempted_at: string | null;
             /** @enum {string} */
@@ -7585,6 +7631,11 @@ export interface components {
         OrganizationUpdateRequest: {
             name: components["schemas"]["OrganizationName"];
         };
+        /**
+         * @description Per-organization outbound mail provider routing policy.
+         * @enum {string}
+         */
+        OutboundProviderPolicy: "cloudflare" | "ses" | "cloudflare_then_ses";
         PaginationLinks: {
             first: string;
             last: string;
@@ -7815,6 +7866,23 @@ export interface components {
             template?: components["schemas"]["MailTemplateSendInput"];
             text?: string;
             to: string[];
+        };
+        SESDeliveryEventResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["SESDeliveryEventResult"];
+            message: string;
+        };
+        SESDeliveryEventResult: {
+            /** @description True when an SNS subscription confirmation was completed. */
+            confirmed: boolean;
+            duplicates: number;
+            /** @description SES notification or event type (for example `Bounce`, `Complaint`, `Delivery`), empty for subscription confirmations. */
+            event_type: string;
+            recorded: number;
+            /** @description SNS message type (`SubscriptionConfirmation` or `Notification`). */
+            type: string;
+            unmatched: number;
         };
         SetMailboxMemberRequest: {
             permission: components["schemas"]["MailboxPermission"];
@@ -12402,6 +12470,58 @@ export interface operations {
             };
         };
     };
+    receiveSESDeliveryEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The SNS subscription was confirmed or the SES notification events were processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SESDeliveryEventResponse"];
+                };
+            };
+            /** @description The SNS signature is missing/invalid, the signing certificate URL is untrusted, or the TopicArn does not match (`MAILBOX.INBOUND_SIGNATURE_INVALID`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["RequestTooLarge"];
+            /** @description The SNS or SES payload is malformed (`MAILBOX.DELIVERY_EVENT_INVALID`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), or the database is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     previewMailDomain: {
         parameters: {
             query?: never;
@@ -16749,6 +16869,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setOperatorOrganizationOutboundProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal one of `OPERATOR_ALLOWED_ORIGINS`; otherwise 403 OPERATOR.ORIGIN_REJECTED. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Session-bound CSRF token returned by the operator session endpoints. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                /** @description Positive organization identifier. */
+                organization_id: components["parameters"]["OperatorOrganizationID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    outbound_provider_policy: components["schemas"]["OutboundProviderPolicy"];
+                };
+            };
+        };
+        responses: {
+            /** @description The organization after the change. */
+            200: {
+                headers: {
+                    /** @description Operator responses are never cached. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrganizationResponse"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            404: components["responses"]["OperatorOrganizationNotFound"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
