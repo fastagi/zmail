@@ -317,6 +317,74 @@ def check_kubernetes_secret_isolation(failures: list[str]) -> None:
         failures.append("deploy/kubernetes/components/asset/cronjob.yaml must mount fastbuild-asset-secrets")
 
 
+def check_kubernetes_resource_bounds(failures: list[str]) -> None:
+    pod_manifests = (
+        "deploy/kubernetes/base/api.yaml",
+        "deploy/kubernetes/base/worker.yaml",
+        "deploy/kubernetes/base/web.yaml",
+        "deploy/kubernetes/base/admin.yaml",
+        "deploy/kubernetes/migrate/job.yaml",
+        "deploy/kubernetes/components/asset/cronjob.yaml",
+        "deploy/kubernetes/components/maintenance/cronjobs.yaml",
+        "deploy/kubernetes/components/notification/deployment.yaml",
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    )
+    for rel_path in pod_manifests:
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        docs = [doc for doc in re.split(r"(?m)^---\s*$", content) if doc.strip()]
+        for doc in docs:
+            kind_match = re.search(r"(?m)^kind:\s*(\S+)", doc)
+            if kind_match is None or kind_match.group(1) not in {"Deployment", "Job", "CronJob"}:
+                continue
+            name_match = re.search(r"(?m)^metadata:\s*\n\s+name:\s*(\S+)", doc)
+            workload = f"{rel_path} ({kind_match.group(1)}/{name_match.group(1) if name_match else 'unknown'})"
+
+            # Verify resources.requests.{cpu,memory} and resources.limits.{cpu,memory}
+            res_match = re.search(
+                r"(?m)^(?P<indent>\s+)resources:\s*\n(?P<body>(?:^(?P=indent)\s+.*\n?)*)",
+                doc,
+            )
+            if res_match is None:
+                failures.append(f"{workload} must declare CPU and memory requests and limits")
+            else:
+                body = res_match.group("body")
+                for section in ("requests", "limits"):
+                    sec_match = re.search(
+                        rf"(?m)^(?P<sindent>\s+){section}:\s*\n(?P<sbody>(?:^(?P=sindent)\s+.*\n?)*)",
+                        body,
+                    )
+                    if sec_match is None:
+                        failures.append(f"{workload} resources must declare {section}")
+                        continue
+                    sbody = sec_match.group("sbody")
+                    for key in ("cpu", "memory"):
+                        if not re.search(rf"(?m)^\s+{key}:\s*\S+", sbody):
+                            failures.append(f"{workload} resources.{section} must declare {key}")
+
+            # Verify every emptyDir volume specifies sizeLimit
+            lines = doc.splitlines()
+            for idx, line in enumerate(lines):
+                if not re.match(r"^\s+emptyDir\s*:", line):
+                    continue
+                if "{}" in line:
+                    failures.append(f"{workload} emptyDir volume must declare sizeLimit")
+                    continue
+                em_indent = len(line) - len(line.lstrip(" "))
+                has_size_limit = False
+                for sub in lines[idx + 1 :]:
+                    if not sub.strip() or sub.lstrip().startswith("#"):
+                        continue
+                    sub_indent = len(sub) - len(sub.lstrip(" "))
+                    if sub_indent <= em_indent:
+                        break
+                    if re.match(r"^\s+sizeLimit:\s*\S+", sub):
+                        has_size_limit = True
+                        break
+                if not has_size_limit:
+                    failures.append(f"{workload} emptyDir volume must declare sizeLimit")
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -487,6 +555,7 @@ def main() -> int:
     check_web_compose_policy(failures)
     check_admin_nginx_policy(failures)
     check_kubernetes_secret_isolation(failures)
+    check_kubernetes_resource_bounds(failures)
 
     require_markers(
         failures,

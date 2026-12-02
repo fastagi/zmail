@@ -54,6 +54,7 @@ spec:
               cpu: 100m
               memory: 160Mi
             limits:
+              cpu: 1000m
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
@@ -67,9 +68,11 @@ spec:
               mountPath: /tmp
       volumes:
         - name: next-cache
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 256Mi
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
