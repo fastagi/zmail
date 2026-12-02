@@ -135,3 +135,37 @@ func TestCleanTemplateValues(t *testing.T) {
 		t.Fatalf("expected more than MaxTemplateVariables to fail")
 	}
 }
+
+func TestRenderTemplateNeutralizesUnsafeURLAttributeSchemes(t *testing.T) {
+	t.Parallel()
+
+	parsed, ok := ParseTemplateSource(TemplateSource{
+		Subject: "Link",
+		HTML:    `<a href="{{cta}}">Go</a><a href="{{unsub}}">Unsub</a><img src="{{img}}">`,
+		Text:    "{{cta}}",
+	})
+	if !ok {
+		t.Fatalf("ParseTemplateSource failed")
+	}
+
+	bad := parsed.Render(map[string]string{
+		"cta":   "javascript:alert(1)",
+		"unsub": "#unsubscribe",
+		"img":   "data:image/svg+xml,<svg/>",
+	})
+	wantBad := `<a href="">Go</a><a href="#unsubscribe">Unsub</a><img src="">`
+	if bad.HTML != wantBad {
+		t.Fatalf("bad HTML = %q; want %q", bad.HTML, wantBad)
+	}
+
+	good := parsed.Render(map[string]string{
+		"cta":   "https://example.com/go",
+		"unsub": "mailto:help@example.com",
+		"img":   "https://cdn.example/logo.png",
+	})
+	wantGood := `<a href="https://example.com/go">Go</a><a href="mailto:help@example.com">Unsub</a><img src="https://cdn.example/logo.png">`
+	if good.HTML != wantGood {
+		t.Fatalf("good HTML = %q; want %q", good.HTML, wantGood)
+	}
+}
+

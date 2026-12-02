@@ -62,6 +62,41 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
+const urlAttrPrefixRe = /\s(href|src)\s*=\s*["']$/iu;
+const allowedImgDataPrefixes = [
+  'data:image/png;base64,',
+  'data:image/jpeg;base64,',
+  'data:image/jpg;base64,',
+  'data:image/gif;base64,',
+  'data:image/webp;base64,',
+];
+
+function isSafeSubstitutedAttrUrl(attr: 'href' | 'src', raw: string): boolean {
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  const lower = trimmed.toLowerCase();
+  if (attr === 'href') {
+    return (
+      trimmed.startsWith('#') ||
+      trimmed.startsWith('?') ||
+      lower.startsWith('https://') ||
+      lower.startsWith('http://') ||
+      lower.startsWith('mailto:')
+    );
+  }
+  return (
+    lower.startsWith('https://') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('cid:') ||
+    allowedImgDataPrefixes.some(prefix => lower.startsWith(prefix))
+  );
+}
+
 function renderParts(
   parts: TemplatePart[],
   values: Readonly<Record<string, string>>,
@@ -82,7 +117,16 @@ function renderParts(
       }
       value = part.fallback;
     }
-    if (escaping === 'html') value = escapeHtml(value);
+    if (escaping === 'html') {
+      const attrMatch = urlAttrPrefixRe.exec(out);
+      if (attrMatch) {
+        const attr = attrMatch[1]!.toLowerCase() as 'href' | 'src';
+        if (!isSafeSubstitutedAttrUrl(attr, value)) {
+          value = '';
+        }
+      }
+      value = escapeHtml(value);
+    }
     if (escaping === 'line') value = value.split(/\s+/u).filter(Boolean).join(' ');
     out += value;
   }

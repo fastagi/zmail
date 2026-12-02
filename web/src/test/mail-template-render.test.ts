@@ -82,4 +82,27 @@ describe('template renderer', () => {
     expect(fallback?.missing).toEqual(['code', 'name', 'topic']);
     expect(renderTemplate({ ...source, text: 'Hi {{name' }, {})).toBeNull();
   });
+
+  it('neutralizes dangerous URL schemes substituted into HTML href/src attributes (ZMAIL-32)', () => {
+    const source = {
+      subject: 'Link',
+      html: '<a href="{{cta}}">Go</a><a href="{{unsub}}">Unsub</a><img src="{{img}}">',
+      text: '{{cta}}',
+    };
+    const bad = renderTemplate(source, {
+      cta: 'javascript:alert(1)',
+      unsub: '#unsubscribe',
+      img: 'data:image/svg+xml,<svg/>',
+    });
+    expect(bad?.html).toBe('<a href="">Go</a><a href="#unsubscribe">Unsub</a><img src="">');
+
+    const good = renderTemplate(source, {
+      cta: 'https://example.com/go',
+      unsub: 'mailto:help@example.com',
+      img: 'https://cdn.example/logo.png',
+    });
+    expect(good?.html).toBe(
+      '<a href="https://example.com/go">Go</a><a href="mailto:help@example.com">Unsub</a><img src="https://cdn.example/logo.png">'
+    );
+  });
 });

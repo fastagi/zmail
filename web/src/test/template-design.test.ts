@@ -161,4 +161,109 @@ describe('visual template design', () => {
         ?.settings.accent
     ).toBe('#2563eb');
   });
+
+  it('validates placeholder fallbacks and suffixes strictly in safeUrl and safeImageSource (ZMAIL-32)', () => {
+    for (const url of [
+      '{{action_url}}',
+      '{{ action_url }}',
+      '{{cta_url|https://example.com}}',
+      '{{cta_url|http://example.com/p?a=1&b=2}}',
+      '{{contact|mailto:hi@example.com}}',
+      '{{base_url}}/verify',
+      '{{base_url|https://example.com}}/verify',
+      '{{base_url}}/u/{{id|1}}?k=v',
+      'https://example.com/{{path}}',
+      'https://example.com/reset?t={{token|abc}}',
+      'mailto:{{user}}@example.com',
+    ]) {
+      expect(safeUrl(url), `expected safeUrl(${url}) = true`).toBe(true);
+    }
+
+    for (const url of [
+      '{{cta|javascript:alert(1)}}',
+      '{{cta|JAVASCRIPT:alert(1)}}',
+      '{{cta|data:text/html,<script>alert(1)</script>}}',
+      '{{cta|vbscript:msgbox(1)}}',
+      '{{cta|}}',
+      '{{cta|example.com}}',
+      '{{cta|https://example.com/"onclick="1}}',
+      '{{base}} onclick=alert(1)',
+      '{{x}}" onmouseover="alert(1)',
+      '{{x}}javascript:alert(1)',
+      '{{x|}}javascript:alert(1)',
+      '{{a|java}}script:alert(1)',
+      '{{x}}//evil.com',
+      '{{a}}{{b}}',
+      '{{base_url}}/ok"onclick="1',
+      '{{base_url}}/ok {{more}}',
+      'java{{x|script}}:alert(1)',
+      'https://example.com/{{bad',
+      'https://example.com/{{a|x"y}}',
+      'https://example.com/\x00a',
+      `{{${'a'.repeat(65)}}}`,
+    ]) {
+      expect(safeUrl(url), `expected safeUrl(${url}) = false`).toBe(false);
+    }
+
+    for (const src of [
+      'https://cdn.example/logo.png',
+      '{{logo_url}}',
+      '{{logo_url|https://cdn.example/logo.png}}',
+      '{{cdn_url}}/logo.png',
+      'https://cdn.example/{{img|default}}.png',
+    ]) {
+      expect(safeImageSource(src), `expected safeImageSource(${src}) = true`).toBe(true);
+    }
+
+    for (const src of [
+      '{{img|javascript:alert(1)}}',
+      '{{img|http://insecure.example/a.png}}',
+      '{{img|data:image/svg+xml,<svg/>}}',
+      '{{img|}}',
+      '{{img}}" onerror="alert(1)',
+      '{{img}} onclick=alert(1)',
+      '{{img|}}javascript:alert(1)',
+      'http://cdn.example/{{img}}.png',
+    ]) {
+      expect(safeImageSource(src), `expected safeImageSource(${src}) = false`).toBe(false);
+    }
+
+    expect(inlineHtml('[Click]({{cta|javascript:alert(1)}})', accent)).toBe('Click');
+    expect(inlineHtml('[Click]({{cta|a"onclick="alert(1)}})', accent)).toBe('Click');
+    expect(inlineHtml('[Click]({{x|}}javascript:alert(1))', accent)).not.toContain('<a');
+    expect(inlineHtml('[Click]({{x|}}javascript:void0)', accent)).toBe('Click');
+
+    const unsafeDesignHtml = renderDesignHtml(
+      design([
+        { id: 'b1', type: 'button', label: 'Bad', url: '{{cta|javascript:alert(1)}}', align: 'left' },
+        { id: 'b2', type: 'button', label: 'Bad2', url: '{{x|}}javascript:alert(1)', align: 'left' },
+        {
+          id: 'i1',
+          type: 'image',
+          src: '{{img|http://insecure.example/a.png}}',
+          alt: 'Bad',
+          href: '',
+          width: 100,
+          align: 'left',
+        },
+      ])
+    );
+    expect(unsafeDesignHtml).not.toContain('javascript:');
+    expect(unsafeDesignHtml).not.toContain('<img');
+
+    const safeFallbackHtml = renderDesignHtml(
+      design([
+        {
+          id: 'b3',
+          type: 'button',
+          label: 'Open',
+          url: '{{cta_url|https://example.com}}',
+          align: 'left',
+        },
+      ])
+    );
+    expect(
+      renderTemplate({ subject: 'S', html: safeFallbackHtml, text: '' }, {})?.html
+    ).toContain('href="https://example.com"');
+  });
 });

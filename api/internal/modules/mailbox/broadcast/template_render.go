@@ -94,6 +94,83 @@ const (
 	EscapeLine
 )
 
+var allowedTemplateImgDataPrefixes = []string{
+	"data:image/png;base64,",
+	"data:image/jpeg;base64,",
+	"data:image/jpg;base64,",
+	"data:image/gif;base64,",
+	"data:image/webp;base64,",
+}
+
+// trailingURLAttr reports whether s ends right after an opening HTML href or src attribute quote
+// (e.g. `<a href="`), returning "href" or "src" when it does.
+func trailingURLAttr(s string) string {
+	n := len(s)
+	if n < 7 {
+		return ""
+	}
+	if s[n-1] != '"' && s[n-1] != '\'' {
+		return ""
+	}
+	i := n - 2
+	for i >= 0 && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+		i--
+	}
+	if i < 0 || s[i] != '=' {
+		return ""
+	}
+	i--
+	for i >= 0 && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+		i--
+	}
+	end := i + 1
+	for i >= 0 && ((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z')) {
+		i--
+	}
+	if i < 0 || (s[i] != ' ' && s[i] != '\t' && s[i] != '\n' && s[i] != '\r') {
+		return ""
+	}
+	attr := strings.ToLower(s[i+1 : end])
+	if attr == "href" || attr == "src" {
+		return attr
+	}
+	return ""
+}
+
+func isSafeSubstitutedAttrURL(attr, raw string) bool {
+	for i := 0; i < len(raw); i++ {
+		if raw[i] < 0x20 || raw[i] == 0x7f {
+			return false
+		}
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return true
+	}
+	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") {
+		return true
+	}
+	lower := strings.ToLower(trimmed)
+	if attr == "href" {
+		return strings.HasPrefix(trimmed, "#") ||
+			strings.HasPrefix(trimmed, "?") ||
+			strings.HasPrefix(lower, "https://") ||
+			strings.HasPrefix(lower, "http://") ||
+			strings.HasPrefix(lower, "mailto:")
+	}
+	if strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(lower, "http://") ||
+		strings.HasPrefix(lower, "cid:") {
+		return true
+	}
+	for _, prefix := range allowedTemplateImgDataPrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // RenderTemplate fills the placeholders of already parsed source. A variable without a value
 // uses its fallback; without either it is reported as missing and rendered as nothing.
 func RenderTemplate(parts []TemplatePart, values map[string]string, escaping TemplateEscaping, missing map[string]struct{}) string {
@@ -113,6 +190,9 @@ func RenderTemplate(parts []TemplatePart, values map[string]string, escaping Tem
 		}
 		switch escaping {
 		case EscapeHTML:
+			if attr := trailingURLAttr(out.String()); attr != "" && !isSafeSubstitutedAttrURL(attr, value) {
+				value = ""
+			}
 			value = html.EscapeString(value)
 		case EscapeLine:
 			value = strings.Join(strings.Fields(value), " ")
