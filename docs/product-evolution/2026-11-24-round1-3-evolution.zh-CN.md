@@ -30,7 +30,7 @@
    - `packages/mail-ui` + `apps/desktop` 联合单测 **18/18 通过**（5 个套件，0 失败）。
 2. **`r2-web-mark-unread-p1`（`45277b3c`）**：
    - 定位 P1-1 根因：`InboxReadingPane` 打开已读会话时未记录 `marked.current = item.id`，点击「标为未读」后乐观更新把 `rowUnread(item)` 置为 `true`，在关闭面板前触发自动已读 `useEffect` 反向把邮件重新标回已读；
-   - 修复为在 `readable` 就绪时即锁定 `marked.current = item.id`，并补齐端到端回归测试 [inbox-mark-unread.test.tsx](file:///Users/stark/item/zmail/web/src/test/inbox-mark-unread.test.tsx)（113/113 通过）。
+   - 修复为在 `readable` 就绪时即锁定 `marked.current = item.id`，并补齐端到端回归测试 [inbox-mark-unread.test.tsx](../../web/src/test/inbox-mark-unread.test.tsx)（113/113 通过）。
 
 ---
 
