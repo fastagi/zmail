@@ -178,6 +178,7 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 			"2026_12_31_090000_add_mailbox_pending_members",
 			"2027_01_01_090000_add_message_schedule_and_snooze",
 			"2027_01_02_090000_add_mail_bot_settings",
+			"2027_01_03_090000_encrypt_mail_bot_whatsapp_webhook",
 			"2027_01_03_100000_add_outbound_message_provider",
 		),
 	)

@@ -2455,6 +2455,7 @@ const messages = {
     dndEndLabel: '结束时间',
     whatsappLabel: 'WhatsApp / 外部 Webhook 桥接地址（可选）',
     whatsappPlaceholder: 'https://hooks.example.com/whatsapp-bridge',
+    clearWhatsappWebhook: '清除已绑定的 WhatsApp Webhook',
     sendTest: '发送测试飞书卡片',
     sendingTest: '正在发送测试卡片…',
     testSuccess: '测试卡片已发送到飞书！',

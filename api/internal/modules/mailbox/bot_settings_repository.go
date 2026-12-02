@@ -17,11 +17,12 @@ type MailBotSettingsPO struct {
 	OrganizationID         uint       `gorm:"not null;uniqueIndex:idx_mail_bot_settings_org_user"`
 	UserID                 uint       `gorm:"not null;uniqueIndex:idx_mail_bot_settings_org_user"`
 	Enabled                bool       `gorm:"not null;default:false"`
-	EncryptedFeishuWebhook string     `gorm:"type:text;not null;default:''" json:"-"`
-	FeishuWebhookMasked    string     `gorm:"size:255;not null;default:''"`
-	EncryptedFeishuSecret  string     `gorm:"type:text;not null;default:''" json:"-"`
-	WhatsAppWebhookURL     string     `gorm:"size:1024;not null;default:''" json:"-"`
-	FilterMode             string     `gorm:"size:32;not null;default:'important_only'"`
+	EncryptedFeishuWebhook   string     `gorm:"type:text;not null;default:''" json:"-"`
+	FeishuWebhookMasked      string     `gorm:"size:255;not null;default:''"`
+	EncryptedFeishuSecret    string     `gorm:"type:text;not null;default:''" json:"-"`
+	EncryptedWhatsAppWebhook string     `gorm:"column:encrypted_whatsapp_webhook;type:text;not null;default:''" json:"-"`
+	WhatsAppWebhookMasked    string     `gorm:"column:whatsapp_webhook_masked;size:255;not null;default:''"`
+	FilterMode               string     `gorm:"size:32;not null;default:'important_only'"`
 	DNDEnabled             bool       `gorm:"not null;default:true"`
 	DNDStart               string     `gorm:"size:5;not null;default:'23:00'"`
 	DNDEnd                 string     `gorm:"size:5;not null;default:'08:00'"`
@@ -43,11 +44,12 @@ func (po MailBotSettingsPO) toDomain() domain.MailBotSettings {
 		OrganizationID:         po.OrganizationID,
 		UserID:                 po.UserID,
 		Enabled:                po.Enabled,
-		EncryptedFeishuWebhook: po.EncryptedFeishuWebhook,
-		FeishuWebhookMasked:    po.FeishuWebhookMasked,
-		EncryptedFeishuSecret:  po.EncryptedFeishuSecret,
-		WhatsAppWebhookURL:     po.WhatsAppWebhookURL,
-		FilterMode:             po.FilterMode,
+		EncryptedFeishuWebhook:   po.EncryptedFeishuWebhook,
+		FeishuWebhookMasked:      po.FeishuWebhookMasked,
+		EncryptedFeishuSecret:    po.EncryptedFeishuSecret,
+		EncryptedWhatsAppWebhook: po.EncryptedWhatsAppWebhook,
+		WhatsAppWebhookMasked:    po.WhatsAppWebhookMasked,
+		FilterMode:               po.FilterMode,
 		DNDEnabled:             po.DNDEnabled,
 		DNDStart:               po.DNDStart,
 		DNDEnd:                 po.DNDEnd,
@@ -91,11 +93,12 @@ func (r *repository) SaveMailBotSettings(ctx context.Context, settings domain.Ma
 		OrganizationID:         settings.OrganizationID,
 		UserID:                 settings.UserID,
 		Enabled:                settings.Enabled,
-		EncryptedFeishuWebhook: settings.EncryptedFeishuWebhook,
-		FeishuWebhookMasked:    settings.FeishuWebhookMasked,
-		EncryptedFeishuSecret:  settings.EncryptedFeishuSecret,
-		WhatsAppWebhookURL:     settings.WhatsAppWebhookURL,
-		FilterMode:             settings.FilterMode,
+		EncryptedFeishuWebhook:   settings.EncryptedFeishuWebhook,
+		FeishuWebhookMasked:      settings.FeishuWebhookMasked,
+		EncryptedFeishuSecret:    settings.EncryptedFeishuSecret,
+		EncryptedWhatsAppWebhook: settings.EncryptedWhatsAppWebhook,
+		WhatsAppWebhookMasked:    settings.WhatsAppWebhookMasked,
+		FilterMode:               settings.FilterMode,
 		DNDEnabled:             settings.DNDEnabled,
 		DNDStart:               settings.DNDStart,
 		DNDEnd:                 settings.DNDEnd,
@@ -113,7 +116,8 @@ func (r *repository) SaveMailBotSettings(ctx context.Context, settings domain.Ma
 			"encrypted_feishu_webhook",
 			"feishu_webhook_masked",
 			"encrypted_feishu_secret",
-			"whatsapp_webhook_url",
+			"encrypted_whatsapp_webhook",
+			"whatsapp_webhook_masked",
 			"filter_mode",
 			"dnd_enabled",
 			"dnd_start",

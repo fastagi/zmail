@@ -18,12 +18,13 @@ import (
 
 // MailBotSettingsResponse is the safe JSON representation of a member's bot preferences.
 type MailBotSettingsResponse struct {
-	Enabled             bool       `json:"enabled"`
-	FeishuWebhookMasked string     `json:"feishu_webhook_masked"`
-	HasFeishuWebhook    bool       `json:"has_feishu_webhook"`
-	HasFeishuSecret     bool       `json:"has_feishu_secret"`
-	WhatsAppWebhookURL  string     `json:"whatsapp_webhook_url"`
-	FilterMode          string     `json:"filter_mode"`
+	Enabled               bool       `json:"enabled"`
+	FeishuWebhookMasked   string     `json:"feishu_webhook_masked"`
+	HasFeishuWebhook      bool       `json:"has_feishu_webhook"`
+	HasFeishuSecret       bool       `json:"has_feishu_secret"`
+	WhatsAppWebhookMasked string     `json:"whatsapp_webhook_masked"`
+	HasWhatsAppWebhook    bool       `json:"has_whatsapp_webhook"`
+	FilterMode            string     `json:"filter_mode"`
 	DNDEnabled          bool       `json:"dnd_enabled"`
 	DNDStart            string     `json:"dnd_start"`
 	DNDEnd              string     `json:"dnd_end"`
@@ -36,12 +37,13 @@ type MailBotSettingsResponse struct {
 
 func toMailBotSettingsResponse(settings domain.MailBotSettings) MailBotSettingsResponse {
 	res := MailBotSettingsResponse{
-		Enabled:             settings.Enabled,
-		FeishuWebhookMasked: settings.FeishuWebhookMasked,
-		HasFeishuWebhook:    settings.HasFeishuWebhook(),
-		HasFeishuSecret:     settings.HasFeishuSecret(),
-		WhatsAppWebhookURL:  settings.WhatsAppWebhookURL,
-		FilterMode:          settings.FilterMode,
+		Enabled:               settings.Enabled,
+		FeishuWebhookMasked:   settings.FeishuWebhookMasked,
+		HasFeishuWebhook:      settings.HasFeishuWebhook(),
+		HasFeishuSecret:       settings.HasFeishuSecret(),
+		WhatsAppWebhookMasked: settings.WhatsAppWebhookMasked,
+		HasWhatsAppWebhook:    settings.HasWhatsAppWebhook(),
+		FilterMode:            settings.FilterMode,
 		DNDEnabled:          settings.DNDEnabled,
 		DNDStart:            settings.DNDStart,
 		DNDEnd:              settings.DNDEnd,

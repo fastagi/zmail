@@ -408,3 +408,147 @@ func TestFeishuBotSenderBlocksPrivateResolvedIPsAndNonAllowlistedURLs(t *testing
 		t.Fatalf("SendCard(private DNS) err = %q, want target blocked reason", err.Error())
 	}
 }
+
+func TestBotSettingsEncryptsAndMasksWhatsAppWebhook(t *testing.T) {
+	svc, repo, call := newCopilotTestHarness(t, nil)
+	owner := viewerOf(10, 1, domain.OrganizationRoleOwner)
+
+	const (
+		waSecretPath  = "secret-token-7788"
+		waSecretQuery = "supersecret999"
+		waWebhookURL  = "https://hooks.example.com/whatsapp/" + waSecretPath + "?api_key=" + waSecretQuery
+	)
+
+	rec := call(owner, http.MethodPut, "/v1/mail-bot-settings", map[string]any{
+		"enabled":              true,
+		"whatsapp_webhook_url": waWebhookURL,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT whatsapp_webhook_url status = %d, want 200; body = %s", rec.Code, rec.Body.String())
+	}
+	storedRow := repo.botRows[[2]uint{10, 1}]
+	if storedRow.EncryptedWhatsAppWebhook == "" {
+		t.Fatalf("expected non-empty encrypted WhatsApp webhook at rest")
+	}
+	if strings.Contains(storedRow.EncryptedWhatsAppWebhook, waSecretPath) ||
+		strings.Contains(storedRow.EncryptedWhatsAppWebhook, waSecretQuery) {
+		t.Fatalf("WhatsApp webhook was stored in plaintext: %q", storedRow.EncryptedWhatsAppWebhook)
+	}
+	decrypted, err := svc.openBotSecret(storedRow.EncryptedWhatsAppWebhook)
+	if err != nil || decrypted != waWebhookURL {
+		t.Fatalf("openBotSecret = (%q, %v), want (%q, nil)", decrypted, err, waWebhookURL)
+	}
+	body := rec.Body.String()
+	for _, forbidden := range []string{waSecretPath, waSecretQuery, `"whatsapp_webhook_url"`} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("PUT response leaked %q: %s", forbidden, body)
+		}
+	}
+	if !strings.Contains(body, `"has_whatsapp_webhook":true`) {
+		t.Fatalf("PUT response missing has_whatsapp_webhook=true: %s", body)
+	}
+	if !strings.Contains(body, `"whatsapp_webhook_masked":"https://hooks.example.com/.../****7788"`) {
+		t.Fatalf("PUT response missing expected masked WhatsApp webhook: %s", body)
+	}
+
+	// GET must also return only masked display value and boolean flag.
+	rec = call(owner, http.MethodGet, "/v1/mail-bot-settings", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET bot settings status = %d, want 200; body = %s", rec.Code, rec.Body.String())
+	}
+	body = rec.Body.String()
+	for _, forbidden := range []string{waSecretPath, waSecretQuery, `"whatsapp_webhook_url"`} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("GET response leaked %q: %s", forbidden, body)
+		}
+	}
+	if !strings.Contains(body, `"has_whatsapp_webhook":true`) {
+		t.Fatalf("GET response missing has_whatsapp_webhook=true: %s", body)
+	}
+
+	// Echoing back the masked display value must preserve the stored encrypted webhook.
+	rec = call(owner, http.MethodPut, "/v1/mail-bot-settings", map[string]any{
+		"whatsapp_webhook_url": "https://hooks.example.com/.../****7788",
+	})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"has_whatsapp_webhook":true`) {
+		t.Fatalf("PUT echoed masked WhatsApp URL failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Sending empty string clears the stored WhatsApp webhook.
+	rec = call(owner, http.MethodPut, "/v1/mail-bot-settings", map[string]any{
+		"whatsapp_webhook_url": "",
+	})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"has_whatsapp_webhook":false`) {
+		t.Fatalf("PUT clear WhatsApp URL failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Missing encryption key must fail closed when saving WhatsApp webhook too.
+	svc.encryptor = nil
+	rec = call(owner, http.MethodPut, "/v1/mail-bot-settings", map[string]any{
+		"whatsapp_webhook_url": waWebhookURL,
+	})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("PUT whatsapp_webhook_url without encryptor status = %d, want 503; body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestBotSettingsWhatsAppWebhookEncryptedInPostgres(t *testing.T) {
+	db := openMigratedPostgres(t)
+	repo := NewRepository(db)
+	settings := Settings{
+		Domain:              "acme.test",
+		DailySendLimit:      200,
+		MaxMailboxes:        50,
+		SecretEncryptionKey: "0123456789abcdef0123456789abcdef",
+	}
+	svc := NewService(repo, &fakeMemberships{managers: []uint{1}}, nil, nil, nil, repo, nil, nil, nil, &fakeTransport{}, &fakeNotifier{}, settings, nil, nil, nil, nil)
+	owner := viewerOf(10, 1, domain.OrganizationRoleOwner)
+
+	const (
+		waSecretPath  = "pg-secret-token-7788"
+		waSecretQuery = "pg-api-key-999"
+		waWebhookURL  = "https://hooks.example.com/whatsapp/" + waSecretPath + "?api_key=" + waSecretQuery
+	)
+	rawURL := waWebhookURL
+	saved, err := svc.UpdateMailBotSettings(context.Background(), owner, UpdateMailBotSettingsInput{
+		WhatsAppWebhookURL: &rawURL,
+	})
+	if err != nil {
+		t.Fatalf("UpdateMailBotSettings: %v", err)
+	}
+	if !saved.HasWhatsAppWebhook() || saved.WhatsAppWebhookMasked != "https://hooks.example.com/.../****7788" {
+		t.Fatalf("unexpected saved WhatsApp metadata: has=%v masked=%q", saved.HasWhatsAppWebhook(), saved.WhatsAppWebhookMasked)
+	}
+
+	var stored struct {
+		EncryptedWhatsAppWebhook string `gorm:"column:encrypted_whatsapp_webhook"`
+		WhatsAppWebhookMasked    string `gorm:"column:whatsapp_webhook_masked"`
+	}
+	if err := db.Raw(
+		`SELECT encrypted_whatsapp_webhook, whatsapp_webhook_masked FROM mail_bot_settings WHERE organization_id = ? AND user_id = ?`,
+		owner.OrganizationID, owner.UserID,
+	).Scan(&stored).Error; err != nil {
+		t.Fatalf("query mail_bot_settings: %v", err)
+	}
+	if stored.EncryptedWhatsAppWebhook == "" {
+		t.Fatalf("expected non-empty encrypted_whatsapp_webhook in PostgreSQL")
+	}
+	if strings.Contains(stored.EncryptedWhatsAppWebhook, waSecretPath) ||
+		strings.Contains(stored.EncryptedWhatsAppWebhook, waSecretQuery) {
+		t.Fatalf("PostgreSQL stored WhatsApp webhook in plaintext: %q", stored.EncryptedWhatsAppWebhook)
+	}
+	decrypted, err := svc.openBotSecret(stored.EncryptedWhatsAppWebhook)
+	if err != nil || decrypted != waWebhookURL {
+		t.Fatalf("openBotSecret from PostgreSQL = (%q, %v), want (%q, nil)", decrypted, err, waWebhookURL)
+	}
+
+	var legacyColumnCount int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mail_bot_settings' AND column_name = 'whatsapp_webhook_url'`,
+	).Scan(&legacyColumnCount).Error; err != nil {
+		t.Fatalf("check legacy column: %v", err)
+	}
+	if legacyColumnCount != 0 {
+		t.Fatalf("legacy plaintext column whatsapp_webhook_url still exists in mail_bot_settings")
+	}
+}

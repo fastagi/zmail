@@ -2584,6 +2584,7 @@ const messages = {
     dndEndLabel: 'Quiet end',
     whatsappLabel: 'WhatsApp / Webhook bridge URL (optional)',
     whatsappPlaceholder: 'https://hooks.example.com/whatsapp-bridge',
+    clearWhatsappWebhook: 'Clear saved WhatsApp webhook',
     sendTest: 'Send Test Feishu Card',
     sendingTest: 'Sending test…',
     testSuccess: 'Test card sent to Feishu.',

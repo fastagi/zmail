@@ -30,11 +30,12 @@ type MailBotSettings struct {
 	OrganizationID         uint
 	UserID                 uint
 	Enabled                bool
-	EncryptedFeishuWebhook string
-	FeishuWebhookMasked    string
-	EncryptedFeishuSecret  string
-	WhatsAppWebhookURL     string
-	FilterMode             string
+	EncryptedFeishuWebhook   string
+	FeishuWebhookMasked      string
+	EncryptedFeishuSecret    string
+	EncryptedWhatsAppWebhook string
+	WhatsAppWebhookMasked    string
+	FilterMode               string
 	DNDEnabled             bool
 	DNDStart               string
 	DNDEnd                 string
@@ -71,6 +72,11 @@ func (s MailBotSettings) HasFeishuWebhook() bool {
 // HasFeishuSecret reports whether a Feishu signing secret is stored.
 func (s MailBotSettings) HasFeishuSecret() bool {
 	return s.EncryptedFeishuSecret != ""
+}
+
+// HasWhatsAppWebhook reports whether a WhatsApp bot webhook is stored.
+func (s MailBotSettings) HasWhatsAppWebhook() bool {
+	return s.EncryptedWhatsAppWebhook != ""
 }
 
 // MailBotSettingsRepository persists per-member bot settings.

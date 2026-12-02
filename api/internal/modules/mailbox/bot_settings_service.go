@@ -155,14 +155,23 @@ func (s *service) UpdateMailBotSettings(
 	}
 	if input.WhatsAppWebhookURL != nil {
 		rawWA := strings.TrimSpace(*input.WhatsAppWebhookURL)
-		if rawWA == "" {
-			next.WhatsAppWebhookURL = ""
-		} else if len(rawWA) > 1024 {
+		switch {
+		case rawWA == "":
+			next.EncryptedWhatsAppWebhook = ""
+			next.WhatsAppWebhookMasked = ""
+		case current.WhatsAppWebhookMasked != "" && rawWA == current.WhatsAppWebhookMasked:
+			// Client echoed back the masked display value; keep existing encrypted webhook.
+		case len(rawWA) > 1024:
 			invalid.add("whatsapp_webhook_url", "must be at most 1024 characters")
-		} else if !validateWhatsAppWebhookURL(rawWA) {
+		case !validateWhatsAppWebhookURL(rawWA):
 			invalid.add("whatsapp_webhook_url", "must be a valid public HTTPS webhook URL")
-		} else {
-			next.WhatsAppWebhookURL = rawWA
+		default:
+			sealed, sealErr := s.sealBotSecret(rawWA)
+			if sealErr != nil {
+				return domain.MailBotSettings{}, sealErr
+			}
+			next.EncryptedWhatsAppWebhook = sealed
+			next.WhatsAppWebhookMasked = maskWebhookURL(rawWA)
 		}
 	}
 	if input.FilterMode != nil {

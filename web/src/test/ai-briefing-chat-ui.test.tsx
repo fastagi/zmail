@@ -376,7 +376,8 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       feishu_webhook_configured: false,
       feishu_webhook_masked: '',
       feishu_secret_configured: false,
-      whatsapp_webhook_url: '',
+      has_whatsapp_webhook: false,
+      whatsapp_webhook_masked: '',
       filter_mode: 'important_only',
       dnd_enabled: true,
       dnd_start: '23:00',
@@ -396,7 +397,10 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
         feishu_webhook_configured: Boolean(input.feishu_webhook_url),
         feishu_webhook_masked: 'https://open.feishu.cn/…abc123',
         feishu_secret_configured: Boolean(input.feishu_secret),
-        whatsapp_webhook_url: input.whatsapp_webhook_url,
+        has_whatsapp_webhook: Boolean(input.whatsapp_webhook_url),
+        whatsapp_webhook_masked: input.whatsapp_webhook_url
+          ? 'https://hooks.example.com/.../****7788'
+          : '',
         filter_mode: input.filter_mode,
         dnd_enabled: input.dnd_enabled,
         dnd_start: input.dnd_start,
