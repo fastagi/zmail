@@ -111,6 +111,8 @@ scanner_args() {
     "--lockfile=${ROOT_DIR}/contracts/pnpm-lock.yaml"
     "--lockfile=${ROOT_DIR}/web/pnpm-lock.yaml"
     "--lockfile=${ROOT_DIR}/admin/pnpm-lock.yaml"
+    "--lockfile=${ROOT_DIR}/packages/mail-ui/pnpm-lock.yaml"
+    "--lockfile=${ROOT_DIR}/apps/desktop/pnpm-lock.yaml"
     --verbosity=warn
   )
 }

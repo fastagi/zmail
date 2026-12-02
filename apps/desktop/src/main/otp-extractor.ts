@@ -16,7 +16,7 @@ export interface UnreadOtpSummary {
 }
 
 export interface ClipboardAdapter {
-  readText(): string;
+  readText(): string | Promise<string>;
   writeText(text: string): void;
 }
 
@@ -163,9 +163,20 @@ export function createSecretClipboardGuard(
       clipboard.writeText(secret);
       activeTimer = scheduleFn(() => {
         activeTimer = null;
-        if (clipboard.readText() === secret) {
-          clipboard.writeText('');
+        const current = clipboard.readText();
+        if (typeof current === 'string') {
+          if (current === secret) {
+            clipboard.writeText('');
+          }
+          return;
         }
+        void current
+          .then((value) => {
+            if (value === secret) {
+              clipboard.writeText('');
+            }
+          })
+          .catch(() => {});
       }, clearAfterMs);
       return { copied: true, clearAfterMs };
     },

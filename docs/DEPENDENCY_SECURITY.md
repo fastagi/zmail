@@ -8,15 +8,15 @@ inventories and scans every lock surface.
 
 | Control | Repository authority | Guarantee |
 |---|---|---|
-| Node runtimes | `contracts/package.json`, `web/package.json`, `admin/package.json` | Only maintained Node 22.12+/24 LTS lines are accepted; browser Node types stay at the deployed Node 22 baseline. |
-| pnpm package manager | All three pnpm `package.json` files | pnpm is pinned to exact version `10.34.5`; mismatched pnpm and competing lockfiles fail governance. |
-| pnpm resolution policy | All three `pnpm-workspace.yaml` files | New versions wait 24 hours, recent trust evidence cannot downgrade, and transitive exotic sources are blocked. |
-| Dependency scripts | All three `pnpm-workspace.yaml` files | Unreviewed install scripts fail; only five exact native/build package versions may execute them. |
-| Locked content | `contracts/pnpm-lock.yaml`, `web/pnpm-lock.yaml`, `admin/pnpm-lock.yaml` | Every registry package carries integrity evidence and frozen installs are required in CI. |
+| Node runtimes | `contracts/package.json`, `web/package.json`, `admin/package.json`, `packages/mail-ui/package.json`, `apps/desktop/package.json` | Only maintained Node 22.12+/24 LTS lines are accepted; browser and desktop Node types stay at the deployed Node 22 baseline. |
+| pnpm package manager | All five pnpm `package.json` files | pnpm is pinned to exact version `10.34.5`; mismatched pnpm and competing lockfiles fail governance. |
+| pnpm resolution policy | All five `pnpm-workspace.yaml` files | New versions wait 24 hours, recent trust evidence cannot downgrade, and transitive exotic sources are blocked. |
+| Dependency scripts | All five `pnpm-workspace.yaml` files | Unreviewed install scripts fail; only reviewed exact native/build package versions may execute them. |
+| Locked content | `contracts/pnpm-lock.yaml`, `web/pnpm-lock.yaml`, `admin/pnpm-lock.yaml`, `packages/mail-ui/pnpm-lock.yaml`, `apps/desktop/pnpm-lock.yaml` | Every registry package carries integrity evidence and frozen installs are required in CI. |
 | Vulnerability source | `scripts/dependency-security.sh` | OSV-Scanner 2.3.8 binaries are selected per platform and verified against reviewed SHA-256 digests. |
 | Inventory | `make sbom` | A validated CycloneDX 1.5 document contains both Go modules and npm packages. |
 | Continuous review | `.github/workflows/dependency-security.yml` | Manual runs scan every lock surface and retain the SBOM for 14 days. |
-| Update discovery | `.github/dependabot.yml` | Monthly grouped version updates cover Go, all pnpm projects, GitHub Actions, and both Dockerfiles; security updates are grouped separately and major version updates remain separate review units. |
+| Update discovery | `.github/dependabot.yml` | Monthly grouped version updates cover Go, all pnpm projects, GitHub Actions, all three Dockerfiles, and self-host Compose; security updates are grouped separately and major version updates remain separate review units. |
 
 Node 20 is intentionally absent because it is end-of-life and no longer receives security fixes.
 Node 22.12 is the minimum browser-tooling runtime and Node 22 remains the image/type-definition

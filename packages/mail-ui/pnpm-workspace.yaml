@@ -1,0 +1,9 @@
+packages:
+  - .
+
+packageManagerStrictVersion: true
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 129600
+blockExoticSubdeps: true
+strictDepBuilds: true

@@ -153,3 +153,90 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: deps(web-image)
+
+  - package-ecosystem: npm
+    directory: /packages/mail-ui
+    schedule:
+      interval: monthly
+      day: monday
+      time: "05:17"
+      timezone: Europe/Dublin
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 1
+    groups:
+      mail-ui-production-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      mail-ui-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: deps(mail-ui)
+
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule:
+      interval: monthly
+      day: monday
+      time: "05:18"
+      timezone: Europe/Dublin
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 2
+    groups:
+      desktop-production-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      desktop-development-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+      desktop-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: deps(desktop)
+
+  - package-ecosystem: docker
+    directory: /admin
+    schedule:
+      interval: monthly
+      day: monday
+      time: "05:55"
+      timezone: Europe/Dublin
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+    open-pull-requests-limit: 1
+    groups:
+      admin-images:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      admin-images-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: deps(admin-image)
+
+  - package-ecosystem: docker-compose
+    directory: /deploy/self-host
+    schedule:
+      interval: monthly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Dublin
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+    open-pull-requests-limit: 1
+    groups:
+      self-host-compose:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      self-host-compose-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: deps(self-host)
