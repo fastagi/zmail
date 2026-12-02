@@ -10,15 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fastagi/zmail/api/internal/capabilities/crypto"
 	"github.com/fastagi/zmail/api/internal/domain"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
 )
 
 const (
 	botCipherPrefixProd = "enc:v1:"
-	botCipherPrefixDev  = "dev:v1:"
-	devBotFallbackKey   = "zmail-local-dev-bot-settings-fallback-key"
 )
 
 var (
@@ -296,55 +293,35 @@ func (s *service) latestReadableInboundForTest(ctx context.Context, viewer domai
 }
 
 func (s *service) sealBotSecret(plaintext string) (string, error) {
-	if s.encryptor != nil {
-		cipher, err := s.encryptor.Encrypt([]byte(plaintext))
-		if err != nil {
-			return "", err
-		}
-		return botCipherPrefixProd + base64.StdEncoding.EncodeToString(cipher), nil
+	if s.encryptor == nil {
+		return "", fmt.Errorf("%w: MAILBOX_SECRET_ENCRYPTION_KEY is required", domain.ErrServiceUnavailable)
 	}
-	if s.settings.Production {
-		return "", fmt.Errorf("%w: MAILBOX_SECRET_ENCRYPTION_KEY is required in production", domain.ErrServiceUnavailable)
-	}
-	devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
-	cipher, err := devEnc.Encrypt([]byte(plaintext))
+	cipher, err := s.encryptor.Encrypt([]byte(plaintext))
 	if err != nil {
 		return "", err
 	}
-	return botCipherPrefixDev + base64.StdEncoding.EncodeToString(cipher), nil
+	return botCipherPrefixProd + base64.StdEncoding.EncodeToString(cipher), nil
 }
 
 func (s *service) openBotSecret(stored string) (string, error) {
-	switch {
-	case strings.HasPrefix(stored, botCipherPrefixProd):
-		if s.encryptor == nil {
-			return "", fmt.Errorf("%w: encryption key missing", domain.ErrServiceUnavailable)
-		}
+	if s.encryptor == nil {
+		return "", fmt.Errorf("%w: encryption key missing", domain.ErrServiceUnavailable)
+	}
+	if strings.HasPrefix(stored, botCipherPrefixProd) {
 		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixProd))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 		}
 		plain, err := s.encryptor.Decrypt(raw)
-		return string(plain), err
-	case strings.HasPrefix(stored, botCipherPrefixDev):
-		if s.settings.Production {
-			return "", fmt.Errorf("%w: dev cipher rejected in production", domain.ErrServiceUnavailable)
-		}
-		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixDev))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 		}
-		devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
-		plain, err := devEnc.Decrypt(raw)
-		return string(plain), err
-	default:
-		if s.encryptor != nil {
-			if plain, err := s.encryptor.DecryptString(stored); err == nil {
-				return plain, nil
-			}
-		}
-		return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
+		return string(plain), nil
 	}
+	if plain, err := s.encryptor.DecryptString(stored); err == nil {
+		return plain, nil
+	}
+	return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 }
 
 func validateBotWebhookURL(field, raw string, production bool, invalid *ValidationError) bool {
