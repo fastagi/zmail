@@ -86,7 +86,7 @@ func (c *MigrateCommand) Run(args []string) error {
 	force := slices.Contains(args, "--force")
 
 	// Load config
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		c.output.Error("Failed to load config: %v", err)
 		return err
@@ -189,7 +189,7 @@ func (c *RollbackCommand) Run(args []string) error {
 	}
 
 	// Load config
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		c.output.Error("Failed to load config: %v", err)
 		return err
@@ -266,7 +266,7 @@ func (c *ResetCommand) Run(args []string) error {
 	pretend := slices.Contains(args, "--pretend")
 
 	// Load config first to show database info
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		c.output.Error("Failed to load config: %v", err)
 		return err
@@ -360,7 +360,7 @@ func (c *FreshCommand) Run(args []string) error {
 	seed := slices.Contains(args, "--seed")
 
 	// Load config first to show database info
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		c.output.Error("Failed to load config: %v", err)
 		return err
@@ -470,7 +470,7 @@ func (c *StatusCommand) Usage() string       { return "db:status" }
 
 func (c *StatusCommand) Run(args []string) error {
 	// Load config
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		c.output.Error("Failed to load config: %v", err)
 		return err

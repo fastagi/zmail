@@ -36,13 +36,33 @@ takes replicas out of traffic without restarting them.
    `NEXT_PUBLIC_*` and the Admin image bakes in `VITE_*` at build time, so build each once per
    environment's public configuration.
 
-2. **Create the secret outside this repository.** It needs at least `DB_USERNAME` and
-   `DB_PASSWORD`, plus starter secrets when they are selected (`WEBHOOK_ENCRYPTION_KEY`,
-   `ASSET_TRANSFER_SIGNING_KEY`, the R2 group, mail credentials). Prefer your platform's secret
-   operator. The imperative equivalent:
+2. **Create scoped secrets outside this repository.** Separate the schema-owner DDL role used
+   only by `fastbuild-migrate` from the runtime DML-only role (`SELECT`, `INSERT`, `UPDATE`,
+   `DELETE`, and sequence usage; no schema ownership or DDL privileges) used by the API, workers,
+   and retention jobs. Keep starter and API secrets in their own Secrets so background jobs never
+   mount unrelated credentials. Prefer your platform's secret operator. The imperative equivalent:
 
    ```bash
+   # Schema-owner DDL credentials (mounted ONLY by deploy/kubernetes/migrate)
+   kubectl -n fastbuild create secret generic fastbuild-migrate-db-secrets \
+     --from-literal=DB_USERNAME=fastbuild_owner \
+     --from-literal=DB_PASSWORD='<owner-password>'
+
+   # DML-only runtime credentials (mounted by API, workers, and prune CronJobs)
+   kubectl -n fastbuild create secret generic fastbuild-app-db-secrets \
+     --from-literal=DB_USERNAME=fastbuild_app \
+     --from-literal=DB_PASSWORD='<app-password>'
+
+   # Optional API-only secrets (TOTP, Google OAuth, Web Push, AI, Sentry; mounted ONLY by API)
    kubectl -n fastbuild create secret generic fastbuild-api-secrets --from-env-file=api.secrets.env
+
+   # Optional mail delivery credentials (mounted by API and notification-worker)
+   kubectl -n fastbuild create secret generic fastbuild-mail-secrets --from-env-file=mail.secrets.env
+
+   # Starter-scoped secrets (create only for enabled components)
+   kubectl -n fastbuild create secret generic fastbuild-webhook-secrets \
+     --from-literal=WEBHOOK_ENCRYPTION_KEY='<32+-char-key>'
+   kubectl -n fastbuild create secret generic fastbuild-asset-secrets --from-env-file=asset.secrets.env
    ```
 
 3. **Set the configuration.** Edit `config/config.yaml` or patch it from an overlay: `APP_URL`,

@@ -14,7 +14,8 @@ import (
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	"github.com/fastagi/zmail/api/internal/infra/console"
-	"github.com/fastagi/zmail/api/internal/wiring"
+	"github.com/fastagi/zmail/api/internal/infra/database"
+	"github.com/fastagi/zmail/api/internal/modules/user"
 )
 
 const (
@@ -46,20 +47,29 @@ func (c *AuthenticationSessionPruneCommand) Run(args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		return err
 	}
 	if loggerErr := bootstrap.InitLogger(cfg); loggerErr != nil {
 		return loggerErr
 	}
-	application, err := wiring.InitApplicationWithConfig(cfg)
+	db, err := database.NewDB(cfg)
 	if err != nil {
 		return fmt.Errorf("initialize authentication session cleanup: %w", err)
 	}
+	if db == nil {
+		return errAuthenticationSessionMaintainerUnavailable
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("initialize authentication session cleanup: %w", err)
+	}
+	defer sqlDB.Close()
+	maintainer := user.NewSessionService(user.NewRepository(db), cfg)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	count, err := runAuthenticationSessionPrune(ctx, application.AuthenticationSessions, batch)
+	count, err := runAuthenticationSessionPrune(ctx, maintainer, batch)
 	if err != nil {
 		return err
 	}

@@ -5,3 +5,14 @@ kind: Component
 
 resources:
   - cronjob.yaml
+
+patches:
+  - target:
+      kind: Deployment
+      name: fastbuild-api
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          secretRef:
+            name: fastbuild-asset-secrets

@@ -28,11 +28,27 @@ spec:
               image: fastbuild-api
               command: ["/app/fastbuild"]
               args: ["webhook:prune"]
+              env:
+                - name: OPTIONAL_STARTERS
+                  value: organization,webhook
+                - name: DB_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_USERNAME
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_PASSWORD
+                - name: WEBHOOK_ENCRYPTION_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-webhook-secrets
+                      key: WEBHOOK_ENCRYPTION_KEY
               envFrom:
                 - configMapRef:
                     name: fastbuild-api-config
-                - secretRef:
-                    name: fastbuild-api-secrets
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

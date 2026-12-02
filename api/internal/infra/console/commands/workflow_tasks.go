@@ -26,7 +26,7 @@ type durableTaskCommand struct {
 
 // withDurableDriver opens the PostgreSQL task driver, runs fn, and closes the connection.
 func withDurableDriver(fn func(context.Context, *workflow.PostgresDriver) error) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		return err
 	}

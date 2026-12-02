@@ -63,7 +63,7 @@ func (c *WorkflowScheduleWorkCommand) Description() string { return "Run the wor
 func (c *WorkflowScheduleWorkCommand) Usage() string       { return "workflow:schedule:work" }
 
 func (c *WorkflowWorkCommand) Run(args []string) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (c *WorkflowWorkCommand) Run(args []string) error {
 }
 
 func (c *WorkflowScheduleRunCommand) Run(args []string) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func (c *WorkflowScheduleRunCommand) Run(args []string) error {
 }
 
 func (c *WorkflowScheduleWorkCommand) Run(args []string) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabaseRuntime()
 	if err != nil {
 		return err
 	}

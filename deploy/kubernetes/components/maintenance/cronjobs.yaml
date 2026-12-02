@@ -28,11 +28,20 @@ spec:
               image: fastbuild-api
               command: ["/app/fastbuild"]
               args: ["auth-session:prune", "--batch=500"]
+              env:
+                - name: DB_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_USERNAME
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_PASSWORD
               envFrom:
                 - configMapRef:
                     name: fastbuild-api-config
-                - secretRef:
-                    name: fastbuild-api-secrets
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -75,11 +84,20 @@ spec:
               image: fastbuild-api
               command: ["/app/fastbuild"]
               args: ["workflow:prune", "--older-than=720h"]
+              env:
+                - name: DB_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_USERNAME
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: fastbuild-app-db-secrets
+                      key: DB_PASSWORD
               envFrom:
                 - configMapRef:
                     name: fastbuild-api-config
-                - secretRef:
-                    name: fastbuild-api-secrets
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

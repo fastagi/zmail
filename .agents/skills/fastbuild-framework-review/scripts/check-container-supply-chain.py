@@ -278,6 +278,45 @@ def check_admin_nginx_policy(failures: list[str]) -> None:
             )
 
 
+def check_kubernetes_secret_isolation(failures: list[str]) -> None:
+    migrate_path = ROOT / "deploy/kubernetes/migrate/job.yaml"
+    migrate_content = migrate_path.read_text(encoding="utf-8")
+    if "fastbuild-migrate-db-secrets" not in migrate_content:
+        failures.append("deploy/kubernetes/migrate/job.yaml must use fastbuild-migrate-db-secrets for DDL credentials")
+    if "fastbuild-api-secrets" in migrate_content or "fastbuild-app-db-secrets" in migrate_content:
+        failures.append("deploy/kubernetes/migrate/job.yaml must not mount runtime API or app DB secrets")
+
+    runtime_manifests = (
+        "deploy/kubernetes/base/api.yaml",
+        "deploy/kubernetes/base/worker.yaml",
+        "deploy/kubernetes/components/asset/cronjob.yaml",
+        "deploy/kubernetes/components/maintenance/cronjobs.yaml",
+        "deploy/kubernetes/components/notification/deployment.yaml",
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    )
+    for rel_path in runtime_manifests:
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        if "fastbuild-migrate-db-secrets" in content:
+            failures.append(f"{rel_path} must never mount fastbuild-migrate-db-secrets")
+        if "fastbuild-app-db-secrets" not in content:
+            failures.append(f"{rel_path} must use fastbuild-app-db-secrets for DML-only database credentials")
+        if rel_path != "deploy/kubernetes/base/api.yaml" and "fastbuild-api-secrets" in content:
+            failures.append(f"{rel_path} must not mount fastbuild-api-secrets")
+
+    for rel_path in (
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    ):
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        if "fastbuild-webhook-secrets" not in content or "WEBHOOK_ENCRYPTION_KEY" not in content:
+            failures.append(f"{rel_path} must mount WEBHOOK_ENCRYPTION_KEY from fastbuild-webhook-secrets")
+
+    asset_content = (ROOT / "deploy/kubernetes/components/asset/cronjob.yaml").read_text(encoding="utf-8")
+    if "fastbuild-asset-secrets" not in asset_content:
+        failures.append("deploy/kubernetes/components/asset/cronjob.yaml must mount fastbuild-asset-secrets")
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -447,6 +486,7 @@ def main() -> int:
     check_dockerignore_policy(failures)
     check_web_compose_policy(failures)
     check_admin_nginx_policy(failures)
+    check_kubernetes_secret_isolation(failures)
 
     require_markers(
         failures,

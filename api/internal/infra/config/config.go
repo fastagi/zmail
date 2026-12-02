@@ -331,6 +331,44 @@ type WebhookConfig struct {
 
 // Load loads configuration from environment variables
 func Load() (*Config, error) {
+	cfg, err := loadConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	// Validate required fields
+	if err := validate(cfg); err != nil {
+		return nil, err
+	}
+
+	GlobalConfig = cfg
+	return cfg, nil
+}
+
+// LoadDatabaseRuntime loads the typed startup snapshot and validates only the
+// database, queue, and authentication retention settings so migration,
+// workflow, and session-retention jobs do not need unrelated API or starter
+// secrets mounted in their pods.
+func LoadDatabaseRuntime() (*Config, error) {
+	cfg, err := loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	if err := cfg.ValidateDatabase(); err != nil {
+		return nil, err
+	}
+	if err := validateAuthenticationConfig(cfg.Authentication); err != nil {
+		return nil, err
+	}
+	if err := validateQueueConfig(cfg.Queue, cfg.Database.Enabled); err != nil {
+		return nil, err
+	}
+
+	GlobalConfig = cfg
+	return cfg, nil
+}
+
+func loadConfig() (*Config, error) {
 	if err := env.Load(); err != nil {
 		return nil, fmt.Errorf("load environment: %w", err)
 	}
@@ -599,12 +637,6 @@ func Load() (*Config, error) {
 		},
 	}
 
-	// Validate required fields
-	if err := validate(cfg); err != nil {
-		return nil, err
-	}
-
-	GlobalConfig = cfg
 	return cfg, nil
 }
 
