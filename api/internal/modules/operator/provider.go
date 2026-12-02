@@ -4,6 +4,7 @@ import (
 	"github.com/google/wire"
 
 	"github.com/fastagi/zmail/api/internal/domain"
+	infrabackup "github.com/fastagi/zmail/api/internal/infra/backup"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	"github.com/fastagi/zmail/api/internal/starter/assembly"
 )
@@ -12,11 +13,20 @@ import (
 var ProviderSet = wire.NewSet(
 	NewRepository,
 	wire.Bind(new(grantStore), new(*repository)),
+	ProvideBackupRunReader,
 	NewService,
 	wire.Bind(new(domain.OperatorGrantStore), new(*service)),
 	wire.Struct(new(Surfaces), "*"),
 	NewHandler,
 )
+
+// ProvideBackupRunReader adapts the infrastructure backup repository to the operator read seam.
+func ProvideBackupRunReader(repo *infrabackup.Repository) BackupRunReader {
+	if repo == nil {
+		return nil
+	}
+	return repo
+}
 
 // NewStarterManifest describes operator dependencies, routes, and persistence ownership.
 func NewStarterManifest(handler *Handler) assembly.StarterManifest {

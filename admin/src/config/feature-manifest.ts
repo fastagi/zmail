@@ -19,6 +19,10 @@ export const featureManifest = {
     kind: 'optional',
     routes: ['/console/audit'],
   },
+  backups: {
+    kind: 'optional',
+    routes: ['/console/backups'],
+  },
   appSettings: {
     kind: 'optional',
     routes: ['/console/settings'],

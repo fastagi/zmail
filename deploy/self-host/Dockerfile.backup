@@ -1,0 +1,39 @@
+# syntax=docker.io/docker/dockerfile:1.24.0@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
+# Offsite backup worker image for the Zmail self-host bundle.
+# Combines the statically linked fastbuild CLI with PostgreSQL client tools (pg_dump, pg_restore,
+# psql) from the digest-pinned postgres:16-alpine image used by the database service.
+
+FROM docker.io/library/golang:1.26.11-alpine3.24@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download && go mod verify
+
+COPY . .
+
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
+        -o /out/fastbuild ./cmd/fastbuild
+
+FROM postgres:16.14-alpine3.24@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+
+WORKDIR /app
+
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /out/fastbuild /app/fastbuild
+
+ENV TZ=UTC \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_LEVEL=info \
+    LOG_STDOUT=true \
+    LOG_FILE_ENABLED=false \
+    LOG_JSON=true
+
+USER postgres
+
+ENTRYPOINT ["/app/fastbuild"]

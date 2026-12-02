@@ -60,8 +60,9 @@ func TestConfiguredManifestsEnableOrganizationAdditively(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 27)
+	assert.Len(t, migrations, 28)
 	assert.Contains(t, migrations, "2026_10_11_000000_create_rate_limit_buckets_table", "core migrations are selection independent")
+	assert.Contains(t, migrations, "2026_12_26_090000_create_backup_runs_table", "core migrations are selection independent")
 	assert.Contains(t, migrations, "2027_01_03_090000_add_organization_outbound_provider_policy")
 	organizationMigration, exists := migrations["2026_07_14_000000_create_organizations_tables"]
 	require.True(t, exists)
@@ -82,7 +83,7 @@ func TestConfiguredManifestsEnablePermissionAfterOrganization(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 28)
+	assert.Len(t, migrations, 29)
 	permissionMigration, exists := migrations["2026_07_15_010000_create_permission_tables"]
 	require.True(t, exists)
 	assert.True(t, permissionMigration.WithinTransaction())
@@ -114,7 +115,8 @@ func TestConfiguredManifestsEnableNotificationWithoutOrganization(t *testing.T) 
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 21)
+	assert.Len(t, migrations, 22)
+	assert.Contains(t, migrations, "2026_12_26_090000_create_backup_runs_table", "backup_runs is an infrastructure core migration")
 	_, hasWebPush := migrations["2026_12_23_090000_add_web_push"]
 	assert.True(t, hasWebPush, "web push belongs to the notification starter")
 	notificationMigration, exists := migrations["2026_07_15_020000_create_notification_tables"]
@@ -132,7 +134,8 @@ func TestConfiguredManifestsEnableAssetWithoutOrganization(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 19)
+	assert.Len(t, migrations, 20)
+	assert.Contains(t, migrations, "2026_12_26_090000_create_backup_runs_table", "backup_runs is an infrastructure core migration")
 	assetMigration, exists := migrations["2026_07_15_030000_create_assets_table"]
 	require.True(t, exists)
 	assert.True(t, assetMigration.WithinTransaction())
@@ -149,7 +152,7 @@ func TestConfiguredManifestsEnableSettingAfterOrganization(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 28)
+	assert.Len(t, migrations, 29)
 	settingMigration, exists := migrations["2026_07_15_040000_create_settings_table"]
 	require.True(t, exists)
 	assert.True(t, settingMigration.WithinTransaction())
@@ -174,7 +177,7 @@ func TestConfiguredManifestsEnableUsageAfterOrganization(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 28)
+	assert.Len(t, migrations, 29)
 	usageMigration, exists := migrations["2026_07_15_050000_create_usage_tables"]
 	require.True(t, exists)
 	assert.True(t, usageMigration.WithinTransaction())
@@ -199,7 +202,7 @@ func TestConfiguredManifestsEnableWebhookAfterOrganization(t *testing.T) {
 
 	migrations, err := ConfiguredMigrations(cfg)
 	require.NoError(t, err)
-	assert.Len(t, migrations, 29)
+	assert.Len(t, migrations, 30)
 	webhookMigration, exists := migrations["2026_07_15_060000_create_webhook_tables"]
 	require.True(t, exists)
 	assert.True(t, webhookMigration.WithinTransaction())

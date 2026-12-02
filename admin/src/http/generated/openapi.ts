@@ -2828,6 +2828,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get offsite encrypted backup configuration, health status, and recent runs
+         * @description Returns offsite backup health, retention settings, non-secret storage metadata, and at most 20 recent backup runs ordered newest first. Never returns credentials or encryption keys.
+         */
+        get: operations["getOperatorBackupsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/content-access-audits": {
         parameters: {
             query?: never;
@@ -7136,6 +7156,61 @@ export interface components {
             id: components["schemas"]["PositiveID"];
             nickname: string;
             username: string;
+        };
+        OperatorBackupRetention: {
+            daily: number;
+            weekly: number;
+        };
+        OperatorBackupRun: {
+            attachment_count: number;
+            /** Format: int64 */
+            attachments_bytes: number;
+            backup_id: string;
+            ciphertext_sha256: string;
+            /** Format: date-time */
+            completed_at: string;
+            /** Format: int64 */
+            database_bytes: number;
+            /** Format: int64 */
+            duration_ms: number;
+            encryption: string;
+            error_summary: string;
+            id: components["schemas"]["PositiveID"];
+            pruned_count: number;
+            /** Format: int64 */
+            size_bytes: number;
+            /** Format: date-time */
+            started_at: string;
+            /** @enum {string} */
+            status: "succeeded" | "failed";
+            storage_key: string;
+            /** @enum {string} */
+            trigger: "scheduled" | "manual";
+        };
+        OperatorBackupsResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorBackupsStatus"];
+            message: string;
+        };
+        OperatorBackupsStatus: {
+            enabled: boolean;
+            encryption: string;
+            latest_run: components["schemas"]["OperatorBackupRun"] | null;
+            /** Format: date-time */
+            latest_successful_at: string | null;
+            recent_runs: components["schemas"]["OperatorBackupRun"][];
+            retention: components["schemas"]["OperatorBackupRetention"];
+            schedule_interval: string;
+            /** @enum {string} */
+            status: "disabled" | "never_run" | "healthy" | "degraded" | "failing";
+            storage: components["schemas"]["OperatorBackupStorage"];
+        };
+        OperatorBackupStorage: {
+            bucket: string;
+            endpoint_host: string;
+            prefix: string;
+            region: string;
         };
         OperatorBroadcastContent: {
             access_id: components["schemas"]["PositiveID"];
@@ -16659,6 +16734,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getOperatorBackupsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Offsite backup status and recent runs. */
+            200: {
+                headers: {
+                    /** @description Operator responses are never cached. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBackupsResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
             503: components["responses"]["ServiceUnavailable"];

@@ -3,6 +3,7 @@ package infra
 import (
 	"github.com/google/wire"
 
+	"github.com/fastagi/zmail/api/internal/infra/backup"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	"github.com/fastagi/zmail/api/internal/infra/database"
 	"github.com/fastagi/zmail/api/internal/infra/email"
@@ -25,6 +26,9 @@ var ProviderSet = wire.NewSet(
 var ConfiguredProviderSet = wire.NewSet(
 	// Database - depends on Config
 	database.NewDB,
+
+	// Offsite backup run persistence - depends on Database
+	backup.ProviderSet,
 
 	// Email Service - depends on Config
 	email.NewService,

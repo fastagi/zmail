@@ -317,6 +317,30 @@ See [`../../contracts/MAILBOXES.md`](../../contracts/MAILBOXES.md) for the HTTP 
 [`../../deploy/cloudflare/email-worker/README.md`](../../deploy/cloudflare/email-worker/README.md)
 for the mail edge that signs inbound deliveries.
 
+## Offsite Backups
+
+Scheduled encrypted offsite backups archive PostgreSQL (`pg_dump --format=custom`) and local
+attachments, encrypt the bundle client-side with chunked AES-256-GCM (HKDF-SHA256 per-backup
+subkey), and upload it to S3-compatible object storage with daily/weekly retention pruning.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `BACKUP_ENABLED` | `false` | Enables offsite encrypted backups and strict validation of the remaining `BACKUP_*` settings. |
+| `BACKUP_ENDPOINT` | empty | Absolute `http` or `https` origin of the S3-compatible object store (path-style requests). Must use `https` in production. |
+| `BACKUP_REGION` | `auto` | S3 region name (`auto` for Cloudflare R2, or AWS/MinIO region). |
+| `BACKUP_BUCKET` | empty | Private bucket dedicated to offsite encrypted backups. |
+| `BACKUP_PREFIX` | `zmail-backups` | Relative key prefix inside the bucket (no leading slash or `..` segments). |
+| `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | empty | Static S3 credentials (secrets; never logged or exposed in operator responses). |
+| `BACKUP_ENCRYPTION_KEY` | empty | Secret of at least 32 characters (for example `openssl rand -hex 32`) used for client-side AES-256-GCM encryption. Keep it separate from both the database and the backup bucket. |
+| `BACKUP_ATTACHMENTS_DIR` | empty | Optional directory of external attachment files to archive alongside PostgreSQL. When empty and `OBJECT_STORAGE_DRIVER=local`, defaults to `OBJECT_STORAGE_LOCAL_ROOT`. PostgreSQL `mail_attachments` rows are always included in the database dump. |
+| `BACKUP_RETENTION_DAILY` | `7` | Distinct UTC calendar days to keep (newest backup per day; `1` to `365`). |
+| `BACKUP_RETENTION_WEEKLY` | `4` | Distinct UTC ISO weeks to keep (newest backup per week; `0` to `104`). |
+| `BACKUP_SCHEDULE_INTERVAL` | `24h` | Interval for `fastbuild backup:work` and operator staleness checks (`5m` to `168h`). |
+| `BACKUP_REQUEST_TIMEOUT` | `5m` | Timeout per S3 object storage request (`5s` to `1h`). |
+
+See [`../../docs/runbooks/offsite-backup-and-restore.md`](../../docs/runbooks/offsite-backup-and-restore.md)
+for the operational backup and fresh-database restore procedure.
+
 ## Secrets And Deployment
 
 FastBuild does not serialize a configuration cache. A cache would duplicate database

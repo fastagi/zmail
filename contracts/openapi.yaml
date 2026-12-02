@@ -4151,6 +4151,35 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/backups:
+    get:
+      operationId: getOperatorBackupsStatus
+      summary: Get offsite encrypted backup configuration, health status, and recent runs
+      description: Returns offsite backup health, retention settings, non-secret storage metadata, and at most 20 recent backup runs ordered newest first. Never returns credentials or encryption keys.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Offsite backup status and recent runs.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorBackupsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/operator/system:
     get:
       operationId: getOperatorSystemStatus
@@ -15631,6 +15660,167 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorSystemStatus'
+    OperatorBackupStorage:
+      type: object
+      additionalProperties: false
+      required:
+        - endpoint_host
+        - region
+        - bucket
+        - prefix
+      properties:
+        endpoint_host:
+          type: string
+        region:
+          type: string
+        bucket:
+          type: string
+        prefix:
+          type: string
+    OperatorBackupRetention:
+      type: object
+      additionalProperties: false
+      required:
+        - daily
+        - weekly
+      properties:
+        daily:
+          type: integer
+          minimum: 0
+        weekly:
+          type: integer
+          minimum: 0
+    OperatorBackupRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - backup_id
+        - status
+        - trigger
+        - storage_key
+        - encryption
+        - size_bytes
+        - database_bytes
+        - attachments_bytes
+        - attachment_count
+        - ciphertext_sha256
+        - pruned_count
+        - error_summary
+        - started_at
+        - completed_at
+        - duration_ms
+      properties:
+        id:
+          $ref: '#/components/schemas/PositiveID'
+        backup_id:
+          type: string
+        status:
+          type: string
+          enum:
+            - succeeded
+            - failed
+        trigger:
+          type: string
+          enum:
+            - scheduled
+            - manual
+        storage_key:
+          type: string
+        encryption:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        database_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        attachments_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        attachment_count:
+          type: integer
+          minimum: 0
+        ciphertext_sha256:
+          type: string
+        pruned_count:
+          type: integer
+          minimum: 0
+        error_summary:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        duration_ms:
+          type: integer
+          format: int64
+          minimum: 0
+    OperatorBackupsStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - status
+        - storage
+        - encryption
+        - schedule_interval
+        - retention
+        - latest_run
+        - latest_successful_at
+        - recent_runs
+      properties:
+        enabled:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - disabled
+            - never_run
+            - healthy
+            - degraded
+            - failing
+        storage:
+          $ref: '#/components/schemas/OperatorBackupStorage'
+        encryption:
+          type: string
+        schedule_interval:
+          type: string
+        retention:
+          $ref: '#/components/schemas/OperatorBackupRetention'
+        latest_run:
+          oneOf:
+            - $ref: '#/components/schemas/OperatorBackupRun'
+            - type: 'null'
+        latest_successful_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        recent_runs:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/OperatorBackupRun'
+    OperatorBackupsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorBackupsStatus'
     OperatorOrganization:
       type: object
       additionalProperties: false

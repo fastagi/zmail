@@ -377,6 +377,41 @@ never returned. Invalid filters return `400 COMMON.INVALID_INPUT`. The endpoint 
 VCS revision, empty when unavailable); `starters` lists the default starters followed by the selected
 optional starters; `database` is `ok` or `unavailable`.
 
+## Backups
+
+`GET /v1/operator/backups` requires `operator:manage` and returns the offsite encrypted backup
+configuration summary, health status, and bounded recent run ledger (at most 20 runs, newest first):
+
+```json
+{
+  "enabled": true,
+  "status": "healthy",
+  "storage": {
+    "endpoint_host": "s3.example.com",
+    "region": "auto",
+    "bucket": "zmail-prod-backups",
+    "prefix": "zmail-backups"
+  },
+  "encryption": "aes-256-gcm",
+  "schedule_interval": "24h0m0s",
+  "retention": { "daily": 7, "weekly": 4 },
+  "latest_run": { "...": "nullable OperatorBackupRun" },
+  "latest_successful_at": "2026-12-02T03:00:12Z",
+  "recent_runs": []
+}
+```
+
+- `status` is `disabled` when `BACKUP_ENABLED` is false, `never_run` when enabled with no recorded
+  runs, `failing` when the most recent run failed, `degraded` when the latest successful backup is
+  older than `1.5 * BACKUP_SCHEDULE_INTERVAL`, or `healthy`.
+- Object storage credentials (`BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY`) and the
+  client-side encryption key (`BACKUP_ENCRYPTION_KEY`) are never returned. `storage.endpoint_host`
+  contains only the host (and port if present).
+- Each run in `recent_runs` is `{ id, backup_id, status, trigger, storage_key, encryption,
+  size_bytes, database_bytes, attachments_bytes, attachment_count, ciphertext_sha256, pruned_count,
+  error_summary, started_at, completed_at, duration_ms }`. `status` is `succeeded` or `failed`;
+  `trigger` is `scheduled` or `manual`. The endpoint reads only.
+
 ## Configuration
 
 | Variable | Required | Rule |

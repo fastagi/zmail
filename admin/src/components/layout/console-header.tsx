@@ -26,6 +26,7 @@ export function ConsoleHeader() {
     '/console/preferences': t('navigation.preferences'),
     '/console/users': t('navigation.users'),
     '/console/audit': t('navigation.audit'),
+    '/console/backups': t('navigation.backups'),
     '/console/settings': t('navigation.settings'),
     '/console/organizations': t('navigation.organizations'),
     '/console/notifications': t('navigation.notifications'),

@@ -1,8 +1,8 @@
 # Self-Hosting Zmail
 
 Runs Zmail on one Linux server with Docker Compose: PostgreSQL, the API, the webhook, broadcast,
-and mail zone workers (plus the mail connector worker once connectors are on), and the Web console.
-A reverse proxy on the host terminates TLS.
+and mail zone workers (plus the optional mail connector and offsite backup workers), and the Web
+console. A reverse proxy on the host terminates TLS.
 
 ## Install
 
@@ -108,19 +108,21 @@ email) can use it. See "Sign in with Google" in
 
 ## Backups
 
+### Local Disk Backups
+
 `backup.sh` writes a `pg_dump` archive of the database, checked with `pg_restore --list`, and a
 tarball of `.env` and `postgres-tls/` to `/opt/zmail/backups` (root only), and deletes files older
 than 14 days. Schedule it once a day:
 
 ```sh
-(crontab -l 2>/dev/null; echo "30 19 * * * $PWD/backup.sh >> /var/log/zmail-backup.log 2>&1") | crontab -
+(crontab -l 2>/dev/null; echo "30 19 * * * ZMAIL_BACKUP_TRIGGER=scheduled $PWD/backup.sh >> /var/log/zmail-backup.log 2>&1") | crontab -
 ```
 
 `ZMAIL_BACKUP_DIR` and `ZMAIL_BACKUP_KEEP_DAYS` change the place and the retention. Copy the files
 off the server too: a backup on the same disk does not survive the disk.
 
-To restore, unpack the secrets archive into this directory, start only `postgres`, and load the
-dump:
+To restore from a local dump, unpack the secrets archive into this directory, start only `postgres`,
+and load the dump:
 
 ```sh
 tar -xzf /opt/zmail/backups/zmail-secrets-<time>.tar.gz
@@ -128,6 +130,59 @@ docker compose up -d --wait postgres
 docker compose exec -T postgres pg_restore -U zmail -d zmail --clean --if-exists < /opt/zmail/backups/zmail-<time>.dump
 docker compose up -d --wait
 ```
+
+### Offsite Encrypted S3 Backups
+
+Zmail can also push client-side AES-256-GCM encrypted backups (PostgreSQL dump including
+`mail_attachments`, plus optional local attachment directories) to any S3-compatible bucket
+(Cloudflare R2, AWS S3, MinIO, etc.) and prune expired snapshots by daily/weekly retention.
+
+To turn it on, set in `.env`:
+
+- `BACKUP_ENABLED=true`
+- `BACKUP_ENDPOINT` (`https://` required in production), `BACKUP_REGION` (default `auto`),
+  `BACKUP_BUCKET`, and optionally `BACKUP_PREFIX` (default `zmail-backups`).
+- `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` for a bucket-scoped credential.
+- `BACKUP_ENCRYPTION_KEY`, at least 32 characters (generate with `openssl rand -hex 32`). Keep a
+  copy outside this server and **never** store it in the backup bucket: without it, encrypted
+  backups cannot be decrypted.
+- Optionally `BACKUP_ATTACHMENTS_DIR` (if set in Compose, add a matching read-only bind mount on
+  `backup-worker` in `compose.yaml` so the container can read it; an explicit directory that does
+  not exist fails the backup rather than silently archiving zero files), `BACKUP_RETENTION_DAILY`
+  (default `7`), `BACKUP_RETENTION_WEEKLY` (default `4`), `BACKUP_SCHEDULE_INTERVAL` (default
+  `24h`), and `BACKUP_REQUEST_TIMEOUT` (default `5m`).
+- `COMPOSE_PROFILES=backup` (or comma-separated with other profiles, for example
+  `COMPOSE_PROFILES=external-mail,backup`) to run the scheduled `backup-worker` service
+  (`backup:work`).
+
+Build the backup worker image and apply the configuration:
+
+```bash
+docker compose --profile backup build backup-worker
+docker compose up -d --wait
+```
+
+When `.env` has `BACKUP_ENABLED=true`, `backup.sh` also runs `backup-worker backup:run` after the
+local disk dump so host-cron backups push encrypted offsite snapshots too. Check backup health in
+the Admin Console at `/console/backups`, via `GET /v1/operator/backups` (`operator:manage`), or
+from the shell:
+
+```bash
+docker compose --profile backup run --rm --no-deps backup-worker backup:list --json
+```
+
+To verify or restore an offsite backup into a fresh PostgreSQL database (omit `--force` for a fresh
+empty database; pass `--force` only to overwrite an existing non-empty database):
+
+```bash
+./restore.sh --backup-id latest --verify-only
+./restore.sh --backup-id latest --reapply-roles
+docker compose up -d --wait
+```
+
+See [`docs/runbooks/offsite-backup-and-restore.md`](../../docs/runbooks/offsite-backup-and-restore.md)
+for key custody, Kubernetes CronJob scheduling, full restore procedures, post-restore verification,
+and troubleshooting.
 
 ## Secrets
 

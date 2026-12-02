@@ -68,7 +68,7 @@ func TestMailMetricsNeedOnlyTheMetricsCapability(t *testing.T) {
 		"/v1/operator/mail-metrics/organizations",
 		"/v1/operator/outbound-messages",
 	}
-	manageRoutes := []string{"/v1/operator/users", "/v1/operator/audit-logs"}
+	manageRoutes := []string{"/v1/operator/users", "/v1/operator/audit-logs", "/v1/operator/backups"}
 
 	tests := []struct {
 		name        string

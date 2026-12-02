@@ -198,6 +198,7 @@ func ConfiguredMigrations(cfg *config.Config) (map[string]migration.Migration, e
 // coreMigrations are owned by the HTTP kernel and infrastructure rather than by any starter.
 var coreMigrations = []string{
 	"2026_07_31_000000_create_workflow_tasks_table",
+	"2026_12_26_090000_create_backup_runs_table",
 	"2026_10_11_000000_create_rate_limit_buckets_table",
 }
 

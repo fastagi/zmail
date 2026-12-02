@@ -35,5 +35,9 @@ func Manifest() infracommands.Manifest {
 		infracommands.Registration{Command: NewOperatorRevokeCommand()},
 		infracommands.Registration{Command: NewOperatorListCommand()},
 		infracommands.Registration{Command: NewUserProvisionCommand()},
+		infracommands.Registration{Command: NewBackupRunCommand()},
+		infracommands.Registration{Command: NewBackupWorkCommand()},
+		infracommands.Registration{Command: NewBackupListCommand()},
+		infracommands.Registration{Command: NewBackupRestoreCommand()},
 	)
 }

@@ -101,6 +101,28 @@ MAILBOX_CUSTOM_DOMAINS_ENABLED=false
 MAIL_PROVIDER=cloudflare
 MAIL_FROM=Zmail <noreply@mail.example.com>
 MAILBOX_CLOUDFLARE_EMAIL_WORKER=
+
+# Encrypted offsite backups to S3-compatible object storage (Cloudflare R2, AWS S3, MinIO, etc.).
+# Off by default. To enable scheduled backups, set BACKUP_ENABLED=true, uncomment and fill in the
+# values below, and add 'backup' to COMPOSE_PROFILES (for example COMPOSE_PROFILES=backup, or
+# COMPOSE_PROFILES=external-mail,backup). See README.md and
+# docs/runbooks/offsite-backup-and-restore.md.
+# Generate BACKUP_ENCRYPTION_KEY with: openssl rand -hex 32 (>= 32 characters). Store a copy of
+# BACKUP_ENCRYPTION_KEY outside this server and NEVER inside the backup bucket: without it,
+# encrypted backups cannot be decrypted.
+BACKUP_ENABLED=false
+#BACKUP_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+#BACKUP_REGION=auto
+#BACKUP_BUCKET=zmail-backups
+#BACKUP_PREFIX=zmail-backups
+#BACKUP_ACCESS_KEY_ID=
+#BACKUP_SECRET_ACCESS_KEY=
+#BACKUP_ENCRYPTION_KEY=
+#BACKUP_ATTACHMENTS_DIR=
+#BACKUP_RETENTION_DAILY=7
+#BACKUP_RETENTION_WEEKLY=4
+#BACKUP_SCHEDULE_INTERVAL=24h
+#BACKUP_REQUEST_TIMEOUT=5m
 EOF
 chmod 0600 "$tmp_file"
 mv "$tmp_file" "$env_file"

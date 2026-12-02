@@ -8,6 +8,7 @@ package wiring
 
 import (
 	"github.com/fastagi/zmail/api/internal/app"
+	"github.com/fastagi/zmail/api/internal/infra/backup"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	"github.com/fastagi/zmail/api/internal/infra/database"
 	"github.com/fastagi/zmail/api/internal/infra/email"
@@ -150,12 +151,15 @@ func InitApplication() (*app.Application, error) {
 	webhookOperatorHandler := webhook.NewOperatorHandler(webhookService)
 	notificationOperatorHandler := notification.NewOperatorHandler(notificationRepository)
 	operatorMetricsHandler := mailbox.NewOperatorMetricsHandler(mailboxRepository, organizationRepository)
+	backupRepository := backup.NewRepository(db)
+	backupRunReader := operator.ProvideBackupRunReader(backupRepository)
 	surfaces := operator.Surfaces{
 		Settings:      settingHandler,
 		Organizations: operatorHandler,
 		Webhooks:      webhookOperatorHandler,
 		Notifications: notificationOperatorHandler,
 		MailMetrics:   operatorMetricsHandler,
+		Backups:       backupRunReader,
 	}
 	handler2 := operator.NewHandler(operatorService, authAbuseGuard, configConfig, surfaces)
 	rosterService := roster.NewService(rosterRepository)
@@ -341,12 +345,15 @@ func InitApplicationWithConfig(cfg *config.Config) (*app.Application, error) {
 	webhookOperatorHandler := webhook.NewOperatorHandler(webhookService)
 	notificationOperatorHandler := notification.NewOperatorHandler(notificationRepository)
 	operatorMetricsHandler := mailbox.NewOperatorMetricsHandler(mailboxRepository, organizationRepository)
+	backupRepository := backup.NewRepository(db)
+	backupRunReader := operator.ProvideBackupRunReader(backupRepository)
 	surfaces := operator.Surfaces{
 		Settings:      settingHandler,
 		Organizations: operatorHandler,
 		Webhooks:      webhookOperatorHandler,
 		Notifications: notificationOperatorHandler,
 		MailMetrics:   operatorMetricsHandler,
+		Backups:       backupRunReader,
 	}
 	handler2 := operator.NewHandler(operatorService, authAbuseGuard, cfg, surfaces)
 	rosterService := roster.NewService(rosterRepository)
