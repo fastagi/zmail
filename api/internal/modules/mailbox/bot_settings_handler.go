@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -143,6 +145,10 @@ func (h *Handler) TestMailBotSettings(c *gin.Context) {
 	}
 	result, err := h.service.TestMailBotSettings(c.Request.Context(), viewer, req.Kind)
 	if err != nil {
+		var retry *RetryAfterError
+		if errors.As(err, &retry) {
+			c.Header("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.RetryAfter.Seconds())))))
+		}
 		respondOrganizeError(c, "Failed to test mail bot settings", err)
 		return
 	}

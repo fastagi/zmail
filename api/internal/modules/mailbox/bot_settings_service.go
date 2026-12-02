@@ -3,6 +3,7 @@ package mailbox
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -11,12 +12,38 @@ import (
 	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
+	"github.com/fastagi/zmail/api/internal/infra/ratelimit"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
 )
 
 const (
-	botCipherPrefixProd = "enc:v1:"
+	botCipherPrefixProd  = "enc:v1:"
+	ruleMailBotTest      = "mail_bot_settings_test"
+	mailBotTestPerMinute = 5
 )
+
+// ErrMailBotTestRateLimited means a member exceeded the per-minute limit on test bot pushes.
+var ErrMailBotTestRateLimited = errors.New("too many bot webhook test requests")
+
+func newMailBotTestLimit(stores *ratelimit.Stores) ratelimit.Store {
+	if stores == nil {
+		stores = ratelimit.NewMemoryStores()
+	}
+	return stores.New(ratelimit.Rule{
+		Name: ruleMailBotTest, Max: mailBotTestPerMinute, Window: time.Minute,
+	})
+}
+
+func (s *service) takeBotTest(ctx context.Context, viewer domain.OrganizationContext) error {
+	if s.botTestLimits == nil {
+		return nil
+	}
+	allowed, _, resetAt := s.botTestLimits.Take(ctx, fmt.Sprintf("org:%d:user:%d", viewer.OrganizationID, viewer.UserID))
+	if allowed {
+		return nil
+	}
+	return &RetryAfterError{Err: ErrMailBotTestRateLimited, RetryAfter: time.Until(resetAt)}
+}
 
 var (
 	hhmmPattern       = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -102,7 +129,9 @@ func (s *service) UpdateMailBotSettings(
 		case current.FeishuWebhookMasked != "" && rawWebhook == current.FeishuWebhookMasked:
 			// Client echoed back the masked display value; keep existing encrypted webhook.
 		default:
-			if validateBotWebhookURL("feishu_webhook_url", rawWebhook, s.settings.Production, invalid) {
+			if !validateFeishuWebhookURL(rawWebhook) {
+				invalid.add("feishu_webhook_url", "must be a valid Feishu/Lark HTTPS bot webhook URL (open.feishu.cn or open.larksuite.com under /open-apis/bot/v2/hook/)")
+			} else {
 				sealed, sealErr := s.sealBotSecret(rawWebhook)
 				if sealErr != nil {
 					return domain.MailBotSettings{}, sealErr
@@ -130,7 +159,9 @@ func (s *service) UpdateMailBotSettings(
 			next.WhatsAppWebhookURL = ""
 		} else if len(rawWA) > 1024 {
 			invalid.add("whatsapp_webhook_url", "must be at most 1024 characters")
-		} else if validateBotWebhookURL("whatsapp_webhook_url", rawWA, s.settings.Production, invalid) {
+		} else if !validateWhatsAppWebhookURL(rawWA) {
+			invalid.add("whatsapp_webhook_url", "must be a valid public HTTPS webhook URL")
+		} else {
 			next.WhatsAppWebhookURL = rawWA
 		}
 	}
@@ -218,6 +249,9 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 		invalid := &ValidationError{}
 		invalid.add("kind", "must be briefing or new_mail")
 		return MailBotTestResult{}, invalid
+	}
+	if err := s.takeBotTest(ctx, viewer); err != nil {
+		return MailBotTestResult{}, err
 	}
 
 	settings, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
@@ -322,24 +356,6 @@ func (s *service) openBotSecret(stored string) (string, error) {
 		return plain, nil
 	}
 	return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
-}
-
-func validateBotWebhookURL(field, raw string, production bool, invalid *ValidationError) bool {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
-		invalid.add(field, "must be a valid absolute URL without credentials or fragment")
-		return false
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	host := strings.ToLower(parsed.Hostname())
-	if scheme == "https" {
-		return true
-	}
-	if !production && scheme == "http" && (host == "127.0.0.1" || host == "localhost" || host == "::1") {
-		return true
-	}
-	invalid.add(field, "must use https")
-	return false
 }
 
 func maskWebhookURL(raw string) string {

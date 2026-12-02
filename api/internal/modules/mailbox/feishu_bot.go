@@ -61,15 +61,18 @@ type httpFeishuBotSender struct {
 }
 
 func newHTTPFeishuBotSender() *httpFeishuBotSender {
+	return newHTTPFeishuBotSenderWithPolicy(newBotWebhookNetworkPolicy())
+}
+
+func newHTTPFeishuBotSenderWithPolicy(policy *botWebhookNetworkPolicy) *httpFeishuBotSender {
+	if policy == nil {
+		policy = newBotWebhookNetworkPolicy()
+	}
 	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   5 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		MaxIdleConns:          20,
-		MaxIdleConnsPerHost:   5,
-		IdleConnTimeout:       60 * time.Second,
+		Proxy:                 nil,
+		DialContext:           policy.DialContext,
+		DisableKeepAlives:     true,
+		ForceAttemptHTTP2:     false,
 		TLSHandshakeTimeout:   5 * time.Second,
 		ResponseHeaderTimeout: feishuRequestTimeout,
 		TLSClientConfig: &tls.Config{
@@ -148,6 +151,9 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 	if s == nil || s.client == nil || strings.TrimSpace(webhookURL) == "" {
 		return ErrMailBotWebhookFailed
 	}
+	if !validateFeishuWebhookURL(webhookURL) {
+		return fmt.Errorf("%w: webhook target is not allowed", ErrMailBotWebhookFailed)
+	}
 	raw, err := json.Marshal(buildFeishuInteractivePayload(card, secret, now))
 	if err != nil {
 		return fmt.Errorf("%w: failed to encode card", ErrMailBotWebhookFailed)
@@ -189,6 +195,9 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 func classifyFeishuBotError(err error) string {
 	if errors.Is(err, errFeishuBotRedirectBlocked) {
 		return "redirects are not allowed"
+	}
+	if errors.Is(err, errBotWebhookTargetBlocked) {
+		return "webhook target is not allowed"
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "request timed out"
