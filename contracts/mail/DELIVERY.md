@@ -922,9 +922,12 @@ Messages sent with the development `log` provider have no provider id and never 
 #### Amazon SES Event Intake (SNS)
 
 `POST /v1/mail-delivery-events/ses` accepts Amazon SNS HTTPS notifications for Amazon SES events
-(`SubscriptionConfirmation` and `Notification`), at most 256 KiB. Requests are authenticated by the
-SNS X.509 RSA signature (`SignatureVersion` `1` or `2`, certificate host validated against
-`sns.<region>.amazonaws.com`) and an exact `TopicArn` match against `MAILBOX_SES_SNS_TOPIC_ARN`.
+(`SubscriptionConfirmation` and `Notification`, delivered as `text/plain` or `application/json`),
+at most 256 KiB. Requests are authenticated by the SNS X.509 RSA signature (`SignatureVersion` `1`
+or `2`, certificate host validated against `sns.<region>.amazonaws.com` without following HTTP
+redirects), an exact `TopicArn` match against `MAILBOX_SES_SNS_TOPIC_ARN`, and a fresh envelope
+`Timestamp` (within 1 hour, max 5 minutes clock skew). Non-tracked notifications such as
+`AmazonSnsSubscriptionSucceeded`, `Open`, and `Click` are acknowledged with `200` and `recorded: 0`.
 
 | Condition | Response |
 |---|---|

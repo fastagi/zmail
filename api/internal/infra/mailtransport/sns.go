@@ -24,6 +24,10 @@ const (
 	maxSNSCertBytes     = 64 * 1024
 	maxSNSCertCacheSize = 32
 	snsHTTPTimeout      = 5 * time.Second
+	// snsMaxMessageAge bounds how old an SNS envelope Timestamp may be before being rejected as a replay.
+	snsMaxMessageAge = time.Hour
+	// snsMaxFutureSkew bounds forward clock drift accepted on an SNS envelope Timestamp.
+	snsMaxFutureSkew = 5 * time.Minute
 )
 
 var (
@@ -88,10 +92,14 @@ type SNSVerifier struct {
 func NewSNSVerifier(allowedTopicARN string) *SNSVerifier {
 	return NewSNSVerifierWithClient(
 		allowedTopicARN,
-		&http.Client{Timeout: snsHTTPTimeout},
+		&http.Client{Timeout: snsHTTPTimeout, CheckRedirect: disallowSNSRedirects},
 		defaultAllowSNSURL,
 		time.Now,
 	)
+}
+
+func disallowSNSRedirects(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
 }
 
 // NewSNSVerifierWithClient builds an SNSVerifier with injectable HTTP client, URL policy, and clock for tests.
@@ -102,7 +110,13 @@ func NewSNSVerifierWithClient(
 	now func() time.Time,
 ) *SNSVerifier {
 	if client == nil {
-		client = &http.Client{Timeout: snsHTTPTimeout}
+		client = &http.Client{Timeout: snsHTTPTimeout, CheckRedirect: disallowSNSRedirects}
+	} else if hc, ok := client.(*http.Client); ok {
+		cloned := *hc
+		if cloned.CheckRedirect == nil {
+			cloned.CheckRedirect = disallowSNSRedirects
+		}
+		client = &cloned
 	}
 	if allowURL == nil {
 		allowURL = defaultAllowSNSURL
@@ -141,6 +155,11 @@ func (v *SNSVerifier) Verify(ctx context.Context, raw []byte) (*SNSMessage, erro
 	if msg.TopicARN != v.allowedTopicARN {
 		return nil, ErrSNSTopicMismatch
 	}
+	now := v.now().UTC()
+	ts, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(msg.Timestamp))
+	if err != nil || now.Sub(ts) > snsMaxMessageAge || ts.Sub(now) > snsMaxFutureSkew {
+		return nil, ErrSNSInvalidSignature
+	}
 	if msg.Signature == "" || msg.SigningCertURL == "" {
 		return nil, ErrSNSInvalidSignature
 	}
@@ -165,7 +184,6 @@ func (v *SNSVerifier) Verify(ctx context.Context, raw []byte) (*SNSMessage, erro
 	if err != nil {
 		return nil, ErrSNSInvalidSignature
 	}
-	now := v.now().UTC()
 	if now.Before(cert.NotBefore) || now.After(cert.NotAfter) {
 		return nil, ErrSNSInvalidSignature
 	}
@@ -360,8 +378,18 @@ func ParseSESNotification(msg *SNSMessage, now time.Time) (*SESEvent, error) {
 	if eventType == "" {
 		eventType = strings.TrimSpace(body.NotificationType)
 	}
+	if eventType == "" {
+		return nil, ErrSNSInvalidPayload
+	}
+	// AWS SES emits AmazonSnsSubscriptionSucceeded without mail.messageId when a topic is bound.
+	if eventType == "AmazonSnsSubscriptionSucceeded" {
+		return &SESEvent{
+			EventType:  eventType,
+			OccurredAt: parseSESTimestamp(msg.Timestamp, "", now),
+		}, nil
+	}
 	providerMessageID := normalizeProviderMessageID(body.Mail.MessageID)
-	if eventType == "" || providerMessageID == "" {
+	if providerMessageID == "" {
 		return nil, ErrSNSInvalidPayload
 	}
 
@@ -444,6 +472,9 @@ func ParseSESNotification(msg *SNSMessage, now time.Time) (*SESEvent, error) {
 				ev.Recipients = append(ev.Recipients, SESRecipientEvent{Email: email})
 			}
 		}
+	case "Open", "Click":
+		// Non-tracked SES configuration-set events are acknowledged as 200 no-ops.
+		return ev, nil
 	default:
 		return nil, ErrSNSInvalidPayload
 	}

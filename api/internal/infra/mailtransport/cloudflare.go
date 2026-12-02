@@ -177,8 +177,10 @@ func (c *Cloudflare) Send(ctx context.Context, mail Message) (Result, error) {
 				code = reason
 			}
 		}
+		// Only HTTP 429 or an explicit 403 account quota/rate-limit error is treated as rate-limited;
+		// 400/401/404/422 content or validation rejections are always permanent and never fail over.
 		rateLimited := response.StatusCode == http.StatusTooManyRequests ||
-			(decodeErr == nil && isCloudflareQuotaError(parsed.Errors))
+			(response.StatusCode == http.StatusForbidden && decodeErr == nil && isCloudflareQuotaError(parsed.Errors))
 		permanent := response.StatusCode >= 400 && response.StatusCode < 500 &&
 			response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusRequestTimeout &&
 			!rateLimited

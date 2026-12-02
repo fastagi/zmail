@@ -11670,6 +11670,10 @@ paths:
             schema:
               type: object
               description: An Amazon SNS HTTPS JSON envelope (`SubscriptionConfirmation` or `Notification`).
+          text/plain:
+            schema:
+              type: string
+              description: "Raw JSON string of an Amazon SNS HTTPS envelope (`Content-Type: text/plain; charset=UTF-8`, AWS SNS default)."
       responses:
         '200':
           description: The SNS subscription was confirmed or the SES notification events were processed.

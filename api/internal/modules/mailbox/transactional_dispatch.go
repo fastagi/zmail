@@ -385,7 +385,7 @@ func (s *service) sendTransactionalAttempt(ctx context.Context, message *domain.
 func (s *service) failTransactional(ctx context.Context, message *domain.TransactionalMessage, lease time.Time, code string, result mailtransport.Result, now time.Time) error {
 	events := sendEvents(result, false, now)
 	return s.recordTransactional(ctx, message, lease,
-		domain.TransactionalOutcome{Status: domain.TransactionalStatusFailed, FailureCode: code, ProviderMessageID: result.MessageID},
+		domain.TransactionalOutcome{Status: domain.TransactionalStatusFailed, FailureCode: code, ProviderMessageID: result.MessageID, OutboundProvider: result.Provider},
 		events, []TransactionalNotification{{Type: WebhookEmailFailed, Reason: code, OccurredAt: now}})
 }
 

@@ -208,9 +208,11 @@ func isRoutingMX(host string) bool {
 func (s *service) sendWithConnection(ctx context.Context, org uint, message mailtransport.Message) (mailtransport.Result, error) {
 	policy := domain.OutboundProviderPolicyCloudflare
 	if org != 0 && s.repo != nil {
-		if orgPolicy, err := s.repo.OrganizationSendPolicy(ctx, org); err == nil {
-			policy = orgPolicy.OutboundProviderPolicy.Normalized()
+		orgPolicy, err := s.repo.OrganizationSendPolicy(ctx, org)
+		if err != nil {
+			return mailtransport.Result{}, err
 		}
+		policy = orgPolicy.OutboundProviderPolicy.Normalized()
 	}
 	primary := s.transport
 	if policy != domain.OutboundProviderPolicySES && s.domains != nil {
@@ -230,7 +232,11 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 			primary = mailtransport.NewCloudflare(cfg)
 		}
 	}
-	result, err := mailtransport.RouteSend(ctx, string(policy), primary, s.sesTransport, message)
+	secondary := s.sesTransport
+	if _, primaryIsSES := primary.(*mailtransport.SES); primaryIsSES || (primary == s.transport && s.settings.Provider == config.MailboxProviderSES) {
+		secondary = nil
+	}
+	result, err := mailtransport.RouteSend(ctx, string(policy), primary, secondary, message)
 	if err == nil && result.Provider == "" && s.settings.Provider != "" {
 		result.Provider = s.settings.Provider
 	}

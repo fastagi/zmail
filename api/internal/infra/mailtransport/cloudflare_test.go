@@ -106,6 +106,96 @@ func TestCloudflareMapsProviderFailures(t *testing.T) {
 	}
 }
 
+func TestCloudflareFailoverEligibilityThroughSend(t *testing.T) {
+	cases := []struct {
+		name             string
+		status           int
+		body             string
+		wantPermanent    bool
+		wantRateLimited  bool
+		wantFailover     bool
+	}{
+		{
+			name:            "400 with quota word in rejection never fails over",
+			status:          http.StatusBadRequest,
+			body:            `{"success":false,"errors":[{"code":1001,"message":"Mailbox quota exceeded"}]}`,
+			wantPermanent:   true,
+			wantRateLimited: false,
+			wantFailover:    false,
+		},
+		{
+			name:            "422 with rate limit text never fails over",
+			status:          http.StatusUnprocessableEntity,
+			body:            `{"success":false,"errors":[{"code":1002,"message":"rate limit header invalid"}]}`,
+			wantPermanent:   true,
+			wantRateLimited: false,
+			wantFailover:    false,
+		},
+		{
+			name:            "429 Too Many Requests is failover-eligible",
+			status:          http.StatusTooManyRequests,
+			body:            `{"success":false,"errors":[{"code":10004,"message":"email.sending.error.throttled"}]}`,
+			wantPermanent:   false,
+			wantRateLimited: true,
+			wantFailover:    true,
+		},
+		{
+			name:            "403 with account daily quota error is failover-eligible",
+			status:          http.StatusForbidden,
+			body:            `{"success":false,"errors":[{"code":10005,"message":"Daily sending quota exceeded"}]}`,
+			wantPermanent:   false,
+			wantRateLimited: true,
+			wantFailover:    true,
+		},
+		{
+			name:            "403 with sending disabled is permanent and never fails over",
+			status:          http.StatusForbidden,
+			body:            `{"success":false,"errors":[{"code":10203,"message":"email.sending.error.email.sending_disabled"}]}`,
+			wantPermanent:   true,
+			wantRateLimited: false,
+			wantFailover:    false,
+		},
+		{
+			name:            "500 server error is failover-eligible",
+			status:          http.StatusInternalServerError,
+			body:            `{"success":false,"errors":[{"code":500,"message":"internal"}]}`,
+			wantPermanent:   false,
+			wantRateLimited: false,
+			wantFailover:    true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := cloudflareAgainst(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			})
+			_, err := transport.Send(context.Background(), Message{
+				FromAddress: "a@mail.example",
+				To:          []string{"b@example.com"},
+				Subject:     "s",
+				TextBody:    "t",
+			})
+			var te *Error
+			if !errors.As(err, &te) {
+				t.Fatalf("err = %v; want *Error", err)
+			}
+			if te.StatusCode != tc.status {
+				t.Errorf("StatusCode = %d; want %d", te.StatusCode, tc.status)
+			}
+			if te.Permanent != tc.wantPermanent {
+				t.Errorf("Permanent = %v; want %v", te.Permanent, tc.wantPermanent)
+			}
+			if te.RateLimited != tc.wantRateLimited {
+				t.Errorf("RateLimited = %v; want %v", te.RateLimited, tc.wantRateLimited)
+			}
+			if te.FailoverEligible() != tc.wantFailover {
+				t.Errorf("FailoverEligible() = %v; want %v", te.FailoverEligible(), tc.wantFailover)
+			}
+		})
+	}
+}
+
 func TestCloudflareReportsWhoWasRefusedWhenNobodyIsAccepted(t *testing.T) {
 	transport := cloudflareAgainst(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"success":true,"result":{"message_id":"m1@mail.example","delivered":[],"permanent_bounces":[],"queued":[],"suppressed_recipients":["b@example.com"]}}`))

@@ -418,4 +418,149 @@ func TestSESSNSWebhookPostgresSuppressionAndDeliveryIngestion(t *testing.T) {
 		{Email: "bounced@example.com", Reason: "bounced", Source: "transactional"},
 		{Email: "complained@example.com", Reason: "complained", Source: "transactional"},
 	}, suppressions)
+
+	// 8. AmazonSnsSubscriptionSucceeded notification (sent with text/plain by AWS SNS) returns 200 no-op
+	subSucceededNotif := signSNS(map[string]string{
+		"Type":             "Notification",
+		"MessageId":        "sns-sub-ok",
+		"TopicArn":         topicARN,
+		"Timestamp":        f.clock.Format(time.RFC3339),
+		"SignatureVersion": "2",
+		"SigningCertURL":   snsServer.URL + "/cert.pem",
+		"Message":          `{"notificationType":"AmazonSnsSubscriptionSucceeded","message":"You have successfully subscribed your Amazon SNS topic"}`,
+	})
+	reqText := httptest.NewRequest(http.MethodPost, "/v1/mail-delivery-events/ses", bytes.NewReader(subSucceededNotif))
+	reqText.Header.Set("Content-Type", "text/plain; charset=UTF-8")
+	recText := httptest.NewRecorder()
+	f.engine.ServeHTTP(recText, reqText)
+	require.Equal(t, http.StatusOK, recText.Code, recText.Body.String())
+
+	// 9. Mailbox Delivery updates mail_messages.last_event -> delivered, and Broadcast Bounce suppresses contact + mail_suppressions
+	lane := f.broadcastLane(t)
+	f.contactIn(t, lane, "bc-bounce@example.com")
+	f.transport.result = mailtransport.Result{Provider: config.MailboxProviderSES, MessageID: "ses-bc-msg-1"}
+	bcRecipients := f.runBroadcast(t, lane)
+	require.Len(t, bcRecipients, 1)
+
+	bcBounceNotif := signSNS(map[string]string{
+		"Type":             "Notification",
+		"MessageId":        "sns-bc-bounce",
+		"TopicArn":         topicARN,
+		"Timestamp":        f.clock.Format(time.RFC3339),
+		"SignatureVersion": "2",
+		"SigningCertURL":   snsServer.URL + "/cert.pem",
+		"Message":          `{"eventType":"Bounce","mail":{"messageId":"ses-bc-msg-1"},"bounce":{"bounceType":"Permanent","bounceSubType":"General","feedbackId":"fb-bc-1","timestamp":"` + f.clock.Format(time.RFC3339) + `","bouncedRecipients":[{"emailAddress":"bc-bounce@example.com","status":"5.1.1"}]}}`,
+	})
+	rec, _ = postSNS(bcBounceNotif)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var contactStatus string
+	require.NoError(t, f.db.Raw(`SELECT status FROM mail_contacts WHERE organization_id = 10 AND email = 'bc-bounce@example.com'`).Scan(&contactStatus).Error)
+	assert.Equal(t, string(domain.MailContactSuppressed), contactStatus)
+
+	f.transport.result = mailtransport.Result{Provider: config.MailboxProviderSES, MessageID: "ses-mb-del-1"}
+	personalSent, _, err := f.service.SendMessage(context.Background(), lane.viewer, lane.mailbox.ID, SendInput{
+		To: []string{"mb-ok@example.com"}, Subject: "Mailbox Delivery", Text: "hi",
+	})
+	require.NoError(t, err)
+	mbDelNotif := signSNS(map[string]string{
+		"Type":             "Notification",
+		"MessageId":        "sns-mb-del",
+		"TopicArn":         topicARN,
+		"Timestamp":        f.clock.Format(time.RFC3339),
+		"SignatureVersion": "2",
+		"SigningCertURL":   snsServer.URL + "/cert.pem",
+		"Message":          `{"eventType":"Delivery","mail":{"messageId":"ses-mb-del-1"},"delivery":{"recipients":["mb-ok@example.com"],"timestamp":"` + f.clock.Format(time.RFC3339) + `"}}`,
+	})
+	rec, _ = postSNS(mbDelNotif)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var mbLastEvent string
+	require.NoError(t, f.db.Raw(`SELECT last_event FROM mail_messages WHERE id = ?`, personalSent.ID).Scan(&mbLastEvent).Error)
+	assert.Equal(t, string(domain.MailEventDelivered), mbLastEvent)
+
+	// 10. Oversized payload (> 256 KiB) returns 413 MAILBOX.INBOUND_TOO_LARGE
+	oversized := bytes.Repeat([]byte("a"), MaxSESDeliveryEventBytes+1)
+	rec, body = postSNS(oversized)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
+	assert.Equal(t, domain.CodeMailInboundTooLarge, body["error_code"])
+
+	// 11. Disabled SNS verifier returns 503 MAILBOX.INBOUND_DISABLED
+	f.service.snsVerifier = nil
+	rec, body = postSNS(delNotif)
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.Equal(t, domain.CodeMailInboundDisabled, body["error_code"])
+}
+
+type failingPolicyRepo struct {
+	domain.MailboxRepository
+	policyErr error
+}
+
+func (r *failingPolicyRepo) OrganizationSendPolicy(context.Context, uint) (domain.OrganizationSendPolicy, error) {
+	return domain.OrganizationSendPolicy{}, r.policyErr
+}
+
+func TestSendWithConnectionFailsClosedOnPolicyReadErrorAndAvoidsDuplicateSESFailover(t *testing.T) {
+	t.Run("OrganizationSendPolicy DB error fails closed without calling Cloudflare or SES", func(t *testing.T) {
+		cf := &fakeTransport{result: mailtransport.Result{Provider: config.MailboxProviderCloudflare, MessageID: "cf-1"}}
+		sesClient := &recordingSESClient{nextID: "ses-1"}
+		svc := &service{
+			repo:         &failingPolicyRepo{policyErr: domain.ErrServiceUnavailable},
+			transport:    cf,
+			sesTransport: mailtransport.NewSESWithClient(sesClient, ""),
+			settings:     Settings{Provider: config.MailboxProviderCloudflare},
+		}
+		_, err := svc.sendWithConnection(context.Background(), 10, mailtransport.Message{
+			FromAddress: "team@mail.example", To: []string{"user@example.com"}, Subject: "s", TextBody: "b",
+		})
+		require.ErrorIs(t, err, domain.ErrServiceUnavailable)
+		assert.Empty(t, cf.sent, "Cloudflare must not be called when org policy lookup fails")
+		assert.Empty(t, sesClient.inputs, "SES must not be called when org policy lookup fails")
+	})
+
+	t.Run("MAILBOX_PROVIDER=ses with cloudflare_then_ses never calls SES twice on 429", func(t *testing.T) {
+		primaryClient := &recordingSESClient{
+			err: &mailtransport.Error{Code: "ses.too_many_requests_exception", Responded: true, StatusCode: http.StatusTooManyRequests, RateLimited: true},
+		}
+		secondaryClient := &recordingSESClient{nextID: "ses-dup"}
+		repo := newFakeRepository()
+		repo.sendPolicies = map[uint]domain.OrganizationSendPolicy{
+			10: {OutboundProviderPolicy: domain.OutboundProviderPolicyCloudflareThenSES},
+		}
+		svc := &service{
+			repo:         repo,
+			transport:    mailtransport.NewSESWithClient(primaryClient, ""),
+			sesTransport: mailtransport.NewSESWithClient(secondaryClient, ""),
+			settings:     Settings{Provider: config.MailboxProviderSES},
+		}
+		_, err := svc.sendWithConnection(context.Background(), 10, mailtransport.Message{
+			FromAddress: "team@mail.example", To: []string{"user@example.com"}, Subject: "s", TextBody: "b",
+		})
+		require.Error(t, err)
+		assert.Len(t, primaryClient.inputs, 1)
+		assert.Empty(t, secondaryClient.inputs, "SES must not synchronously fail over to SES a second time")
+	})
+}
+
+func TestFailTransactionalRecordsOutboundProviderOnSyncBounce(t *testing.T) {
+	f := newTxFixture(t, func(s *Settings) {
+		s.Provider = config.MailboxProviderCloudflare
+	})
+	f.transport.result = mailtransport.Result{
+		Provider:  config.MailboxProviderCloudflare,
+		MessageID: "cf-sync-bounce-1",
+		Bounced:   []string{"hardbounce@example.com"},
+	}
+	f.transport.err = &mailtransport.Error{
+		Code:       "transport.permanent_bounce",
+		Permanent:  true,
+		Responded:  true,
+		StatusCode: http.StatusOK,
+	}
+	msg, _ := f.send(t, liveActor(), codeInput("sync-bounce-provider", "hardbounce@example.com", "123456"))
+	stored := f.row(t, msg.ID)
+	assert.Equal(t, string(domain.TransactionalStatusFailed), stored.Status)
+	require.NotNil(t, stored.ProviderMessageID)
+	assert.Equal(t, "cf-sync-bounce-1", *stored.ProviderMessageID)
+	assert.Equal(t, config.MailboxProviderCloudflare, stored.OutboundProvider)
 }
