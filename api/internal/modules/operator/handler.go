@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,6 +35,7 @@ type Surfaces struct {
 	Webhooks      *webhook.OperatorHandler
 	Notifications *notification.OperatorHandler
 	MailMetrics   *mailbox.OperatorMetricsHandler
+	Backups       BackupRunReader
 }
 
 // Handler serves the operator browser session and operator routes.
@@ -46,6 +48,8 @@ type Handler struct {
 	webhooks      *webhook.OperatorHandler
 	notifications *notification.OperatorHandler
 	mailMetrics   *mailbox.OperatorMetricsHandler
+	backups       BackupRunReader
+	now           func() time.Time
 	cfg           *config.Config
 }
 
@@ -56,7 +60,7 @@ func NewHandler(
 	cfg *config.Config,
 	surfaces Surfaces,
 ) *Handler {
-	handler := &Handler{service: service, session: newBrowserSession(cfg), guard: guard, cfg: cfg}
+	handler := &Handler{service: service, session: newBrowserSession(cfg), guard: guard, backups: surfaces.Backups, cfg: cfg}
 	if cfg == nil {
 		return handler
 	}

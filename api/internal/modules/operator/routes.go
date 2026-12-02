@@ -72,6 +72,7 @@ func (h *Handler) registerManageRoutes(operator *router.Router) {
 
 	operator.GET("/audit-logs", h.ListAuditLogs).Name("operator.audit-logs.index")
 	operator.GET("/system", h.System).Name("operator.system.show")
+	operator.GET("/backups", h.Backups).Name("operator.backups.index")
 
 	if h.settings != nil {
 		operator.GET("/settings", h.settings.AppList).Name("operator.settings.index")
