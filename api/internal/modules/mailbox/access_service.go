@@ -385,6 +385,9 @@ func (s *service) planMailbox(
 	if err != nil {
 		return nil, err
 	}
+	if s.publicDomainGuardrailsActive() && s.isSharedDomain(addressDomain) {
+		return nil, fmt.Errorf("%w: public-domain mailboxes must be claimed via public mailbox claim", ErrMailDomainNotVerified)
+	}
 	if err = checkReservedLocalPart(localPart, addressDomain, s.sharedDomains()...); err != nil {
 		return nil, err
 	}

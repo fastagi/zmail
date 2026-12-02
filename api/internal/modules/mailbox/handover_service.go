@@ -36,6 +36,9 @@ func (s *service) HandOverMailbox(ctx context.Context, viewer domain.Organizatio
 		// assigned from the organization's tenant is at the organization's address and is handed over.
 		return nil, fmt.Errorf("%w: a connected mailbox is never handed over", ErrMailboxAccessConflict)
 	}
+	if s.enforcePublicDomainGuardrails(mailbox) {
+		return nil, fmt.Errorf("%w: a public-domain mailbox cannot be handed over", ErrMailboxAccessConflict)
+	}
 	successor, err := s.currentMembership(ctx, viewer.OrganizationID, successorUserID)
 	if err != nil {
 		return nil, err

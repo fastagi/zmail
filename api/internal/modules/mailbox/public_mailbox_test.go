@@ -74,7 +74,7 @@ func (r *publicMailboxFakeRepo) ListUserPublicMailboxes(_ context.Context, userI
 		if mb.Origin != "" && mb.Origin != domain.MailboxOriginZmail {
 			return
 		}
-		if mb.OwnerUserID == nil || *mb.OwnerUserID != userID {
+		if (mb.OwnerUserID == nil || *mb.OwnerUserID != userID) && mb.CreatedBy != userID {
 			return
 		}
 		if _, ok := allowed[addressDomain(strings.ToLower(mb.Address))]; !ok {

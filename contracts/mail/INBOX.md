@@ -27,10 +27,15 @@ Part of the [Mailbox Contract](../MAILBOXES.md). Defines mailboxes, access contr
   operates the domain and may create them.
 - `display_name` is optional, at most 120 characters, and may not contain `<`, `>`, or `"`; a
   violation is also `422 MAILBOX.ADDRESS_INVALID`.
-- The address is `<local_part>@<domain>`. Without `domain`, or with the shared domain, it is the
-  instance's `MAILBOX_DOMAIN`. Any other `domain` must be a verified domain of the organization
-  (see Domains): a pending one is `422 MAILBOX.DOMAIN_NOT_VERIFIED`, and one the organization did
-  not connect is `404 MAILBOX.DOMAIN_NOT_FOUND`.
+- The address is `<local_part>@<domain>`. When custom domains are enabled or in production,
+  `POST /v1/mailboxes` rejects shared/public domains with `422 MAILBOX.DOMAIN_NOT_VERIFIED` —
+  public-domain mailboxes must be claimed through `POST /v1/public-mailbox/claim` (which enforces
+  per-user claim caps, minimum local-part length, brand-impersonation reserved handles, and claim
+  rate limits) and cannot be handed over (`409 MAILBOX.ACCESS_CONFLICT`). In development without
+  custom domains, omitting `domain` or passing the shared domain uses `MAILBOX_DOMAIN`. Any other
+  `domain` must be a verified domain of the organization (see Domains): a pending one is
+  `422 MAILBOX.DOMAIN_NOT_VERIFIED`, and one the organization did not connect is
+  `404 MAILBOX.DOMAIN_NOT_FOUND`.
 - `GET /v1/mailbox-domains` lists the shared domain first (`kind: "shared"`), then the
   organization's verified domains (`kind: "organization"`). Every item repeats the instance
   settings: `max_mailboxes` (per organization, across all domains), the outbound `provider`

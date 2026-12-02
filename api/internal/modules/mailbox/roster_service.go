@@ -210,6 +210,9 @@ func (s *service) importMemberRow(
 	if row.err != nil {
 		return failedMemberRow(row.err)
 	}
+	if row.domainName == "" || s.isSharedDomain(row.domainName) {
+		return failedMemberRow(ErrMemberImportDomainRequired)
+	}
 	if membership != nil {
 		return s.importExistingMember(ctx, viewer, input.DryRun, row, membership, counted)
 	}
@@ -361,6 +364,10 @@ func (s *service) createRosterMailbox(
 	dryRun bool,
 	counted *int64,
 ) (*domain.Mailbox, error) {
+	domainName := normalizeImportDomain(input.Domain)
+	if domainName == "" || s.isSharedDomain(domainName) {
+		return nil, ErrMemberImportDomainRequired
+	}
 	plan, err := s.planMailbox(ctx, viewer, input, nil, owner)
 	if err != nil {
 		return nil, err

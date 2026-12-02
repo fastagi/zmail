@@ -50,7 +50,7 @@ func (r *repository) ListUserPublicMailboxes(ctx context.Context, userID uint, d
 	err := r.conn(ctx).Unscoped().
 		Model(&MailboxPO{}).
 		Select("id, organization_id, address, deleted_at").
-		Where("origin = ? AND owner_user_id = ?", string(domain.MailboxOriginZmail), userID).
+		Where("origin = ? AND (owner_user_id = ? OR created_by = ?)", string(domain.MailboxOriginZmail), userID, userID).
 		Where("LOWER(split_part(address, '@', 2)) IN ?", normalized).
 		Order("id ASC").
 		Find(&rows).Error

@@ -269,7 +269,7 @@ message content, unread count, or access.
 | `MAILBOX.ADDRESS_TAKEN` | The address is or was a mailbox |
 | `MAILBOX.IMPORT_DUPLICATE_ROW` | An earlier row has the same address, ignoring case |
 | `MAILBOX.DOMAIN_NOT_FOUND` | The domain is neither the shared domain nor one the organization connected |
-| `MAILBOX.DOMAIN_NOT_VERIFIED` | The organization's domain is still pending |
+| `MAILBOX.DOMAIN_NOT_VERIFIED` | The organization's domain is still pending, or the address targets a shared/public domain when public-domain guardrails are active |
 | `MAILBOX.ACCESS_INVALID` | Bad `members` grammar, 0 or more than 100 members, an unknown permission, or a member listed twice |
 | `MAILBOX.IMPORT_MEMBER_NOT_FOUND` | The emails in `missing_emails` are not members of the organization; invite them first |
 | `MAILBOX.LIMIT_REACHED` | The organization would pass `MAILBOX_MAX_PER_ORGANIZATION`, counted in row order |

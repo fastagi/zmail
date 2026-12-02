@@ -378,11 +378,11 @@ func TestPromotedSharedDomainRoutesRepliesAcrossOrganizations(t *testing.T) {
 			t.Fatalf("organization %d domains = %+v, error = %v", organizationID, domains, err)
 		}
 	}
-	mailbox, err := fixture.service.CreateMailbox(ctx, as(8), sharedInput("team", "Team", ""))
+	mailbox, err := fixture.service.ClaimPublicMailbox(ctx, as(8), ClaimPublicMailboxInput{LocalPart: "alex", DisplayName: "Alex"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mailbox.RoutingRuleID == "" || fixture.zones.rules[mailbox.RoutingRuleID] != "team@news.example.com" {
+	if mailbox.RoutingRuleID == "" || fixture.zones.rules[mailbox.RoutingRuleID] != "alex@news.example.com" {
 		t.Fatalf("shared subdomain has no reply route: %+v", mailbox)
 	}
 	if _, err := fixture.service.GetMailDomain(ctx, 8, connected.ID); !errors.Is(err, ErrMailDomainNotFound) {
@@ -403,7 +403,7 @@ func TestPromotedSharedDomainFailsClosedBeforeCreatingMailbox(t *testing.T) {
 				fixture.zones.ruleErr = &mailtransport.DomainError{Operation: "create rule", Status: 503}
 				want = ErrMailDomainProviderFailed
 			}
-			_, err := fixture.service.CreateMailbox(context.Background(), as(8), sharedInput("team", "", ""))
+			_, err := fixture.service.ClaimPublicMailbox(context.Background(), as(8), ClaimPublicMailboxInput{LocalPart: "alex"})
 			if !errors.Is(err, want) || len(fixture.repo.mailboxes) != 0 || len(fixture.zones.rules) != 0 {
 				t.Fatalf("error = %v; mailboxes = %d; routes = %d", err, len(fixture.repo.mailboxes), len(fixture.zones.rules))
 			}
@@ -643,9 +643,12 @@ func TestMailboxesOnAnOrganizationDomainGetARoutingRule(t *testing.T) {
 		fixture.zones.rules[mailbox.RoutingRuleID] != "hello@news.example.com" {
 		t.Fatalf("mailbox = %+v, rules = %v", mailbox, fixture.zones.rules)
 	}
-	// Shared-domain mailboxes keep relying on the operator's routing.
-	shared, err := fixture.service.CreateMailbox(ctx, as(7), sharedInput("team", "", ""))
-	if err != nil || shared.RoutingRuleID != "" || shared.Address != "team@mail.example" {
+	// Shared-domain mailboxes are claimed via ClaimPublicMailbox and keep relying on operator routing.
+	if _, err := fixture.service.CreateMailbox(ctx, as(7), sharedInput("team", "", "")); !errors.Is(err, ErrMailDomainNotVerified) {
+		t.Fatalf("CreateMailbox on shared domain = %v; want ErrMailDomainNotVerified", err)
+	}
+	shared, err := fixture.service.ClaimPublicMailbox(ctx, as(7), ClaimPublicMailboxInput{LocalPart: "alex"})
+	if err != nil || shared.RoutingRuleID != "" || shared.Address != "alex@mail.example" {
 		t.Fatalf("shared mailbox = %+v, %v", shared, err)
 	}
 
@@ -690,7 +693,14 @@ func TestAMailboxThatCannotBeStoredLosesItsRoutingRule(t *testing.T) {
 	fixture := newDomainFixture(t)
 	fixture.connect(t, "news.example.com")
 	for i := 0; i < config.DefaultMailboxMaxPerOrganization; i++ {
-		fixture.mailbox(t, 7, fmt.Sprintf("box%d", i))
+		if err := fixture.repo.CreateMailbox(context.Background(), &domain.Mailbox{
+			OrganizationID: 7,
+			CreatedBy:      testCreator,
+			Address:        fmt.Sprintf("box%d@mail.example", i),
+			Type:           domain.MailboxTypeShared,
+		}, config.DefaultMailboxMaxPerOrganization); err != nil {
+			t.Fatalf("seed mailbox %d: %v", i, err)
+		}
 	}
 	if _, err := fixture.service.CreateMailbox(context.Background(), as(7), sharedInput("hello", "", "news.example.com")); !errors.Is(err, ErrMailboxLimitReached) {
 		t.Fatalf("over the limit = %v", err)
@@ -800,8 +810,8 @@ func TestRoleAddressesAreReservedOnlyOnTheSharedDomain(t *testing.T) {
 			t.Fatalf("CreateMailbox(%s@news.example.com) = %+v, %v", localPart, mailbox, err)
 		}
 	}
-	// The shared domain belongs to the operator, so its role addresses stay reserved.
-	if _, err := fixture.service.CreateMailbox(ctx, as(7), sharedInput("support", "", "")); !errors.Is(err, ErrMailboxAddressReserved) {
+	// The shared domain belongs to the operator, so its role addresses stay reserved on claim.
+	if _, err := fixture.service.ClaimPublicMailbox(ctx, as(7), ClaimPublicMailboxInput{LocalPart: "support"}); !errors.Is(err, ErrMailboxAddressReserved) {
 		t.Fatalf("shared-domain support = %v", err)
 	}
 }

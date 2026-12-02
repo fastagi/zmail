@@ -10,7 +10,7 @@ import (
 func TestOrganizationMailboxSummaryCountsMailboxesAndListsDomains(t *testing.T) {
 	fixture := newDomainFixture(t)
 	fixture.connect(t, "news.example.com")
-	if _, err := fixture.service.CreateMailbox(context.Background(), as(7), sharedInput("team", "news.example.com", "")); err != nil {
+	if _, err := fixture.service.CreateMailbox(context.Background(), as(7), sharedInput("team", "", "news.example.com")); err != nil {
 		t.Fatalf("CreateMailbox: %v", err)
 	}
 	fixture.service.settings.MaxMailboxes = 25
