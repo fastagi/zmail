@@ -57,6 +57,7 @@ const message = {
   from_address: 'team@mail.example',
   subject: 'Launch',
   status: 'sent',
+  outbound_provider: 'cloudflare',
   failure_code: '',
   last_event: 'delivered',
   created_at: '2026-11-18T09:30:00Z',
@@ -184,8 +185,25 @@ describe('Mail operations', () => {
     expect(onSearchChange).toHaveBeenLastCalledWith({ date: '2026-11-18' });
   });
 
-  it('shows log metadata without content', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(page([message]))));
+  it('shows log metadata and outbound provider without content', async () => {
+    const sesMessage = {
+      ...message,
+      id: 42,
+      subject: 'SES failover',
+      outbound_provider: 'ses',
+    };
+    const queuedMessage = {
+      ...message,
+      id: 43,
+      subject: 'Queued note',
+      status: 'queued',
+      outbound_provider: '',
+      last_event: '',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json(page([message, sesMessage, queuedMessage]))),
+    );
     render(
       withQueryClient(
         <OutboundMessagesPage
@@ -198,8 +216,15 @@ describe('Mail operations', () => {
 
     const row = (await screen.findByText('Launch')).closest('tr') as HTMLElement;
     expect(within(row).getByText('09:30:00 UTC')).toBeInTheDocument();
+    expect(within(row).getByText('Cloudflare')).toBeInTheDocument();
     expect(within(row).getByText('Delivered')).toBeInTheDocument();
     expect(within(row).getByText('North')).toBeInTheDocument();
+
+    const sesRow = screen.getByText('SES failover').closest('tr') as HTMLElement;
+    expect(within(sesRow).getByText('Amazon SES')).toBeInTheDocument();
+
+    const queuedRow = screen.getByText('Queued note').closest('tr') as HTMLElement;
+    expect(within(queuedRow).getByText('—')).toBeInTheDocument();
   });
 
   it('accepts only real days up to today', () => {

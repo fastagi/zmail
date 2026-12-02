@@ -7,6 +7,9 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const outboundStatuses = ['sent', 'failed', 'queued'] as const;
 export type OutboundStatus = (typeof outboundStatuses)[number];
 
+export const outboundProviders = ['', 'cloudflare', 'ses', 'log'] as const;
+export type OutboundProvider = (typeof outboundProviders)[number];
+
 export const mailMetricsSchema = z.object({
   date: isoDay,
   organizations: count,
@@ -43,6 +46,7 @@ export const outboundMessageSchema = z.object({
   from_address: z.string(),
   subject: z.string(),
   status: z.enum(outboundStatuses),
+  outbound_provider: z.enum(outboundProviders),
   failure_code: z.string(),
   last_event: z.string(),
   created_at: z.string(),

@@ -40,6 +40,7 @@ const acme = {
   suspended_at: null,
   suspension_reason: '',
   daily_send_limit: null,
+  outbound_provider_policy: 'cloudflare' as const,
   created_at: '2026-09-01T00:00:00Z',
   updated_at: '2026-09-02T00:00:00Z',
 };
@@ -143,6 +144,9 @@ describe('OrganizationDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Acme' })).toBeInTheDocument();
     expect(await screen.findByText('owner · owner@example.test')).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect(within(summary).getByText('Outbound provider')).toBeInTheDocument();
+    expect(within(summary).getByText('Cloudflare (default)')).toBeInTheDocument();
     expect(screen.getByText('Olive')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('2 members')).toBeInTheDocument();
@@ -260,6 +264,42 @@ describe('OrganizationControls', () => {
         expect.objectContaining({
           method: 'PUT',
           body: JSON.stringify({ daily_send_limit: 5000 }),
+        }),
+      ),
+    );
+  });
+
+  it('updates the outbound provider policy', async () => {
+    const fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) =>
+      Promise.resolve(
+        json({
+          code: 0,
+          message: 'success',
+          data: { ...acme, ...(JSON.parse(String(init.body)) as object) },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(withQueryClient(<OrganizationControls organization={acme} />));
+
+    const saveButton = screen.getByRole('button', { name: 'Save provider policy' });
+    expect(saveButton).toBeDisabled();
+
+    const trigger = screen.getByRole('combobox', { name: 'Outbound provider policy' });
+    expect(trigger).toHaveTextContent('Cloudflare (default)');
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const sesOption = await screen.findByRole('option', { name: 'Amazon SES' });
+    fireEvent.click(sesOption);
+
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/operator/organizations/7/outbound-provider',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ outbound_provider_policy: 'ses' }),
         }),
       ),
     );

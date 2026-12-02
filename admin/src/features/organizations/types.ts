@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { pageSchema } from '@/http/pagination';
 
+export const outboundProviderPolicies = ['cloudflare', 'ses', 'cloudflare_then_ses'] as const;
+export type OutboundProviderPolicy = (typeof outboundProviderPolicies)[number];
+
 export const operatorOrganizationSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
@@ -10,6 +13,7 @@ export const operatorOrganizationSchema = z.object({
   suspended_at: z.string().nullable(),
   suspension_reason: z.string(),
   daily_send_limit: z.number().int().min(1).nullable(),
+  outbound_provider_policy: z.enum(outboundProviderPolicies),
   created_at: z.string(),
   updated_at: z.string(),
 });

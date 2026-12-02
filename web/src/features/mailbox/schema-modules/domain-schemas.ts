@@ -34,8 +34,8 @@ export const mailboxDomainSchema = strictObject({
   // True on the one domain new mailbox forms preselect. Optional so an older API still parses.
   default: optional(boolean()),
   max_mailboxes: number().check(int()),
-  // `cloudflare` delivers; `log` only records and is for development.
-  provider: union([literal('cloudflare'), literal('log')]),
+  // `cloudflare` and `ses` deliver; `log` only records and is for development.
+  provider: union([literal('cloudflare'), literal('ses'), literal('log')]),
   inbound_enabled: boolean(),
   // Per-organization lane limits over a rolling 24 hours: personal, broadcast, transactional.
   daily_send_limit: positiveIntegerSchema,

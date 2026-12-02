@@ -623,6 +623,7 @@ const messages = {
     empty: 'The mail service is not ready yet. Try again later or contact support.',
     sending: 'Sending',
     providerCloudflare: 'Delivering',
+    providerSes: 'Delivering (Amazon SES)',
     providerLog: 'Not delivering (test environment)',
     providerHintLog: 'In this environment sent mail is only recorded. Nothing reaches a recipient.',
     inbound: 'Receiving',

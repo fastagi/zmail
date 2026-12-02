@@ -78,7 +78,13 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
     );
   }
 
-  const delivering = domain.provider === 'cloudflare';
+  const delivering = domain.provider !== 'log';
+  const providerLabelKey =
+    domain.provider === 'ses'
+      ? 'domain.providerSes'
+      : domain.provider === 'cloudflare'
+        ? 'domain.providerCloudflare'
+        : 'domain.providerLog';
 
   return (
     <div className="space-y-6">
@@ -105,7 +111,7 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
             hint={delivering ? undefined : t('domain.providerHintLog')}
           >
             <StateBadge good={delivering} testId="mail-domain-provider">
-              {t(delivering ? 'domain.providerCloudflare' : 'domain.providerLog')}
+              {t(providerLabelKey)}
             </StateBadge>
           </Fact>
           <Fact
