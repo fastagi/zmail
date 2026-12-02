@@ -114,7 +114,7 @@ func TestExternalMailConstraints(t *testing.T) {
 			VALUES (2, 'inbound', 'received', 'bob@sender.test', 'gmail', 'g-1', now(), now())`,
 		"malformed provider": `UPDATE external_mail_connections SET provider = 'IMAP Mail' WHERE id = 1`,
 		"unknown status":     `UPDATE external_mail_connections SET status = 'paused' WHERE id = 1`,
-		"backfill too long":  `UPDATE external_mail_connections SET backfill_days = 91 WHERE id = 1`,
+		"backfill too long":  `UPDATE external_mail_connections SET backfill_days = 3651 WHERE id = 1`,
 		"second connection for the mailbox": `INSERT INTO external_mail_connections (organization_id, mailbox_id, provider, account_address, next_sync_at, created_at, updated_at)
 			VALUES (10, 2, 'outlook', 'other@outlook.example', now(), now(), now())`,
 		"same account twice ignoring case": `INSERT INTO external_mail_connections (organization_id, mailbox_id, provider, account_address, next_sync_at, created_at, updated_at)

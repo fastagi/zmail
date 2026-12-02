@@ -96,7 +96,7 @@ func TestOpenMailConnectorsAuthorizations(t *testing.T) {
 	exec(insert, repeatHex("b"), nil)
 	assert.Error(t, db.Exec(insert, repeatHex("a"), nil).Error, "same state twice")
 	assert.Error(t, db.Exec(`INSERT INTO external_mail_authorizations (organization_id, user_id, provider, state_hash, sealed_verifier, backfill_days, expires_at, created_at)
-		VALUES (10, 901, 'gmail', ?, 'sealed', 91, now(), now())`, repeatHex("c")).Error, "backfill too long")
+		VALUES (10, 901, 'gmail', ?, 'sealed', 3651, now(), now())`, repeatHex("c")).Error, "backfill too long")
 
 	exec(`DELETE FROM external_mail_connections WHERE id = 1`)
 	var left int64
