@@ -136,3 +136,28 @@ func TestBackupConfigRedactsSecrets(t *testing.T) {
 		t.Fatalf("unexpected endpoint host: %q", cfg.EndpointHost())
 	}
 }
+
+func TestBackupConfigResolveAttachmentsDir(t *testing.T) {
+	localObj := ObjectStorageConfig{Driver: "local", LocalRoot: "storage/objects"}
+	r2Obj := ObjectStorageConfig{Driver: "r2", LocalRoot: "storage/objects"}
+
+	// Explicit BACKUP_ATTACHMENTS_DIR takes precedence and is marked explicit=true.
+	explicitCfg := BackupConfig{AttachmentsDir: " /var/lib/zmail/attachments "}
+	dir, explicit := explicitCfg.ResolveAttachmentsDir(localObj)
+	if dir != "/var/lib/zmail/attachments" || !explicit {
+		t.Fatalf("expected explicit attachments dir, got dir=%q explicit=%v", dir, explicit)
+	}
+
+	// Implicit OBJECT_STORAGE_LOCAL_ROOT fallback is marked explicit=false.
+	implicitCfg := BackupConfig{}
+	dir, explicit = implicitCfg.ResolveAttachmentsDir(localObj)
+	if dir != "storage/objects" || explicit {
+		t.Fatalf("expected implicit local root fallback, got dir=%q explicit=%v", dir, explicit)
+	}
+
+	// Non-local object storage yields empty when BACKUP_ATTACHMENTS_DIR is unset.
+	dir, explicit = implicitCfg.ResolveAttachmentsDir(r2Obj)
+	if dir != "" || explicit {
+		t.Fatalf("expected empty dir for r2 driver, got dir=%q explicit=%v", dir, explicit)
+	}
+}

@@ -144,7 +144,7 @@ func EncryptStream(dst io.Writer, src io.Reader, key []byte) (written int64, cip
 		}
 
 		nonce := deriveChunkNonce(baseNonce[:], chunkIndex)
-		aad := buildChunkAAD(chunkIndex, finalChunk)
+		aad := buildChunkAAD(header, chunkIndex, finalChunk)
 		ciphertext := aead.Seal(ctBuf[:0], nonce[:], plaintext, aad[:])
 
 		binary.BigEndian.PutUint32(lenBuf[:], uint32(len(ciphertext)))
@@ -253,9 +253,9 @@ func DecryptStream(dst io.Writer, src io.Reader, key []byte) (written int64, err
 		nonce := deriveChunkNonce(baseNonce, chunkIndex)
 
 		// Try the most likely flag first based on chunk size, falling back to the other flag.
-		// GCM authenticates the flag in AAD, so at most one flag can succeed.
+		// GCM authenticates the header and flag in AAD, so at most one flag can succeed.
 		firstFlag := ctLen < maxCiphertextLen
-		plaintext, matchedFinal, ok := openChunk(aead, ptBuf[:0], nonce[:], ciphertext, chunkIndex, firstFlag)
+		plaintext, matchedFinal, ok := openChunk(aead, ptBuf[:0], header, nonce[:], ciphertext, chunkIndex, firstFlag)
 		if !ok {
 			return written, ErrDecryptFailed
 		}
@@ -290,6 +290,7 @@ func DecryptStream(dst io.Writer, src io.Reader, key []byte) (written int64, err
 func openChunk(
 	aead cipher.AEAD,
 	dst []byte,
+	header [streamHdrSize]byte,
 	nonce []byte,
 	ciphertext []byte,
 	index uint64,
@@ -297,7 +298,7 @@ func openChunk(
 ) ([]byte, bool, bool) {
 	flags := [2]bool{tryFinalFirst, !tryFinalFirst}
 	for _, isFinal := range flags {
-		aad := buildChunkAAD(index, isFinal)
+		aad := buildChunkAAD(header, index, isFinal)
 		plaintext, err := aead.Open(dst, nonce, ciphertext, aad[:])
 		if err == nil {
 			return plaintext, isFinal, true
@@ -317,11 +318,12 @@ func deriveChunkNonce(baseNonce []byte, index uint64) [streamNonceSize]byte {
 	return nonce
 }
 
-func buildChunkAAD(index uint64, final bool) [9]byte {
-	var aad [9]byte
-	binary.BigEndian.PutUint64(aad[0:8], index)
+func buildChunkAAD(header [streamHdrSize]byte, index uint64, final bool) [streamHdrSize + 9]byte {
+	var aad [streamHdrSize + 9]byte
+	copy(aad[0:streamHdrSize], header[:])
+	binary.BigEndian.PutUint64(aad[streamHdrSize:streamHdrSize+8], index)
 	if final {
-		aad[8] = 1
+		aad[streamHdrSize+8] = 1
 	}
 	return aad
 }

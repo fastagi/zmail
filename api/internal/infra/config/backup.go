@@ -62,13 +62,21 @@ func (c BackupConfig) EndpointHost() string {
 // EffectiveAttachmentsDir returns the configured local attachments directory, falling back to
 // OBJECT_STORAGE_LOCAL_ROOT when the local object storage driver is active.
 func (c BackupConfig) EffectiveAttachmentsDir(obj ObjectStorageConfig) string {
+	dir, _ := c.ResolveAttachmentsDir(obj)
+	return dir
+}
+
+// ResolveAttachmentsDir returns the effective local attachments directory and whether it was
+// explicitly configured via BACKUP_ATTACHMENTS_DIR (explicit=true) rather than implicitly derived
+// from OBJECT_STORAGE_LOCAL_ROOT (explicit=false).
+func (c BackupConfig) ResolveAttachmentsDir(obj ObjectStorageConfig) (dir string, explicit bool) {
 	if trimmed := strings.TrimSpace(c.AttachmentsDir); trimmed != "" {
-		return trimmed
+		return trimmed, true
 	}
 	if strings.EqualFold(strings.TrimSpace(obj.Driver), "local") {
-		return strings.TrimSpace(obj.LocalRoot)
+		return strings.TrimSpace(obj.LocalRoot), false
 	}
-	return ""
+	return "", false
 }
 
 // LogValue redacts credentials and the client-side encryption key if BackupConfig is ever logged.

@@ -35,6 +35,8 @@ var (
 	ErrChecksumMismatch = errors.New("backup: checksum mismatch")
 	// ErrInvalidManifest indicates a missing, oversized, or invalid manifest.json inside a bundle.
 	ErrInvalidManifest = errors.New("backup: invalid bundle manifest")
+	// ErrManifestTooLarge indicates the marshaled manifest exceeds the maximum allowed size.
+	ErrManifestTooLarge = errors.New("backup: manifest exceeds maximum allowed size")
 )
 
 // Manifest describes the contents and integrity checksums of an unencrypted backup bundle.
@@ -99,7 +101,13 @@ type collectedAttachment struct {
 // CreateBundle hashes dumpPath and all regular files under attachmentsDir (if non-empty and present),
 // populates manifest fields, and writes manifest.json, database.dump, and attachments/<relpath>
 // into a gzip-compressed tar archive at dstPath with mode 0600.
-func CreateBundle(dstPath string, dumpPath string, attachmentsDir string, manifest Manifest) (Manifest, error) {
+func CreateBundle(
+	dstPath string,
+	dumpPath string,
+	attachmentsDir string,
+	requireAttachmentsDir bool,
+	manifest Manifest,
+) (Manifest, error) {
 	if strings.TrimSpace(dstPath) == "" {
 		return Manifest{}, errors.New("backup: bundle destination path is empty")
 	}
@@ -133,7 +141,7 @@ func CreateBundle(dstPath string, dumpPath string, attachmentsDir string, manife
 	manifest.Database.SizeBytes = dumpSize
 	manifest.Database.SHA256 = dumpSHA
 
-	attachments, err := collectAttachments(attachmentsDir)
+	attachments, err := collectAttachments(attachmentsDir, requireAttachmentsDir)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -158,6 +166,9 @@ func CreateBundle(dstPath string, dumpPath string, attachmentsDir string, manife
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return Manifest{}, fmt.Errorf("backup: marshal manifest: %w", err)
+	}
+	if len(manifestBytes) > maxManifestBytes {
+		return Manifest{}, fmt.Errorf("%w: manifest is %d bytes (max %d)", ErrManifestTooLarge, len(manifestBytes), maxManifestBytes)
 	}
 
 	outFile, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
@@ -209,14 +220,17 @@ func CreateBundle(dstPath string, dumpPath string, attachmentsDir string, manife
 	return manifest, nil
 }
 
-func collectAttachments(attachmentsDir string) ([]collectedAttachment, error) {
+func collectAttachments(attachmentsDir string, requireDir bool) ([]collectedAttachment, error) {
 	if strings.TrimSpace(attachmentsDir) == "" {
+		if requireDir {
+			return nil, fmt.Errorf("backup: attachments directory is required: %w", os.ErrNotExist)
+		}
 		return nil, nil
 	}
 
 	info, err := os.Lstat(attachmentsDir)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		if !requireDir && errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("backup: stat attachments directory: %w", err)

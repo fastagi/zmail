@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -54,7 +55,7 @@ func TestBundle_RoundTripWithNestedAttachments(t *testing.T) {
 		},
 	}
 
-	outManifest, err := CreateBundle(bundlePath, dumpPath, attachmentsDir, inputManifest)
+	outManifest, err := CreateBundle(bundlePath, dumpPath, attachmentsDir, true, inputManifest)
 	if err != nil {
 		t.Fatalf("CreateBundle: %v", err)
 	}
@@ -121,7 +122,7 @@ func TestBundle_EmptyAttachmentsDir(t *testing.T) {
 	}
 
 	bundlePath := filepath.Join(root, "bundle.tar.gz")
-	manifest, err := CreateBundle(bundlePath, dumpPath, emptyDir, Manifest{
+	manifest, err := CreateBundle(bundlePath, dumpPath, emptyDir, true, Manifest{
 		BackupID:  "20260515T110000Z-00001111",
 		CreatedAt: time.Now().UTC(),
 	})
@@ -286,10 +287,71 @@ func TestCreateBundle_SymlinkInAttachmentsRejected(t *testing.T) {
 		t.Fatalf("symlink: %v", err)
 	}
 
-	_, err := CreateBundle(filepath.Join(root, "bundle.tar.gz"), dumpPath, attDir, Manifest{BackupID: "test"})
+	_, err := CreateBundle(filepath.Join(root, "bundle.tar.gz"), dumpPath, attDir, true, Manifest{BackupID: "test"})
 	if !errors.Is(err, ErrUnsupportedArchiveEntry) {
 		t.Fatalf("expected ErrUnsupportedArchiveEntry, got %v", err)
 	}
+}
+
+func TestCreateBundle_ManifestTooLargeFails(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	dumpPath := filepath.Join(root, "source.dump")
+	if err := os.WriteFile(dumpPath, []byte("dump"), 0o600); err != nil {
+		t.Fatalf("write dump: %v", err)
+	}
+
+	oversizedManifest := Manifest{
+		BackupID:  "oversized-manifest",
+		CreatedAt: time.Now().UTC(),
+		Database: DatabaseManifest{
+			TableCounts: map[string]int64{
+				strings.Repeat("t", maxManifestBytes+1): 1,
+			},
+		},
+	}
+
+	_, err := CreateBundle(filepath.Join(root, "bundle.tar.gz"), dumpPath, "", false, oversizedManifest)
+	if !errors.Is(err, ErrManifestTooLarge) {
+		t.Fatalf("expected ErrManifestTooLarge, got %v", err)
+	}
+}
+
+func TestCreateBundle_MissingAttachmentsDirBehavior(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	dumpPath := filepath.Join(root, "source.dump")
+	if err := os.WriteFile(dumpPath, []byte("dump"), 0o600); err != nil {
+		t.Fatalf("write dump: %v", err)
+	}
+	missingDir := filepath.Join(root, "does-not-exist")
+
+	t.Run("required_missing_fails", func(t *testing.T) {
+		t.Parallel()
+		_, err := CreateBundle(filepath.Join(root, "req.tar.gz"), dumpPath, missingDir, true, Manifest{
+			BackupID:  "req-missing",
+			CreatedAt: time.Now().UTC(),
+		})
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected os.ErrNotExist when requireAttachmentsDir=true, got %v", err)
+		}
+	})
+
+	t.Run("optional_missing_succeeds_empty", func(t *testing.T) {
+		t.Parallel()
+		manifest, err := CreateBundle(filepath.Join(root, "opt.tar.gz"), dumpPath, missingDir, false, Manifest{
+			BackupID:  "opt-missing",
+			CreatedAt: time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatalf("expected nil error when requireAttachmentsDir=false, got %v", err)
+		}
+		if manifest.Attachments.FileCount != 0 || manifest.Attachments.FileBytes != 0 {
+			t.Fatalf("expected 0 attachments, got count=%d bytes=%d", manifest.Attachments.FileCount, manifest.Attachments.FileBytes)
+		}
+	})
 }
 
 type tarSpec struct {

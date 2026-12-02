@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -25,9 +24,9 @@ const (
 	StatusNeverRun = "never_run"
 	// StatusHealthy indicates the latest backup succeeded within the expected schedule window.
 	StatusHealthy = "healthy"
-	// StatusDegraded indicates backups are overdue or the latest run failed while a recent backup still exists.
+	// StatusDegraded indicates the latest successful backup is overdue beyond 1.5x the schedule interval.
 	StatusDegraded = "degraded"
-	// StatusFailing indicates backups are failing without a recent successful backup.
+	// StatusFailing indicates the most recent backup run failed or no successful backup has completed.
 	StatusFailing = "failing"
 
 	// RunStatusSucceeded marks a completed backup run.
@@ -49,6 +48,10 @@ var (
 	ErrBackupNotFound = errors.New("backup: backup not found")
 	// ErrInvalidBackupID indicates a malformed or unsafe backup identifier.
 	ErrInvalidBackupID = errors.New("backup: invalid backup id")
+	// ErrTargetDatabaseNotEmpty indicates the target database already has tables and requires Force=true.
+	ErrTargetDatabaseNotEmpty = errors.New("backup: target database is not empty; pass --force to overwrite")
+	// ErrBackupInProgress indicates another backup operation already holds the exclusive backup lock.
+	ErrBackupInProgress = errors.New("backup: another backup is already in progress")
 )
 
 // Store abstracts object storage operations for offsite encrypted backup artifacts.
@@ -66,7 +69,7 @@ type DatabaseDumper interface {
 
 // DatabaseRestorer verifies and restores a local database dump file.
 type DatabaseRestorer interface {
-	Restore(ctx context.Context, dumpPath string) error
+	Restore(ctx context.Context, dumpPath string, force bool) error
 	VerifyDump(ctx context.Context, dumpPath string) (tableCount int, err error)
 }
 
@@ -78,6 +81,11 @@ type DatabaseInspector interface {
 // RunRecorder persists backup execution history for audit and health reporting.
 type RunRecorder interface {
 	RecordRun(ctx context.Context, run RunRecord) error
+}
+
+// Locker serializes backup runs across concurrent workers or manual CLI invocations.
+type Locker interface {
+	Acquire(ctx context.Context) (release func() error, err error)
 }
 
 // ObjectInfo describes an object returned by Store.ListObjects.
@@ -132,23 +140,27 @@ type RunRecord struct {
 
 // Config configures a Manager instance.
 type Config struct {
-	Prefix         string           `json:"prefix"`
-	EncryptionKey  []byte           `json:"-"`
-	Retention      RetentionPolicy  `json:"retention"`
-	AttachmentsDir string           `json:"attachments_dir"`
-	Now            func() time.Time `json:"-"`
+	Prefix                string           `json:"prefix"`
+	EncryptionKey         []byte           `json:"-"`
+	Retention             RetentionPolicy  `json:"retention"`
+	AttachmentsDir        string           `json:"attachments_dir"`
+	RequireAttachmentsDir bool             `json:"require_attachments_dir"`
+	Locker                Locker           `json:"-"`
+	Now                   func() time.Time `json:"-"`
 }
 
 // BackupOptions configures an individual Backup invocation.
 type BackupOptions struct {
-	Trigger        string
-	AttachmentsDir string
+	Trigger               string
+	AttachmentsDir        string
+	RequireAttachmentsDir bool
 }
 
 // RestoreOptions configures an individual Restore invocation.
 type RestoreOptions struct {
 	BackupID       string
 	VerifyOnly     bool
+	Force          bool
 	AttachmentsDir string
 }
 
@@ -174,27 +186,14 @@ func EvaluateHealth(
 	if latestRun == nil && latestSuccess == nil {
 		return StatusNeverRun
 	}
-
-	staleThreshold := 2 * scheduleInterval
-
 	if latestRun != nil && latestRun.Status == RunStatusFailed {
-		if latestSuccess == nil || scheduleInterval <= 0 {
-			return StatusFailing
-		}
-		if now.Sub(runTimestamp(latestSuccess)) > staleThreshold {
-			return StatusFailing
-		}
-		return StatusDegraded
+		return StatusFailing
 	}
-
-	refSuccess := latestSuccess
-	if refSuccess == nil {
-		refSuccess = latestRun
+	if latestSuccess == nil {
+		return StatusFailing
 	}
-	if refSuccess == nil {
-		return StatusNeverRun
-	}
-	if scheduleInterval > 0 && now.Sub(runTimestamp(refSuccess)) > staleThreshold {
+	overdueLimit := scheduleInterval + scheduleInterval/2
+	if scheduleInterval > 0 && now.Sub(runTimestamp(latestSuccess)) > overdueLimit {
 		return StatusDegraded
 	}
 	return StatusHealthy
@@ -209,16 +208,18 @@ func runTimestamp(run *RunRecord) time.Time {
 
 // Manager coordinates offsite encrypted backup creation, retention pruning, listing, and restore.
 type Manager struct {
-	prefix         string
-	encryptionKey  []byte
-	retention      RetentionPolicy
-	attachmentsDir string
-	now            func() time.Time
-	store          Store
-	dumper         DatabaseDumper
-	restorer       DatabaseRestorer
-	inspector      DatabaseInspector
-	recorder       RunRecorder
+	prefix                string
+	encryptionKey         []byte
+	retention             RetentionPolicy
+	attachmentsDir        string
+	requireAttachmentsDir bool
+	locker                Locker
+	now                   func() time.Time
+	store                 Store
+	dumper                DatabaseDumper
+	restorer              DatabaseRestorer
+	inspector             DatabaseInspector
+	recorder              RunRecorder
 }
 
 // NewManager validates configuration and constructs a Manager.
@@ -249,22 +250,38 @@ func NewManager(
 	}
 
 	return &Manager{
-		prefix:         strings.Trim(strings.TrimSpace(cfg.Prefix), "/"),
-		encryptionKey:  keyCopy,
-		retention:      cfg.Retention,
-		attachmentsDir: cfg.AttachmentsDir,
-		now:            nowFn,
-		store:          store,
-		dumper:         dumper,
-		restorer:       restorer,
-		inspector:      inspector,
-		recorder:       recorder,
+		prefix:                strings.Trim(strings.TrimSpace(cfg.Prefix), "/"),
+		encryptionKey:         keyCopy,
+		retention:             cfg.Retention,
+		attachmentsDir:        cfg.AttachmentsDir,
+		requireAttachmentsDir: cfg.RequireAttachmentsDir,
+		locker:                cfg.Locker,
+		now:                   nowFn,
+		store:                 store,
+		dumper:                dumper,
+		restorer:              restorer,
+		inspector:             inspector,
+		recorder:              recorder,
 	}, nil
 }
 
 // Backup dumps the database, packages attachments, encrypts the bundle, uploads artifacts,
 // enforces retention, and records the run outcome.
-func (m *Manager) Backup(ctx context.Context, opts BackupOptions) (RunRecord, error) {
+func (m *Manager) Backup(ctx context.Context, opts BackupOptions) (retRun RunRecord, retErr error) {
+	if m.locker != nil {
+		release, err := m.locker.Acquire(ctx)
+		if err != nil {
+			return RunRecord{}, m.wrapSanitizedError(err)
+		}
+		if release != nil {
+			defer func() {
+				if relErr := release(); relErr != nil && retErr == nil {
+					retErr = m.wrapSanitizedError(fmt.Errorf("backup: release lock: %w", relErr))
+				}
+			}()
+		}
+	}
+
 	startedAt := m.now().UTC()
 	trigger := strings.TrimSpace(opts.Trigger)
 	if trigger == "" {
@@ -303,10 +320,10 @@ func (m *Manager) Backup(ctx context.Context, opts BackupOptions) (RunRecord, er
 
 		if m.recorder != nil {
 			if recErr := m.recorder.RecordRun(ctx, run); recErr != nil && opErr == nil {
-				return run, fmt.Errorf("backup: record backup run: %w", recErr)
+				return run, m.wrapSanitizedError(fmt.Errorf("backup: record backup run: %w", recErr))
 			}
 		}
-		return run, opErr
+		return run, m.wrapSanitizedError(opErr)
 	}
 
 	if m.dumper == nil {
@@ -360,8 +377,9 @@ func (m *Manager) Backup(ctx context.Context, opts BackupOptions) (RunRecord, er
 		},
 	}
 
+	requireDir := m.requireAttachmentsDir || opts.RequireAttachmentsDir || strings.TrimSpace(opts.AttachmentsDir) != ""
 	bundlePath := filepath.Join(tmpDir, "bundle.tar.gz")
-	manifest, err = CreateBundle(bundlePath, dumpPath, attachmentsDir, manifest)
+	manifest, err = CreateBundle(bundlePath, dumpPath, attachmentsDir, requireDir, manifest)
 	if err != nil {
 		return finalize(err)
 	}
@@ -404,7 +422,7 @@ func (m *Manager) Backup(ctx context.Context, opts BackupOptions) (RunRecord, er
 		return finalize(fmt.Errorf("backup: upload metadata: %w", err))
 	}
 
-	prunedCount, err := m.enforceRetention(ctx)
+	prunedCount, err := m.enforceRetention(ctx, backupID)
 	if err != nil {
 		return finalize(fmt.Errorf("backup: enforce retention: %w", err))
 	}
@@ -516,7 +534,7 @@ func (m *Manager) Restore(ctx context.Context, opts RestoreOptions) (RestoreResu
 		}, nil
 	}
 
-	if err = m.restorer.Restore(ctx, dumpPath); err != nil {
+	if err = m.restorer.Restore(ctx, dumpPath, opts.Force); err != nil {
 		return RestoreResult{}, fmt.Errorf("backup: restore database: %w", err)
 	}
 
@@ -538,7 +556,7 @@ func (m *Manager) Restore(ctx context.Context, opts RestoreOptions) (RestoreResu
 	}, nil
 }
 
-func (m *Manager) enforceRetention(ctx context.Context) (int, error) {
+func (m *Manager) enforceRetention(ctx context.Context, currentBackupID string) (int, error) {
 	items, metaByID, err := m.loadAllMetadata(ctx)
 	if err != nil {
 		return 0, err
@@ -559,16 +577,19 @@ func (m *Manager) enforceRetention(ctx context.Context) (int, error) {
 
 	pruned := 0
 	for _, entry := range plan.Prune {
+		if currentBackupID != "" && entry.ID == currentBackupID {
+			continue
+		}
 		meta := metaByID[entry.ID]
 		bundleKey := meta.StorageKey
 		if bundleKey == "" {
 			bundleKey = m.bundleKey(entry.ID)
 		}
-		if err := m.store.DeleteObject(ctx, bundleKey); err != nil {
-			return pruned, fmt.Errorf("delete pruned bundle %q: %w", entry.ID, err)
-		}
 		if err := m.store.DeleteObject(ctx, m.metadataKey(entry.ID)); err != nil {
 			return pruned, fmt.Errorf("delete pruned metadata %q: %w", entry.ID, err)
+		}
+		if err := m.store.DeleteObject(ctx, bundleKey); err != nil {
+			return pruned, fmt.Errorf("delete pruned bundle %q: %w", entry.ID, err)
 		}
 		pruned++
 	}
@@ -589,6 +610,9 @@ func (m *Manager) loadAllMetadata(ctx context.Context) ([]Metadata, map[string]M
 		}
 		meta, err := m.readMetadataObject(ctx, obj.Key)
 		if err != nil {
+			if errors.Is(err, ErrBackupNotFound) {
+				continue
+			}
 			return nil, nil, err
 		}
 		items = append(items, meta)
@@ -702,34 +726,6 @@ func (m *Manager) bundleKey(backupID string) string {
 
 func (m *Manager) metadataKey(backupID string) string {
 	return m.backupsPrefix() + backupID + "/metadata.json"
-}
-
-func (m *Manager) sanitizeError(err error) string {
-	if err == nil {
-		return ""
-	}
-	msg := err.Error()
-
-	if len(m.encryptionKey) > 0 {
-		redactions := []string{
-			string(m.encryptionKey),
-			hex.EncodeToString(m.encryptionKey),
-			base64.StdEncoding.EncodeToString(m.encryptionKey),
-			base64.RawStdEncoding.EncodeToString(m.encryptionKey),
-			base64.URLEncoding.EncodeToString(m.encryptionKey),
-			base64.RawURLEncoding.EncodeToString(m.encryptionKey),
-		}
-		for _, secret := range redactions {
-			if secret != "" {
-				msg = strings.ReplaceAll(msg, secret, "[REDACTED]")
-			}
-		}
-	}
-
-	if len(msg) > maxErrorSummaryBytes {
-		msg = msg[:maxErrorSummaryBytes]
-	}
-	return msg
 }
 
 func generateBackupID(ts time.Time) (string, error) {

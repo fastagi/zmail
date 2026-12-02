@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -115,7 +116,9 @@ func TestDecryptStream_SingleBitFlipsFail(t *testing.T) {
 		{name: "header_magic", pos: 0},
 		{name: "header_version", pos: 4},
 		{name: "header_salt", pos: 10},
-		{name: "header_chunk_size", pos: 38},
+		{name: "header_chunk_size_msb", pos: 38},
+		{name: "header_chunk_size_byte39", pos: 39},
+		{name: "header_chunk_size_byte40", pos: 40},
 		{name: "header_base_nonce", pos: 45},
 		{name: "first_chunk_body", pos: streamHdrSize + 4 + 100},
 		{name: "final_chunk_tag", pos: len(raw) - 1},
@@ -135,6 +138,19 @@ func TestDecryptStream_SingleBitFlipsFail(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("header_chunk_size_overwritten_to_max", func(t *testing.T) {
+		t.Parallel()
+
+		tampered := append([]byte(nil), raw...)
+		binary.BigEndian.PutUint32(tampered[37:41], uint32(MaxChunkSize))
+
+		var decrypted bytes.Buffer
+		_, err := DecryptStream(&decrypted, bytes.NewReader(tampered), key)
+		if !errors.Is(err, ErrDecryptFailed) {
+			t.Fatalf("expected ErrDecryptFailed when chunkSize overwritten to MaxChunkSize, got %v", err)
+		}
+	})
 }
 
 func TestDecryptStream_TruncatedStreamFails(t *testing.T) {
