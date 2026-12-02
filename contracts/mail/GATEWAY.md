@@ -102,10 +102,11 @@ Turning it off keeps every password but none can sign in; turning it on again re
 
 A mail app signs in with a full mailbox address as the user name (or the account email) and a mail
 client password. Sign-in succeeds only when the password is not revoked, has the protocol's scope,
-the organization switch is on, the membership still exists and has `mail_clients`, and the address
-names a mailbox the member may `view` (see [Access](INBOX.md#access)). Every failure looks the same to the
-mail app. Revoking a password, turning the switch off, withdrawing the feature, or removing the
-member ends that device's open sessions within 60 seconds.
+the account is active (not disabled or deleted), the organization is not suspended and its switch is
+on, the membership still exists and has `mail_clients`, and the address names a mailbox the member
+may `view` (see [Access](INBOX.md#access)). Every failure looks the same to the mail app. Revoking a
+password, disabling or deleting the account, suspending the organization, turning the switch off,
+withdrawing the feature, or removing the member ends that device's open sessions within 60 seconds.
 
 ### IMAP Folders
 
