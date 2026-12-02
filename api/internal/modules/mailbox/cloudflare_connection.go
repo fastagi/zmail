@@ -215,6 +215,7 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 		policy = orgPolicy.OutboundProviderPolicy.Normalized()
 	}
 	primary := s.transport
+	primaryIsDefault := true
 	if policy != domain.OutboundProviderPolicySES && s.domains != nil {
 		_, name, _ := strings.Cut(message.FromAddress, "@")
 		d, err := s.domains.FindDomainByName(ctx, name)
@@ -230,10 +231,11 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 				return mailtransport.Result{}, err
 			}
 			primary = mailtransport.NewCloudflare(cfg)
+			primaryIsDefault = false
 		}
 	}
 	secondary := s.sesTransport
-	if _, primaryIsSES := primary.(*mailtransport.SES); primaryIsSES || (primary == s.transport && s.settings.Provider == config.MailboxProviderSES) {
+	if _, primaryIsSES := primary.(*mailtransport.SES); primaryIsSES || (primaryIsDefault && s.settings.Provider == config.MailboxProviderSES) {
 		secondary = nil
 	}
 	result, err := mailtransport.RouteSend(ctx, string(policy), primary, secondary, message)
