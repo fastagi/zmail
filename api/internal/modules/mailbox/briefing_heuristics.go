@@ -256,7 +256,7 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 	headline, _ := maskSecretsInText(briefing.Headline)
 	lines := []string{
-		headline,
+		escapeFeishuLarkMD(headline),
 		fmt.Sprintf(
 			"**核心指标：** 未读 `%d` · 需跟进 `%d` · 账单/告警 `%d` · 共享超时 `%d`",
 			briefing.Stats.UnreadTotal,
@@ -270,7 +270,14 @@ func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 			break
 		}
 		subj, _ := maskSecretsInText(item.Subject)
-		lines = append(lines, fmt.Sprintf("• [%s] %s — %s", item.MailboxAddress, triage.CutRunes(subj, 50), item.From))
+		subj = triage.CutRunes(sanitizeFeishuPlainText(subj), 50)
+		from, _ := maskSecretsInText(item.From)
+		lines = append(lines, fmt.Sprintf(
+			"• [%s] %s — %s",
+			escapeFeishuLarkMD(item.MailboxAddress),
+			escapeFeishuLarkMD(subj),
+			escapeFeishuLarkMD(from),
+		))
 	}
 	template := "indigo"
 	if briefing.Stats.OverdueSharedCount > 0 || briefing.Stats.ActionRequiredCount > 0 {
