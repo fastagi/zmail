@@ -130,7 +130,9 @@ and avatar are never returned.
   `400 COMMON.INVALID_INPUT`.
 - Disabling revokes all of the account's sessions in the same transaction, so every existing
   credential fails on its next API call with `401 AUTH.UNAUTHORIZED`, and new logins fail with
-  `AUTH.INVALID_CREDENTIALS`. Enabling does not restore sessions. Repeating either command returns
+  `AUTH.INVALID_CREDENTIALS`. While disabled, the account's API keys are also rejected with
+  `403 AUTH.ACCOUNT_DISABLED`. Enabling does not restore sessions, though existing unrevoked API
+  keys resume working once the account is active again. Repeating either command returns
   the current account unchanged.
 - Ending sessions revokes every active session without changing status.
 - Accounts that hold an operator grant, including the caller's own, cannot be disabled, enabled, or

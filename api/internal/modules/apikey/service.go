@@ -227,7 +227,7 @@ func (s *service) Validate(ctx context.Context, plaintext string, requiredScopes
 
 	key, err := s.repo.FindByHash(ctx, crypto.SHA256Hex(plaintext))
 	if err != nil {
-		if errors.Is(err, domain.ErrServiceUnavailable) {
+		if errors.Is(err, domain.ErrServiceUnavailable) || errors.Is(err, domain.ErrAccountDisabled) {
 			return nil, err
 		}
 		return nil, domain.ErrAPIKeyInvalid

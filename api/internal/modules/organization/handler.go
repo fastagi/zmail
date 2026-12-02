@@ -301,7 +301,7 @@ func (h *Handler) activeOnly(next gin.HandlerFunc) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		if _, err := h.service.ResolveContext(c.Request.Context(), userID, organizationID); errors.Is(err, domain.ErrOrganizationSuspended) {
+		if _, err := h.service.ResolveContext(c.Request.Context(), userID, organizationID); errors.Is(err, domain.ErrOrganizationSuspended) || errors.Is(err, domain.ErrAccountDisabled) {
 			abortOrganizationContext(c, err)
 			return
 		}

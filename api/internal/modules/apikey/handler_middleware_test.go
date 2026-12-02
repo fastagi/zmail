@@ -76,6 +76,32 @@ func TestAPIKeyMiddlewareUsesAuthUnauthorizedWhenHeaderIsMissing(t *testing.T) {
 	assert.Equal(t, response.ErrorCodeUnauthorized, body.ErrorCode)
 }
 
+func TestAPIKeyMiddlewareMapsAccountDisabledToForbidden(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	mapper := &response.ErrorMapper{}
+	handler := NewHandler(&apiKeyValidationErrorService{err: domain.ErrAccountDisabled})
+	handler.RegisterErrorMappings(mapper)
+	descriptor := mapper.Resolve(domain.ErrAccountDisabled)
+	assert.Equal(t, http.StatusForbidden, descriptor.StatusCode)
+	assert.Equal(t, domain.CodeAccountDisabled, descriptor.ErrorCode)
+
+	handler.RegisterErrorMappings(response.DefaultErrorMapper)
+	engine := apiKeyMiddlewareTestEngine(&apiKeyValidationErrorService{err: domain.ErrAccountDisabled})
+	request := httptest.NewRequest(http.MethodGet, "/protected", nil)
+	request.Header.Set("X-API-Key", "zmail_test.secret")
+	result := httptest.NewRecorder()
+
+	engine.ServeHTTP(result, request)
+
+	assert.Equal(t, http.StatusForbidden, result.Code)
+	var body struct {
+		ErrorCode string `json:"error_code"`
+	}
+	require.NoError(t, json.Unmarshal(result.Body.Bytes(), &body))
+	assert.Equal(t, domain.CodeAccountDisabled, body.ErrorCode)
+}
+
 func apiKeyMiddlewareTestEngine(service Service) *gin.Engine {
 	engine := gin.New()
 	routes := router.New(engine)

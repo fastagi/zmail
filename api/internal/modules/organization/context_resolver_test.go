@@ -2,6 +2,7 @@ package organization
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -99,6 +100,46 @@ func TestContextResolverBindsVerifiedContextAndPreservesVary(t *testing.T) {
 
 	assert.Equal(t, http.StatusNoContent, response.Code)
 	assert.ElementsMatch(t, []string{"Accept-Encoding", OrganizationIDHeader}, response.Header().Values("Vary"))
+}
+
+func TestContextResolverMapsAccountDisabledToForbidden(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	mapper := &response.ErrorMapper{}
+	(&Handler{}).RegisterErrorMappings(mapper)
+	descriptor := mapper.Resolve(domain.ErrAccountDisabled)
+	assert.Equal(t, http.StatusForbidden, descriptor.StatusCode)
+	assert.Equal(t, domain.CodeAccountDisabled, descriptor.ErrorCode)
+
+	(&Handler{}).RegisterErrorMappings(response.DefaultErrorMapper)
+	service := &contextServiceStub{
+		resolveFn: func(context.Context, uint, uint) (*domain.OrganizationContext, error) {
+			return nil, domain.ErrAccountDisabled
+		},
+	}
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", uint(17))
+		c.Next()
+	})
+	engine.Use(NewContextResolver(service).Middleware())
+	engine.GET("/", func(c *gin.Context) {
+		c.Status(http.StatusNoContent)
+	})
+
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set(OrganizationIDHeader, "42")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, request)
+
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	var body struct {
+		ErrorCode string `json:"error_code"`
+		Message   string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, domain.CodeAccountDisabled, body.ErrorCode)
+	assert.Equal(t, "Account access is disabled", body.Message)
 }
 
 // An organization-bound API key acts in its organization without the header and is refused in any

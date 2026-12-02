@@ -124,6 +124,8 @@ func abortOrganizationContext(c *gin.Context, err error) {
 		message = "Organization not found"
 	case errors.Is(err, domain.ErrAPIKeyOrganizationMismatch):
 		message = "API key is bound to another organization"
+	case errors.Is(err, domain.ErrAccountDisabled):
+		message = "Account access is disabled"
 	}
 	response.AbortWithCode(c, descriptor.StatusCode, descriptor.ErrorCode, message)
 }

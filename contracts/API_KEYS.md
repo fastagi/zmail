@@ -129,8 +129,10 @@ last-used update cannot clear revocation.
 ## Authentication And Scopes
 
 API clients send the plaintext key in `X-API-Key` to routes using the starter-owned `api_key`
-middleware. Validation rejects missing, unknown, expired, and revoked keys. Successful validation
-adds the key owner, scopes, mode, and restriction to request context.
+middleware. Validation rejects missing, unknown, expired, and revoked keys, as well as keys owned by
+disabled (`403 AUTH.ACCOUNT_DISABLED`) or deleted (`401 API_KEY.INVALID`) accounts without updating
+`last_used_at`. Successful validation adds the key owner, scopes, mode, and restriction to request
+context.
 
 Scopes attenuate what a key may do; they never elevate the key beyond its owning user. Scope checks
 are exact, except that `*` matches every required scope. A route that needs scopes applies
@@ -159,6 +161,7 @@ atomic, and throttled to at most once per minute per active key.
 | 401 | `API_KEY.INVALID` | Client key is unknown or malformed |
 | 401 | `API_KEY.EXPIRED` | Client key has expired |
 | 401 | `API_KEY.REVOKED` | Client key was revoked |
+| 403 | `AUTH.ACCOUNT_DISABLED` | Key owner's account is disabled |
 | 403 | `PERMISSION.DENIED` | Authenticated key lacks a required scope, or is a test key on a route without test support |
 | 403 | `API_KEY.ORGANIZATION_MISMATCH` | An organization-bound key sent `Organization-Id` naming another organization |
 | 403 | `API_KEY.DOMAIN_NOT_ALLOWED` | A domain-restricted key tried to send from an address on another domain |

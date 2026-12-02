@@ -125,14 +125,55 @@ func (r *repository) FindByUserID(ctx context.Context, userID uint, page, pageSi
 	return keys, total, nil
 }
 
+type apiKeyWithOwnerRow struct {
+	APIKeyPO
+	OwnerUserID    *uint      `gorm:"column:owner_user_id"`
+	OwnerStatus    *int       `gorm:"column:owner_status"`
+	OwnerDeletedAt *time.Time `gorm:"column:owner_deleted_at"`
+}
+
 func (r *repository) FindByHash(ctx context.Context, hash string) (*domain.APIKey, error) {
 	db, err := r.withContext(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var po APIKeyPO
-	if err := db.Where("key_hash = ?", hash).First(&po).Error; err != nil {
+	var row apiKeyWithOwnerRow
+	err = db.
+		Table("api_keys").
+		Select(`
+			api_keys.id,
+			api_keys.created_at,
+			api_keys.updated_at,
+			api_keys.deleted_at,
+			api_keys.user_id,
+			api_keys.name,
+			api_keys.key_prefix,
+			api_keys.key_hash,
+			api_keys.scopes,
+			api_keys.mode,
+			api_keys.last_used_at,
+			api_keys.expires_at,
+			api_keys.revoked_at,
+			api_keys.organization_id,
+			api_keys.sending_domains,
+			users.id AS owner_user_id,
+			users.status AS owner_status,
+			users.deleted_at AS owner_deleted_at
+		`).
+		Joins("LEFT JOIN users ON users.id = api_keys.user_id").
+		Where("api_keys.key_hash = ? AND api_keys.deleted_at IS NULL", hash).
+		Take(&row).Error
+	if err != nil {
 		return nil, err
 	}
-	return po.toDomain()
+	if row.RevokedAt != nil {
+		return row.toDomain()
+	}
+	if row.OwnerUserID == nil || row.OwnerDeletedAt != nil {
+		return nil, domain.ErrAPIKeyInvalid
+	}
+	if row.OwnerStatus == nil || *row.OwnerStatus != int(domain.UserStatusActive) {
+		return nil, domain.ErrAccountDisabled
+	}
+	return row.toDomain()
 }
