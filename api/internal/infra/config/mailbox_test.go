@@ -42,8 +42,10 @@ func TestMailboxConfigSESOwnDNSDefaultOffPreservesExistingBehavior(t *testing.T)
 	}
 
 	prod := validMailboxConfigBase(true)
-	prod.SESRegion = "cn-north-1"
+	prod.SESInboundBucket = "invalid/bucket"
+	prod.SESInboundPrefix = "../bad"
 	prod.SESInboundQueueURL = "not-a-url"
+	prod.DNSResolvers = []string{"bad:99999"}
 	if err := validateMailboxConfig(prod, true, true); err != nil {
 		t.Fatalf("prod OFF should ignore SES own-DNS fields, got: %v", err)
 	}
