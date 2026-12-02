@@ -1,6 +1,7 @@
 # Non-secret runtime configuration shared by every API replica, worker, and job. Keep
-# OPTIONAL_STARTERS identical across all of them. Secrets live in the `fastbuild-api-secrets` Secret,
-# created outside this repository (see ../README.md).
+# OPTIONAL_STARTERS identical between the API and migration job. Secrets are split by privilege
+# boundary (fastbuild-migrate-db-secrets, fastbuild-app-db-secrets, fastbuild-api-secrets, and
+# starter secrets) and created outside this repository (see ../README.md).
 apiVersion: v1
 kind: ConfigMap
 metadata:

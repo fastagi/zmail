@@ -143,6 +143,17 @@ docker run --rm --entrypoint sh "${IMAGE_TAG}" -c '
   fi
 ' || fail "image contains a package manager, build evidence, an environment file, or writable config"
 
+if docker run --rm \
+  --read-only \
+  --tmpfs /tmp:uid=101,gid=101 \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --env ADMIN_API_UPSTREAM=http://127.0.0.1:9 \
+  --env ADMIN_TRUSTED_PROXIES=0.0.0.0/0 \
+  "${IMAGE_TAG}" >/dev/null 2>&1; then
+  fail "container accepted trust-all ADMIN_TRUSTED_PROXIES=0.0.0.0/0"
+fi
+
 # Run as Kubernetes does: read-only root, no capabilities, writable /tmp only. The API upstream is a
 # closed local port so /api/* must answer 502 from the proxy, not 200 from the SPA fallback.
 docker run --detach \
@@ -193,7 +204,16 @@ manifest_status="$(fetch /.vite/manifest.json manifest)"
 [[ "${manifest_status}" == "404" ]] || fail "build manifest returned HTTP ${manifest_status}, expected 404"
 
 api_status="$(fetch /api/v1/operator/session api)"
-[[ "${api_status}" == "502" ]] || fail "/api/* returned HTTP ${api_status}, expected the proxy's 502 for a closed upstream"
+[[ "${api_status}" == "502" ]] || fail "/api/v1/operator/session returned HTTP ${api_status}, expected the proxy's 502 for a closed upstream"
+
+api_ready_status="$(fetch /api/health/ready api-ready)"
+[[ "${api_ready_status}" == "502" ]] || fail "/api/health/ready returned HTTP ${api_ready_status}, expected the proxy's 502 for a closed upstream"
+
+for blocked_path in /api/metrics /api/health /api/health/live /api/v1/login /api/ /api; do
+  blocked_name="blocked-$(printf '%s' "${blocked_path}" | tr -c 'A-Za-z0-9' '_')"
+  blocked_status="$(fetch "${blocked_path}" "${blocked_name}")"
+  [[ "${blocked_status}" == "404" ]] || fail "${blocked_path} returned HTTP ${blocked_status}, expected 404"
+done
 
 python3 - "${TMP_DIR}/deep.headers" <<'PY'
 import sys

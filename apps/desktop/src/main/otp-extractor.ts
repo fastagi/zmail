@@ -16,8 +16,8 @@ export interface UnreadOtpSummary {
 }
 
 export interface ClipboardAdapter {
-  readText(): string;
-  writeText(text: string): void;
+  readText(): string | Promise<string>;
+  writeText(text: string): void | Promise<void>;
 }
 
 const OTP_CONTEXT_RE =
@@ -148,6 +148,14 @@ export function createSecretClipboardGuard(
   clearFn: (timer: ReturnType<typeof setTimeout>) => void = clearTimeout
 ) {
   let activeTimer: ReturnType<typeof setTimeout> | null = null;
+  let generation = 0;
+
+  const safeWrite = (text: string): void => {
+    const result = clipboard.writeText(text);
+    if (result && typeof result.then === 'function') {
+      void result.catch(() => {});
+    }
+  };
 
   return {
     copySecret(req: CopySecretRequest): CopySecretResult {
@@ -156,20 +164,37 @@ export function createSecretClipboardGuard(
       if (!secret) {
         return { copied: false, clearAfterMs: 0 };
       }
+      generation += 1;
+      const token = generation;
       if (activeTimer) {
         clearFn(activeTimer);
         activeTimer = null;
       }
-      clipboard.writeText(secret);
+      safeWrite(secret);
       activeTimer = scheduleFn(() => {
         activeTimer = null;
-        if (clipboard.readText() === secret) {
-          clipboard.writeText('');
+        if (token !== generation) {
+          return;
         }
+        const current = clipboard.readText();
+        if (typeof current === 'string') {
+          if (current === secret) {
+            safeWrite('');
+          }
+          return;
+        }
+        void current
+          .then((value) => {
+            if (token === generation && value === secret) {
+              safeWrite('');
+            }
+          })
+          .catch(() => {});
       }, clearAfterMs);
       return { copied: true, clearAfterMs };
     },
     dispose(): void {
+      generation += 1;
       if (activeTimer) {
         clearFn(activeTimer);
         activeTimer = null;

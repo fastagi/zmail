@@ -22,6 +22,48 @@ PERMISSION_PATTERN = re.compile(r"^\s+(?P<scope>[a-z-]+):\s*(?P<access>read|writ
 PRIVILEGED_PR_TRIGGER_PATTERN = re.compile(
     r'''(?m)^(?:pull_request_target|"pull_request_target"|'pull_request_target')\s*:'''
 )
+RUN_LINE_PATTERN = re.compile(r"^(?P<prefix>\s*(?:-\s+)?)run:\s*(?P<rest>.*)$")
+BLOCK_SCALAR_HEADER_PATTERN = re.compile(r"^[|>](?:[+-]?\d?|\d?[+-]?)(?:\s+#.*)?$")
+EXPRESSION_PATTERN = re.compile(r"\$\{\{[^}]*\}\}")
+
+
+def check_run_expression_interpolation(
+    failures: list[str], relative: Path, content: str
+) -> None:
+    lines = content.splitlines()
+    index = 0
+    while index < len(lines):
+        match = RUN_LINE_PATTERN.match(lines[index])
+        if match is None:
+            index += 1
+            continue
+
+        rest = match.group("rest").strip()
+        if BLOCK_SCALAR_HEADER_PATTERN.fullmatch(rest):
+            run_indent = len(match.group("prefix"))
+            index += 1
+            while index < len(lines):
+                body_line = lines[index]
+                if not body_line.strip():
+                    index += 1
+                    continue
+                body_indent = len(body_line) - len(body_line.lstrip(" "))
+                if body_indent <= run_indent:
+                    break
+                if EXPRESSION_PATTERN.search(body_line):
+                    failures.append(
+                        f"{relative}:{index + 1} must pass GitHub expressions via env: "
+                        "instead of interpolating ${{ ... }} inside run:"
+                    )
+                index += 1
+            continue
+
+        if EXPRESSION_PATTERN.search(rest):
+            failures.append(
+                f"{relative}:{index + 1} must pass GitHub expressions via env: "
+                "instead of interpolating ${{ ... }} inside run:"
+            )
+        index += 1
 
 
 @dataclass(frozen=True)
@@ -148,6 +190,7 @@ def main() -> int:
             )
         if PRIVILEGED_PR_TRIGGER_PATTERN.search(content):
             failures.append(f"{relative} must not use pull_request_target")
+        check_run_expression_interpolation(failures, relative, content)
 
         for line_number, line in enumerate(content.splitlines(), start=1):
             if "uses:" not in line:
@@ -211,9 +254,12 @@ def main() -> int:
         """fromJSON('["22", "24"]') || fromJSON('["22"]')""",
         "node-version: ${{ matrix.node-version }}",
         "fail-fast: false",
+        "packages/",
+        "apps/desktop/",
+        "deploy/cloudflare/email-worker/",
     ):
         if marker not in ci_workflow:
-            failures.append(f"ci.yml must keep the Web Node 22/24 matrix marker {marker!r}")
+            failures.append(f"ci.yml must keep required marker {marker!r}")
     package_data = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
     package_manager = package_data.get("packageManager", "")
     if not re.fullmatch(r"pnpm@\d+\.\d+\.\d+", package_manager):
@@ -296,5 +342,41 @@ def main() -> int:
     return 0
 
 
+def self_test() -> int:
+    sibling_env_yaml = (
+        "    steps:\n"
+        "      - run: |\n"
+        "          echo \"$SAFE\"\n"
+        "        env:\n"
+        "          SAFE: ${{ github.event.pull_request.title }}\n"
+    )
+    failures: list[str] = []
+    check_run_expression_interpolation(failures, Path("sibling.yml"), sibling_env_yaml)
+    if failures:
+        print(f"self-test failed: false positive on sibling env after '- run: |': {failures}", file=sys.stderr)
+        return 1
+
+    for header in ("| # comment", "|2", ">-2 # fold"):
+        bad_yaml = (
+            "    steps:\n"
+            f"      - name: Bad\n"
+            f"        run: {header}\n"
+            "          echo \"${{ matrix.plugin }}\"\n"
+        )
+        bad_failures: list[str] = []
+        check_run_expression_interpolation(bad_failures, Path("bad.yml"), bad_yaml)
+        if len(bad_failures) != 1:
+            print(
+                f"self-test failed: expected 1 failure for block header {header!r}, got {bad_failures}",
+                file=sys.stderr,
+            )
+            return 1
+
+    print("check-ci-actions self-test passed.")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        raise SystemExit(self_test())
     raise SystemExit(main())

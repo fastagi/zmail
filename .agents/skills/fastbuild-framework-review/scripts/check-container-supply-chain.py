@@ -140,6 +140,265 @@ def check_ignore_policy(failures: list[str]) -> None:
                 failures.append(f"{location} expired on {expiry_date.isoformat()}")
 
 
+def check_dockerignore_policy(failures: list[str]) -> None:
+    for rel_path in ("api/.dockerignore", "web/.dockerignore", "admin/.dockerignore"):
+        path = ROOT / rel_path
+        if not path.is_file():
+            failures.append(f"{rel_path} is missing")
+            continue
+        entries = {
+            line.strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        ignores_all_env = ".env*" in entries or ({".env", ".env.*"} <= entries)
+        if not ignores_all_env:
+            failures.append(
+                f"{rel_path} must exclude .env and .env.* (or .env*) from container build context"
+            )
+        if rel_path == "web/.dockerignore":
+            for pattern in ("*.pem", "*.key", "docker-compose.yml"):
+                if pattern not in entries:
+                    failures.append(f"{rel_path} must exclude {pattern}")
+
+
+def check_web_compose_policy(failures: list[str]) -> None:
+    path = ROOT / "web/docker-compose.yml"
+    if not path.is_file():
+        failures.append("web/docker-compose.yml is missing")
+        return
+
+    content = path.read_text(encoding="utf-8")
+    lines = content.splitlines()
+    if not any("local development" in line.lower() for line in lines[:5] if line.lstrip().startswith("#")):
+        failures.append("web/docker-compose.yml must be labeled local-development-only in its header comment")
+
+    in_ports = False
+    ports_indent = 0
+    found_port = False
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if in_ports and indent <= ports_indent:
+            in_ports = False
+        if stripped == "ports:":
+            in_ports = True
+            ports_indent = indent
+            continue
+        if in_ports and stripped.startswith("-"):
+            found_port = True
+            mapping = stripped[1:].strip().strip("\"'")
+            if not (mapping.startswith("127.0.0.1:") or mapping.startswith("${FASTBUILD_WEB_BIND_ADDRESS:-127.0.0.1}:")):
+                failures.append(
+                    f"web/docker-compose.yml:{line_no} must bind published ports to 127.0.0.1 by default (got {mapping!r})"
+                )
+        if re.match(r"^SESSION_SECRET\s*:", stripped):
+            _, raw_value = stripped.split(":", 1)
+            value = raw_value.strip().strip("\"'")
+            if value and not re.fullmatch(r"\$\{SESSION_SECRET(?::[-?][^}]*)?\}", value):
+                failures.append(
+                    f"web/docker-compose.yml:{line_no} must not hardcode SESSION_SECRET"
+                )
+    if not found_port:
+        failures.append("web/docker-compose.yml must define a loopback-bound port mapping")
+
+
+def _extract_nginx_location(content: str, matcher: str) -> str | None:
+    pattern = re.compile(rf"location\s+{re.escape(matcher)}\s*\{{")
+    match = pattern.search(content)
+    if match is None:
+        return None
+    depth = 0
+    for idx in range(match.start(), len(content)):
+        ch = content[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return content[match.start() : idx + 1]
+    return None
+
+
+def check_admin_nginx_policy(failures: list[str]) -> None:
+    template_path = ROOT / "admin/deploy/nginx/templates/default.conf.template"
+    if not template_path.is_file():
+        failures.append("admin/deploy/nginx/templates/default.conf.template is missing")
+        return
+    content = template_path.read_text(encoding="utf-8")
+
+    health_block = _extract_nginx_location(content, "= /api/health/ready")
+    if health_block is None or "proxy_pass ${ADMIN_API_UPSTREAM};" not in health_block:
+        failures.append(
+            "admin nginx must explicitly allowlist and proxy location = /api/health/ready"
+        )
+    operator_block = _extract_nginx_location(content, "^~ /api/v1/operator/")
+    if operator_block is None or "proxy_pass ${ADMIN_API_UPSTREAM};" not in operator_block:
+        failures.append(
+            "admin nginx must explicitly allowlist and proxy location ^~ /api/v1/operator/"
+        )
+    catch_all_block = _extract_nginx_location(content, "^~ /api/")
+    if (
+        catch_all_block is None
+        or "proxy_pass" in catch_all_block
+        or "return 404;" not in catch_all_block
+    ):
+        failures.append(
+            "admin nginx location ^~ /api/ must return 404 instead of proxying arbitrary API paths"
+        )
+
+    if "map $http_x_real_ip" in content or "map $http_x_forwarded_proto" in content:
+        failures.append(
+            "admin nginx must not trust client-supplied X-Real-IP or X-Forwarded-Proto unconditionally"
+        )
+    if (
+        "include /tmp/nginx/trusted-proxy-geo.inc;" not in content
+        or "include /tmp/nginx/trusted-proxies.inc;" not in content
+    ):
+        failures.append(
+            "admin nginx must gate real-IP and forwarded-proto headers on ADMIN_TRUSTED_PROXIES"
+        )
+    proxy_inc_path = ROOT / "admin/deploy/nginx/templates/api-proxy.inc.template"
+    if not proxy_inc_path.is_file():
+        failures.append("admin/deploy/nginx/templates/api-proxy.inc.template is missing")
+    else:
+        proxy_inc = proxy_inc_path.read_text(encoding="utf-8")
+        if "$proxy_add_x_forwarded_for" in proxy_inc or "$admin_real_ip" in proxy_inc:
+            failures.append(
+                "admin nginx proxy must overwrite X-Real-IP and X-Forwarded-For with verified $remote_addr"
+            )
+        if (
+            "proxy_set_header X-Real-IP $remote_addr;" not in proxy_inc
+            or "proxy_set_header X-Forwarded-For $remote_addr;" not in proxy_inc
+        ):
+            failures.append(
+                "admin nginx proxy must set X-Real-IP and X-Forwarded-For to $remote_addr"
+            )
+
+
+def check_kubernetes_secret_isolation(failures: list[str]) -> None:
+    migrate_path = ROOT / "deploy/kubernetes/migrate/job.yaml"
+    migrate_content = migrate_path.read_text(encoding="utf-8")
+    if "fastbuild-migrate-db-secrets" not in migrate_content:
+        failures.append("deploy/kubernetes/migrate/job.yaml must use fastbuild-migrate-db-secrets for DDL credentials")
+    if "fastbuild-api-secrets" in migrate_content or "fastbuild-app-db-secrets" in migrate_content:
+        failures.append("deploy/kubernetes/migrate/job.yaml must not mount runtime API or app DB secrets")
+
+    runtime_manifests = (
+        "deploy/kubernetes/base/api.yaml",
+        "deploy/kubernetes/base/worker.yaml",
+        "deploy/kubernetes/components/asset/cronjob.yaml",
+        "deploy/kubernetes/components/maintenance/cronjobs.yaml",
+        "deploy/kubernetes/components/notification/deployment.yaml",
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    )
+    for rel_path in runtime_manifests:
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        if "fastbuild-migrate-db-secrets" in content:
+            failures.append(f"{rel_path} must never mount fastbuild-migrate-db-secrets")
+        if "fastbuild-app-db-secrets" not in content:
+            failures.append(f"{rel_path} must use fastbuild-app-db-secrets for DML-only database credentials")
+        if rel_path != "deploy/kubernetes/base/api.yaml" and "fastbuild-api-secrets" in content:
+            failures.append(f"{rel_path} must not mount fastbuild-api-secrets")
+
+    for rel_path in (
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    ):
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        if "fastbuild-webhook-secrets" not in content or "WEBHOOK_ENCRYPTION_KEY" not in content:
+            failures.append(f"{rel_path} must mount WEBHOOK_ENCRYPTION_KEY from fastbuild-webhook-secrets")
+
+    asset_content = (ROOT / "deploy/kubernetes/components/asset/cronjob.yaml").read_text(encoding="utf-8")
+    if "fastbuild-asset-secrets" not in asset_content:
+        failures.append("deploy/kubernetes/components/asset/cronjob.yaml must mount fastbuild-asset-secrets")
+
+    notif_deploy = (ROOT / "deploy/kubernetes/components/notification/deployment.yaml").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in notif_deploy:
+        failures.append(
+            "deploy/kubernetes/components/notification/deployment.yaml must mount optional fastbuild-web-push-secrets for Web Push VAPID delivery"
+        )
+    notif_kust = (ROOT / "deploy/kubernetes/components/notification/kustomization.yaml").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in notif_kust:
+        failures.append(
+            "deploy/kubernetes/components/notification/kustomization.yaml must patch optional fastbuild-web-push-secrets onto Deployment/fastbuild-api"
+        )
+    k8s_readme = (ROOT / "deploy/kubernetes/README.md").read_text(encoding="utf-8")
+    if "fastbuild-web-push-secrets" not in k8s_readme:
+        failures.append("deploy/kubernetes/README.md must document fastbuild-web-push-secrets")
+
+
+def check_kubernetes_resource_bounds(failures: list[str]) -> None:
+    pod_manifests = (
+        "deploy/kubernetes/base/api.yaml",
+        "deploy/kubernetes/base/worker.yaml",
+        "deploy/kubernetes/base/web.yaml",
+        "deploy/kubernetes/base/admin.yaml",
+        "deploy/kubernetes/migrate/job.yaml",
+        "deploy/kubernetes/components/asset/cronjob.yaml",
+        "deploy/kubernetes/components/maintenance/cronjobs.yaml",
+        "deploy/kubernetes/components/notification/deployment.yaml",
+        "deploy/kubernetes/components/webhook/deployment.yaml",
+        "deploy/kubernetes/components/webhook/cronjob.yaml",
+    )
+    for rel_path in pod_manifests:
+        content = (ROOT / rel_path).read_text(encoding="utf-8")
+        docs = [doc for doc in re.split(r"(?m)^---\s*$", content) if doc.strip()]
+        for doc in docs:
+            kind_match = re.search(r"(?m)^kind:\s*(\S+)", doc)
+            if kind_match is None or kind_match.group(1) not in {"Deployment", "Job", "CronJob"}:
+                continue
+            name_match = re.search(r"(?m)^metadata:\s*\n\s+name:\s*(\S+)", doc)
+            workload = f"{rel_path} ({kind_match.group(1)}/{name_match.group(1) if name_match else 'unknown'})"
+
+            # Verify resources.requests.{cpu,memory} and resources.limits.{cpu,memory}
+            res_match = re.search(
+                r"(?m)^(?P<indent>\s+)resources:\s*\n(?P<body>(?:^(?P=indent)\s+.*\n?)*)",
+                doc,
+            )
+            if res_match is None:
+                failures.append(f"{workload} must declare CPU and memory requests and limits")
+            else:
+                body = res_match.group("body")
+                for section in ("requests", "limits"):
+                    sec_match = re.search(
+                        rf"(?m)^(?P<sindent>\s+){section}:\s*\n(?P<sbody>(?:^(?P=sindent)\s+.*\n?)*)",
+                        body,
+                    )
+                    if sec_match is None:
+                        failures.append(f"{workload} resources must declare {section}")
+                        continue
+                    sbody = sec_match.group("sbody")
+                    for key in ("cpu", "memory"):
+                        if not re.search(rf"(?m)^\s+{key}:\s*\S+", sbody):
+                            failures.append(f"{workload} resources.{section} must declare {key}")
+
+            # Verify every emptyDir volume specifies sizeLimit
+            lines = doc.splitlines()
+            for idx, line in enumerate(lines):
+                if not re.match(r"^\s+emptyDir\s*:", line):
+                    continue
+                if "{}" in line:
+                    failures.append(f"{workload} emptyDir volume must declare sizeLimit")
+                    continue
+                em_indent = len(line) - len(line.lstrip(" "))
+                has_size_limit = False
+                for sub in lines[idx + 1 :]:
+                    if not sub.strip() or sub.lstrip().startswith("#"):
+                        continue
+                    sub_indent = len(sub) - len(sub.lstrip(" "))
+                    if sub_indent <= em_indent:
+                        break
+                    if re.match(r"^\s+sizeLimit:\s*\S+", sub):
+                        has_size_limit = True
+                        break
+                if not has_size_limit:
+                    failures.append(f"{workload} emptyDir volume must declare sizeLimit")
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -306,11 +565,21 @@ def main() -> int:
         )
 
     check_ignore_policy(failures)
+    check_dockerignore_policy(failures)
+    check_web_compose_policy(failures)
+    check_admin_nginx_policy(failures)
+    check_kubernetes_secret_isolation(failures)
+    check_kubernetes_resource_bounds(failures)
 
     require_markers(
         failures,
         ROOT / ".github/workflows/container.yml",
         (
+            "pull_request:",
+            "schedule:",
+            "cron:",
+            ".trivyignore.yaml",
+            "api/Dockerfile",
             "scripts/container-security.sh",
             "BUILD_METADATA_OUTPUT",
             "OCI_SOURCE: ${{ github.server_url }}/${{ github.repository }}",
@@ -324,6 +593,11 @@ def main() -> int:
         failures,
         ROOT / ".github/workflows/web-container.yml",
         (
+            "pull_request:",
+            "schedule:",
+            "cron:",
+            ".trivyignore.yaml",
+            "web/Dockerfile",
             "scripts/verify-container.sh fastbuild-web:ci",
             "scripts/container-security.sh verify fastbuild-web:ci",
             "OCI_SOURCE: ${{ github.server_url }}/${{ github.repository }}",
@@ -337,6 +611,11 @@ def main() -> int:
         failures,
         ROOT / ".github/workflows/admin-container.yml",
         (
+            "pull_request:",
+            "schedule:",
+            "cron:",
+            ".trivyignore.yaml",
+            "admin/Dockerfile",
             "scripts/verify-container.sh fastbuild-admin:ci",
             "scripts/container-security.sh verify fastbuild-admin:ci",
             "OCI_SOURCE: ${{ github.server_url }}/${{ github.repository }}",

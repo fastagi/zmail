@@ -24,16 +24,33 @@ spec:
           image: fastbuild-api
           command: ["/app/fastbuild"]
           args: ["webhook:work", "--batch=25", "--poll=2s"]
+          env:
+            - name: OPTIONAL_STARTERS
+              value: organization,webhook
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: fastbuild-app-db-secrets
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fastbuild-app-db-secrets
+                  key: DB_PASSWORD
+            - name: WEBHOOK_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fastbuild-webhook-secrets
+                  key: WEBHOOK_ENCRYPTION_KEY
           envFrom:
             - configMapRef:
                 name: fastbuild-api-config
-            - secretRef:
-                name: fastbuild-api-secrets
           resources:
             requests:
               cpu: 50m
               memory: 96Mi
             limits:
+              cpu: 500m
               memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false
@@ -45,4 +62,5 @@ spec:
               mountPath: /tmp
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 64Mi

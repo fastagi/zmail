@@ -16,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[4]
 PNPM_VERSION = "10.34.5"
 NODE_ENGINES = "^22.12.0 || ^24.0.0"
 BROWSER_PROJECTS = ("web", "admin")
-PNPM_PROJECTS = (*BROWSER_PROJECTS, "contracts")
+SCAFFOLD_PNPM_PROJECTS = (*BROWSER_PROJECTS, "contracts")
+PNPM_PROJECTS = (*SCAFFOLD_PNPM_PROJECTS, "packages/mail-ui", "apps/desktop")
+MIN_SUPPORTED_ELECTRON_MAJOR = 43
 OSV_VERSION = "2.3.8"
 OSV_CHECKSUMS = {
     "osv-scanner_darwin_amd64": (
@@ -49,10 +51,14 @@ DEPENDABOT_TARGETS = {
     ("npm", "/contracts"),
     ("npm", "/web"),
     ("npm", "/admin"),
+    ("npm", "/packages/mail-ui"),
+    ("npm", "/apps/desktop"),
     ("gomod", "/api"),
     ("github-actions", "/"),
     ("docker", "/api"),
     ("docker", "/web"),
+    ("docker", "/admin"),
+    ("docker-compose", "/deploy/self-host"),
 }
 DEPENDABOT_GROUPS = {
     "contracts-development-minor-patch",
@@ -60,10 +66,15 @@ DEPENDABOT_GROUPS = {
     "web-development-minor-patch",
     "admin-production-minor-patch",
     "admin-development-minor-patch",
+    "mail-ui-production-minor-patch",
+    "desktop-production-minor-patch",
+    "desktop-development-minor-patch",
     "go-minor-patch",
     "actions",
     "api-images",
     "web-images",
+    "admin-images",
+    "self-host-compose",
 }
 
 
@@ -159,12 +170,33 @@ def main() -> int:
             failures.append(
                 f"{project}/package.json engines.pnpm must be {PNPM_VERSION}"
             )
-        if project in BROWSER_PROJECTS:
+        if project in (*BROWSER_PROJECTS, "apps/desktop"):
             node_types = package.get("devDependencies", {}).get("@types/node", "")
             if not re.fullmatch(r"\^22\.\d+\.\d+", node_types):
                 failures.append(
                     f"{project}/package.json @types/node must stay on the Node 22 baseline"
                 )
+        if project == "apps/desktop":
+            dev_deps = package.get("devDependencies", {})
+            electron_spec = dev_deps.get("electron", "")
+            electron_match = re.fullmatch(r"\^?(\d+)\.\d+\.\d+", electron_spec)
+            if (
+                electron_match is None
+                or int(electron_match.group(1)) < MIN_SUPPORTED_ELECTRON_MAJOR
+            ):
+                failures.append(
+                    f"apps/desktop/package.json electron must target supported major >= {MIN_SUPPORTED_ELECTRON_MAJOR} (got {electron_spec!r})"
+                )
+            for dep_name, expected_major in (
+                ("vite", "8"),
+                ("@vitejs/plugin-react", "6"),
+                ("typescript", "6"),
+            ):
+                spec = dev_deps.get(dep_name, "")
+                if "||" in spec or not re.fullmatch(rf"\^{expected_major}\.\d+\.\d+", spec):
+                    failures.append(
+                        f"apps/desktop/package.json {dep_name} must pin ^{expected_major}.x without legacy major fallbacks (got {spec!r})"
+                    )
 
         for lock_name in (
             "package-lock.json",
@@ -181,6 +213,9 @@ def main() -> int:
                 )
 
         workspace_path = ROOT / project / "pnpm-workspace.yaml"
+        if not workspace_path.is_file():
+            failures.append(f"{project}/pnpm-workspace.yaml is missing")
+            continue
         workspace = workspace_path.read_text(encoding="utf-8")
         for key, expected in expected_scalars.items():
             actual = top_level_scalar(workspace, key)
@@ -191,11 +226,27 @@ def main() -> int:
                 )
 
         builds = parse_allow_builds(workspace)
-        if set(builds) != ALLOWED_BUILDS or not all(builds.values()):
-            failures.append(
-                f"{project}/pnpm-workspace.yaml allowBuilds must be the reviewed "
-                "five-version allowlist"
-            )
+        if project in SCAFFOLD_PNPM_PROJECTS:
+            if set(builds) != ALLOWED_BUILDS or not all(builds.values()):
+                failures.append(
+                    f"{project}/pnpm-workspace.yaml allowBuilds must be the reviewed "
+                    "five-version allowlist"
+                )
+        elif project == "packages/mail-ui":
+            if builds:
+                failures.append(
+                    "packages/mail-ui/pnpm-workspace.yaml must not allow dependency build scripts"
+                )
+        else:
+            for pkg_spec, allowed in builds.items():
+                if "@" not in pkg_spec.lstrip("@"):
+                    failures.append(
+                        f"{project}/pnpm-workspace.yaml allowBuilds entry {pkg_spec!r} must pin an exact version"
+                    )
+                if allowed:
+                    failures.append(
+                        f"{project}/pnpm-workspace.yaml allowBuilds entry {pkg_spec!r} must stay denied unless explicitly reviewed"
+                    )
         for forbidden in (
             "onlyBuiltDependencies:",
             "ignoredBuiltDependencies:",
@@ -207,6 +258,9 @@ def main() -> int:
                 )
 
         lock_path = ROOT / project / "pnpm-lock.yaml"
+        if not lock_path.is_file():
+            failures.append(f"{project}/pnpm-lock.yaml is missing")
+            continue
         lockfile = lock_path.read_text(encoding="utf-8")
         if "lockfileVersion: '9.0'" not in lockfile:
             failures.append(
@@ -250,6 +304,8 @@ def main() -> int:
         '"--lockfile=${ROOT_DIR}/contracts/pnpm-lock.yaml"',
         '"--lockfile=${ROOT_DIR}/web/pnpm-lock.yaml"',
         '"--lockfile=${ROOT_DIR}/admin/pnpm-lock.yaml"',
+        '"--lockfile=${ROOT_DIR}/packages/mail-ui/pnpm-lock.yaml"',
+        '"--lockfile=${ROOT_DIR}/apps/desktop/pnpm-lock.yaml"',
         "--format=cyclonedx-1-5",
         'document.get("bomFormat") != "CycloneDX"',
         'document.get("specVersion") != "1.5"',
@@ -293,8 +349,9 @@ def main() -> int:
     actual_targets = parse_dependabot_targets(dependabot)
     if actual_targets != DEPENDABOT_TARGETS:
         failures.append(
-            ".github/dependabot.yml targets must be npm/contracts+web+admin, gomod/api, "
-            "GitHub Actions/root, and Docker/api+web"
+            ".github/dependabot.yml targets must cover npm (contracts, web, admin, "
+            "packages/mail-ui, apps/desktop), gomod/api, GitHub Actions/root, "
+            "Docker (api, web, admin), and docker-compose (/deploy/self-host)"
         )
     if dependabot.count("interval: monthly") != len(DEPENDABOT_TARGETS):
         failures.append("every Dependabot target must run monthly")
@@ -310,7 +367,9 @@ def main() -> int:
         if "applies-to: security-updates" in body
     }
     if version_groups != DEPENDABOT_GROUPS:
-        failures.append("Dependabot must keep the nine reviewed minor/patch update groups")
+        failures.append(
+            f"Dependabot must keep the {len(DEPENDABOT_GROUPS)} reviewed minor/patch update groups"
+        )
     if len(security_groups) != len(DEPENDABOT_TARGETS):
         failures.append("Dependabot must keep one security-update group per target")
     for name, body in groups.items():
@@ -329,7 +388,14 @@ def main() -> int:
         encoding="utf-8"
     )
     for marker in (
+        "pull_request:",
+        "schedule:",
+        "cron:",
         "workflow_dispatch:",
+        "api/go.mod",
+        "apps/desktop/pnpm-lock.yaml",
+        "packages/mail-ui/pnpm-lock.yaml",
+        "osv-scanner.toml",
         "bash scripts/dependency-security.sh sbom",
         "bash scripts/dependency-security.sh scan",
         "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1",

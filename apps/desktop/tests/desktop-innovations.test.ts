@@ -132,6 +132,39 @@ describe('On-device OTP extractor & auto-clearing clipboard guard', () => {
     scheduled.pop()?.();
     assert.equal(clip, 'user-copied-other-text', 'must not overwrite newer user clipboard content');
   });
+
+  it('guards async clipboard reads against superseding copySecret, dispose, and rejections', async () => {
+    let clip = '';
+    const scheduled: Array<() => void> = [];
+    const resolvers: Array<(v: string) => void> = [];
+    const guard = createSecretClipboardGuard(
+      {
+        readText: () => new Promise<string>((r) => { resolvers.push(r); }),
+        writeText: async (next) => { clip = next; },
+      },
+      (cb) => { scheduled.push(cb); return 1 as unknown as ReturnType<typeof setTimeout>; },
+      () => { scheduled.length = 0; }
+    );
+
+    guard.copySecret({ text: '111111', clearAfterMs: 30_000 });
+    scheduled.pop()?.();
+    resolvers.shift()?.('111111');
+    await Promise.resolve();
+    assert.equal(clip, '', 'async read clears unchanged secret');
+
+    guard.copySecret({ text: '222222', clearAfterMs: 30_000 });
+    scheduled.pop()?.();
+    guard.copySecret({ text: '333333', clearAfterMs: 30_000 });
+    resolvers.shift()?.('222222');
+    await Promise.resolve();
+    assert.equal(clip, '333333', 'stale async read must not clear a newer secret');
+
+    scheduled.pop()?.();
+    guard.dispose();
+    resolvers.shift()?.('333333');
+    await Promise.resolve();
+    assert.equal(clip, '333333', 'disposed guard must not clear clipboard');
+  });
 });
 
 describe('Local Chief-of-Staff Briefing & Offline AI Mail Chat Copilot', () => {

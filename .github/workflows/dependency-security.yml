@@ -1,7 +1,22 @@
 name: Dependency Security
 
-# Manual only: CI keeps the pull request gate minimal. Run from the Actions tab when needed.
+# Runs on dependency/policy PRs, weekly on Mondays to catch newly disclosed advisories, and on demand.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - api/go.mod
+      - api/go.sum
+      - contracts/pnpm-lock.yaml
+      - web/pnpm-lock.yaml
+      - admin/pnpm-lock.yaml
+      - packages/mail-ui/pnpm-lock.yaml
+      - apps/desktop/pnpm-lock.yaml
+      - osv-scanner.toml
+      - scripts/dependency-security.sh
+      - .github/workflows/dependency-security.yml
+  schedule:
+    - cron: "15 4 * * 1"
   workflow_dispatch:
 
 permissions:

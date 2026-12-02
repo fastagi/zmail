@@ -14,6 +14,7 @@
     "eslint.config.js",
     "prettier.config.mjs",
     "playwright.config.ts",
+    "scripts/**/*.ts",
     "e2e/**/*.ts"
   ]
 }

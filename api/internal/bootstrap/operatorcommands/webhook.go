@@ -367,7 +367,7 @@ func (c *WebhookPruneCommand) Run(args []string) error {
 }
 
 func initWebhookApplication() (*app.Application, *config.Config, error) {
-	cfg, err := config.Load()
+	cfg, err := config.LoadRuntime(config.RuntimeScopeWebhook)
 	if err != nil {
 		return nil, nil, err
 	}

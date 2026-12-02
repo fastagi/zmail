@@ -81,13 +81,15 @@ The `VITE_*` variables in the table above are accepted as `--build-arg`. Runtime
 | ----------------------- | --------------------------- | ----------------------------------------------------------------------------- |
 | `ADMIN_API_UPSTREAM`    | `http://fastbuild-api:8025` | API base URL (scheme, host, port; no path). It must resolve when nginx starts |
 | `ADMIN_CSP_CONNECT_SRC` | `'self'`                    | CSP `connect-src`; add the API origin only if `VITE_API_BASE_URL` is absolute |
+| `ADMIN_TRUSTED_PROXIES` | *(empty)*                   | Comma-separated ingress/LB IPs or CIDRs allowed to supply forwarded client IP and protocol headers; empty ignores all forwarding headers |
+| `ADMIN_REAL_IP_HEADER`  | `X-Real-IP`                 | Trusted forwarding header read from `ADMIN_TRUSTED_PROXIES` (`X-Real-IP` or `X-Forwarded-For`) |
 
 The image serves:
 
 | Path                 | Behavior                                                                                                                             |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `/assets/*`          | Existing file with `Cache-Control: public, max-age=31536000, immutable`; a missing asset is `404`                                    |
-| `/api/*`             | Proxied to `ADMIN_API_UPSTREAM` with `/api` removed; `Origin`, cookies, and CSRF headers pass through; `X-Forwarded-For` is appended |
+| `/api/health/ready`, `/api/v1/operator/*` | Proxied to `ADMIN_API_UPSTREAM` with `/api` removed; `Origin`, cookies, and CSRF headers pass through; all other `/api/*` paths (including `/api/metrics`) return `404` |
 | `/healthz`           | `200 ok` from nginx; it does not call the API                                                                                        |
 | Dotfiles, `/.vite/*` | `404`; the build manifest is removed from the image                                                                                  |
 | Anything else        | Existing file, otherwise `index.html` with `200`; both `Cache-Control: no-cache`                                                     |
@@ -95,8 +97,9 @@ The image serves:
 Every static response carries the [security headers](#security-headers). Kubernetes wiring is in
 [`deploy/kubernetes/base/admin.yaml`](../../deploy/kubernetes/base/admin.yaml); the example overlay
 selects the `operator` starter and sets `OPERATOR_ALLOWED_ORIGINS`. Route the whole admin host to
-the `fastbuild-admin` Service and terminate TLS at the ingress. Ingress should overwrite
-`X-Real-IP` with the client address, as it does for Web.
+the `fastbuild-admin` Service and terminate TLS at the ingress. Ingress must overwrite `X-Real-IP`
+with the client address (and strip client `X-Forwarded-For`), and `ADMIN_TRUSTED_PROXIES` must be
+set to the ingress pod CIDR so nginx forwards only the verified client IP to the API.
 
 Container verification:
 
@@ -108,8 +111,10 @@ bash scripts/verify-container.sh fastbuild-admin:container-check
 
 Upload `dist/` (without `.vite/`) and configure rules in this order:
 
-1. **API.** Route `/api/*` to the Go API origin, strip the `/api` prefix, disable caching, and
-   forward `Origin`, `Cookie`, `X-CSRF-Token`, and `Set-Cookie`.
+1. **API.** Route only `/api/health/ready` and `/api/v1/operator/*` to the Go API origin, strip the
+   `/api` prefix, disable caching, and forward `Origin`, `Cookie`, `X-CSRF-Token`, and `Set-Cookie`.
+   Return `404` for all other `/api/*` paths so `/metrics` and customer `/v1/*` routes are never
+   exposed on the admin origin.
 2. **Existing objects.** Serve an existing object exactly. A missing `/assets/*` object must return
    `404`, not `index.html`.
 3. **SPA fallback.** Rewrite every other missing path to `/index.html` with HTTP `200`.
@@ -125,7 +130,8 @@ location / { try_files $uri /index.html; }
 
 ```text
 # Rule-based CDN (Cloudflare, CloudFront Function, Alibaba Cloud/Tencent Cloud CDN)
-if path starts with /api/        -> origin: API, path: strip "/api", cache: bypass
+if path is /api/health/ready or starts with /api/v1/operator/ -> origin: API, path: strip "/api", cache: bypass
+else if path is /api or starts with /api/ -> 404
 else if object exists            -> serve object
 else if path starts with /assets/ -> 404
 else                             -> rewrite to /index.html (status 200)

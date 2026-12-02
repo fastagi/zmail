@@ -1,8 +1,21 @@
 name: Web Container
 
-# Pull requests run this only when the image's inputs change; a weekly run rebuilds and rescans it.
-# Manual only: CI keeps the pull request gate minimal. Run from the Actions tab when needed.
+# Pull requests run this when image/security inputs change; a weekly run rebuilds and rescans it.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - web/Dockerfile
+      - web/.dockerignore
+      - web/package.json
+      - web/pnpm-lock.yaml
+      - web/scripts/verify-container.sh
+      - scripts/container-security.sh
+      - scripts/validate-container-sbom.py
+      - .trivyignore.yaml
+      - .github/workflows/web-container.yml
+  schedule:
+    - cron: "45 4 * * 1"
   workflow_dispatch:
 
 permissions:

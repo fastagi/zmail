@@ -47,8 +47,9 @@ console has no sign-in and no protected feature:
 - `/console` routes require a current operator session; `401`,
   `OPERATOR.FORBIDDEN`, and `AUTH.ACCOUNT_DISABLED` return to `/login`. This
   guard is UX only; the API authorizes every operator request.
-- The console origin must be listed in `OPERATOR_ALLOWED_ORIGINS`, and `/api/*`
-  must reach the Go API on the same origin so the cookie stays first-party.
+- The console origin must be listed in `OPERATOR_ALLOWED_ORIGINS`, and only
+  `/api/health/ready` and `/api/v1/operator/*` should reach the Go API on the same
+  origin so the cookie stays first-party without exposing `/metrics` or customer routes.
 - Operator access is granted only with `fastbuild operator:grant <email>`; `--scope=mail-metrics`
   grants only the read-only Operations views and organization reads. Navigation hides screens the
   session's `capabilities` do not cover, but the API enforces every capability.
