@@ -86,6 +86,21 @@ x-api-environment: &api-environment
   EXTERNAL_MAIL_MAX_SHARED_CONNECTIONS: ${EXTERNAL_MAIL_MAX_SHARED_CONNECTIONS:-20}
   # Seals the connectors' grants; at least 32 characters when EXTERNAL_MAIL_PROVIDERS is set.
   MAILBOX_SECRET_ENCRYPTION_KEY: ${MAILBOX_SECRET_ENCRYPTION_KEY:-}
+  # Encrypted offsite backups to S3-compatible object storage. Off by default; see "Backups" in
+  # README.md and docs/runbooks/offsite-backup-and-restore.md.
+  BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
+  BACKUP_ENDPOINT: ${BACKUP_ENDPOINT:-}
+  BACKUP_REGION: ${BACKUP_REGION:-auto}
+  BACKUP_BUCKET: ${BACKUP_BUCKET:-}
+  BACKUP_PREFIX: ${BACKUP_PREFIX:-zmail-backups}
+  BACKUP_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
+  BACKUP_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY:-}
+  BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+  BACKUP_ATTACHMENTS_DIR: ${BACKUP_ATTACHMENTS_DIR:-}
+  BACKUP_RETENTION_DAILY: ${BACKUP_RETENTION_DAILY:-7}
+  BACKUP_RETENTION_WEEKLY: ${BACKUP_RETENTION_WEEKLY:-4}
+  BACKUP_SCHEDULE_INTERVAL: ${BACKUP_SCHEDULE_INTERVAL:-24h}
+  BACKUP_REQUEST_TIMEOUT: ${BACKUP_REQUEST_TIMEOUT:-5m}
   AI_ENABLED: "false"
   LOG_LEVEL: ${ZMAIL_LOG_LEVEL:-info}
   LOG_JSON: "true"
@@ -255,6 +270,35 @@ services:
     entrypoint: ["/app/fastbuild", "mail:zone:work", "--batch=100", "--poll=10m"]
     environment:
       <<: [*api-environment, *app-database]
+
+  # Runs scheduled encrypted offsite backups (pg_dump + optional attachments, AES-256-GCM encrypted
+  # client-side before upload to S3-compatible storage) and prunes expired backups. Runs only in
+  # the `backup` profile (COMPOSE_PROFILES=backup in .env, or comma-separated with other profiles).
+  backup-worker:
+    image: zmail-backup:selfhost
+    build:
+      context: ../../api
+      dockerfile: ../deploy/self-host/Dockerfile.backup
+    profiles: [backup]
+    entrypoint: ["/app/fastbuild"]
+    command: ["backup:work"]
+    restart: unless-stopped
+    environment:
+      <<: [*api-environment, *app-database]
+    <<: *hardening
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+    mem_limit: ${ZMAIL_BACKUP_MEMORY:-512m}
+    pids_limit: 128
+    stop_grace_period: 60s
+    logging: *logging
 
   web:
     image: zmail-web:selfhost
