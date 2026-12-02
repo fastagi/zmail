@@ -233,6 +233,8 @@ type service struct {
 	aiGenerator triage.TextGenerator
 	aiProvider  string
 	aiModelName string
+	// aiLimits bounds per-user and per-organization AI briefing, chat, and reply-draft traffic.
+	aiLimits mailAILimits
 }
 
 var _ Service = (*service)(nil)
@@ -373,6 +375,7 @@ func NewService(
 		aiGenerator:     aiGen,
 		aiProvider:      aiProv,
 		aiModelName:     aiMod,
+		aiLimits:        newMailAILimits(limits),
 	}
 }
 

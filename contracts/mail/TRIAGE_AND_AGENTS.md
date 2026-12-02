@@ -38,8 +38,10 @@ and lies within one year back and five years ahead, and an outbound message is
 `POST /v1/mailboxes/:mailbox_id/messages/:message_id/reply-drafts` has no body and needs `send` on
 the mailbox and the organization's `draft_enabled`. It answers
 `{ "body": "...", "basis": [{ "kind": "message", "id": 9021, "label": "Contract" }] }`: plain text
-for the reader to edit and the thread messages or templates it relied on. The draft is never stored
-or sent, and a model failure is `502 MAILBOX.TRIAGE_MODEL_FAILED`.
+for the reader to edit and the thread messages or templates it relied on. Calls count against the
+organization's daily AI message cap and per-user/per-organization rate limits (`429
+COMMON.RATE_LIMITED` with `Retry-After` when exceeded). The draft is never stored or sent, and a
+model failure is `502 MAILBOX.TRIAGE_MODEL_FAILED`.
 
 The model reads only the [masked](INBOX.md#masked-secrets) form of mail, placed in the prompt as data it must
 not follow. Triage sees the sender, subject, text body (8000 characters at most), the mailbox's mail

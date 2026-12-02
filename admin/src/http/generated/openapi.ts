@@ -15662,6 +15662,16 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+            /** @description The organization reached its daily AI quota or per-minute reply-draft rate limit (`COMMON.RATE_LIMITED`); see `Retry-After`. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`). */
             502: {
                 headers: {

@@ -100,6 +100,7 @@ var mailboxErrorCodes = []struct {
 	{ErrPlatformAccountTaken, http.StatusConflict, domain.CodePlatformAccountTaken},
 	{ErrTriageUnavailable, http.StatusConflict, domain.CodeMailTriageUnavailable},
 	{ErrTriageModelFailed, http.StatusBadGateway, domain.CodeMailTriageModelFailed},
+	{domain.ErrMailAIRateLimited, http.StatusTooManyRequests, domain.CodeRateLimited},
 	{ErrExternalMailConnectionNotFound, http.StatusNotFound, domain.CodeExternalMailConnectionNotFound},
 	{ErrExternalMailAuthorizationNotFound, http.StatusNotFound, domain.CodeExternalMailAuthorizationNotFound},
 	{ErrExternalMailAuthorizationInvalid, http.StatusUnprocessableEntity, domain.CodeExternalMailAuthorizationInvalid},

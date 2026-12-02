@@ -1,7 +1,11 @@
 package mailbox
 
 import (
+	"errors"
+	"math"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,6 +26,10 @@ func respondOrganizeError(c *gin.Context, message string, err error) {
 			RequestID: c.GetString("request_id"),
 		})
 		return
+	}
+	var retry interface{ RetryAfterDuration() time.Duration }
+	if errors.As(err, &retry) {
+		c.Header("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.RetryAfterDuration().Seconds())))))
 	}
 	response.HandleError(c, message, err)
 }

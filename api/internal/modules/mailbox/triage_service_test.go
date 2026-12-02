@@ -194,3 +194,26 @@ func TestReplyDraftNeedsSendAndIsNotStored(t *testing.T) {
 		t.Fatalf("draft with a failing model err = %v", err)
 	}
 }
+
+func TestReplyDraftEnforcesDailyQuotaInPostgres(t *testing.T) {
+	f := newTriageFixture(t)
+	ctx := context.Background()
+	model := &recordingTriageModel{draft: DraftOutput{Body: "Quota reply"}}
+	f.service.triageModel = model
+	message := f.receiveText(t, f.team, "quota@sender.test", "Follow up?", "Please confirm?")
+
+	if _, err := f.triageRepo().SaveTriageSettings(ctx, domain.MailTriageSettings{
+		OrganizationID: accessOrg, Enabled: true, DailyMessageCap: 1, DraftEnabled: true,
+	}, f.service.now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.DraftReply(ctx, f.b, f.team.ID, message.ID); err != nil {
+		t.Fatalf("first draft within daily cap: %v", err)
+	}
+	if _, err := f.service.DraftReply(ctx, f.b, f.team.ID, message.ID); !errors.Is(err, domain.ErrMailAIRateLimited) {
+		t.Fatalf("second draft past daily cap err = %v, want ErrMailAIRateLimited", err)
+	}
+	if len(model.drafts) != 1 {
+		t.Fatalf("model called %d times past daily cap, want 1", len(model.drafts))
+	}
+}

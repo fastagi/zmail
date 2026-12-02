@@ -8153,6 +8153,18 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The organization reached its daily AI quota or per-minute reply-draft rate limit
+            (`COMMON.RATE_LIMITED`); see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '502':
           description: The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`).
           content:

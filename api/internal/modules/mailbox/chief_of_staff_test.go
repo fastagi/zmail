@@ -45,9 +45,13 @@ func (g *recordingAIGenerator) GenerateText(_ context.Context, req *ai.TextReque
 
 type inMemoryCopilotRepo struct {
 	*fakeRepository
-	botRows    map[[2]uint]domain.MailBotSettings
-	triageCfg  map[uint]domain.MailTriageSettings
-	triageRows map[uint]*domain.MailTriage
+	botRows     map[[2]uint]domain.MailBotSettings
+	triageCfg   map[uint]domain.MailTriageSettings
+	triageRows  map[uint]*domain.MailTriage
+	triageUsage map[uint]struct {
+		day   string
+		count int
+	}
 }
 
 func newInMemoryCopilotRepo() *inMemoryCopilotRepo {
@@ -66,6 +70,10 @@ func newInMemoryCopilotRepo() *inMemoryCopilotRepo {
 		botRows:    map[[2]uint]domain.MailBotSettings{},
 		triageCfg:  map[uint]domain.MailTriageSettings{},
 		triageRows: map[uint]*domain.MailTriage{},
+		triageUsage: map[uint]struct {
+			day   string
+			count int
+		}{},
 	}
 }
 
@@ -121,7 +129,22 @@ func (r *inMemoryCopilotRepo) ClaimTriage(_ context.Context, _ time.Time, _ int)
 	return nil, nil
 }
 
-func (r *inMemoryCopilotRepo) ReserveTriageCall(_ context.Context, _ uint, _ int, _ time.Time) (bool, error) {
+func (r *inMemoryCopilotRepo) ReserveTriageCall(_ context.Context, orgID uint, limit int, now time.Time) (bool, error) {
+	cfg, ok := r.triageCfg[orgID]
+	if !ok || !cfg.Enabled || limit <= 0 {
+		return false, nil
+	}
+	day := now.UTC().Format("2006-01-02")
+	entry := r.triageUsage[orgID]
+	if entry.day != day {
+		entry.day = day
+		entry.count = 0
+	}
+	if entry.count >= limit {
+		return false, nil
+	}
+	entry.count++
+	r.triageUsage[orgID] = entry
 	return true, nil
 }
 
@@ -486,6 +509,17 @@ func TestExecutiveBriefingAndAIChatCopilotPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateMailbox otherOrg: %v", err)
 	}
+
+	// Opt Org 10 and its mailboxes into AI triage & reply drafts for this opted-in copilot flow.
+	repo.triageCfg[10] = domain.MailTriageSettings{
+		OrganizationID:  10,
+		Enabled:         true,
+		DraftEnabled:    true,
+		DailyMessageCap: 500,
+		Saved:           true,
+	}
+	_ = repo.SetMailboxTriage(ctx, sharedMB.ID, true)
+	_ = repo.SetMailboxTriage(ctx, privateMB.ID, true)
 
 	overdueMsg := &domain.MailMessage{
 		MailboxID:   sharedMB.ID,

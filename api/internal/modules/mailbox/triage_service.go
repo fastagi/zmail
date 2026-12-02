@@ -271,6 +271,9 @@ func (s *service) OverrideTriage(
 }
 
 func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, opts ...DraftReplyOptions) (DraftOutput, error) {
+	if err := s.takeReplyDraftRate(ctx, viewer); err != nil {
+		return DraftOutput{}, err
+	}
 	settings, err := s.activeTriageSettings(ctx, viewer.OrganizationID)
 	if err != nil {
 		return DraftOutput{}, err
@@ -320,6 +323,16 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 		}
 	}
 	input := buildDraftInput(thread, templates, roleName, resolvedOpts)
+	reserved, err := s.reserveDailyAICall(ctx, settings)
+	if err != nil {
+		return DraftOutput{}, err
+	}
+	if !reserved {
+		return DraftOutput{}, &RetryAfterError{
+			Err:        domain.ErrMailAIRateLimited,
+			RetryAfter: untilNextUTCDay(s.now()),
+		}
+	}
 	callContext, cancel := context.WithTimeout(ctx, triageCallTimeout)
 	defer cancel()
 	output, err := s.triageModel.Draft(callContext, input)

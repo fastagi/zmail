@@ -90,6 +90,9 @@ type SharedMailboxHealthItem struct {
 }
 
 func (s *service) GetMailBriefing(ctx context.Context, viewer domain.OrganizationContext, windowHours int) (MailBriefing, error) {
+	if err := s.takeBriefingRate(ctx, viewer); err != nil {
+		return MailBriefing{}, err
+	}
 	return s.buildMailBriefing(ctx, viewer, windowHours, nil, true)
 }
 
@@ -153,8 +156,10 @@ func (s *service) buildMailBriefing(
 	}
 	triageByMsg := map[uint]*domain.MailTriage{}
 	if s.triage != nil && len(inboundIDs) > 0 {
-		if loaded, triageErr := s.triage.ListTriage(ctx, inboundIDs); triageErr == nil {
-			triageByMsg = loaded
+		if on, onErr := s.triageOn(ctx, viewer.OrganizationID); onErr == nil && on {
+			if loaded, triageErr := s.triage.ListTriage(ctx, inboundIDs); triageErr == nil {
+				triageByMsg = loaded
+			}
 		}
 	}
 
@@ -253,7 +258,7 @@ func (s *service) buildMailBriefing(
 
 	result.Headline = deterministicBriefingHeadline(result.Stats, windowHours)
 	if enrichAI {
-		if aiHeadline, ok := s.enrichBriefingHeadline(ctx, result); ok {
+		if aiHeadline, ok := s.enrichBriefingHeadline(ctx, viewer.OrganizationID, result, readable); ok {
 			result.Headline = aiHeadline
 			result.AIPowered = true
 		}

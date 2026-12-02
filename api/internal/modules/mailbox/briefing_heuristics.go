@@ -203,8 +203,27 @@ func deterministicBriefingHeadline(stats MailBriefingStats, windowHours int) str
 	)
 }
 
-func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBriefing) (string, bool) {
+func (s *service) enrichBriefingHeadline(
+	ctx context.Context,
+	organizationID uint,
+	briefing MailBriefing,
+	readable map[uint]*domain.Mailbox,
+) (string, bool) {
 	if s.aiGenerator == nil {
+		return "", false
+	}
+	settings, ok, err := s.orgAISettings(ctx, organizationID)
+	if err != nil || !ok {
+		return "", false
+	}
+	hasOptedInMailbox := false
+	for _, mb := range readable {
+		if mb != nil && mb.AITriageEnabled {
+			hasOptedInMailbox = true
+			break
+		}
+	}
+	if !hasOptedInMailbox {
 		return "", false
 	}
 	topSubjects := make([]string, 0, 5)
@@ -212,13 +231,17 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 		if len(topSubjects) >= 3 {
 			break
 		}
-		topSubjects = append(topSubjects, item.Subject)
+		if mb := readable[item.MailboxID]; mb != nil && mb.AITriageEnabled {
+			topSubjects = append(topSubjects, item.Subject)
+		}
 	}
 	for _, item := range briefing.BillsAndAlerts {
 		if len(topSubjects) >= 5 {
 			break
 		}
-		topSubjects = append(topSubjects, item.Subject)
+		if mb := readable[item.MailboxID]; mb != nil && mb.AITriageEnabled {
+			topSubjects = append(topSubjects, item.Subject)
+		}
 	}
 	payload, err := json.Marshal(map[string]any{
 		"window_hours": briefing.WindowHours,
@@ -226,6 +249,10 @@ func (s *service) enrichBriefingHeadline(ctx context.Context, briefing MailBrief
 		"top_subjects": topSubjects,
 	})
 	if err != nil {
+		return "", false
+	}
+	reserved, reserveErr := s.reserveDailyAICall(ctx, settings)
+	if reserveErr != nil || !reserved {
 		return "", false
 	}
 	safeData := "<mail_data>" + strings.ReplaceAll(string(payload), "</mail_data>", `<\/mail_data>`) + "</mail_data>"
