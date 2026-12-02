@@ -54,6 +54,10 @@ func (r *repository) ListVerifiedDomainsByApex(ctx context.Context, apex string)
 	return r.domainSetupRepo().ListVerifiedDomainsByApex(ctx, apex)
 }
 
+func (r *repository) HasCrossOrgHierarchyConflict(ctx context.Context, organizationID uint, name string) (bool, error) {
+	return r.domainSetupRepo().HasCrossOrgHierarchyConflict(ctx, organizationID, name)
+}
+
 func (r *repository) ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*domain.MailDomain, error) {
 	return r.domainSetupRepo().ListPendingExternalDNSDomains(ctx, limit)
 }

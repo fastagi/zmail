@@ -3,6 +3,7 @@ package mailbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -411,5 +412,288 @@ func TestRepositoryListsExternalDNSDomainsForHierarchyPollingAndAudit(t *testing
 	dueAudit, err := repo.ListVerifiedExternalDNSDomainsForAudit(ctx, auditCutoff, 10)
 	if err != nil || len(dueAudit) != 1 || dueAudit[0].ID != verifiedApex.ID {
 		t.Fatalf("ListVerifiedExternalDNSDomainsForAudit = %+v, %v", dueAudit, err)
+	}
+}
+
+func TestRepositoryConcurrentVerifyAncestorDescendantRace(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	apexClaim := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-apex",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	subClaim := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "sub.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-sub",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, apexClaim, 10); err != nil {
+		t.Fatalf("CreateDomain apex: %v", err)
+	}
+	if err := repo.CreateDomain(ctx, subClaim, 10); err != nil {
+		t.Fatalf("CreateDomain sub: %v", err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	apexClaim.CheckedAt, apexClaim.VerifiedAt = &now, &now
+	subClaim.CheckedAt, subClaim.VerifiedAt = &now, &now
+
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i, target := range []*domain.MailDomain{apexClaim, subClaim} {
+		wg.Add(1)
+		go func(idx int, d *domain.MailDomain) {
+			defer wg.Done()
+			<-start
+			errs[idx] = repo.VerifyDomain(ctx, d)
+		}(i, target)
+	}
+	close(start)
+	wg.Wait()
+
+	winners := 0
+	losers := 0
+	for _, err := range errs {
+		if err == nil {
+			winners++
+		} else if errors.Is(err, ErrMailDomainTaken) || errors.Is(err, ErrMailDomainNotFound) {
+			losers++
+		} else {
+			t.Fatalf("unexpected VerifyDomain error: %v", err)
+		}
+	}
+	if winners != 1 || losers != 1 {
+		t.Fatalf("concurrent ancestor/descendant VerifyDomain winners=%d losers=%d errs=%v", winners, losers, errs)
+	}
+
+	// Deterministic check: even if a descendant row exists alongside an already-verified ancestor
+	// of another org, VerifyDomain itself must refuse under the apex lock with ErrMailDomainTaken.
+	org1Apex := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "corp.test",
+		ZoneName:          "corp.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-corp",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, org1Apex, 10); err != nil {
+		t.Fatalf("CreateDomain corp.test: %v", err)
+	}
+	org1Apex.CheckedAt, org1Apex.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org1Apex); err != nil {
+		t.Fatalf("VerifyDomain corp.test: %v", err)
+	}
+	org2Sub := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "mail.corp.test",
+		ZoneName:          "corp.test",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-mail-corp",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, org2Sub, 10); err != nil {
+		t.Fatalf("CreateDomain mail.corp.test: %v", err)
+	}
+	org2Sub.CheckedAt, org2Sub.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org2Sub); !errors.Is(err, ErrMailDomainTaken) {
+		t.Fatalf("VerifyDomain descendant while other org owns verified ancestor err = %v; want ErrMailDomainTaken", err)
+	}
+}
+
+func TestRepositoryVerifyDomainPreservesOtherOrgPreviouslyVerifiedRow(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	org1 := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-1",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	if err := repo.CreateDomain(ctx, org1, 10); err != nil {
+		t.Fatalf("CreateDomain org1: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	org1.CheckedAt, org1.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org1); err != nil {
+		t.Fatalf("VerifyDomain org1: %v", err)
+	}
+	// Org 1 temporarily regresses to pending (e.g. EnableMailDomainReceiving or drift) while VerifiedAt remains set.
+	org1.Status = domain.MailDomainStatusPending
+	if err := repo.UpdateDomain(ctx, org1); err != nil {
+		t.Fatalf("UpdateDomain org1 pending: %v", err)
+	}
+
+	org2 := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "sub.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-2",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, org2, 10); err != nil {
+		t.Fatalf("CreateDomain org2: %v", err)
+	}
+	org2.CheckedAt, org2.VerifiedAt = &now, &now
+	if err := repo.VerifyDomain(ctx, org2); !errors.Is(err, ErrMailDomainTaken) {
+		t.Fatalf("VerifyDomain org2 while org1 has VerifiedAt set err = %v; want ErrMailDomainTaken", err)
+	}
+	if _, err := repo.FindDomain(ctx, 1, org1.ID); err != nil {
+		t.Fatalf("org1 previously-verified domain was deleted: %v", err)
+	}
+}
+
+func TestRepositoryDeleteDomainScopesMailboxAndTemplateCheckByOrg(t *testing.T) {
+	repo, db := openRepository(t)
+	ctx := context.Background()
+	createOwner(t, db, 1)
+	createOwner(t, db, 2)
+
+	org1 := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "shared.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-1",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         1,
+	}
+	org2 := &domain.MailDomain{
+		OrganizationID:    2,
+		Name:              "shared.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-2",
+		SESRegion:         "ap-northeast-1",
+		CreatedBy:         2,
+	}
+	if err := repo.CreateDomain(ctx, org1, 10); err != nil {
+		t.Fatalf("CreateDomain org1: %v", err)
+	}
+	if err := repo.CreateDomain(ctx, org2, 10); err != nil {
+		t.Fatalf("CreateDomain org2: %v", err)
+	}
+	// Org 1 owns a live mailbox and a transactional template on shared.example.com.
+	createMailbox(t, repo, "alice@shared.example.com")
+	if err := db.Create(&MailTemplatePO{
+		OrganizationID: 1,
+		Name:           "Welcome",
+		Subject:        "Hi",
+		Kind:           string(domain.MailTemplateTransactional),
+		FromAddress:    ptr("noreply@shared.example.com"),
+		CreatedBy:      1,
+	}).Error; err != nil {
+		t.Fatalf("create org1 template: %v", err)
+	}
+
+	// Org 2 deleting its own pending claim must succeed (must not be blocked by Org 1's mailbox/template).
+	if err := repo.DeleteDomain(ctx, 2, org2.ID); err != nil {
+		t.Fatalf("org2 DeleteDomain blocked by org1 resources: %v", err)
+	}
+	// Org 1 still cannot delete while its own mailbox/template exists.
+	if err := repo.DeleteDomain(ctx, 1, org1.ID); !errors.Is(err, ErrMailDomainInUse) {
+		t.Fatalf("org1 DeleteDomain err = %v; want ErrMailDomainInUse", err)
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+func TestRepositoryConcurrentCreateEnforcesPendingExternalDNSCap(t *testing.T) {
+	repo := openDomainRepository(t)
+	ctx := context.Background()
+
+	const attempts = 6
+	errs := make([]error, attempts)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			errs[idx] = repo.CreateDomain(ctx, &domain.MailDomain{
+				OrganizationID:    1,
+				Name:              fmt.Sprintf("d%d.example.com", idx),
+				ZoneName:          "example.com",
+				DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+				VerificationToken: fmt.Sprintf("tok-%d", idx),
+				SESRegion:         "ap-northeast-1",
+				CreatedBy:         1,
+			}, domain.MaxMailDomainsPerOrganization)
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	created := 0
+	limited := 0
+	for _, err := range errs {
+		if err == nil {
+			created++
+		} else if errors.Is(err, ErrMailDomainLimitReached) {
+			limited++
+		} else {
+			t.Fatalf("unexpected CreateDomain error: %v", err)
+		}
+	}
+	if created != domain.MaxPendingExternalDNSDomainsPerOrganization || limited != attempts-domain.MaxPendingExternalDNSDomainsPerOrganization {
+		t.Fatalf("concurrent CreateDomain created=%d limited=%d errs=%v", created, limited, errs)
+	}
+}
+
+func TestRepositoryHierarchyConflictBeyondHundredSiblings(t *testing.T) {
+	repo, db := openRepository(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	// Create 105 verified sibling subdomains under shared.example across 11 organizations (10 per org).
+	for orgID := uint(1); orgID <= 11; orgID++ {
+		createOwner(t, db, orgID)
+		perOrg := 10
+		if orgID == 11 {
+			perOrg = 5
+		}
+		for j := 0; j < perOrg; j++ {
+			idx := int(orgID-1)*10 + j + 1
+			d := &domain.MailDomain{
+				OrganizationID:    orgID,
+				Name:              fmt.Sprintf("s%03d.shared.example", idx),
+				ZoneName:          "shared.example",
+				DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+				VerificationToken: fmt.Sprintf("tok-%d", idx),
+				SESRegion:         "ap-northeast-1",
+				CreatedBy:         orgID,
+			}
+			if err := repo.CreateDomain(ctx, d, domain.MaxMailDomainsPerOrganization); err != nil {
+				t.Fatalf("CreateDomain %s: %v", d.Name, err)
+			}
+			d.CheckedAt, d.VerifiedAt = &now, &now
+			if err := repo.VerifyDomain(ctx, d); err != nil {
+				t.Fatalf("VerifyDomain %s: %v", d.Name, err)
+			}
+		}
+	}
+
+	svc := &service{domains: repo}
+	if err := svc.checkCrossOrgHierarchy(ctx, 99, "sub.s105.shared.example", "shared.example"); !errors.Is(err, ErrMailDomainTaken) {
+		t.Fatalf("hierarchy check beyond 100 siblings err = %v; want ErrMailDomainTaken", err)
 	}
 }

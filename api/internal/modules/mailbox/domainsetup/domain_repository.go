@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/net/publicsuffix"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -197,14 +198,36 @@ func (r *Repository) CreateDomain(ctx context.Context, mailDomain *domain.MailDo
 		}
 		var existing int64
 		if po.DNSMode == string(domain.MailDomainDNSModeExternalDNSSES) {
-			// Competing pending own-DNS claims across organizations are allowed until one verifies.
+			if po.Status == string(domain.MailDomainStatusPending) && po.VerifiedAt == nil {
+				var pendingOwnDNS int64
+				if err := tx.Model(&MailDomainPO{}).
+					Where("organization_id = ? AND dns_mode = ? AND status = ? AND verified_at IS NULL",
+						mailDomain.OrganizationID,
+						string(domain.MailDomainDNSModeExternalDNSSES),
+						string(domain.MailDomainStatusPending)).
+					Count(&pendingOwnDNS).Error; err != nil {
+					return err
+				}
+				if pendingOwnDNS >= int64(domain.MaxPendingExternalDNSDomainsPerOrganization) {
+					return r.errs.DomainLimitReached
+				}
+			}
+			// Competing pending own-DNS claims across organizations are allowed until one is owned.
 			if err := tx.Model(&MailDomainPO{}).
-				Where("name = ? AND status = ?", po.Name, string(domain.MailDomainStatusVerified)).
+				Where("name = ? AND (status = ? OR verified_at IS NOT NULL)",
+					po.Name, string(domain.MailDomainStatusVerified)).
 				Count(&existing).Error; err != nil {
 				return err
 			}
 		} else {
-			if err := tx.Model(&MailDomainPO{}).Where("name = ?", po.Name).Count(&existing).Error; err != nil {
+			// Never-verified external_dns_ses claims from other organizations must not squat Cloudflare onboarding.
+			if err := tx.Model(&MailDomainPO{}).
+				Where("name = ? AND (status = ? OR verified_at IS NOT NULL OR dns_mode <> ? OR organization_id = ?)",
+					po.Name,
+					string(domain.MailDomainStatusVerified),
+					string(domain.MailDomainDNSModeExternalDNSSES),
+					mailDomain.OrganizationID).
+				Count(&existing).Error; err != nil {
 				return err
 			}
 		}
@@ -309,6 +332,46 @@ func (r *Repository) ListVerifiedDomainsByApex(ctx context.Context, apex string)
 	return domains, nil
 }
 
+func (r *Repository) HasCrossOrgHierarchyConflict(ctx context.Context, organizationID uint, name string) (bool, error) {
+	if r.db == nil {
+		return false, domain.ErrServiceUnavailable
+	}
+	return hasCrossOrgHierarchyConflictTx(r.conn(ctx), organizationID, strings.ToLower(strings.TrimSuffix(strings.TrimSpace(name), ".")))
+}
+
+func hasCrossOrgHierarchyConflictTx(tx *gorm.DB, organizationID uint, lowerName string) (bool, error) {
+	ancestors := domainAncestors(lowerName)
+	query := tx.Model(&MailDomainPO{}).
+		Select("id").
+		Where("organization_id <> ? AND (status = ? OR verified_at IS NOT NULL)",
+			organizationID, string(domain.MailDomainStatusVerified))
+	if len(ancestors) > 0 {
+		query = query.Where("name = ? OR name LIKE ? OR name IN ?", lowerName, "%."+escapeLike(lowerName), ancestors)
+	} else {
+		query = query.Where("name = ? OR name LIKE ?", lowerName, "%."+escapeLike(lowerName))
+	}
+	var id uint
+	err := query.Limit(1).Take(&id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func apexLockKey(name, zoneName string) string {
+	lower := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(name), "."))
+	if apex, err := publicsuffix.EffectiveTLDPlusOne(lower); err == nil && apex != "" {
+		return apex
+	}
+	if z := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(zoneName), ".")); z != "" {
+		return z
+	}
+	return lower
+}
+
 func (r *Repository) ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*domain.MailDomain, error) {
 	if r.db == nil {
 		return nil, domain.ErrServiceUnavailable
@@ -406,8 +469,16 @@ func (r *Repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDo
 	po.LastError = ""
 	po.LastErrorCode = ""
 	return r.conn(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('mail_domain_name'), hashtext(?))`, po.Name).Error; err != nil {
+		apex := apexLockKey(po.Name, po.ZoneName)
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('mail_domain_apex'), hashtext(?))`, apex).Error; err != nil {
 			return err
+		}
+		conflict, err := hasCrossOrgHierarchyConflictTx(tx, mailDomain.OrganizationID, po.Name)
+		if err != nil {
+			return err
+		}
+		if conflict {
+			return r.errs.DomainTaken
 		}
 		result := tx.Model(&MailDomainPO{}).
 			Where("id = ? AND organization_id = ?", mailDomain.ID, mailDomain.OrganizationID).
@@ -433,7 +504,7 @@ func (r *Repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDo
 			return r.errs.DomainNotFound
 		}
 		ancestors := domainAncestors(po.Name)
-		query := tx.Where("organization_id <> ? AND status = ?",
+		query := tx.Where("organization_id <> ? AND status = ? AND verified_at IS NULL",
 			mailDomain.OrganizationID, string(domain.MailDomainStatusPending))
 		if len(ancestors) > 0 {
 			query = query.Where("name = ? OR name LIKE ? OR name IN ?", po.Name, "%."+escapeLike(po.Name), ancestors)
@@ -489,15 +560,19 @@ func (r *Repository) DeleteDomain(ctx context.Context, organizationID, id uint) 
 		// Only Zmail's own mailboxes hold the domain: a member's connected copy of an outside account
 		// on it neither blocks the deletion nor may be revealed by it.
 		var used int64
-		if err := tx.Model(&mailboxRow{}).Where("address LIKE ? AND origin = ?", "%@"+escapeLike(po.Name),
-			string(domain.MailboxOriginZmail)).Count(&used).Error; err != nil {
+		if err := tx.Model(&mailboxRow{}).
+			Where("organization_id = ? AND address LIKE ? AND origin = ?",
+				organizationID, "%@"+escapeLike(po.Name), string(domain.MailboxOriginZmail)).
+			Count(&used).Error; err != nil {
 			return err
 		}
 		if used > 0 {
 			return r.errs.DomainInUse
 		}
 		// A transactional template sending from the domain holds it too.
-		if err := tx.Table("mail_templates").Where("from_address LIKE ?", "%@"+escapeLike(po.Name)).Count(&used).Error; err != nil {
+		if err := tx.Table("mail_templates").
+			Where("organization_id = ? AND from_address LIKE ?", organizationID, "%@"+escapeLike(po.Name)).
+			Count(&used).Error; err != nil {
 			return err
 		}
 		if used > 0 {
