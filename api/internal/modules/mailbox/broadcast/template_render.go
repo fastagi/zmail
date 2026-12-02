@@ -102,32 +102,35 @@ var allowedTemplateImgDataPrefixes = []string{
 	"data:image/webp;base64,",
 }
 
-// trailingURLAttr reports whether s ends right after an opening HTML href or src attribute quote
-// (e.g. `<a href="`), returning "href" or "src" when it does.
+// trailingURLAttr reports whether s ends right after an HTML href or src attribute assignment
+// (quoted with optional trailing whitespace such as `<a href=" ` or unquoted `<a href=`),
+// returning "href" or "src" when it does.
 func trailingURLAttr(s string) string {
-	n := len(s)
-	if n < 7 {
-		return ""
+	isSpace := func(b byte) bool {
+		return b == ' ' || b == '\t' || b == '\n' || b == '\r'
 	}
-	if s[n-1] != '"' && s[n-1] != '\'' {
-		return ""
-	}
-	i := n - 2
-	for i >= 0 && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+	i := len(s) - 1
+	for i >= 0 && isSpace(s[i]) {
 		i--
+	}
+	if i >= 0 && (s[i] == '"' || s[i] == '\'') {
+		i--
+		for i >= 0 && isSpace(s[i]) {
+			i--
+		}
 	}
 	if i < 0 || s[i] != '=' {
 		return ""
 	}
 	i--
-	for i >= 0 && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+	for i >= 0 && isSpace(s[i]) {
 		i--
 	}
 	end := i + 1
 	for i >= 0 && ((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z')) {
 		i--
 	}
-	if i < 0 || (s[i] != ' ' && s[i] != '\t' && s[i] != '\n' && s[i] != '\r') {
+	if i < 0 || !isSpace(s[i]) {
 		return ""
 	}
 	attr := strings.ToLower(s[i+1 : end])

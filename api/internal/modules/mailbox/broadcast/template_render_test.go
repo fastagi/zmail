@@ -167,5 +167,30 @@ func TestRenderTemplateNeutralizesUnsafeURLAttributeSchemes(t *testing.T) {
 	if good.HTML != wantGood {
 		t.Fatalf("good HTML = %q; want %q", good.HTML, wantGood)
 	}
+
+	spacedAndUnquoted, ok := ParseTemplateSource(TemplateSource{
+		Subject: "Link",
+		HTML:    `<a href=" {{cta}}">A</a><a href={{cta}}>B</a><img src=" {{img}}"><img src={{img}}>`,
+		Text:    "",
+	})
+	if !ok {
+		t.Fatalf("ParseTemplateSource spacedAndUnquoted failed")
+	}
+	badSpaced := spacedAndUnquoted.Render(map[string]string{
+		"cta": "javascript:alert(1)",
+		"img": "data:image/svg+xml,<svg/>",
+	})
+	wantBadSpaced := `<a href=" ">A</a><a href=>B</a><img src=" "><img src=>`
+	if badSpaced.HTML != wantBadSpaced {
+		t.Fatalf("bad spaced/unquoted HTML = %q; want %q", badSpaced.HTML, wantBadSpaced)
+	}
+	goodSpaced := spacedAndUnquoted.Render(map[string]string{
+		"cta": "https://example.com/ok",
+		"img": "https://cdn.example/ok.png",
+	})
+	wantGoodSpaced := `<a href=" https://example.com/ok">A</a><a href=https://example.com/ok>B</a><img src=" https://cdn.example/ok.png"><img src=https://cdn.example/ok.png>`
+	if goodSpaced.HTML != wantGoodSpaced {
+		t.Fatalf("good spaced/unquoted HTML = %q; want %q", goodSpaced.HTML, wantGoodSpaced)
+	}
 }
 

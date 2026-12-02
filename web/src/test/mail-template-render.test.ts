@@ -104,5 +104,25 @@ describe('template renderer', () => {
     expect(good?.html).toBe(
       '<a href="https://example.com/go">Go</a><a href="mailto:help@example.com">Unsub</a><img src="https://cdn.example/logo.png">'
     );
+
+    const spacedAndUnquoted = {
+      subject: 'Link',
+      html: '<a href=" {{cta}}">A</a><a href={{cta}}>B</a><img src=" {{img}}"><img src={{img}}>',
+      text: '',
+    };
+    expect(
+      renderTemplate(spacedAndUnquoted, {
+        cta: 'javascript:alert(1)',
+        img: 'data:image/svg+xml,<svg/>',
+      })?.html
+    ).toBe('<a href=" ">A</a><a href=>B</a><img src=" "><img src=>');
+    expect(
+      renderTemplate(spacedAndUnquoted, {
+        cta: 'https://example.com/ok',
+        img: 'https://cdn.example/ok.png',
+      })?.html
+    ).toBe(
+      '<a href=" https://example.com/ok">A</a><a href=https://example.com/ok>B</a><img src=" https://cdn.example/ok.png"><img src=https://cdn.example/ok.png>'
+    );
   });
 });

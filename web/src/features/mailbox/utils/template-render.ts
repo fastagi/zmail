@@ -62,7 +62,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-const urlAttrPrefixRe = /\s(href|src)\s*=\s*["']$/iu;
+const urlAttrPrefixRe = /\s(href|src)\s*=\s*(?:["']\s*)?$/iu;
 const allowedImgDataPrefixes = [
   'data:image/png;base64,',
   'data:image/jpeg;base64,',
