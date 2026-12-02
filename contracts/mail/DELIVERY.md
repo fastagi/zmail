@@ -979,7 +979,8 @@ so an unsigned caller cannot learn which addresses exist.
 The inbound route carries no organization header: the recipient address identifies the mailbox,
 and the mailbox its organization. A message is identified by its `Message-ID`, or by a hash of its
 content when it has none, once per mailbox. The API stores the first `text/plain` and first `text/html` part, converted to UTF-8 and
-truncated to 256 KiB each, the attached files as described under [Attachments](INBOX.md#attachments), and
+truncated to 256 KiB each (with `html_body` sanitized via a strict HTML allowlist), the attached files
+as described under [Attachments](INBOX.md#attachments), and
 the raw message byte for byte as its source (see [Message Sources](GATEWAY.md#message-sources)). A repeated
 delivery stores nothing new.
 

@@ -744,8 +744,10 @@ func toMailMessageResponse(message *domain.MailMessage) *MailMessageResponse {
 	if message == nil {
 		return nil
 	}
-	response := toRevealedMailMessageResponse(message)
-	content := maskInboundSecrets(message)
+	sanitized := *message
+	sanitized.HTMLBody = sanitizeMailHTML(message.HTMLBody)
+	response := toRevealedMailMessageResponse(&sanitized)
+	content := maskInboundSecrets(&sanitized)
 	response.Subject = content.Subject
 	response.TextBody = content.TextBody
 	response.HTMLBody = content.HTMLBody
@@ -764,7 +766,7 @@ func toRevealedMailMessageResponse(message *domain.MailMessage) *MailMessageResp
 	return &MailMessageResponse{
 		MailMessageSummaryResponse: summary,
 		TextBody:                   message.TextBody,
-		HTMLBody:                   message.HTMLBody,
+		HTMLBody:                   sanitizeMailHTML(message.HTMLBody),
 		MessageID:                  rfcMessageIDOf(message),
 		InReplyTo:                  message.InReplyTo,
 		Events:                     toMailEventResponses(message.Events),

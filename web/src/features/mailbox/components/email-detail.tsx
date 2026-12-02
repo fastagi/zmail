@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import {
   ErrorAlert,
   MailEventBadge,
-  MailHtmlFrame,
   MailStatusBadge,
   mailBadgeKey,
   mailEventKey,

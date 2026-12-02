@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MailHtmlFrame } from '@/features/mailbox/components/mail-shared';
+import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import {
   MAIL_BROADCAST_CONTACT_VARIABLES,
   MAIL_TEMPLATE_VALUE_MAX_LENGTH,

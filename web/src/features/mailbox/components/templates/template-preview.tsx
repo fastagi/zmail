@@ -4,7 +4,7 @@ import { AlertCircle } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MailHtmlFrame } from '@/features/mailbox/components/mail-shared';
+import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import type { RenderedTemplate } from '@/features/mailbox/utils/template-render';
 import { useT } from '@/i18n';
 
