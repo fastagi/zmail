@@ -111,6 +111,54 @@ func TestRepositoryInvitationRejectsWrongAccountAndExpiry(t *testing.T) {
 	assert.Zero(t, memberships)
 }
 
+func TestRepositoryAcceptInvitationRejectsSuspendedOrganization(t *testing.T) {
+	db := newOrganizationRepositoryTestDB(t)
+	repo := NewRepository(db)
+	ctx := context.Background()
+	now := time.Date(2026, time.July, 15, 20, 0, 0, 0, time.UTC)
+	ownerID := createOrganizationTestUser(t, db, "susp-owner")
+	inviteeID := createOrganizationTestUser(t, db, "susp-member")
+	otherID := createOrganizationTestUser(t, db, "susp-other")
+	organization := createInvitationTestOrganization(t, db, ownerID)
+
+	invitation := newPendingInvitation(organization.ID, ownerID, "susp-member@example.com", "oinv_susp.secret", now)
+	require.NoError(t, repo.CreateInvitation(ctx, invitation, now))
+
+	suspend, restore := true, false
+	_, _, err := repo.operatorUpdate(ctx, organization.ID, operatorChange{suspend: &suspend, reason: "abuse"})
+	require.NoError(t, err)
+
+	// Wrong-account caller gets email mismatch rather than learning the org is suspended.
+	_, _, err = repo.AcceptInvitation(ctx, invitation.TokenHash, otherID, now.Add(time.Hour))
+	require.ErrorIs(t, err, domain.ErrOrganizationInvitationEmailMismatch)
+
+	// Intended invitee is blocked with ErrOrganizationSuspended, leaving the invitation pending.
+	_, _, err = repo.AcceptInvitation(ctx, invitation.TokenHash, inviteeID, now.Add(time.Hour))
+	require.ErrorIs(t, err, domain.ErrOrganizationSuspended)
+
+	var membershipCount int64
+	require.NoError(t, db.Model(&OrganizationMembershipPO{}).
+		Where("organization_id = ? AND user_id = ?", organization.ID, inviteeID).
+		Count(&membershipCount).Error)
+	assert.Zero(t, membershipCount)
+
+	var stored OrganizationInvitationPO
+	require.NoError(t, db.First(&stored, invitation.ID).Error)
+	assert.NotNil(t, stored.PendingKey)
+	assert.Nil(t, stored.AcceptedAt)
+	assert.Nil(t, stored.AcceptedBy)
+
+	// Once restored, the same pending token can be accepted cleanly.
+	_, _, err = repo.operatorUpdate(ctx, organization.ID, operatorChange{suspend: &restore})
+	require.NoError(t, err)
+
+	membership, accepted, err := repo.AcceptInvitation(ctx, invitation.TokenHash, inviteeID, now.Add(2*time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, organization.ID, membership.OrganizationID)
+	assert.Equal(t, inviteeID, membership.UserID)
+	require.NotNil(t, accepted.AcceptedAt)
+}
+
 func TestRepositoryInvitationRevokeListAndExpiredReplacement(t *testing.T) {
 	db := newOrganizationRepositoryTestDB(t)
 	repo := NewRepository(db)

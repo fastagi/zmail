@@ -339,6 +339,15 @@ func (r *repository) AcceptInvitation(ctx context.Context, tokenHash string, use
 			return domain.ErrOrganizationInvitationInvalid
 		}
 
+		var organizationPO OrganizationPO
+		if organizationErr := tx.Clauses(clause.Locking{Strength: "SHARE"}).
+			First(&organizationPO, invitationPO.OrganizationID).Error; organizationErr != nil {
+			if errors.Is(organizationErr, gorm.ErrRecordNotFound) {
+				return domain.ErrOrganizationInvitationInvalid
+			}
+			return organizationErr
+		}
+
 		invitee, userErr := findUndeletedUserForUpdate(tx, userID)
 		if userErr != nil {
 			if errors.Is(userErr, gorm.ErrRecordNotFound) {
@@ -348,6 +357,9 @@ func (r *repository) AcceptInvitation(ctx context.Context, tokenHash string, use
 		}
 		if !strings.EqualFold(strings.TrimSpace(invitee.Email), invitationPO.Email) {
 			return domain.ErrOrganizationInvitationEmailMismatch
+		}
+		if organizationPO.SuspendedAt != nil {
+			return domain.ErrOrganizationSuspended
 		}
 
 		var existingMemberships int64
@@ -414,9 +426,7 @@ func (r *repository) AcceptInvitation(ctx context.Context, tokenHash string, use
 			return domain.ErrOrganizationInvitationInvalid
 		}
 
-		if organizationErr := tx.First(&membershipPO.Organization, invitationPO.OrganizationID).Error; organizationErr != nil {
-			return organizationErr
-		}
+		membershipPO.Organization = organizationPO
 		invitationPO.PendingKey = nil
 		invitationPO.AcceptedAt = &now
 		invitationPO.AcceptedBy = &userID
