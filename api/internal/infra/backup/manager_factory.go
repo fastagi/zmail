@@ -40,6 +40,9 @@ func NewManagerFromConfig(
 	}
 
 	mgrCfg := buildManagerConfig(cfg, attachmentsDirOverride)
+	if db != nil {
+		mgrCfg.Locker = NewPGAdvisoryLocker(db)
+	}
 	return backupcap.NewManager(mgrCfg, store, pgTool, pgTool, pgTool, recorder)
 }
 
@@ -70,8 +73,9 @@ func NewRestoreManagerFromConfig(
 
 func buildManagerConfig(cfg *config.Config, attachmentsDirOverride string) backupcap.Config {
 	attachmentsDir := strings.TrimSpace(attachmentsDirOverride)
+	requireAttachmentsDir := attachmentsDir != ""
 	if attachmentsDir == "" {
-		attachmentsDir = cfg.Backup.EffectiveAttachmentsDir(cfg.ObjectStorage)
+		attachmentsDir, requireAttachmentsDir = cfg.Backup.ResolveAttachmentsDir(cfg.ObjectStorage)
 	}
 
 	daily := cfg.Backup.RetentionDaily
@@ -90,6 +94,7 @@ func buildManagerConfig(cfg *config.Config, attachmentsDirOverride string) backu
 			Daily:  daily,
 			Weekly: weekly,
 		},
-		AttachmentsDir: attachmentsDir,
+		AttachmentsDir:        attachmentsDir,
+		RequireAttachmentsDir: requireAttachmentsDir,
 	}
 }

@@ -250,6 +250,40 @@ func TestBackupAndRestoreEndToEnd_Postgres(t *testing.T) {
 	assert.Equal(t, srcSnapshotBefore.AttachmentCount, dstSnapshot.AttachmentCount)
 	assert.Equal(t, srcSnapshotBefore.AttachmentBytes, dstSnapshot.AttachmentBytes)
 	assert.Equal(t, srcSnapshotBefore.AttachmentChecksums, dstSnapshot.AttachmentChecksums)
+	assert.NotEmpty(t, dstSnapshot.AttachmentChecksums["mail_attachments:aggregate"], "aggregate attachment digest must be computed server-side")
+
+	// Verify documented runbook SQL verification queries work verbatim on restored database.
+	var runbookAttachmentRows int64
+	var runbookAttachmentBytes int64
+	require.NoError(t, dstDB.Raw(`SELECT count(*), coalesce(sum(size), 0) FROM mail_attachments`).Row().Scan(&runbookAttachmentRows, &runbookAttachmentBytes))
+	assert.Equal(t, int64(1), runbookAttachmentRows)
+	assert.Equal(t, int64(len(dbAttachmentBytes)), runbookAttachmentBytes)
+	var runbookMigrationsCount int64
+	require.NoError(t, dstDB.Raw(`SELECT count(*) FROM migrations`).Row().Scan(&runbookMigrationsCount))
+	assert.Greater(t, runbookMigrationsCount, int64(0))
+
+	// Non-empty target DB must be refused when Force is false, leaving existing sentinel row untouched.
+	require.NoError(t, dstDB.Exec(`CREATE TABLE restore_guard_sentinel (id integer PRIMARY KEY)`).Error)
+	require.NoError(t, dstDB.Exec(`INSERT INTO restore_guard_sentinel (id) VALUES (42)`).Error)
+
+	_, err = restoreMgr.Restore(ctx, backupcap.RestoreOptions{
+		BackupID: run.BackupID,
+		Force:    false,
+	})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, backupcap.ErrTargetDatabaseNotEmpty)
+
+	var sentinelID int
+	require.NoError(t, dstDB.Raw(`SELECT id FROM restore_guard_sentinel WHERE id = 42`).Row().Scan(&sentinelID))
+	assert.Equal(t, 42, sentinelID)
+
+	// Explicitly passing Force: true overwrites the non-empty target DB cleanly.
+	forceResult, err := restoreMgr.Restore(ctx, backupcap.RestoreOptions{
+		BackupID: run.BackupID,
+		Force:    true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, run.BackupID, forceResult.BackupID)
 
 	// Read mail_attachments.content directly from restored target DB and verify exact SHA-256.
 	var restoredDBContent []byte
@@ -327,6 +361,29 @@ func TestBackupAndRestoreEndToEnd_Postgres(t *testing.T) {
 			assert.NotContains(t, key, prunedID, "pruned backup %s must be removed from S3", prunedID)
 		}
 	}
+}
+
+func TestPGAdvisoryLockerPreventsOverlap_Postgres(t *testing.T) {
+	dbCfg := testplatform.CreatePostgresDatabase(t)
+	db := openTestDB(t, dbCfg)
+	locker := NewPGAdvisoryLocker(db)
+	ctx := context.Background()
+
+	release1, err := locker.Acquire(ctx)
+	require.NoError(t, err)
+
+	// A concurrent second Acquire must fail immediately with ErrBackupInProgress.
+	release2, err := locker.Acquire(ctx)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, backupcap.ErrBackupInProgress)
+	assert.Nil(t, release2)
+
+	// After releasing the first lock, a subsequent Acquire succeeds cleanly.
+	require.NoError(t, release1())
+
+	release3, err := locker.Acquire(ctx)
+	require.NoError(t, err)
+	require.NoError(t, release3())
 }
 
 func openTestDB(t *testing.T, dbCfg config.DatabaseConfig) *gorm.DB {

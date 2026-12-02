@@ -29,8 +29,8 @@ const (
 	maxBackupWorkerInterval = 168 * time.Hour
 )
 
-var errBackupRestoreForceRequired = errors.New(
-	"backup:restore overwrites the target database; pass --force to confirm or --verify-only to validate without modifying data",
+var errBackupRestoreConflictingFlags = errors.New(
+	"backup:restore flags --verify-only and --force are mutually exclusive",
 )
 
 type backupRunArgs struct {
@@ -107,8 +107,9 @@ func (c *BackupRunCommand) Run(args []string) error {
 	defer stop()
 
 	run, err := mgr.Backup(ctx, backupcap.BackupOptions{
-		Trigger:        parsed.trigger,
-		AttachmentsDir: parsed.attachmentsDir,
+		Trigger:               parsed.trigger,
+		AttachmentsDir:        parsed.attachmentsDir,
+		RequireAttachmentsDir: strings.TrimSpace(parsed.attachmentsDir) != "",
 	})
 	if err != nil {
 		return err
@@ -310,9 +311,6 @@ func (c *BackupRestoreCommand) Run(args []string) error {
 	if err != nil {
 		return err
 	}
-	if !parsed.verifyOnly && !parsed.force {
-		return errBackupRestoreForceRequired
-	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -333,6 +331,7 @@ func (c *BackupRestoreCommand) Run(args []string) error {
 	result, err := mgr.Restore(ctx, backupcap.RestoreOptions{
 		BackupID:       parsed.backupID,
 		VerifyOnly:     parsed.verifyOnly,
+		Force:          parsed.force,
 		AttachmentsDir: parsed.attachmentsDir,
 	})
 	if err != nil {
@@ -393,11 +392,12 @@ func runBackupWorker(
 
 	if once {
 		run, err := runner.Backup(ctx, backupcap.BackupOptions{
-			Trigger:        backupcap.TriggerScheduled,
-			AttachmentsDir: attachmentsDir,
+			Trigger:               backupcap.TriggerScheduled,
+			AttachmentsDir:        attachmentsDir,
+			RequireAttachmentsDir: strings.TrimSpace(attachmentsDir) != "",
 		})
 		if err != nil {
-			slog.ErrorContext(ctx, "backup.worker_run_failed", "backup_id", run.BackupID, "error", err.Error())
+			slog.ErrorContext(ctx, "backup.worker_run_failed", "backup_id", run.BackupID, "error", workerErrorSummary(run, err))
 			return 0, err
 		}
 		logBackupSuccess(ctx, run)
@@ -425,14 +425,15 @@ func runBackupWorker(
 			return completed, err
 		}
 		run, err := runner.Backup(ctx, backupcap.BackupOptions{
-			Trigger:        backupcap.TriggerScheduled,
-			AttachmentsDir: attachmentsDir,
+			Trigger:               backupcap.TriggerScheduled,
+			AttachmentsDir:        attachmentsDir,
+			RequireAttachmentsDir: strings.TrimSpace(attachmentsDir) != "",
 		})
 		if err != nil {
 			if ctx.Err() != nil {
 				return completed, ctx.Err()
 			}
-			slog.ErrorContext(ctx, "backup.worker_run_failed", "backup_id", run.BackupID, "error", err.Error())
+			slog.ErrorContext(ctx, "backup.worker_run_failed", "backup_id", run.BackupID, "error", workerErrorSummary(run, err))
 		} else {
 			completed++
 			logBackupSuccess(ctx, run)
@@ -672,7 +673,20 @@ func parseBackupRestoreArgs(args []string) (backupRestoreArgs, error) {
 			return backupRestoreArgs{}, fmt.Errorf("unknown backup:restore flag --%s", name)
 		}
 	}
+	if parsed.verifyOnly && parsed.force {
+		return backupRestoreArgs{}, errBackupRestoreConflictingFlags
+	}
 	return parsed, nil
+}
+
+func workerErrorSummary(run backupcap.RunRecord, err error) string {
+	if summary := strings.TrimSpace(run.ErrorSummary); summary != "" {
+		return summary
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 func consumeFlagValue(

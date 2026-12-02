@@ -5,27 +5,34 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	backupcap "github.com/fastagi/zmail/api/internal/capabilities/backup"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 )
 
 const (
-	defaultPGDumpBin    = "pg_dump"
-	defaultPGRestoreBin = "pg_restore"
-	defaultPsqlBin      = "psql"
-	maxPGStderrBytes    = 64 * 1024
-	maxPGListLineBytes  = 1024 * 1024
+	defaultPGDumpBin             = "pg_dump"
+	defaultPGRestoreBin          = "pg_restore"
+	defaultPsqlBin               = "psql"
+	maxPGStderrBytes             = 64 * 1024
+	maxPGListLineBytes           = 1024 * 1024
+	maxManifestAttachmentEntries = 500
+	aggregateAttachmentsKey      = "mail_attachments:aggregate"
 )
 
 // PGTool invokes pg_dump and pg_restore and inspects PostgreSQL tables and attachments.
@@ -154,8 +161,11 @@ func (t *PGTool) VerifyDump(ctx context.Context, dumpPath string) (int, error) {
 }
 
 // Restore restores a custom-format PostgreSQL dump into the configured target database.
+// It verifies whether the target schema already contains base tables: an empty database is restored
+// without --clean/--if-exists, while a non-empty database is refused with
+// backup.ErrTargetDatabaseNotEmpty unless force is true.
 // Credentials are supplied strictly via subprocess environment variables.
-func (t *PGTool) Restore(ctx context.Context, dumpPath string) error {
+func (t *PGTool) Restore(ctx context.Context, dumpPath string, force bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -166,9 +176,20 @@ func (t *PGTool) Restore(ctx context.Context, dumpPath string) error {
 		return err
 	}
 
-	args := []string{
-		"--clean",
-		"--if-exists",
+	existingTables, err := t.countTargetBaseTables(ctx)
+	if err != nil {
+		return err
+	}
+	if existingTables > 0 && !force {
+		return fmt.Errorf("%w (%d existing table(s) in target schema)", backupcap.ErrTargetDatabaseNotEmpty, existingTables)
+	}
+
+	clean := force && existingTables > 0
+	args := make([]string, 0, 14)
+	if clean {
+		args = append(args, "--clean", "--if-exists")
+	}
+	args = append(args,
 		"--no-owner",
 		"--no-privileges",
 		"--exit-on-error",
@@ -177,7 +198,7 @@ func (t *PGTool) Restore(ctx context.Context, dumpPath string) error {
 		"-U", strings.TrimSpace(t.cfg.Username),
 		"-d", strings.TrimSpace(t.cfg.Name),
 		dumpPath,
-	}
+	)
 
 	cmd := exec.CommandContext(ctx, t.restoreBinary(), args...)
 	cmd.Env = t.pgEnv()
@@ -187,7 +208,7 @@ func (t *PGTool) Restore(ctx context.Context, dumpPath string) error {
 
 	if err := cmd.Run(); err != nil {
 		if strings.Contains(stderr.String(), `unrecognized configuration parameter "transaction_timeout"`) {
-			return t.restoreViaPsqlCompat(ctx, dumpPath)
+			return t.restoreViaPsqlCompat(ctx, dumpPath, clean)
 		}
 		return fmt.Errorf("backup: pg_restore failed: %s", t.formatExecError(err, stderr))
 	}
@@ -196,15 +217,18 @@ func (t *PGTool) Restore(ctx context.Context, dumpPath string) error {
 
 // restoreViaPsqlCompat streams SQL from pg_restore into psql with ON_ERROR_STOP=1 while dropping
 // only the PG 17+ prologue GUC (`SET transaction_timeout = 0;`) when restoring onto PostgreSQL 16.
-func (t *PGTool) restoreViaPsqlCompat(ctx context.Context, dumpPath string) error {
-	restoreCmd := exec.CommandContext(ctx, t.restoreBinary(),
-		"--clean",
-		"--if-exists",
+func (t *PGTool) restoreViaPsqlCompat(ctx context.Context, dumpPath string, clean bool) error {
+	restoreArgs := make([]string, 0, 8)
+	if clean {
+		restoreArgs = append(restoreArgs, "--clean", "--if-exists")
+	}
+	restoreArgs = append(restoreArgs,
 		"--no-owner",
 		"--no-privileges",
 		"-f", "-",
 		dumpPath,
 	)
+	restoreCmd := exec.CommandContext(ctx, t.restoreBinary(), restoreArgs...)
 	restoreStderr := newLimitedBuffer(maxPGStderrBytes)
 	restoreCmd.Stderr = restoreStderr
 	sqlOut, err := restoreCmd.StdoutPipe()
@@ -328,7 +352,8 @@ func killAndWait(cmd *exec.Cmd) {
 }
 
 // Inspect gathers exact row counts for every base table in the current schema and computes
-// SHA-256 checksums for all rows in mail_attachments when that table exists.
+// server-side SHA-256 digests for mail_attachments inside a single REPEATABLE READ READ ONLY
+// transaction without streaming raw attachment blobs over the wire.
 func (t *PGTool) Inspect(ctx context.Context) (backupcap.DatabaseSnapshot, error) {
 	snapshot := backupcap.DatabaseSnapshot{
 		TableCounts:         make(map[string]int64),
@@ -341,8 +366,19 @@ func (t *PGTool) Inspect(ctx context.Context) (backupcap.DatabaseSnapshot, error
 		return snapshot, nil
 	}
 
+	tx := t.db.WithContext(ctx).Begin(&sql.TxOptions{
+		Isolation: sql.LevelRepeatableRead,
+		ReadOnly:  true,
+	})
+	if tx.Error != nil {
+		return snapshot, fmt.Errorf("backup: begin inspection transaction: %w", tx.Error)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	var tables []string
-	if err := t.db.WithContext(ctx).Raw(`
+	if err := tx.Raw(`
 		SELECT table_name
 		FROM information_schema.tables
 		WHERE table_schema = current_schema()
@@ -356,7 +392,7 @@ func (t *PGTool) Inspect(ctx context.Context) (backupcap.DatabaseSnapshot, error
 	for _, tableName := range tables {
 		var count int64
 		query := fmt.Sprintf("SELECT COUNT(*) FROM %s", quotePGIdent(tableName))
-		if err := t.db.WithContext(ctx).Raw(query).Scan(&count).Error; err != nil {
+		if err := tx.Raw(query).Scan(&count).Error; err != nil {
 			return snapshot, fmt.Errorf("backup: count rows in table %q: %w", tableName, err)
 		}
 		snapshot.TableCounts[tableName] = count
@@ -366,7 +402,7 @@ func (t *PGTool) Inspect(ctx context.Context) (backupcap.DatabaseSnapshot, error
 	}
 
 	if hasMailAttachments {
-		if err := t.inspectMailAttachments(ctx, &snapshot); err != nil {
+		if err := t.inspectMailAttachments(tx, &snapshot); err != nil {
 			return snapshot, err
 		}
 	}
@@ -374,9 +410,9 @@ func (t *PGTool) Inspect(ctx context.Context) (backupcap.DatabaseSnapshot, error
 	return snapshot, nil
 }
 
-func (t *PGTool) inspectMailAttachments(ctx context.Context, snapshot *backupcap.DatabaseSnapshot) error {
-	rows, err := t.db.WithContext(ctx).Raw(`
-		SELECT id, content
+func (t *PGTool) inspectMailAttachments(tx *gorm.DB, snapshot *backupcap.DatabaseSnapshot) error {
+	rows, err := tx.Raw(`
+		SELECT id, octet_length(content), encode(sha256(content), 'hex')
 		FROM mail_attachments
 		ORDER BY id ASC
 	`).Rows()
@@ -387,23 +423,91 @@ func (t *PGTool) inspectMailAttachments(ctx context.Context, snapshot *backupcap
 		_ = rows.Close()
 	}()
 
+	aggregate := sha256.New()
 	for rows.Next() {
 		var (
-			id      int64
-			content []byte
+			id        int64
+			sizeBytes int64
+			digestHex string
 		)
-		if scanErr := rows.Scan(&id, &content); scanErr != nil {
-			return fmt.Errorf("backup: scan mail_attachments row: %w", scanErr)
+		if scanErr := rows.Scan(&id, &sizeBytes, &digestHex); scanErr != nil {
+			return fmt.Errorf("backup: scan mail_attachments digest row: %w", scanErr)
 		}
-		sum := sha256.Sum256(content)
-		snapshot.AttachmentChecksums[fmt.Sprintf("mail_attachment:%d", id)] = hex.EncodeToString(sum[:])
+		_, _ = fmt.Fprintf(aggregate, "%d:%s\n", id, digestHex)
+		if snapshot.AttachmentCount < maxManifestAttachmentEntries {
+			snapshot.AttachmentChecksums[fmt.Sprintf("mail_attachment:%d", id)] = digestHex
+		}
 		snapshot.AttachmentCount++
-		snapshot.AttachmentBytes += int64(len(content))
+		snapshot.AttachmentBytes += sizeBytes
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("backup: iterate mail_attachments rows: %w", err)
 	}
+	if snapshot.AttachmentCount > 0 {
+		snapshot.AttachmentChecksums[aggregateAttachmentsKey] = hex.EncodeToString(aggregate.Sum(nil))
+	}
 	return nil
+}
+
+func (t *PGTool) countTargetBaseTables(ctx context.Context) (int64, error) {
+	db := t.db
+	var cleanup func()
+	if db == nil {
+		opened, closeFn, err := t.openInspectionDB()
+		if err != nil {
+			return 0, err
+		}
+		db = opened
+		cleanup = closeFn
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+
+	var count int64
+	if err := db.WithContext(ctx).Raw(`
+		SELECT COUNT(*)
+		FROM information_schema.tables
+		WHERE table_schema = current_schema()
+		  AND table_type = 'BASE TABLE'
+	`).Scan(&count).Error; err != nil {
+		return 0, fmt.Errorf("backup: inspect target database tables: %s", t.sanitizeOutput(err.Error()))
+	}
+	return count, nil
+}
+
+func (t *PGTool) openInspectionDB() (*gorm.DB, func(), error) {
+	hostPort := net.JoinHostPort(strings.TrimSpace(t.cfg.Host), strconv.Itoa(t.cfg.Port))
+	u := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(strings.TrimSpace(t.cfg.Username), t.cfg.Password),
+		Host:   hostPort,
+		Path:   "/" + strings.TrimSpace(t.cfg.Name),
+	}
+	q := u.Query()
+	if sslMode := strings.TrimSpace(t.cfg.SSLMode); sslMode != "" {
+		q.Set("sslmode", sslMode)
+	}
+	q.Set("timezone", "UTC")
+	u.RawQuery = q.Encode()
+
+	db, err := gorm.Open(postgres.New(postgres.Config{
+		DSN:                  u.String(),
+		PreferSimpleProtocol: true,
+	}), &gorm.Config{
+		Logger:               logger.Default.LogMode(logger.Silent),
+		DisableAutomaticPing: true,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("backup: connect target database for safety check: %s", t.sanitizeOutput(err.Error()))
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, nil, fmt.Errorf("backup: access target sql.DB: %s", t.sanitizeOutput(err.Error()))
+	}
+	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+	return db, func() { _ = sqlDB.Close() }, nil
 }
 
 func (t *PGTool) validateConnConfig() error {

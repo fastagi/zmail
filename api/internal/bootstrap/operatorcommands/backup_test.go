@@ -1,8 +1,10 @@
 package operatorcommands
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -124,26 +126,53 @@ func TestParseBackupRestoreArgsAndSafetyGuard(t *testing.T) {
 	_, err = parseBackupRestoreArgs([]string{"--unknown"})
 	require.Error(t, err)
 
-	// Safety guard: BackupRestoreCommand.Run must refuse destructive restore unless --force or --verify-only is passed.
-	cmd := NewBackupRestoreCommand()
-	err = cmd.Run([]string{"--backup-id=latest"})
+	// Mutually exclusive flags must be rejected.
+	_, err = parseBackupRestoreArgs([]string{"--verify-only", "--force"})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, errBackupRestoreForceRequired)
+	assert.ErrorIs(t, err, errBackupRestoreConflictingFlags)
+}
 
-	err = cmd.Run(nil)
+func TestBackupWorkLogsSanitizedErrorSummary(t *testing.T) {
+	var logBuf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	secret := "raw-secret-never-logged-0123456789abcdef"
+	runner := &stubBackupRunner{
+		err:          errors.New("raw error containing " + secret),
+		errorSummary: "sanitized failure summary",
+	}
+
+	_, err := runBackupWorker(
+		context.Background(),
+		runner,
+		nil,
+		time.Hour,
+		true,
+		"",
+		func() time.Time { return time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC) },
+		nil,
+	)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, errBackupRestoreForceRequired)
+	assert.Contains(t, logBuf.String(), "sanitized failure summary")
+	assert.NotContains(t, logBuf.String(), secret)
 }
 
 type stubBackupRunner struct {
-	runs []backupcap.BackupOptions
-	err  error
+	runs         []backupcap.BackupOptions
+	err          error
+	errorSummary string
 }
 
 func (s *stubBackupRunner) Backup(_ context.Context, opts backupcap.BackupOptions) (backupcap.RunRecord, error) {
 	s.runs = append(s.runs, opts)
 	if s.err != nil {
-		return backupcap.RunRecord{BackupID: "failed-1", Status: backupcap.RunStatusFailed}, s.err
+		return backupcap.RunRecord{
+			BackupID:     "failed-1",
+			Status:       backupcap.RunStatusFailed,
+			ErrorSummary: s.errorSummary,
+		}, s.err
 	}
 	return backupcap.RunRecord{
 		BackupID: "20260102T030405Z-aabbccdd",

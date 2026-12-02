@@ -361,6 +361,27 @@ func TestS3StoreRoundTrip(t *testing.T) {
 	assert.NotContains(t, putErr.Error(), "super-secret-access-key-value")
 }
 
+func TestS3StoreWrapErrorRedactsSecretsOnContextDeadline(t *testing.T) {
+	store := &S3Store{
+		accessKeyID:     "AKIA-LEAK-TEST-12345",
+		secretAccessKey: "SECRET-LEAK-TEST-67890",
+	}
+
+	deadlineErr := fmt.Errorf("request failed with access=%s secret=%s: %w", store.accessKeyID, store.secretAccessKey, context.DeadlineExceeded)
+	wrappedDeadline := store.wrapError("put object", "k1", deadlineErr)
+	require.Error(t, wrappedDeadline)
+	assert.ErrorIs(t, wrappedDeadline, context.DeadlineExceeded)
+	assert.NotContains(t, wrappedDeadline.Error(), store.accessKeyID)
+	assert.NotContains(t, wrappedDeadline.Error(), store.secretAccessKey)
+
+	canceledErr := fmt.Errorf("canceled with access=%s secret=%s: %w", store.accessKeyID, store.secretAccessKey, context.Canceled)
+	wrappedCanceled := store.wrapError("get object", "k2", canceledErr)
+	require.Error(t, wrappedCanceled)
+	assert.ErrorIs(t, wrappedCanceled, context.Canceled)
+	assert.NotContains(t, wrappedCanceled.Error(), store.accessKeyID)
+	assert.NotContains(t, wrappedCanceled.Error(), store.secretAccessKey)
+}
+
 func TestPGToolEnvAndRedaction(t *testing.T) {
 	secret := "ultra-secret-pg-password-98765"
 	tool := NewPGTool(config.DatabaseConfig{

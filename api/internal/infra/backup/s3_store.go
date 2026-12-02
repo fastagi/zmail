@@ -229,8 +229,11 @@ func (s *S3Store) wrapError(op string, key string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return err
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("backup: s3 %s %q failed (%s): %w", op, key, s.redactSecrets(err.Error()), context.DeadlineExceeded)
+	}
+	if errors.Is(err, context.Canceled) {
+		return fmt.Errorf("backup: s3 %s %q failed (%s): %w", op, key, s.redactSecrets(err.Error()), context.Canceled)
 	}
 	if isNotFoundS3Error(err) {
 		return fmt.Errorf("%w: s3 %s %q", backupcap.ErrBackupNotFound, op, key)
