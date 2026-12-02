@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/domainsetup"
@@ -45,12 +46,44 @@ func (r *repository) FindDomainByName(ctx context.Context, name string) (*domain
 	return r.domainSetupRepo().FindDomainByName(ctx, name)
 }
 
+func (r *repository) ListDomainsByName(ctx context.Context, name string) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListDomainsByName(ctx, name)
+}
+
+func (r *repository) ListVerifiedDomainsByApex(ctx context.Context, apex string) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListVerifiedDomainsByApex(ctx, apex)
+}
+
+func (r *repository) HasCrossOrgHierarchyConflict(ctx context.Context, organizationID uint, name string) (bool, error) {
+	return r.domainSetupRepo().HasCrossOrgHierarchyConflict(ctx, organizationID, name)
+}
+
+func (r *repository) ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListPendingExternalDNSDomains(ctx, limit)
+}
+
+func (r *repository) ListVerifiedExternalDNSDomainsForAudit(ctx context.Context, checkedBefore time.Time, limit int) ([]*domain.MailDomain, error) {
+	return r.domainSetupRepo().ListVerifiedExternalDNSDomainsForAudit(ctx, checkedBefore, limit)
+}
+
 func (r *repository) UpdateDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
 	return r.domainSetupRepo().UpdateDomain(ctx, mailDomain)
 }
 
+func (r *repository) UpdatePendingDomain(ctx context.Context, mailDomain *domain.MailDomain) (bool, error) {
+	return r.domainSetupRepo().UpdatePendingDomain(ctx, mailDomain)
+}
+
+func (r *repository) VerifyDomain(ctx context.Context, mailDomain *domain.MailDomain) error {
+	return r.domainSetupRepo().VerifyDomain(ctx, mailDomain)
+}
+
 func (r *repository) DeleteDomain(ctx context.Context, organizationID, id uint) error {
 	return r.domainSetupRepo().DeleteDomain(ctx, organizationID, id)
+}
+
+func (r *repository) DeletePendingExternalDNSDomain(ctx context.Context, organizationID, id uint) (bool, error) {
+	return r.domainSetupRepo().DeletePendingExternalDNSDomain(ctx, organizationID, id)
 }
 
 func (r *repository) SetMailboxRoutingRule(ctx context.Context, mailboxID uint, ruleID string) error {

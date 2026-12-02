@@ -45,6 +45,17 @@ type Settings struct {
 	EmailWorker string
 	// MaxZonesPerOrganization bounds the managed zones one organization may have Zmail create.
 	MaxZonesPerOrganization int
+	// SESOwnDNSEnabled enables external_dns_ses own-DNS domain onboarding; off by default.
+	SESOwnDNSEnabled bool
+	// SESRegion names the AWS SES region used for own-DNS domains.
+	SESRegion string
+	// SESInboundBucket and SESInboundPrefix identify the S3 bucket/prefix for SES inbound MIME.
+	SESInboundBucket string
+	SESInboundPrefix string
+	// SESInboundQueueURL identifies the SQS queue consuming SES inbound alerts.
+	SESInboundQueueURL string
+	// DNSResolvers lists explicit recursive DNS resolver endpoints (host:port) for public checks.
+	DNSResolvers []string
 	// MaxMailboxes bounds the mailboxes one organization may own; 0 takes the default.
 	MaxMailboxes int
 	// TransactionalEnabled accepts transactional messages; SecretEncryptionKey must be set too.
@@ -126,6 +137,12 @@ func SettingsFromConfig(cfg *config.Config) Settings {
 	if resolved.MaxZonesPerOrganization > 0 {
 		settings.MaxZonesPerOrganization = resolved.MaxZonesPerOrganization
 	}
+	settings.SESOwnDNSEnabled = resolved.SESOwnDNSEnabled
+	settings.SESRegion = resolved.SESRegion
+	settings.SESInboundBucket = resolved.SESInboundBucket
+	settings.SESInboundPrefix = resolved.SESInboundPrefix
+	settings.SESInboundQueueURL = resolved.SESInboundQueueURL
+	settings.DNSResolvers = slices.Clone(resolved.DNSResolvers)
 	if resolved.MaxPerOrganization > 0 {
 		settings.MaxMailboxes = resolved.MaxPerOrganization
 	}

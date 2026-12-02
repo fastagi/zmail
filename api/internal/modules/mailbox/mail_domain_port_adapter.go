@@ -50,6 +50,9 @@ func (s *service) PreviewMailDomainPort(ctx context.Context, name string) (domai
 		Apex:                preview.Apex,
 		ExistingMX:          preview.ExistingMX,
 		SuggestedCapability: preview.SuggestedCapability,
+		HasCNAMEConflict:    preview.HasCNAMEConflict,
+		DetectedDNSProvider: preview.DetectedDNSProvider,
+		ExistingSPF:         preview.ExistingSPF,
 	}, nil
 }
 

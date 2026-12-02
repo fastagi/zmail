@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/config"
@@ -228,27 +229,75 @@ type fakeDomains struct {
 
 func (d *fakeDomains) CreateDomain(_ context.Context, mailDomain *domain.MailDomain, limit int) error {
 	owned := 0
+	pendingOwnDNS := 0
 	for _, existing := range d.domains {
 		if existing.Name == mailDomain.Name {
-			return ErrMailDomainTaken
+			if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+				if existing.Status == domain.MailDomainStatusVerified ||
+					existing.VerifiedAt != nil ||
+					existing.OrganizationID == mailDomain.OrganizationID {
+					return ErrMailDomainTaken
+				}
+			} else if existing.Status == domain.MailDomainStatusVerified ||
+				existing.VerifiedAt != nil ||
+				existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES ||
+				existing.OrganizationID == mailDomain.OrganizationID {
+				return ErrMailDomainTaken
+			}
 		}
 		if existing.OrganizationID == mailDomain.OrganizationID {
 			owned++
+			if existing.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+				existing.Status == domain.MailDomainStatusPending &&
+				existing.VerifiedAt == nil {
+				pendingOwnDNS++
+			}
 		}
 	}
 	if owned >= limit {
 		return ErrMailDomainLimitReached
 	}
+	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+		(mailDomain.Status == "" || mailDomain.Status == domain.MailDomainStatusPending) &&
+		mailDomain.VerifiedAt == nil &&
+		pendingOwnDNS >= domain.MaxPendingExternalDNSDomainsPerOrganization {
+		return ErrMailDomainLimitReached
+	}
 	d.nextID++
 	mailDomain.ID = d.nextID
+	if mailDomain.DNSMode == "" {
+		if mailDomain.CloudflareConnectionID != nil {
+			mailDomain.DNSMode = domain.MailDomainDNSModeCloudflareBYO
+		} else if mailDomain.MailZoneID != nil {
+			mailDomain.DNSMode = domain.MailDomainDNSModeCloudflareManaged
+		} else {
+			mailDomain.DNSMode = domain.MailDomainDNSModeCloudflareOperator
+		}
+	}
+	if mailDomain.InboundTransition == "" {
+		mailDomain.InboundTransition = domain.MailDomainInboundTransitionNone
+	}
 	stored := *mailDomain
 	d.domains[mailDomain.ID] = &stored
 	return nil
 }
 
+func (d *fakeDomains) sortedIDs() []uint {
+	ids := make([]uint, 0, len(d.domains))
+	for id := range d.domains {
+		ids = append(ids, id)
+	}
+	for i := 1; i < len(ids); i++ {
+		for j := i; j > 0 && ids[j] < ids[j-1]; j-- {
+			ids[j], ids[j-1] = ids[j-1], ids[j]
+		}
+	}
+	return ids
+}
+
 func (d *fakeDomains) ListDomains(_ context.Context, organizationID uint) ([]*domain.MailDomain, error) {
 	var domains []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
+	for _, id := range d.sortedIDs() {
 		if existing, ok := d.domains[id]; ok && existing.OrganizationID == organizationID {
 			copied := *existing
 			domains = append(domains, &copied)
@@ -267,24 +316,201 @@ func (d *fakeDomains) FindDomain(_ context.Context, organizationID, id uint) (*d
 }
 
 func (d *fakeDomains) FindDomainByName(_ context.Context, name string) (*domain.MailDomain, error) {
-	for _, existing := range d.domains {
-		if existing.Name == name {
+	name = strings.ToLower(name)
+	var fallback *domain.MailDomain
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if strings.ToLower(existing.Name) != name {
+			continue
+		}
+		if existing.Status == domain.MailDomainStatusVerified {
 			copied := *existing
 			return &copied, nil
 		}
+		if fallback == nil {
+			copied := *existing
+			fallback = &copied
+		}
+	}
+	if fallback != nil {
+		return fallback, nil
 	}
 	return nil, ErrMailDomainNotFound
 }
 
-// UpdateDomain keeps the stored capability and managed zone, as the repository does.
+func (d *fakeDomains) ListDomainsByName(_ context.Context, name string) ([]*domain.MailDomain, error) {
+	name = strings.ToLower(name)
+	var verified, pending []*domain.MailDomain
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if strings.ToLower(existing.Name) != name {
+			continue
+		}
+		copied := *existing
+		if existing.Status == domain.MailDomainStatusVerified {
+			verified = append(verified, &copied)
+		} else {
+			pending = append(pending, &copied)
+		}
+	}
+	return append(verified, pending...), nil
+}
+
+func (d *fakeDomains) ListVerifiedDomainsByApex(_ context.Context, apex string) ([]*domain.MailDomain, error) {
+	apex = strings.ToLower(apex)
+	var out []*domain.MailDomain
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.Status != domain.MailDomainStatusVerified {
+			continue
+		}
+		lower := strings.ToLower(existing.Name)
+		if lower == apex || strings.HasSuffix(lower, "."+apex) {
+			copied := *existing
+			out = append(out, &copied)
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeDomains) HasCrossOrgHierarchyConflict(_ context.Context, organizationID uint, name string) (bool, error) {
+	for _, existing := range d.domains {
+		if existing.OrganizationID == organizationID {
+			continue
+		}
+		if existing.Status != domain.MailDomainStatusVerified && existing.VerifiedAt == nil {
+			continue
+		}
+		if isAncestorOrDescendant(existing.Name, name) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (d *fakeDomains) ListPendingExternalDNSDomains(_ context.Context, limit int) ([]*domain.MailDomain, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	var out []*domain.MailDomain
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusPending {
+			continue
+		}
+		copied := *existing
+		out = append(out, &copied)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeDomains) ListVerifiedExternalDNSDomainsForAudit(_ context.Context, checkedBefore time.Time, limit int) ([]*domain.MailDomain, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	var out []*domain.MailDomain
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusVerified {
+			continue
+		}
+		if existing.CheckedAt == nil || existing.CheckedAt.Before(checkedBefore) {
+			copied := *existing
+			out = append(out, &copied)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// UpdateDomain keeps the stored capability, managed zone, and any existing verified_at timestamp.
 func (d *fakeDomains) UpdateDomain(_ context.Context, mailDomain *domain.MailDomain) error {
 	existing, ok := d.domains[mailDomain.ID]
 	if !ok {
 		return ErrMailDomainNotFound
 	}
+	if mailDomain.Status == domain.MailDomainStatusVerified {
+		for _, other := range d.domains {
+			if other.ID != mailDomain.ID && other.Name == existing.Name && other.Status == domain.MailDomainStatusVerified {
+				return ErrMailDomainTaken
+			}
+		}
+	}
 	stored := *mailDomain
 	stored.Capability, stored.MailZoneID = existing.Capability, existing.MailZoneID
+	if existing.VerifiedAt != nil {
+		stored.VerifiedAt = existing.VerifiedAt
+	}
 	d.domains[mailDomain.ID] = &stored
+	return nil
+}
+
+func (d *fakeDomains) UpdatePendingDomain(_ context.Context, mailDomain *domain.MailDomain) (bool, error) {
+	existing, ok := d.domains[mailDomain.ID]
+	if !ok || existing.OrganizationID != mailDomain.OrganizationID || existing.Status != domain.MailDomainStatusPending {
+		return false, nil
+	}
+	stored := *mailDomain
+	stored.Capability, stored.MailZoneID = existing.Capability, existing.MailZoneID
+	if existing.VerifiedAt != nil {
+		stored.VerifiedAt = existing.VerifiedAt
+	}
+	d.domains[mailDomain.ID] = &stored
+	return true, nil
+}
+
+func (d *fakeDomains) VerifyDomain(_ context.Context, mailDomain *domain.MailDomain) error {
+	existing, ok := d.domains[mailDomain.ID]
+	if !ok || existing.OrganizationID != mailDomain.OrganizationID {
+		return ErrMailDomainNotFound
+	}
+	isOwnDNS := existing.DNSMode == domain.MailDomainDNSModeExternalDNSSES
+	for _, other := range d.domains {
+		if other.ID == mailDomain.ID || other.OrganizationID == mailDomain.OrganizationID {
+			continue
+		}
+		if other.Status != domain.MailDomainStatusVerified && other.VerifiedAt == nil {
+			continue
+		}
+		if isOwnDNS || other.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+			if isAncestorOrDescendant(other.Name, existing.Name) {
+				return ErrMailDomainTaken
+			}
+		} else if other.Name == existing.Name {
+			return ErrMailDomainTaken
+		}
+	}
+	stored := *mailDomain
+	stored.Capability, stored.MailZoneID = existing.Capability, existing.MailZoneID
+	stored.Status = domain.MailDomainStatusVerified
+	stored.LastError = ""
+	stored.LastErrorCode = ""
+	if existing.VerifiedAt != nil {
+		stored.VerifiedAt = existing.VerifiedAt
+	}
+	d.domains[mailDomain.ID] = &stored
+	mailDomain.Status = domain.MailDomainStatusVerified
+	mailDomain.LastError = ""
+	mailDomain.LastErrorCode = ""
+	for id, other := range d.domains {
+		if other.OrganizationID == mailDomain.OrganizationID ||
+			other.Status != domain.MailDomainStatusPending ||
+			other.VerifiedAt != nil {
+			continue
+		}
+		if isOwnDNS || other.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+			if isAncestorOrDescendant(other.Name, existing.Name) {
+				delete(d.domains, id)
+			}
+		} else if other.Name == existing.Name {
+			delete(d.domains, id)
+		}
+	}
 	return nil
 }
 
@@ -294,17 +520,32 @@ func (d *fakeDomains) DeleteDomain(_ context.Context, organizationID, id uint) e
 		return ErrMailDomainNotFound
 	}
 	for _, mailbox := range d.mailbox.mailboxes {
-		if strings.HasSuffix(mailbox.Address, "@"+existing.Name) {
+		if mailbox.OrganizationID == organizationID && strings.HasSuffix(mailbox.Address, "@"+existing.Name) {
 			return ErrMailDomainInUse
 		}
 	}
 	for _, template := range d.mailbox.templates {
-		if strings.HasSuffix(template.FromAddress, "@"+existing.Name) {
+		if template.OrganizationID == organizationID && strings.HasSuffix(template.FromAddress, "@"+existing.Name) {
 			return ErrMailDomainInUse
 		}
 	}
 	delete(d.domains, id)
 	return nil
+}
+
+func (d *fakeDomains) DeletePendingExternalDNSDomain(ctx context.Context, organizationID, id uint) (bool, error) {
+	existing, ok := d.domains[id]
+	if !ok ||
+		existing.OrganizationID != organizationID ||
+		existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES ||
+		existing.Status != domain.MailDomainStatusPending ||
+		existing.VerifiedAt != nil {
+		return false, nil
+	}
+	if err := d.DeleteDomain(ctx, organizationID, id); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // SetDomainCapability changes only the capability, as the repository does.

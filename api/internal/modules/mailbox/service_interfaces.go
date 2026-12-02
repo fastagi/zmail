@@ -134,6 +134,7 @@ type DomainService interface {
 	ListMailDomains(ctx context.Context, organizationID uint) ([]*domain.MailDomain, error)
 	GetMailDomain(ctx context.Context, organizationID, id uint) (*domain.MailDomain, error)
 	ConnectMailDomain(ctx context.Context, organizationID, createdBy uint, name string, capability domain.MailDomainCapability) (*domain.MailDomain, error)
+	ConnectMailDomainWithMode(ctx context.Context, organizationID, createdBy uint, name string, capability domain.MailDomainCapability, dnsMode domain.MailDomainDNSMode) (*domain.MailDomain, error)
 	SetUpMailDomain(ctx context.Context, organizationID, id uint) (*domain.MailDomain, error)
 	CheckMailDomain(ctx context.Context, organizationID, id uint) (*domain.MailDomain, error)
 	DeleteMailDomain(ctx context.Context, organizationID, id uint) error

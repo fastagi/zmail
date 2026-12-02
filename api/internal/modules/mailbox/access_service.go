@@ -435,8 +435,8 @@ func (s *service) ensureAddressFree(ctx context.Context, address string) error {
 // organization's mailbox limit. A failed store removes the rule again.
 func (s *service) commitMailbox(ctx context.Context, viewer domain.OrganizationContext, plan *mailboxPlan) (*domain.Mailbox, error) {
 	mailbox := plan.mailbox
-	// A send-only domain receives elsewhere, so Email Routing is never used for its addresses.
-	if plan.connected != nil && receives(plan.connected) {
+	// A send-only or external-DNS domain never uses per-mailbox Cloudflare Email Routing rules.
+	if usesCloudflareRouting(plan.connected) {
 		provider, worker, err := s.domainClient(ctx, plan.connected)
 		if err != nil {
 			return nil, err

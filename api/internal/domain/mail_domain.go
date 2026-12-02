@@ -8,6 +8,28 @@ import (
 // MaxMailDomainsPerOrganization bounds how many domains one organization connects.
 const MaxMailDomainsPerOrganization = 10
 
+// MaxPendingExternalDNSDomainsPerOrganization bounds unverified own-DNS claims per organization.
+const MaxPendingExternalDNSDomainsPerOrganization = 3
+
+// MailDomainDNSMode names how authoritative DNS and email transport are wired for a domain.
+type MailDomainDNSMode string
+
+const (
+	MailDomainDNSModeCloudflareOperator MailDomainDNSMode = "cloudflare_operator"
+	MailDomainDNSModeCloudflareManaged  MailDomainDNSMode = "cloudflare_managed"
+	MailDomainDNSModeCloudflareBYO      MailDomainDNSMode = "cloudflare_byo"
+	MailDomainDNSModeExternalDNSSES     MailDomainDNSMode = "external_dns_ses"
+)
+
+// MailDomainInboundTransition tracks whether a domain temporarily accepts inbound mail on both
+// Cloudflare and Amazon SES during a DNS cutover.
+type MailDomainInboundTransition string
+
+const (
+	MailDomainInboundTransitionNone MailDomainInboundTransition = "none"
+	MailDomainInboundTransitionDual MailDomainInboundTransition = "dual"
+)
+
 // MailDomainStatus tells whether every record a connected domain needs is in place.
 type MailDomainStatus string
 
@@ -29,9 +51,10 @@ const (
 type MailDomainRecordPurpose string
 
 const (
-	MailDomainRecordReceiving MailDomainRecordPurpose = "receiving"
-	MailDomainRecordSending   MailDomainRecordPurpose = "sending"
-	MailDomainRecordDMARC     MailDomainRecordPurpose = "dmarc"
+	MailDomainRecordPurposeVerification MailDomainRecordPurpose = "verification"
+	MailDomainRecordReceiving           MailDomainRecordPurpose = "receiving"
+	MailDomainRecordSending             MailDomainRecordPurpose = "sending"
+	MailDomainRecordDMARC               MailDomainRecordPurpose = "dmarc"
 )
 
 // MailDomainRecordStatus is what the last check found for one required record.
@@ -47,12 +70,13 @@ const (
 
 // MailDomainRecord is one DNS record a connected domain needs, with what the last check found.
 type MailDomainRecord struct {
-	Purpose  MailDomainRecordPurpose `json:"purpose"`
-	Type     string                  `json:"type"`
-	Name     string                  `json:"name"`
-	Content  string                  `json:"content"`
-	Priority int                     `json:"priority,omitempty"`
-	Status   MailDomainRecordStatus  `json:"status"`
+	Purpose      MailDomainRecordPurpose `json:"purpose"`
+	Type         string                  `json:"type"`
+	Name         string                  `json:"name"`
+	RelativeName string                  `json:"relative_name,omitempty"`
+	Content      string                  `json:"content"`
+	Priority     int                     `json:"priority,omitempty"`
+	Status       MailDomainRecordStatus  `json:"status"`
 	// Found is the conflicting value, when Status is conflict.
 	Found string `json:"found,omitempty"`
 }
@@ -67,7 +91,15 @@ type MailDomain struct {
 	ZoneID                 string
 	ZoneName               string
 	// MailZoneID is the managed zone the domain lives in; nil for a zone the operator manages.
-	MailZoneID *uint
+	MailZoneID        *uint
+	DNSMode           MailDomainDNSMode
+	InboundTransition MailDomainInboundTransition
+	// VerificationToken is the per-organization ownership token expected at _zmail-verify.<name>.
+	VerificationToken string `json:"-"`
+	// SESDKIMTokens holds the Easy DKIM selector tokens issued by Amazon SES for external_dns_ses.
+	SESDKIMTokens []string
+	// SESRegion names the AWS SES region bound to an external_dns_ses domain.
+	SESRegion  string
 	Capability MailDomainCapability
 	// Zone is the managed zone MailZoneID names, filled on reads; it is not stored.
 	Zone *MailZone
@@ -108,9 +140,26 @@ type MailDomainRepository interface {
 	ListDomains(ctx context.Context, organizationID uint) ([]*MailDomain, error)
 	FindDomain(ctx context.Context, organizationID, id uint) (*MailDomain, error)
 	FindDomainByName(ctx context.Context, name string) (*MailDomain, error)
+	// ListDomainsByName returns all rows matching name across organizations, verified first.
+	ListDomainsByName(ctx context.Context, name string) ([]*MailDomain, error)
+	// ListVerifiedDomainsByApex returns all verified domains equal to apex or nested under it.
+	ListVerifiedDomainsByApex(ctx context.Context, apex string) ([]*MailDomain, error)
+	// HasCrossOrgHierarchyConflict reports whether another organization owns (verified or
+	// previously verified) a domain equal to, an ancestor of, or a descendant of name.
+	HasCrossOrgHierarchyConflict(ctx context.Context, organizationID uint, name string) (bool, error)
+	// ListPendingExternalDNSDomains returns pending own-DNS domains ordered least recently checked first.
+	ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*MailDomain, error)
+	// ListVerifiedExternalDNSDomainsForAudit returns verified own-DNS domains due for a DNS drift check.
+	ListVerifiedExternalDNSDomainsForAudit(ctx context.Context, checkedBefore time.Time, limit int) ([]*MailDomain, error)
 	// UpdateDomain stores the result of a setup or check. It never writes the capability or the
-	// managed zone, so a setup that read the domain earlier cannot undo a capability change.
+	// managed zone, and never clears an existing verified_at timestamp.
 	UpdateDomain(ctx context.Context, domain *MailDomain) error
+	// UpdatePendingDomain stores a check result only while the row is still pending, preventing a
+	// stale poll from overwriting a concurrent verification. Returns false when no pending row matched.
+	UpdatePendingDomain(ctx context.Context, domain *MailDomain) (bool, error)
+	// VerifyDomain atomically marks a domain verified under the verified-only unique index and
+	// removes competing pending claims held by other organizations on the same domain or hierarchy.
+	VerifyDomain(ctx context.Context, domain *MailDomain) error
 	SetDomainCapability(ctx context.Context, organizationID, id uint, capability MailDomainCapability) error
 	// SetDefaultDomain makes the verified domain the organization's chosen default and clears the
 	// mark on every other domain of the organization.
@@ -119,6 +168,9 @@ type MailDomainRepository interface {
 	CountMailboxesByDomain(ctx context.Context, organizationID uint) (map[string]int, error)
 	// DeleteDomain removes a domain that no live mailbox uses.
 	DeleteDomain(ctx context.Context, organizationID, id uint) error
+	// DeletePendingExternalDNSDomain atomically removes an external_dns_ses domain only while it
+	// is still pending and has never been verified, returning false when already verified or gone.
+	DeletePendingExternalDNSDomain(ctx context.Context, organizationID, id uint) (bool, error)
 	SetMailboxRoutingRule(ctx context.Context, mailboxID uint, ruleID string) error
 	// ListMailboxesWithoutRoutingRule returns the organization's live mailboxes on the domain
 	// that have no routing rule, such as those created while the domain only sent.

@@ -157,7 +157,7 @@ func (s *service) domainClient(ctx context.Context, d *domain.MailDomain) (mailt
 	return mailtransport.NewCloudflareDomains(cfg), cfg.CloudflareEmailWorker, nil
 }
 func (s *service) ConnectCloudflareDomain(ctx context.Context, org, actor uint, id, name string, capability domain.MailDomainCapability) (*domain.MailDomain, error) {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	name, err := s.normalizeDomainName(name)

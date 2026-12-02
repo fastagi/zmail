@@ -14,6 +14,8 @@ import (
 const (
 	DomainErrorPermissionDenied    = "domain.permission_denied"
 	DomainErrorProviderUnavailable = "domain.provider_unavailable"
+	DomainErrorProviderPropagating = "domain.provider_propagating"
+	DomainErrorDNSDrift            = "domain.dns_drift"
 	DomainErrorRoutingRefused      = "domain.routing_refused"
 	DomainErrorSendingRefused      = "domain.sending_refused"
 	DomainErrorDNSRecordRefused    = "domain.dns_record_refused"

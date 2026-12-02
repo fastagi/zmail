@@ -155,7 +155,7 @@ type dnsZone struct {
 // loadDNSZone reads an organization's managed zone, its records from Cloudflare, and its mail
 // domains. A zone of another organization is ErrMailZoneNotFound.
 func (s *service) loadDNSZone(ctx context.Context, organizationID, zoneID uint) (*dnsZone, error) {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	zone, err := s.zones.FindZone(ctx, organizationID, zoneID)
