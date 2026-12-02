@@ -45,6 +45,9 @@ func TestExternalMailMigrationUpDown(t *testing.T) {
 		VALUES (1, 'inbound', 'received', 'bob@sender.test', 'gmail', 'g-1', now(), now())`)
 
 	// Later migrations that build on these tables roll back first.
+	require.NoError(t, (&addOutboundMessageProvider{}).Down(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Down(db))
+	require.NoError(t, (&widenExternalMailBackfillDays{}).Down(db))
 	require.NoError(t, (&addMailSubmissionFields{}).Down(db))
 	require.NoError(t, (&addMailboxPendingOwner{}).Down(db))
 	require.NoError(t, (&addExternalMailReleaseOwner{}).Down(db))
@@ -75,6 +78,9 @@ func TestExternalMailMigrationUpDown(t *testing.T) {
 	require.NoError(t, (&addExternalMailReleaseOwner{}).Up(db))
 	require.NoError(t, (&addMailboxPendingOwner{}).Up(db))
 	require.NoError(t, (&addMailSubmissionFields{}).Up(db))
+	require.NoError(t, (&widenExternalMailBackfillDays{}).Up(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Up(db))
+	require.NoError(t, (&addOutboundMessageProvider{}).Up(db))
 	assert.Equal(t, migrated, dumpSchema(t, db), "up after down must leave the golden schema")
 }
 
