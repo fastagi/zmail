@@ -11,7 +11,8 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
       '<base href="https://attacker.example/">',
       '<link rel="stylesheet" href="https://attacker.example/x.css">',
       '<!-- <a href="https://evil.example/login">Sign in</a> -->',
-      '<p id="safe" style="color:#111;background:url(https://attacker.example/bg.png)">Hello <b>world</b></p>',
+      '<p id="safe" style="color:#111;background:url(https://attacker.example/bg.png);background-image:image-set(\'https://attacker.example/open.png\' 1x)">Hello <b>world</b></p>',
+      '<style>body { background-image: -webkit-image-set("https://attacker.example/open2.png" 1x); }</style>',
       '<script>window.pwned = true</script>',
       '<iframe src="https://attacker.example/frame"></iframe>',
       '<svg onload="alert(1)"></svg>',
@@ -51,6 +52,7 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
       'javascript:',
       'data:image/svg+xml',
       'url(https://attacker.example',
+      'image-set(',
       '<!--',
     ]) {
       expect(afterPolicy).not.toContain(forbidden);
@@ -62,7 +64,7 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
     expect(srcDoc).toContain('src="data:image/png;base64,iVBORw0KGgo="');
   });
 
-  it('also strips meta refresh and script when DOM APIs are unavailable (SSR fallback)', () => {
+  it('fails closed when DOM APIs are unavailable (SSR fallback resists nested-tag and unquoted bypasses)', () => {
     vi.stubGlobal('DOMParser', undefined);
     const origCreate = document.implementation.createHTMLDocument;
     Object.defineProperty(document.implementation, 'createHTMLDocument', {
@@ -70,15 +72,17 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
       configurable: true,
     });
     try {
-      const hostile =
-        '<meta http-equiv="refresh" content="0;url=https://attacker.example/ssr"><p>Hi</p><script>alert(1)</script>';
+      const hostile = [
+        '<meta http-equiv="refresh" content="0;url=https://attacker.example/ssr">',
+        '<me<meta>ta http-equiv="refresh" content="0;url=https://attacker.example/open">',
+        '<img/onerror=alert(1) src=x>',
+        '<a href=javascript:alert(1)>click</a>',
+        '<p>Hi</p><script>alert(1)</script>',
+      ].join('');
       render(<MailHtmlFrame html={hostile} title="SSR message" />);
       const srcDoc = screen.getByTitle('SSR message').getAttribute('srcdoc') ?? '';
       const afterPolicy = srcDoc.slice(srcDoc.indexOf('>') + 1).toLowerCase();
-      expect(afterPolicy).not.toContain('<meta');
-      expect(afterPolicy).not.toContain('http-equiv');
-      expect(afterPolicy).not.toContain('<script');
-      expect(srcDoc).toContain('Hi');
+      expect(afterPolicy).toBe('');
     } finally {
       Object.defineProperty(document.implementation, 'createHTMLDocument', {
         value: origCreate,

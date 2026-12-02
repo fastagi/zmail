@@ -152,6 +152,7 @@ const UNSAFE_CSS_TOKENS = [
   '@import',
   '@charset',
   'url(',
+  'image-set(',
   'expression(',
   '-moz-binding',
   'behavior',
@@ -329,26 +330,10 @@ function serializeSanitizedNode(node: Node): string {
 }
 
 /**
- * Fallback sanitizer for SSR environments where `DOMParser` is unavailable.
- * Strips HTML comments, dangerous containers, meta/base/link tags, and unsafe attributes so
- * server-rendered `srcDoc` never emits `<meta http-equiv="refresh">` or `<script>`.
- */
-function sanitizeMailHtmlFallback(raw: string): string {
-  let out = raw.replace(/<!--[\s\S]*?-->/gu, '');
-  out = out.replace(
-    /<(script|style|iframe|frame|frameset|object|embed|applet|svg|math|form|noscript|template|textarea|title|noembed|noframes|xmp)\b[^>]*>[\s\S]*?<\/\1\s*>/giu,
-    ''
-  );
-  out = out.replace(/<\/?(meta|base|link|script|iframe|frame|frameset|object|embed|applet|svg|math|form|input|button|select|option|textarea|noscript|template|title|head|!doctype)\b[^>]*>/giu, '');
-  out = out.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu, '');
-  out = out.replace(/\b(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html|data:image\/svg\+xml)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html|data:image\/svg\+xml)[^']*')/giu, '');
-  return out;
-}
-
-/**
  * Client-side defense-in-depth HTML sanitizer for `MailHtmlFrame` `srcDoc`.
  * Strips `<meta http-equiv="refresh">`, `<base>`, `<link>`, scripts, foreign namespaces,
  * event handlers, and dangerous URLs before injecting into the sandboxed iframe.
+ * Fails closed (returns `''`) when no HTML5 DOM parser is available (e.g., SSR before hydration).
  */
 export function sanitizeMailHtml(raw: string): string {
   if (!raw) return '';
@@ -363,11 +348,11 @@ export function sanitizeMailHtml(raw: string): string {
       }
       return out;
     } catch {
-      return escapeHtmlText(raw);
+      return '';
     }
   }
   if (typeof DOMParser === 'undefined') {
-    return sanitizeMailHtmlFallback(raw);
+    return '';
   }
   try {
     const doc = new DOMParser().parseFromString(raw, 'text/html');
@@ -386,6 +371,6 @@ export function sanitizeMailHtml(raw: string): string {
     }
     return out;
   } catch {
-    return escapeHtmlText(raw);
+    return '';
   }
 }

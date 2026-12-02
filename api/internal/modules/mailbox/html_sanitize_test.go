@@ -114,6 +114,19 @@ func TestSanitizeMailHTMLStyleAndControlCharEdges(t *testing.T) {
 		t.Fatalf("unsafe style block leaked: %q", unsafeStyle)
 	}
 
+	imageSetInline := sanitizeMailHTML(`<div style="color:#111;background-image:image-set('https://attacker.example/open.png' 1x)">Hi</div>`)
+	if strings.Contains(strings.ToLower(imageSetInline), "image-set(") {
+		t.Fatalf("inline image-set leaked: %q", imageSetInline)
+	}
+	if !strings.Contains(imageSetInline, "color:#111") {
+		t.Fatalf("safe inline style dropped beside image-set: %q", imageSetInline)
+	}
+
+	imageSetBlock := sanitizeMailHTML(`<style>body { background-image: -webkit-image-set("https://attacker.example/open.png" 1x); }</style><p>Hi</p>`)
+	if strings.Contains(strings.ToLower(imageSetBlock), "image-set(") {
+		t.Fatalf("style block image-set leaked: %q", imageSetBlock)
+	}
+
 	ctrlHref := sanitizeMailHTML("<a href=\"java\tscript:alert(1)\">click</a><a href=\"#section\">jump</a>")
 	if strings.Contains(strings.ToLower(ctrlHref), "javascript") || strings.Contains(strings.ToLower(ctrlHref), "script:") {
 		t.Fatalf("control-char scheme bypass leaked: %q", ctrlHref)
