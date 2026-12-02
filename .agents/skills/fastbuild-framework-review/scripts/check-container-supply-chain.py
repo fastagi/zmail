@@ -205,6 +205,51 @@ def check_web_compose_policy(failures: list[str]) -> None:
         failures.append("web/docker-compose.yml must define a loopback-bound port mapping")
 
 
+def _extract_nginx_location(content: str, matcher: str) -> str | None:
+    pattern = re.compile(rf"location\s+{re.escape(matcher)}\s*\{{")
+    match = pattern.search(content)
+    if match is None:
+        return None
+    depth = 0
+    for idx in range(match.start(), len(content)):
+        ch = content[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return content[match.start() : idx + 1]
+    return None
+
+
+def check_admin_nginx_policy(failures: list[str]) -> None:
+    template_path = ROOT / "admin/deploy/nginx/templates/default.conf.template"
+    if not template_path.is_file():
+        failures.append("admin/deploy/nginx/templates/default.conf.template is missing")
+        return
+    content = template_path.read_text(encoding="utf-8")
+
+    health_block = _extract_nginx_location(content, "= /api/health/ready")
+    if health_block is None or "proxy_pass ${ADMIN_API_UPSTREAM};" not in health_block:
+        failures.append(
+            "admin nginx must explicitly allowlist and proxy location = /api/health/ready"
+        )
+    operator_block = _extract_nginx_location(content, "^~ /api/v1/operator/")
+    if operator_block is None or "proxy_pass ${ADMIN_API_UPSTREAM};" not in operator_block:
+        failures.append(
+            "admin nginx must explicitly allowlist and proxy location ^~ /api/v1/operator/"
+        )
+    catch_all_block = _extract_nginx_location(content, "^~ /api/")
+    if (
+        catch_all_block is None
+        or "proxy_pass" in catch_all_block
+        or "return 404;" not in catch_all_block
+    ):
+        failures.append(
+            "admin nginx location ^~ /api/ must return 404 instead of proxying arbitrary API paths"
+        )
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -373,6 +418,7 @@ def main() -> int:
     check_ignore_policy(failures)
     check_dockerignore_policy(failures)
     check_web_compose_policy(failures)
+    check_admin_nginx_policy(failures)
 
     require_markers(
         failures,

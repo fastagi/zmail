@@ -193,7 +193,16 @@ manifest_status="$(fetch /.vite/manifest.json manifest)"
 [[ "${manifest_status}" == "404" ]] || fail "build manifest returned HTTP ${manifest_status}, expected 404"
 
 api_status="$(fetch /api/v1/operator/session api)"
-[[ "${api_status}" == "502" ]] || fail "/api/* returned HTTP ${api_status}, expected the proxy's 502 for a closed upstream"
+[[ "${api_status}" == "502" ]] || fail "/api/v1/operator/session returned HTTP ${api_status}, expected the proxy's 502 for a closed upstream"
+
+api_ready_status="$(fetch /api/health/ready api-ready)"
+[[ "${api_ready_status}" == "502" ]] || fail "/api/health/ready returned HTTP ${api_ready_status}, expected the proxy's 502 for a closed upstream"
+
+for blocked_path in /api/metrics /api/health /api/health/live /api/v1/login /api/ /api; do
+  blocked_name="blocked-$(printf '%s' "${blocked_path}" | tr -c 'A-Za-z0-9' '_')"
+  blocked_status="$(fetch "${blocked_path}" "${blocked_name}")"
+  [[ "${blocked_status}" == "404" ]] || fail "${blocked_path} returned HTTP ${blocked_status}, expected 404"
+done
 
 python3 - "${TMP_DIR}/deep.headers" <<'PY'
 import sys

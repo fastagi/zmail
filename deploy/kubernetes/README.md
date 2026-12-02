@@ -67,8 +67,9 @@ takes replicas out of traffic without restarting them.
    The migration job must use the same `OPTIONAL_STARTERS` as the serving pods.
 
 5. **Expose the Admin Console on its own HTTPS host.** The `fastbuild-admin` pods serve the static
-   console on port 8080 and proxy same-origin `/api/*` to `fastbuild-api:8025`, so the operator
-   session cookie stays first-party. Route the whole admin host (for example
+   console on port 8080 and proxy only same-origin `/api/health/ready` and `/api/v1/operator/*` to
+   `fastbuild-api:8025` (returning `404` for all other `/api/*` paths, including `/api/metrics`), so
+   the operator session cookie stays first-party. Route the whole admin host (for example
    `https://admin.example.com`) to the `fastbuild-admin` Service; do not add a separate `/api` rule.
    Put that exact origin in `OPERATOR_ALLOWED_ORIGINS` (the example overlay does) and add the admin
    pod CIDR to `SERVER_TRUSTED_PROXIES`. Build the image with

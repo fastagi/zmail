@@ -1,6 +1,7 @@
 # Admin Console: static assets served by unprivileged nginx. VITE_* values are compiled into the
-# image at build time. nginx proxies same-origin /api/* to the API so the operator session cookie
-# stays first-party; the public admin origin must be listed in OPERATOR_ALLOWED_ORIGINS.
+# image at build time. nginx proxies same-origin /api/health/ready and /api/v1/operator/* to the API
+# so the operator session cookie stays first-party; the public admin origin must be listed in
+# OPERATOR_ALLOWED_ORIGINS.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

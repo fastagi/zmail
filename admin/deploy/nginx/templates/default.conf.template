@@ -28,21 +28,34 @@ server {
         return 200 "ok\n";
     }
 
-    # Same-origin operator API: /api/v1/... -> ${ADMIN_API_UPSTREAM}/v1/... The browser Origin
-    # header passes through unchanged so the API can enforce OPERATOR_ALLOWED_ORIGINS and CSRF.
-    location ^~ /api/ {
-        rewrite ^/api/(.*)$ /$1 break;
+    # Same-origin operator API allowlist: only readiness and /v1/operator/* reach the API. The
+    # browser Origin header passes through unchanged so the API can enforce
+    # OPERATOR_ALLOWED_ORIGINS and CSRF.
+    location = /api/health/ready {
+        limit_except GET HEAD {
+            deny all;
+        }
+        rewrite ^/api/health/ready$ /health/ready break;
         proxy_pass ${ADMIN_API_UPSTREAM};
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header X-Real-IP $admin_real_ip;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $admin_forwarded_proto;
-        proxy_connect_timeout 5s;
-        proxy_send_timeout 30s;
-        proxy_read_timeout 30s;
-        proxy_redirect off;
-        proxy_buffering on;
+        include /tmp/nginx/api-proxy.inc;
+    }
+
+    location ^~ /api/v1/operator/ {
+        rewrite ^/api(/v1/operator/.*)$ $1 break;
+        proxy_pass ${ADMIN_API_UPSTREAM};
+        include /tmp/nginx/api-proxy.inc;
+    }
+
+    # Block all other /api paths (including /api/metrics, /api/health, and non-operator /v1/*
+    # routes) so they never reach the API and never fall through to the SPA fallback.
+    location = /api {
+        include /tmp/nginx/security-headers.inc;
+        return 404;
+    }
+
+    location ^~ /api/ {
+        include /tmp/nginx/security-headers.inc;
+        return 404;
     }
 
     # Content-hashed build output: immutable. A missing asset is a 404, never index.html, so a

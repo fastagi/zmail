@@ -87,7 +87,7 @@ The image serves:
 | Path                 | Behavior                                                                                                                             |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `/assets/*`          | Existing file with `Cache-Control: public, max-age=31536000, immutable`; a missing asset is `404`                                    |
-| `/api/*`             | Proxied to `ADMIN_API_UPSTREAM` with `/api` removed; `Origin`, cookies, and CSRF headers pass through; `X-Forwarded-For` is appended |
+| `/api/health/ready`, `/api/v1/operator/*` | Proxied to `ADMIN_API_UPSTREAM` with `/api` removed; `Origin`, cookies, and CSRF headers pass through; all other `/api/*` paths (including `/api/metrics`) return `404` |
 | `/healthz`           | `200 ok` from nginx; it does not call the API                                                                                        |
 | Dotfiles, `/.vite/*` | `404`; the build manifest is removed from the image                                                                                  |
 | Anything else        | Existing file, otherwise `index.html` with `200`; both `Cache-Control: no-cache`                                                     |
@@ -108,8 +108,10 @@ bash scripts/verify-container.sh fastbuild-admin:container-check
 
 Upload `dist/` (without `.vite/`) and configure rules in this order:
 
-1. **API.** Route `/api/*` to the Go API origin, strip the `/api` prefix, disable caching, and
-   forward `Origin`, `Cookie`, `X-CSRF-Token`, and `Set-Cookie`.
+1. **API.** Route only `/api/health/ready` and `/api/v1/operator/*` to the Go API origin, strip the
+   `/api` prefix, disable caching, and forward `Origin`, `Cookie`, `X-CSRF-Token`, and `Set-Cookie`.
+   Return `404` for all other `/api/*` paths so `/metrics` and customer `/v1/*` routes are never
+   exposed on the admin origin.
 2. **Existing objects.** Serve an existing object exactly. A missing `/assets/*` object must return
    `404`, not `index.html`.
 3. **SPA fallback.** Rewrite every other missing path to `/index.html` with HTTP `200`.
@@ -125,7 +127,8 @@ location / { try_files $uri /index.html; }
 
 ```text
 # Rule-based CDN (Cloudflare, CloudFront Function, Alibaba Cloud/Tencent Cloud CDN)
-if path starts with /api/        -> origin: API, path: strip "/api", cache: bypass
+if path is /api/health/ready or starts with /api/v1/operator/ -> origin: API, path: strip "/api", cache: bypass
+else if path is /api or starts with /api/ -> 404
 else if object exists            -> serve object
 else if path starts with /assets/ -> 404
 else                             -> rewrite to /index.html (status 200)
