@@ -185,7 +185,7 @@ func QueryBool(c *gin.Context, key string, defaultVal bool) bool {
 // invalidParamError is the stable, implementation-free detail for a malformed, zero, or
 // out-of-range numeric path parameter. Parser errors such as strconv.NumError never reach clients.
 func invalidParamError(param string) error {
-	return errors.New(param + " is invalid")
+	return response.NewPublicError(param + " is invalid")
 }
 
 // publicParameterError replaces a query or path binding failure with a stable detail. Binding
@@ -194,7 +194,7 @@ func invalidParamError(param string) error {
 func publicParameterError(location string, err error) error {
 	var numeric *strconv.NumError
 	if errors.As(err, &numeric) {
-		return errors.New(location + " parameter is not a valid number")
+		return response.NewPublicError(location + " parameter is not a valid number")
 	}
-	return errors.New(location + " parameters are invalid")
+	return response.NewPublicError(location + " parameters are invalid")
 }

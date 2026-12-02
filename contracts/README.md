@@ -131,10 +131,14 @@ API errors expose a numeric HTTP `code` and a stable machine-readable `error_cod
   "code": 404,
   "error_code": "COMMON.NOT_FOUND",
   "message": "User not found",
-  "error": "record not found",
   "request_id": "req_123"
 }
 ```
+
+The optional `error` field is always omitted on `5xx` responses (internal failures are recorded
+server-side only and never serialized to clients). On `4xx` responses, `error` is omitted by
+default and is populated only for explicitly reviewed, client-safe details—never raw internal,
+database, DNS, transport, or parser error strings.
 
 Malformed JSON, an invalid query-string filter, a zero or malformed path ID, and other
 transport-level input failures use HTTP 400 with `COMMON.INVALID_INPUT`. A request body whose fields
