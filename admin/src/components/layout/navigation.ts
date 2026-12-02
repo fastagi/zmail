@@ -2,8 +2,9 @@ import {
   Activity,
   BellRing,
   Building2,
-  FileSearch,
   ChartColumn,
+  DatabaseBackup,
+  FileSearch,
   Gauge,
   History,
   Settings2,
@@ -44,6 +45,12 @@ const operatorNavigation = isFeatureEnabled('operator')
         labelKey: 'navigation.anomalies',
         to: '/console/operations/anomalies',
         capability: ['operator:manage', 'mail_metrics:read'],
+      },
+      {
+        icon: DatabaseBackup,
+        labelKey: 'navigation.backups',
+        to: '/console/backups',
+        capability: 'operator:manage',
       },
       {
         icon: SlidersHorizontal,

@@ -14,6 +14,7 @@ import { Route as ConsoleRouteImport } from './routes/console'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ConsoleIndexRouteImport } from './routes/console.index'
 import { Route as ConsoleAuditRouteImport } from './routes/console.audit'
+import { Route as ConsoleBackupsRouteImport } from './routes/console.backups'
 import { Route as ConsoleNotificationsRouteImport } from './routes/console.notifications'
 import { Route as ConsolePreferencesRouteImport } from './routes/console.preferences'
 import { Route as ConsoleSettingsRouteImport } from './routes/console.settings'
@@ -50,6 +51,11 @@ const ConsoleIndexRoute = ConsoleIndexRouteImport.update({
 const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => ConsoleRoute,
+} as any)
+const ConsoleBackupsRoute = ConsoleBackupsRouteImport.update({
+  id: '/backups',
+  path: '/backups',
   getParentRoute: () => ConsoleRoute,
 } as any)
 const ConsoleNotificationsRoute = ConsoleNotificationsRouteImport.update({
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/console': typeof ConsoleRouteWithChildren
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/backups': typeof ConsoleBackupsRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/backups': typeof ConsoleBackupsRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/console': typeof ConsoleRouteWithChildren
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/backups': typeof ConsoleBackupsRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/console'
     | '/login'
     | '/console/audit'
+    | '/console/backups'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/console/audit'
+    | '/console/backups'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/console'
     | '/login'
     | '/console/audit'
+    | '/console/backups'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -277,6 +289,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/console/audit'
       preLoaderRoute: typeof ConsoleAuditRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/console/backups': {
+      id: '/console/backups'
+      path: '/backups'
+      fullPath: '/console/backups'
+      preLoaderRoute: typeof ConsoleBackupsRouteImport
       parentRoute: typeof ConsoleRoute
     }
     '/console/notifications': {
@@ -368,6 +387,7 @@ declare module '@tanstack/react-router' {
 
 interface ConsoleRouteChildren {
   ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleBackupsRoute: typeof ConsoleBackupsRoute
   ConsoleNotificationsRoute: typeof ConsoleNotificationsRoute
   ConsolePreferencesRoute: typeof ConsolePreferencesRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
@@ -385,6 +405,7 @@ interface ConsoleRouteChildren {
 
 const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleBackupsRoute: ConsoleBackupsRoute,
   ConsoleNotificationsRoute: ConsoleNotificationsRoute,
   ConsolePreferencesRoute: ConsolePreferencesRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
