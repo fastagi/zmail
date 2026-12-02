@@ -61,7 +61,7 @@ func (c *NotificationWorkCommand) Usage() string {
 }
 
 func (c *NotificationWorkCommand) Run(args []string) error {
-	cfg, err := config.Load()
+	cfg, err := config.LoadRuntime(config.RuntimeScopeNotification)
 	if err != nil {
 		return err
 	}

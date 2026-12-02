@@ -81,13 +81,6 @@ func (c WebPushConfig) PartiallyConfigured() bool {
 }
 
 func validateAuthenticationConfig(cfg AuthenticationConfig) error {
-	const (
-		minSessionTTL  = 15 * time.Minute
-		maxSessionTTL  = 180 * 24 * time.Hour
-		minIdleTimeout = 5 * time.Minute
-		maxTouch       = time.Hour
-		maxRetention   = 365 * 24 * time.Hour
-	)
 	if key := strings.TrimSpace(cfg.TOTPEncryptionKey); key != "" && len(key) < MinMailboxSecretEncryptionKeyLength {
 		return fmt.Errorf("AUTH_TOTP_ENCRYPTION_KEY must be at least %d characters when set", MinMailboxSecretEncryptionKeyLength)
 	}
@@ -98,6 +91,17 @@ func validateAuthenticationConfig(cfg AuthenticationConfig) error {
 		return fmt.Errorf("GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET must be at most 255 characters")
 	}
 
+	return validateSessionLifecycleConfig(cfg)
+}
+
+func validateSessionLifecycleConfig(cfg AuthenticationConfig) error {
+	const (
+		minSessionTTL  = 15 * time.Minute
+		maxSessionTTL  = 180 * 24 * time.Hour
+		minIdleTimeout = 5 * time.Minute
+		maxTouch       = time.Hour
+		maxRetention   = 365 * 24 * time.Hour
+	)
 	if cfg.SessionTTL < minSessionTTL || cfg.SessionTTL > maxSessionTTL {
 		return fmt.Errorf("AUTH_SESSION_TTL must be between %s and %s", minSessionTTL, maxSessionTTL)
 	}

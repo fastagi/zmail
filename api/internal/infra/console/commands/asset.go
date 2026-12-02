@@ -42,7 +42,7 @@ func (c *AssetPruneCommand) Run(args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load()
+	cfg, err := config.LoadRuntime(config.RuntimeScopeAsset)
 	if err != nil {
 		return err
 	}
