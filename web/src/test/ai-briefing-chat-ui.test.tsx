@@ -376,7 +376,8 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       feishu_webhook_configured: false,
       feishu_webhook_masked: '',
       feishu_secret_configured: false,
-      whatsapp_webhook_url: '',
+      has_whatsapp_webhook: false,
+      whatsapp_webhook_masked: '',
       filter_mode: 'important_only',
       dnd_enabled: true,
       dnd_start: '23:00',
@@ -396,7 +397,10 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
         feishu_webhook_configured: Boolean(input.feishu_webhook_url),
         feishu_webhook_masked: 'https://open.feishu.cn/…abc123',
         feishu_secret_configured: Boolean(input.feishu_secret),
-        whatsapp_webhook_url: input.whatsapp_webhook_url,
+        has_whatsapp_webhook: Boolean(input.whatsapp_webhook_url),
+        whatsapp_webhook_masked: input.whatsapp_webhook_url
+          ? 'https://hooks.example.com/.../****7788'
+          : '',
         filter_mode: input.filter_mode,
         dnd_enabled: input.dnd_enabled,
         dnd_start: input.dnd_start,
@@ -442,6 +446,63 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       expect(testSpy).toHaveBeenCalledWith(10, { kind: 'test' });
       expect(toast.success).toHaveBeenCalledWith('测试卡片已发送到飞书！');
     });
+  });
+
+  it('displays masked WhatsApp webhook without hydrating plaintext and clears via clear_whatsapp_webhook', async () => {
+    const configuredSettings: MailBotSettings = {
+      enabled: true,
+      feishu_webhook_configured: false,
+      feishu_webhook_masked: '',
+      feishu_secret_configured: false,
+      has_whatsapp_webhook: true,
+      whatsapp_webhook_masked: 'https://hooks.example.com/.../****7788',
+      filter_mode: 'important_only',
+      dnd_enabled: true,
+      dnd_start: '23:00',
+      dnd_end: '08:00',
+      timezone: 'Asia/Shanghai',
+      morning_brief_time: '09:30',
+      evening_brief_time: '18:00',
+      updated_at: '2026-11-27T10:00:00Z',
+    };
+
+    vi.spyOn(aiCopilotService, 'botSettings').mockResolvedValue(configuredSettings);
+    const saveSpy = vi.spyOn(aiCopilotService, 'saveBotSettings').mockResolvedValue({
+      ...configuredSettings,
+      has_whatsapp_webhook: false,
+      whatsapp_webhook_masked: '',
+    });
+
+    renderWithProviders(
+      <MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />,
+      { locale: 'zh-Hans' }
+    );
+
+    expect(
+      await screen.findByText('已配置：https://hooks.example.com/.../****7788')
+    ).toBeInTheDocument();
+
+    const waInput = screen.getByLabelText(
+      'WhatsApp / 外部 Webhook 桥接地址（可选）'
+    ) as HTMLInputElement;
+    expect(waInput.value).toBe('');
+
+    // Typing a value then checking clear must send clear_whatsapp_webhook without whatsapp_webhook_url.
+    fireEvent.change(waInput, {
+      target: { value: 'https://hooks.example.com/whatsapp/draft-value' },
+    });
+    const clearCheckbox = screen.getByLabelText('清除已绑定的 WhatsApp Webhook');
+    fireEvent.click(clearCheckbox);
+    expect(waInput).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '保存设置' }));
+
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+    });
+    const sentPayload = saveSpy.mock.calls[0]?.[1];
+    expect(sentPayload).toMatchObject({ clear_whatsapp_webhook: true });
+    expect(sentPayload).not.toHaveProperty('whatsapp_webhook_url');
   });
 });
 

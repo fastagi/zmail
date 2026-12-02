@@ -60,7 +60,7 @@ func WriteBodyError(c *gin.Context, err error) {
 	var numeric *strconv.NumError
 	if errors.As(err, &numeric) {
 		// Query binding shares this writer; parser text such as strconv.ParseUint stays private.
-		response.BadRequest(c, "Invalid query parameters", errors.New("query parameter is not a valid number"))
+		response.BadRequest(c, "Invalid query parameters", response.NewPublicError("query parameter is not a valid number"))
 		return
 	}
 	var wrongType *json.UnmarshalTypeError
@@ -70,10 +70,10 @@ func WriteBodyError(c *gin.Context, err error) {
 		if field == "" {
 			field = "value"
 		}
-		response.BadRequest(c, "Invalid request body", errors.New(field+" has an invalid value"))
+		response.BadRequest(c, "Invalid request body", response.NewPublicError(field+" has an invalid value"))
 		return
 	}
-	response.BadRequest(c, "Invalid request body", err)
+	response.BadRequest(c, "Invalid request body")
 }
 
 func validationMessages(fields validator.ValidationErrors) map[string][]string {

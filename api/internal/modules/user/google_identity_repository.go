@@ -34,7 +34,8 @@ func (UserIdentityPO) TableName() string {
 }
 
 // OAuthSignInStatePO is one pending external sign-in. The state and nonce are stored as SHA-256
-// digests; the PKCE verifier is kept because the code exchange needs it, and dies with the row.
+// digests; the PKCE verifier is encrypted at rest (AES-256-GCM) because the code exchange needs it,
+// and dies with the row.
 type OAuthSignInStatePO struct {
 	StateHash    string `gorm:"primaryKey"`
 	Provider     string

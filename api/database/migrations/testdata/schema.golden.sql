@@ -284,7 +284,6 @@ TABLE mail_bot_settings
   COLUMN encrypted_feishu_webhook text NOT NULL DEFAULT ''::text
   COLUMN feishu_webhook_masked character varying(255) NOT NULL DEFAULT ''::character varying
   COLUMN encrypted_feishu_secret text NOT NULL DEFAULT ''::text
-  COLUMN whatsapp_webhook_url character varying(1024) NOT NULL DEFAULT ''::character varying
   COLUMN filter_mode character varying(32) NOT NULL DEFAULT 'important_only'::character varying
   COLUMN dnd_enabled boolean NOT NULL DEFAULT true
   COLUMN dnd_start character varying(5) NOT NULL DEFAULT '23:00'::character varying
@@ -295,6 +294,8 @@ TABLE mail_bot_settings
   COLUMN last_brief_sent_at timestamp with time zone
   COLUMN created_at timestamp with time zone NOT NULL DEFAULT now()
   COLUMN updated_at timestamp with time zone NOT NULL DEFAULT now()
+  COLUMN encrypted_whatsapp_webhook text NOT NULL DEFAULT ''::text
+  COLUMN whatsapp_webhook_masked character varying(255) NOT NULL DEFAULT ''::character varying
 
 TABLE mail_broadcast_recipients
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_broadcast_recipients_id_seq'::regclass)

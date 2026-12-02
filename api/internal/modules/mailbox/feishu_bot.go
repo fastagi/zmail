@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +35,8 @@ const (
 
 // ErrMailBotWebhookFailed indicates an outbound Feishu bot webhook call failed.
 var ErrMailBotWebhookFailed = errors.New("mail bot webhook delivery failed")
+
+var errFeishuBotRedirectBlocked = errors.New("redirects are not allowed")
 
 // FeishuCardPreview is the safe summary returned to the UI when testing a bot card.
 type FeishuCardPreview struct {
@@ -57,15 +61,18 @@ type httpFeishuBotSender struct {
 }
 
 func newHTTPFeishuBotSender() *httpFeishuBotSender {
+	return newHTTPFeishuBotSenderWithPolicy(newBotWebhookNetworkPolicy())
+}
+
+func newHTTPFeishuBotSenderWithPolicy(policy *botWebhookNetworkPolicy) *httpFeishuBotSender {
+	if policy == nil {
+		policy = newBotWebhookNetworkPolicy()
+	}
 	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   5 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		MaxIdleConns:          20,
-		MaxIdleConnsPerHost:   5,
-		IdleConnTimeout:       60 * time.Second,
+		Proxy:                 nil,
+		DialContext:           policy.DialContext,
+		DisableKeepAlives:     true,
+		ForceAttemptHTTP2:     false,
 		TLSHandshakeTimeout:   5 * time.Second,
 		ResponseHeaderTimeout: feishuRequestTimeout,
 		TLSClientConfig: &tls.Config{
@@ -77,7 +84,7 @@ func newHTTPFeishuBotSender() *httpFeishuBotSender {
 			Transport: tracedhttp.NewTransport(transport, "feishu_bot"),
 			Timeout:   feishuRequestTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return fmt.Errorf("%w: redirects are not allowed", ErrMailBotWebhookFailed)
+				return errFeishuBotRedirectBlocked
 			},
 		},
 	}
@@ -144,23 +151,26 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 	if s == nil || s.client == nil || strings.TrimSpace(webhookURL) == "" {
 		return ErrMailBotWebhookFailed
 	}
+	if !validateFeishuWebhookURL(webhookURL) {
+		return fmt.Errorf("%w: webhook target is not allowed", ErrMailBotWebhookFailed)
+	}
 	raw, err := json.Marshal(buildFeishuInteractivePayload(card, secret, now))
 	if err != nil {
-		return fmt.Errorf("%w: encode card: %v", ErrMailBotWebhookFailed, err)
+		return fmt.Errorf("%w: failed to encode card", ErrMailBotWebhookFailed)
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, feishuRequestTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, webhookURL, bytes.NewReader(raw))
 	if err != nil {
-		return fmt.Errorf("%w: build request: %v", ErrMailBotWebhookFailed, err)
+		return fmt.Errorf("%w: invalid webhook request", ErrMailBotWebhookFailed)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrMailBotWebhookFailed, err)
+		return fmt.Errorf("%w: %s", ErrMailBotWebhookFailed, classifyFeishuBotError(err))
 	}
 	defer resp.Body.Close()
 
@@ -177,6 +187,48 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 		}
 	}
 	return nil
+}
+
+// classifyFeishuBotError maps outbound transport failures to fixed opaque strings so the
+// decrypted webhook URL (which contains the bearer hook token) and internal network details
+// never enter returned errors or logs.
+func classifyFeishuBotError(err error) string {
+	if errors.Is(err, errFeishuBotRedirectBlocked) {
+		return "redirects are not allowed"
+	}
+	if errors.Is(err, errBotWebhookTargetBlocked) {
+		return "webhook target is not allowed"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "request timed out"
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) && urlErr.Timeout() {
+		return "request timed out"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "request timed out"
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return "DNS lookup failed"
+	}
+	var (
+		unknownAuthErr x509.UnknownAuthorityError
+		certInvalidErr x509.CertificateInvalidError
+		hostnameErr    x509.HostnameError
+		recordHdrErr   tls.RecordHeaderError
+		certVerifyErr  *tls.CertificateVerificationError
+	)
+	if errors.As(err, &unknownAuthErr) ||
+		errors.As(err, &certInvalidErr) ||
+		errors.As(err, &hostnameErr) ||
+		errors.As(err, &recordHdrErr) ||
+		errors.As(err, &certVerifyErr) {
+		return "TLS handshake failed"
+	}
+	return "network request failed"
 }
 
 var feishuLarkMDReplacer = strings.NewReplacer(

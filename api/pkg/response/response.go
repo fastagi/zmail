@@ -224,17 +224,21 @@ func currentRequestID(c *gin.Context) string {
 	return c.GetString("request_id")
 }
 
-func writeErrorResponse(c *gin.Context, statusCode int, errorCode, message string, err error) {
-	errMsg := ""
-	if err != nil {
-		errMsg = err.Error()
+func recordInternalError(c *gin.Context, statusCode int, err error) {
+	if c == nil || err == nil || statusCode < http.StatusInternalServerError {
+		return
 	}
+	_ = c.Error(err)
+}
+
+func writeErrorResponse(c *gin.Context, statusCode int, errorCode, message string, err error) {
+	recordInternalError(c, statusCode, err)
 
 	c.JSON(statusCode, ErrorResponse{
 		Code:      statusCode,
 		ErrorCode: errorCode,
 		Message:   message,
-		Error:     errMsg,
+		Error:     publicErrorDetail(statusCode, err),
 		RequestID: currentRequestID(c),
 	})
 }

@@ -64,6 +64,7 @@ export function MailBotSettingsDialog({
   const [feishuSecret, setFeishuSecret] = useState('');
   const [clearFeishuWebhook, setClearFeishuWebhook] = useState(false);
   const [whatsappWebhookUrl, setWhatsappWebhookUrl] = useState('');
+  const [clearWhatsappWebhook, setClearWhatsappWebhook] = useState(false);
   const [filterMode, setFilterMode] = useState<MailBotFilterMode>('important_only');
   const [dndEnabled, setDndEnabled] = useState(true);
   const [dndStart, setDndStart] = useState('23:00');
@@ -85,7 +86,8 @@ export function MailBotSettingsDialog({
     setFeishuWebhookUrl('');
     setFeishuSecret('');
     setClearFeishuWebhook(false);
-    setWhatsappWebhookUrl(data.whatsapp_webhook_url);
+    setWhatsappWebhookUrl('');
+    setClearWhatsappWebhook(false);
     setFilterMode(data.filter_mode);
     setDndEnabled(data.dnd_enabled);
     setDndStart(data.dnd_start);
@@ -97,10 +99,17 @@ export function MailBotSettingsDialog({
 
   const buildPayload = (): MailBotSettingsInput => ({
     enabled,
-    ...(feishuWebhookUrl.trim() !== '' ? { feishu_webhook_url: feishuWebhookUrl.trim() } : {}),
-    ...(feishuSecret.trim() !== '' ? { feishu_secret: feishuSecret.trim() } : {}),
+    ...(!clearFeishuWebhook && feishuWebhookUrl.trim() !== ''
+      ? { feishu_webhook_url: feishuWebhookUrl.trim() }
+      : {}),
+    ...(!clearFeishuWebhook && feishuSecret.trim() !== ''
+      ? { feishu_secret: feishuSecret.trim() }
+      : {}),
     ...(clearFeishuWebhook ? { clear_feishu_webhook: true } : {}),
-    whatsapp_webhook_url: whatsappWebhookUrl.trim(),
+    ...(!clearWhatsappWebhook && whatsappWebhookUrl.trim() !== ''
+      ? { whatsapp_webhook_url: whatsappWebhookUrl.trim() }
+      : {}),
+    ...(clearWhatsappWebhook ? { clear_whatsapp_webhook: true } : {}),
     filter_mode: filterMode,
     dnd_enabled: dndEnabled,
     dnd_start: dndStart,
@@ -346,16 +355,46 @@ export function MailBotSettingsDialog({
                 ) : null}
 
                 <div className="space-y-1.5 pt-1">
-                  <Label htmlFor={`${idPrefix}-whatsapp`} className="text-xs">
-                    {t('botSettings.whatsappLabel')}
-                  </Label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor={`${idPrefix}-whatsapp`} className="text-xs">
+                      {t('botSettings.whatsappLabel')}
+                    </Label>
+                    {current?.has_whatsapp_webhook && !clearWhatsappWebhook ? (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {t('botSettings.webhookConfigured', {
+                          masked: current.whatsapp_webhook_masked || '••••',
+                        })}
+                      </Badge>
+                    ) : null}
+                  </div>
                   <Input
                     id={`${idPrefix}-whatsapp`}
                     type="url"
                     value={whatsappWebhookUrl}
+                    disabled={clearWhatsappWebhook}
                     placeholder={t('botSettings.whatsappPlaceholder')}
                     onChange={event => setWhatsappWebhookUrl(event.target.value)}
                   />
+                  {current?.has_whatsapp_webhook ? (
+                    <>
+                      <p className="text-[11px] text-text-muted">
+                        {t('botSettings.webhookReplaceHint')}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id={`${idPrefix}-clear-whatsapp`}
+                          checked={clearWhatsappWebhook}
+                          onCheckedChange={checked => setClearWhatsappWebhook(checked === true)}
+                        />
+                        <Label
+                          htmlFor={`${idPrefix}-clear-whatsapp`}
+                          className="text-xs text-text-muted"
+                        >
+                          {t('botSettings.clearWhatsappWebhook')}
+                        </Label>
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </>

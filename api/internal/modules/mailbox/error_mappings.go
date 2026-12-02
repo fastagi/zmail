@@ -33,6 +33,7 @@ var mailboxErrorCodes = []struct {
 	{ErrMailSendingPaused, http.StatusForbidden, domain.CodeMailSendingPaused},
 	{ErrMailDeliveryFailed, http.StatusBadGateway, domain.CodeMailDeliveryFailed},
 	{ErrMailBotWebhookFailed, http.StatusBadGateway, domain.CodeMailDeliveryFailed},
+	{ErrMailBotTestRateLimited, http.StatusTooManyRequests, domain.CodeRateLimited},
 	{ErrMailIdempotencyConflict, http.StatusConflict, domain.CodeMailIdempotencyConflict},
 	{ErrMailIdempotencyKeyInvalid, http.StatusUnprocessableEntity, domain.CodeMailIdempotencyKeyInvalid},
 	{ErrMailSendInProgress, http.StatusConflict, domain.CodeMailSendInProgress},

@@ -13,6 +13,7 @@ import (
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/mailtransport"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
+	"github.com/fastagi/zmail/api/pkg/response"
 )
 
 // Limits of the DNS record editor.
@@ -447,7 +448,7 @@ func recordWriteError(err error) error {
 		if reason == "" {
 			reason = failure.Error()
 		}
-		return fmt.Errorf("%w: %s", ErrMailDNSRecordRejected, reason)
+		return response.WithPublicDetail(fmt.Errorf("%w: %s", ErrMailDNSRecordRejected, reason), reason)
 	}
 	return providerError(err)
 }

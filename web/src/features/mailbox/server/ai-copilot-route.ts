@@ -89,6 +89,7 @@ export async function updateMailBotSettingsRoute(request: Request): Promise<Next
     feishu_secret: feishuSecret,
     clear_feishu_webhook: clearFeishuWebhook,
     whatsapp_webhook_url: whatsappWebhookUrl,
+    clear_whatsapp_webhook: clearWhatsappWebhook,
     filter_mode: filterMode,
     dnd_enabled: dndEnabled,
     dnd_start: dndStart,
@@ -109,8 +110,11 @@ export async function updateMailBotSettingsRoute(request: Request): Promise<Next
   if (clearFeishuWebhook !== undefined && typeof clearFeishuWebhook !== 'boolean') {
     errors.clear_feishu_webhook = ['Invalid clear flag'];
   }
-  if (!boundedString(whatsappWebhookUrl ?? '', 1_024)) {
+  if (whatsappWebhookUrl !== undefined && !boundedString(whatsappWebhookUrl, 1_024)) {
     errors.whatsapp_webhook_url = ['WhatsApp webhook URL is invalid'];
+  }
+  if (clearWhatsappWebhook !== undefined && typeof clearWhatsappWebhook !== 'boolean') {
+    errors.clear_whatsapp_webhook = ['Invalid clear flag'];
   }
   if (typeof filterMode !== 'string' || !isOneOf(MAIL_BOT_FILTER_MODES, filterMode)) {
     errors.filter_mode = ['Filter mode must be important_only, all, or vip_only'];
@@ -144,7 +148,12 @@ export async function updateMailBotSettingsRoute(request: Request): Promise<Next
     ...(typeof clearFeishuWebhook === 'boolean'
       ? { clear_feishu_webhook: clearFeishuWebhook }
       : {}),
-    whatsapp_webhook_url: typeof whatsappWebhookUrl === 'string' ? whatsappWebhookUrl.trim() : '',
+    ...(typeof whatsappWebhookUrl === 'string' && whatsappWebhookUrl.trim() !== ''
+      ? { whatsapp_webhook_url: whatsappWebhookUrl.trim() }
+      : {}),
+    ...(typeof clearWhatsappWebhook === 'boolean'
+      ? { clear_whatsapp_webhook: clearWhatsappWebhook }
+      : {}),
     filter_mode: filterMode as MailBotSettingsInput['filter_mode'],
     dnd_enabled: dndEnabled as boolean,
     dnd_start: dndStart as string,
@@ -155,12 +164,17 @@ export async function updateMailBotSettingsRoute(request: Request): Promise<Next
   };
 
   if (target.backend === 'go-api') {
+    const upstreamBody: Record<string, unknown> = {
+      ...input,
+      ...(input.clear_whatsapp_webhook ? { whatsapp_webhook_url: '' } : {}),
+    };
+    delete upstreamBody.clear_whatsapp_webhook;
     return forwardAuthenticatedGoApi(request, {
       method: 'PUT',
       path: 'mail-bot-settings',
       accessToken: target.accessToken,
       organizationId: String(target.organizationId),
-      body: input,
+      body: upstreamBody,
       fieldMap: {
         enabled: 'enabled',
         feishu_webhook_url: 'feishu_webhook_url',

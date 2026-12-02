@@ -50,8 +50,9 @@ func (s *service) GoogleSignInEnabled() bool {
 	return s.google != nil && s.googleStore != nil
 }
 
-// StartGoogleSignIn stores a pending sign-in (state and nonce digests, the PKCE verifier, the
-// redirect URI, and the checked return URL) and returns Google's authorization URL with the state.
+// StartGoogleSignIn stores a pending sign-in (state and nonce digests, the encrypted PKCE
+// verifier, the redirect URI, and the checked return URL) and returns Google's authorization URL
+// with the state.
 func (s *service) StartGoogleSignIn(ctx context.Context, req *GoogleAuthorizationRequest) (*GoogleAuthorizationResponse, error) {
 	if !s.GoogleSignInEnabled() {
 		return nil, domain.ErrGoogleNotConfigured
@@ -66,10 +67,14 @@ func (s *service) StartGoogleSignIn(ctx context.Context, req *GoogleAuthorizatio
 	if err := errors.Join(errState, errNonce, errVerifier); err != nil {
 		return nil, fmt.Errorf("generate google sign-in secrets: %w", err)
 	}
+	sealedVerifier, err := s.google.sealCodeVerifier(verifier)
+	if err != nil {
+		return nil, fmt.Errorf("seal google sign-in verifier: %w", err)
+	}
 	now := time.Now()
 	if err := s.googleStore.SaveOAuthSignInState(ctx, &OAuthSignInStatePO{
 		StateHash: capcrypto.SHA256Hex(state), Provider: identityProviderGoogle,
-		NonceHash: capcrypto.SHA256Hex(nonce), CodeVerifier: verifier,
+		NonceHash: capcrypto.SHA256Hex(nonce), CodeVerifier: sealedVerifier,
 		RedirectURI: redirectURI, ReturnURL: normalizeGoogleReturnURL(req.ReturnURL),
 		ExpiresAt: now.Add(googleSignInStateTTL), CreatedAt: now,
 	}, now); err != nil {
@@ -103,7 +108,11 @@ func (s *service) CompleteGoogleSignIn(ctx context.Context, req *GoogleSessionRe
 		return nil, domain.ErrGoogleStateInvalid
 	}
 
-	idToken, err := s.google.exchange(ctx, code, pending.CodeVerifier, pending.RedirectURI)
+	codeVerifier, err := s.google.openCodeVerifier(pending.CodeVerifier)
+	if err != nil {
+		return nil, domain.ErrGoogleStateInvalid
+	}
+	idToken, err := s.google.exchange(ctx, code, codeVerifier, pending.RedirectURI)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrGoogleSignInFailed, err)
 	}

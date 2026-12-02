@@ -84,15 +84,13 @@ func AbortWithCode(c *gin.Context, statusCode int, errorCode, message string) {
 
 // AbortWithError sends an error response with details and aborts.
 func AbortWithError(c *gin.Context, statusCode int, message string, err error) {
-	errMsg := ""
-	if err != nil {
-		errMsg = err.Error()
-	}
+	recordInternalError(c, statusCode, err)
+
 	c.AbortWithStatusJSON(statusCode, ErrorResponse{
 		Code:      statusCode,
 		ErrorCode: defaultErrorCodeForStatus(statusCode),
 		Message:   message,
-		Error:     errMsg,
+		Error:     publicErrorDetail(statusCode, err),
 		RequestID: currentRequestID(c),
 	})
 }

@@ -80,6 +80,10 @@ func TestBindJSONKeepsMalformedAndOversizedBodiesApart(t *testing.T) {
 	malformed := send(bindingEngine(), http.MethodPost, "/probe", `{"username":`)
 	assert.Equal(t, http.StatusBadRequest, malformed.Code)
 	assert.Contains(t, malformed.Body.String(), "COMMON.INVALID_INPUT")
+	var malformedBody map[string]any
+	require.NoError(t, json.Unmarshal(malformed.Body.Bytes(), &malformedBody))
+	_, hasErrorField := malformedBody["error"]
+	assert.False(t, hasErrorField, "malformed JSON must not leak raw decoder error: %s", malformed.Body.String())
 
 	oversized := send(bindingEngine(), http.MethodPost, "/limited", `{"username":"a-very-long-name-indeed"}`)
 	assert.Equal(t, http.StatusRequestEntityTooLarge, oversized.Code)

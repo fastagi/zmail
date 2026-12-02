@@ -298,6 +298,7 @@ func newCopilotTestHarness(t *testing.T, aiGen triage.TextGenerator) (*service, 
 		h := NewHandler(svc)
 		response.DefaultErrorMapper.Register(domain.ErrPermissionDenied, http.StatusForbidden, domain.CodePermissionDenied)
 		response.DefaultErrorMapper.Register(domain.ErrInvalidInput, http.StatusBadRequest, domain.CodeInvalidInput)
+		response.DefaultErrorMapper.Register(domain.ErrServiceUnavailable, http.StatusServiceUnavailable, domain.CodeServiceUnavailable)
 		h.RegisterErrorMappings(response.DefaultErrorMapper)
 		h.RegisterRoutes(root.Prefix("/v1"))
 		engine.POST("/v1/mailboxes/:mailbox_id/messages/:message_id/reply-drafts", func(c *gin.Context) {
@@ -379,8 +380,7 @@ func TestReplyDraftToneAndInstructionsWithSecretMasking(t *testing.T) {
 func TestBotSettingsAndFeishuSecretRedaction(t *testing.T) {
 	var feishuPayloads []map[string]any
 	svc, repo, call := newCopilotTestHarness(t, nil)
-	// Test both dev fallback encryption (no SecretEncryptionKey) and HTTP Feishu sender via RoundTripper seam.
-	svc.encryptor = nil
+	// Exercise real AES-GCM secret encryption and HTTP Feishu sender via RoundTripper seam.
 	svc.feishuSender = &httpFeishuBotSender{
 		client: &http.Client{
 			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {

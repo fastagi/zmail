@@ -68,12 +68,14 @@ export class MockAiCopilotStore {
   getBotSettings(organizationId: number, viewer: MailboxViewer): MailBotSettings {
     const stored = this.botSettingsMap.get(this.botKey(organizationId, viewer.userId));
     const webhookUrl = stored?.feishuWebhookUrl ?? '';
+    const whatsappWebhookUrl = stored?.whatsappWebhookUrl ?? '';
     return {
       enabled: stored?.enabled ?? false,
       feishu_webhook_configured: webhookUrl !== '',
       feishu_webhook_masked: maskWebhookUrl(webhookUrl),
       feishu_secret_configured: Boolean(stored?.feishuSecret),
-      whatsapp_webhook_url: stored?.whatsappWebhookUrl ?? '',
+      has_whatsapp_webhook: whatsappWebhookUrl !== '',
+      whatsapp_webhook_masked: maskWebhookUrl(whatsappWebhookUrl),
       filter_mode: stored?.filterMode ?? 'important_only',
       dnd_enabled: stored?.dndEnabled ?? true,
       dnd_start: stored?.dndStart ?? '23:00',
@@ -105,12 +107,21 @@ export class MockAiCopilotStore {
         feishuSecret = input.feishu_secret.trim();
       }
     }
+    let whatsappWebhookUrl = prev?.whatsappWebhookUrl ?? '';
+    if (input.clear_whatsapp_webhook) {
+      whatsappWebhookUrl = '';
+    } else if (
+      typeof input.whatsapp_webhook_url === 'string' &&
+      input.whatsapp_webhook_url.trim() !== ''
+    ) {
+      whatsappWebhookUrl = input.whatsapp_webhook_url.trim();
+    }
     const updatedAt = this.now().toISOString().replace(/\.\d{3}Z$/u, 'Z');
     this.botSettingsMap.set(key, {
       enabled: input.enabled,
       feishuWebhookUrl,
       feishuSecret,
-      whatsappWebhookUrl: input.whatsapp_webhook_url.trim(),
+      whatsappWebhookUrl,
       filterMode: input.filter_mode,
       dndEnabled: input.dnd_enabled,
       dndStart: input.dnd_start,
@@ -129,7 +140,7 @@ export class MockAiCopilotStore {
     kind: MailBotTestKind
   ): { ok: true; kind: MailBotTestKind; sent_at: string } | { ok: false; error: 'not_configured' } {
     const settings = this.getBotSettings(organizationId, viewer);
-    if (!settings.feishu_webhook_configured && !settings.whatsapp_webhook_url) {
+    if (!settings.feishu_webhook_configured && !settings.has_whatsapp_webhook) {
       return { ok: false, error: 'not_configured' };
     }
     return {

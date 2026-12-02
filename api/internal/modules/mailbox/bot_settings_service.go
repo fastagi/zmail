@@ -3,23 +3,48 @@ package mailbox
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/fastagi/zmail/api/internal/capabilities/crypto"
 	"github.com/fastagi/zmail/api/internal/domain"
+	"github.com/fastagi/zmail/api/internal/infra/ratelimit"
 	auditstarter "github.com/fastagi/zmail/api/internal/modules/audit"
 )
 
 const (
-	botCipherPrefixProd = "enc:v1:"
-	botCipherPrefixDev  = "dev:v1:"
-	devBotFallbackKey   = "zmail-local-dev-bot-settings-fallback-key"
+	botCipherPrefixProd  = "enc:v1:"
+	ruleMailBotTest      = "mail_bot_settings_test"
+	mailBotTestPerMinute = 5
 )
+
+// ErrMailBotTestRateLimited means a member exceeded the per-minute limit on test bot pushes.
+var ErrMailBotTestRateLimited = errors.New("too many bot webhook test requests")
+
+func newMailBotTestLimit(stores *ratelimit.Stores) ratelimit.Store {
+	if stores == nil {
+		stores = ratelimit.NewMemoryStores()
+	}
+	return stores.New(ratelimit.Rule{
+		Name: ruleMailBotTest, Max: mailBotTestPerMinute, Window: time.Minute,
+	})
+}
+
+func (s *service) takeBotTest(ctx context.Context, viewer domain.OrganizationContext) error {
+	if s.botTestLimits == nil {
+		return nil
+	}
+	allowed, _, resetAt := s.botTestLimits.Take(ctx, "user:"+strconv.FormatUint(uint64(viewer.UserID), 10))
+	if allowed {
+		return nil
+	}
+	return &RetryAfterError{Err: ErrMailBotTestRateLimited, RetryAfter: time.Until(resetAt)}
+}
 
 var (
 	hhmmPattern       = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -105,7 +130,9 @@ func (s *service) UpdateMailBotSettings(
 		case current.FeishuWebhookMasked != "" && rawWebhook == current.FeishuWebhookMasked:
 			// Client echoed back the masked display value; keep existing encrypted webhook.
 		default:
-			if validateBotWebhookURL("feishu_webhook_url", rawWebhook, s.settings.Production, invalid) {
+			if !validateFeishuWebhookURL(rawWebhook) {
+				invalid.add("feishu_webhook_url", "must be a valid Feishu/Lark HTTPS bot webhook URL (open.feishu.cn or open.larksuite.com under /open-apis/bot/v2/hook/)")
+			} else {
 				sealed, sealErr := s.sealBotSecret(rawWebhook)
 				if sealErr != nil {
 					return domain.MailBotSettings{}, sealErr
@@ -129,12 +156,23 @@ func (s *service) UpdateMailBotSettings(
 	}
 	if input.WhatsAppWebhookURL != nil {
 		rawWA := strings.TrimSpace(*input.WhatsAppWebhookURL)
-		if rawWA == "" {
-			next.WhatsAppWebhookURL = ""
-		} else if len(rawWA) > 1024 {
+		switch {
+		case rawWA == "":
+			next.EncryptedWhatsAppWebhook = ""
+			next.WhatsAppWebhookMasked = ""
+		case current.WhatsAppWebhookMasked != "" && rawWA == current.WhatsAppWebhookMasked:
+			// Client echoed back the masked display value; keep existing encrypted webhook.
+		case len(rawWA) > 1024:
 			invalid.add("whatsapp_webhook_url", "must be at most 1024 characters")
-		} else if validateBotWebhookURL("whatsapp_webhook_url", rawWA, s.settings.Production, invalid) {
-			next.WhatsAppWebhookURL = rawWA
+		case !validateWhatsAppWebhookURL(rawWA):
+			invalid.add("whatsapp_webhook_url", "must be a valid public HTTPS webhook URL")
+		default:
+			sealed, sealErr := s.sealBotSecret(rawWA)
+			if sealErr != nil {
+				return domain.MailBotSettings{}, sealErr
+			}
+			next.EncryptedWhatsAppWebhook = sealed
+			next.WhatsAppWebhookMasked = maskWebhookURL(rawWA)
 		}
 	}
 	if input.FilterMode != nil {
@@ -222,6 +260,9 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 		invalid.add("kind", "must be briefing or new_mail")
 		return MailBotTestResult{}, invalid
 	}
+	if err := s.takeBotTest(ctx, viewer); err != nil {
+		return MailBotTestResult{}, err
+	}
 
 	settings, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
 	if err != nil {
@@ -296,73 +337,35 @@ func (s *service) latestReadableInboundForTest(ctx context.Context, viewer domai
 }
 
 func (s *service) sealBotSecret(plaintext string) (string, error) {
-	if s.encryptor != nil {
-		cipher, err := s.encryptor.Encrypt([]byte(plaintext))
-		if err != nil {
-			return "", err
-		}
-		return botCipherPrefixProd + base64.StdEncoding.EncodeToString(cipher), nil
+	if s.encryptor == nil {
+		return "", fmt.Errorf("%w: MAILBOX_SECRET_ENCRYPTION_KEY is required", domain.ErrServiceUnavailable)
 	}
-	if s.settings.Production {
-		return "", fmt.Errorf("%w: MAILBOX_SECRET_ENCRYPTION_KEY is required in production", domain.ErrServiceUnavailable)
-	}
-	devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
-	cipher, err := devEnc.Encrypt([]byte(plaintext))
+	cipher, err := s.encryptor.Encrypt([]byte(plaintext))
 	if err != nil {
 		return "", err
 	}
-	return botCipherPrefixDev + base64.StdEncoding.EncodeToString(cipher), nil
+	return botCipherPrefixProd + base64.StdEncoding.EncodeToString(cipher), nil
 }
 
 func (s *service) openBotSecret(stored string) (string, error) {
-	switch {
-	case strings.HasPrefix(stored, botCipherPrefixProd):
-		if s.encryptor == nil {
-			return "", fmt.Errorf("%w: encryption key missing", domain.ErrServiceUnavailable)
-		}
+	if s.encryptor == nil {
+		return "", fmt.Errorf("%w: encryption key missing", domain.ErrServiceUnavailable)
+	}
+	if strings.HasPrefix(stored, botCipherPrefixProd) {
 		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixProd))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 		}
 		plain, err := s.encryptor.Decrypt(raw)
-		return string(plain), err
-	case strings.HasPrefix(stored, botCipherPrefixDev):
-		if s.settings.Production {
-			return "", fmt.Errorf("%w: dev cipher rejected in production", domain.ErrServiceUnavailable)
-		}
-		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(stored, botCipherPrefixDev))
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 		}
-		devEnc := crypto.NewAESEncryptorFromString(devBotFallbackKey)
-		plain, err := devEnc.Decrypt(raw)
-		return string(plain), err
-	default:
-		if s.encryptor != nil {
-			if plain, err := s.encryptor.DecryptString(stored); err == nil {
-				return plain, nil
-			}
-		}
-		return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
+		return string(plain), nil
 	}
-}
-
-func validateBotWebhookURL(field, raw string, production bool, invalid *ValidationError) bool {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
-		invalid.add(field, "must be a valid absolute URL without credentials or fragment")
-		return false
+	if plain, err := s.encryptor.DecryptString(stored); err == nil {
+		return plain, nil
 	}
-	scheme := strings.ToLower(parsed.Scheme)
-	host := strings.ToLower(parsed.Hostname())
-	if scheme == "https" {
-		return true
-	}
-	if !production && scheme == "http" && (host == "127.0.0.1" || host == "localhost" || host == "::1") {
-		return true
-	}
-	invalid.add(field, "must use https")
-	return false
+	return "", fmt.Errorf("%w: unreadable bot secret", domain.ErrServiceUnavailable)
 }
 
 func maskWebhookURL(raw string) string {

@@ -2,12 +2,17 @@ package response
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func init() {
@@ -303,4 +308,250 @@ func TestSuccessWithMeta(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"code":0,"message":"success","data":[1],"meta":{"next_cursor":null,"total_24h":3}}`, w.Body.String())
+}
+
+type customMappedError struct {
+	reason string
+}
+
+func (e *customMappedError) Error() string {
+	return e.reason
+}
+
+func TestServerErrorsOmitErrorDetailAndRecordContextError(t *testing.T) {
+	dbErr := errors.New("dial tcp 10.0.0.5:5432: postgres://admin:s3cr3t@db.internal/zmail")
+	upstreamErr := errors.New("Post https://api.provider.internal/v1?token=tok_live_secret: i/o timeout")
+	cryptoErr := errors.New("cipher: message authentication failed with key id=kms-1")
+	mapped502 := errors.New("upstream gateway failure")
+	mapped503 := errors.New("dependency unavailable")
+
+	customMapper := &ErrorMapper{}
+	customMapper.Register(mapped502, http.StatusBadGateway, "UPSTREAM.FAILED")
+	customMapper.Register(mapped503, http.StatusServiceUnavailable, ErrorCodeServiceUnavailable)
+
+	tests := []struct {
+		name       string
+		wantStatus int
+		wantErr    error
+		invoke     func(c *gin.Context)
+	}{
+		{
+			name:       "HandleError 500 raw db error",
+			wantStatus: http.StatusInternalServerError,
+			wantErr:    dbErr,
+			invoke: func(c *gin.Context) {
+				HandleError(c, "Internal server error", dbErr)
+			},
+		},
+		{
+			name:       "HandleError 500 even when wrapped in PublicError",
+			wantStatus: http.StatusInternalServerError,
+			wantErr:    WithPublicDetail(cryptoErr, "should not be exposed on 500"),
+			invoke: func(c *gin.Context) {
+				HandleError(c, "Internal server error", WithPublicDetail(cryptoErr, "should not be exposed on 500"))
+			},
+		},
+		{
+			name:       "HandleErrorWithMapper 502 raw upstream error",
+			wantStatus: http.StatusBadGateway,
+			wantErr:    fmt.Errorf("%w: %v", mapped502, upstreamErr),
+			invoke: func(c *gin.Context) {
+				HandleErrorWithMapper(c, "Upstream error", fmt.Errorf("%w: %v", mapped502, upstreamErr), customMapper)
+			},
+		},
+		{
+			name:       "HandleErrorWithMapper 503 with PublicError",
+			wantStatus: http.StatusServiceUnavailable,
+			wantErr:    WithPublicDetail(mapped503, "should not be exposed on 503"),
+			invoke: func(c *gin.Context) {
+				HandleErrorWithMapper(c, "Service unavailable", WithPublicDetail(mapped503, "should not be exposed on 503"), customMapper)
+			},
+		},
+		{
+			name:       "InternalServerError raw crypto error",
+			wantStatus: http.StatusInternalServerError,
+			wantErr:    cryptoErr,
+			invoke: func(c *gin.Context) {
+				InternalServerError(c, "Something went wrong", cryptoErr)
+			},
+		},
+		{
+			name:       "InternalServerError with PublicError still omits detail",
+			wantStatus: http.StatusInternalServerError,
+			wantErr:    NewPublicError("should not leak on 500"),
+			invoke: func(c *gin.Context) {
+				InternalServerError(c, "Something went wrong", NewPublicError("should not leak on 500"))
+			},
+		},
+		{
+			name:       "ErrorWithCode 502 raw error",
+			wantStatus: http.StatusBadGateway,
+			wantErr:    upstreamErr,
+			invoke: func(c *gin.Context) {
+				ErrorWithCode(c, http.StatusBadGateway, "UPSTREAM.FAILED", "Bad gateway", upstreamErr)
+			},
+		},
+		{
+			name:       "ErrorWithDetails 503 raw error",
+			wantStatus: http.StatusServiceUnavailable,
+			wantErr:    dbErr,
+			invoke: func(c *gin.Context) {
+				ErrorWithDetails(c, http.StatusServiceUnavailable, "Service unavailable", dbErr)
+			},
+		},
+		{
+			name:       "AbortWithError 500 raw error",
+			wantStatus: http.StatusInternalServerError,
+			wantErr:    dbErr,
+			invoke: func(c *gin.Context) {
+				AbortWithError(c, http.StatusInternalServerError, "Internal error", dbErr)
+			},
+		},
+		{
+			name:       "AbortWithError 503 with PublicError still omits detail",
+			wantStatus: http.StatusServiceUnavailable,
+			wantErr:    NewPublicError("should not leak on 503"),
+			invoke: func(c *gin.Context) {
+				AbortWithError(c, http.StatusServiceUnavailable, "Unavailable", NewPublicError("should not leak on 503"))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+
+			tt.invoke(c)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+
+			var raw map[string]any
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+			_, hasErrorField := raw["error"]
+			assert.False(t, hasErrorField, "5xx response must omit JSON error field, got body: %s", w.Body.String())
+
+			require.NotEmpty(t, c.Errors, "5xx response with non-nil error must attach error to gin.Context.Errors")
+			assert.Equal(t, tt.wantErr.Error(), c.Errors.Last().Err.Error())
+		})
+	}
+}
+
+func TestUnmarkedClientErrorsOmitRawErrorDetail(t *testing.T) {
+	dnsErr := fmt.Errorf("lookup failed: %w", &net.DNSError{Err: "no such host", Name: "internal.svc.cluster.local"})
+	pgxErr := errors.New("pgx: ERROR: duplicate key value violates unique constraint \"users_email_key\" (SQLSTATE 23505)")
+
+	tests := []struct {
+		name       string
+		wantStatus int
+		invoke     func(c *gin.Context)
+	}{
+		{
+			name:       "BadRequest with raw pgx error",
+			wantStatus: http.StatusBadRequest,
+			invoke: func(c *gin.Context) {
+				BadRequest(c, "Invalid input", pgxErr)
+			},
+		},
+		{
+			name:       "UnprocessableEntity with wrapped net.DNSError",
+			wantStatus: http.StatusUnprocessableEntity,
+			invoke: func(c *gin.Context) {
+				UnprocessableEntity(c, "Invalid domain", dnsErr)
+			},
+		},
+		{
+			name:       "HandleError with gorm.ErrRecordNotFound",
+			wantStatus: http.StatusNotFound,
+			invoke: func(c *gin.Context) {
+				HandleError(c, "Resource not found", gorm.ErrRecordNotFound)
+			},
+		},
+		{
+			name:       "HandleError with wrapped ErrConflict containing internal text",
+			wantStatus: http.StatusConflict,
+			invoke: func(c *gin.Context) {
+				HandleError(c, "Conflict", fmt.Errorf("%w: %v", ErrConflict, pgxErr))
+			},
+		},
+		{
+			name:       "AbortWithError 400 with raw error",
+			wantStatus: http.StatusBadRequest,
+			invoke: func(c *gin.Context) {
+				AbortWithError(c, http.StatusBadRequest, "Invalid request", pgxErr)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+
+			tt.invoke(c)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+
+			var raw map[string]any
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+			_, hasErrorField := raw["error"]
+			assert.False(t, hasErrorField, "unmarked 4xx error must omit JSON error field, got body: %s", w.Body.String())
+			assert.Empty(t, c.Errors)
+		})
+	}
+}
+
+func TestPublicErrorsEmitSafeDetailOn4xxAndPreserveErrorMatching(t *testing.T) {
+	t.Run("NewPublicError emits detail on BadRequest", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+
+		BadRequest(c, "Invalid ID format", NewPublicError("id is invalid"))
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		var resp ErrorResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		assert.Equal(t, "id is invalid", resp.Error)
+	})
+
+	t.Run("NewPublicError emits detail on AbortWithError 400", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+
+		AbortWithError(c, http.StatusBadRequest, "Invalid query", NewPublicError("query parameter is not a valid number"))
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		var resp ErrorResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		assert.Equal(t, "query parameter is not a valid number", resp.Error)
+	})
+
+	t.Run("WithPublicDetail preserves errors.Is and errors.As and emits only explicit detail", func(t *testing.T) {
+		cause := &customMappedError{reason: "raw internal detail that must not leak"}
+		sentinelWrapped := fmt.Errorf("%w: %w", ErrValidation, cause)
+		pubErr := WithPublicDetail(sentinelWrapped, "An identical record already exists.")
+		outerWrapped := fmt.Errorf("internal wrapper context: %w", pubErr)
+
+		assert.True(t, errors.Is(outerWrapped, ErrValidation))
+		var matched *customMappedError
+		require.True(t, errors.As(outerWrapped, &matched))
+		assert.Equal(t, cause, matched)
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+
+		HandleError(c, "Validation failed", outerWrapped)
+
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		var resp ErrorResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		assert.Equal(t, ErrorCodeValidationFailed, resp.ErrorCode)
+		assert.Equal(t, "An identical record already exists.", resp.Error)
+		assert.NotContains(t, w.Body.String(), "raw internal detail")
+		assert.NotContains(t, w.Body.String(), "internal wrapper context")
+	})
+
+	t.Run("WithPublicDetail returns nil for nil error", func(t *testing.T) {
+		assert.Nil(t, WithPublicDetail(nil, "ignored"))
+	})
 }

@@ -84,7 +84,8 @@ export const mailBotSettingsSchema = object({
   feishu_webhook_configured: boolean(),
   feishu_webhook_masked: string(),
   feishu_secret_configured: boolean(),
-  whatsapp_webhook_url: string(),
+  has_whatsapp_webhook: boolean(),
+  whatsapp_webhook_masked: string(),
   filter_mode: union([literal('important_only'), literal('all'), literal('vip_only')]),
   dnd_enabled: boolean(),
   dnd_start: string(),
@@ -157,7 +158,8 @@ export interface MailBotSettingsInput {
   feishu_webhook_url?: string;
   feishu_secret?: string;
   clear_feishu_webhook?: boolean;
-  whatsapp_webhook_url: string;
+  whatsapp_webhook_url?: string;
+  clear_whatsapp_webhook?: boolean;
   filter_mode: MailBotFilterMode;
   dnd_enabled: boolean;
   dnd_start: string;
