@@ -109,6 +109,7 @@ type Config struct {
 	Audit          AuditConfig
 	Operator       OperatorConfig
 	R2             R2Config
+	Backup         BackupConfig
 	Middleware     MiddlewareConfig
 	Metrics        MetricsConfig
 	Tracing        TracingConfig
@@ -654,6 +655,7 @@ func loadConfig() (*Config, error) {
 			Region:          env.Get("R2_REGION", "auto"),
 			Endpoint:        env.Get("R2_ENDPOINT", ""),
 		},
+		Backup: loadBackupConfig(),
 		Middleware: MiddlewareConfig{
 			RequestTimeout: env.GetInt("MIDDLEWARE_REQUEST_TIMEOUT", DefaultMiddlewareRequestTimeoutSeconds),
 			BodyLimit:      int64(env.GetInt("MIDDLEWARE_BODY_LIMIT_MB", 10)) * 1024 * 1024,
@@ -1016,6 +1018,9 @@ func validate(cfg *Config) error {
 	if err := validateRateLimitStore(cfg.Middleware.RateLimitStore, cfg.Database.Enabled); err != nil {
 		return err
 	}
+	if err := validateBackupConfig(cfg.Backup, cfg.IsProduction()); err != nil {
+		return err
+	}
 
 	switch cfg.Audit.WriteMode {
 	case "", AuditWriteModeAsync, AuditWriteModeSync:
@@ -1345,5 +1350,23 @@ func loadMailGatewayConfig() MailGatewayConfig {
 		MaxConnectionsPerUser: env.GetInt("MAIL_GATEWAY_MAX_CONNECTIONS_PER_USER", DefaultMailGatewayMaxConnectionsPerUser),
 		MaxConnectionsPerIP:   env.GetInt("MAIL_GATEWAY_MAX_CONNECTIONS_PER_IP", DefaultMailGatewayMaxConnectionsPerIP),
 		RevalidateInterval:    env.GetDuration("MAIL_GATEWAY_REVALIDATE_INTERVAL", DefaultMailGatewayRevalidateInterval),
+	}
+}
+
+func loadBackupConfig() BackupConfig {
+	return BackupConfig{
+		Enabled:          env.GetBool("BACKUP_ENABLED", false),
+		Endpoint:         strings.TrimSpace(env.Get("BACKUP_ENDPOINT", "")),
+		Region:           strings.TrimSpace(env.Get("BACKUP_REGION", DefaultBackupRegion)),
+		Bucket:           strings.TrimSpace(env.Get("BACKUP_BUCKET", "")),
+		Prefix:           strings.Trim(strings.TrimSpace(env.Get("BACKUP_PREFIX", DefaultBackupPrefix)), "/"),
+		AccessKeyID:      strings.TrimSpace(env.Get("BACKUP_ACCESS_KEY_ID", "")),
+		SecretAccessKey:  strings.TrimSpace(env.Get("BACKUP_SECRET_ACCESS_KEY", "")),
+		EncryptionKey:    strings.TrimSpace(env.Get("BACKUP_ENCRYPTION_KEY", "")),
+		AttachmentsDir:   strings.TrimSpace(env.Get("BACKUP_ATTACHMENTS_DIR", "")),
+		RetentionDaily:   env.GetInt("BACKUP_RETENTION_DAILY", DefaultBackupRetentionDaily),
+		RetentionWeekly:  env.GetInt("BACKUP_RETENTION_WEEKLY", DefaultBackupRetentionWeekly),
+		ScheduleInterval: env.GetDuration("BACKUP_SCHEDULE_INTERVAL", DefaultBackupScheduleInterval),
+		RequestTimeout:   env.GetDuration("BACKUP_REQUEST_TIMEOUT", DefaultBackupRequestTimeout),
 	}
 }
