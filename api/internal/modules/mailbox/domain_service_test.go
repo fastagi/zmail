@@ -263,9 +263,22 @@ func (d *fakeDomains) CreateDomain(_ context.Context, mailDomain *domain.MailDom
 	return nil
 }
 
+func (d *fakeDomains) sortedIDs() []uint {
+	ids := make([]uint, 0, len(d.domains))
+	for id := range d.domains {
+		ids = append(ids, id)
+	}
+	for i := 1; i < len(ids); i++ {
+		for j := i; j > 0 && ids[j] < ids[j-1]; j-- {
+			ids[j], ids[j-1] = ids[j-1], ids[j]
+		}
+	}
+	return ids
+}
+
 func (d *fakeDomains) ListDomains(_ context.Context, organizationID uint) ([]*domain.MailDomain, error) {
 	var domains []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
+	for _, id := range d.sortedIDs() {
 		if existing, ok := d.domains[id]; ok && existing.OrganizationID == organizationID {
 			copied := *existing
 			domains = append(domains, &copied)
@@ -286,9 +299,9 @@ func (d *fakeDomains) FindDomain(_ context.Context, organizationID, id uint) (*d
 func (d *fakeDomains) FindDomainByName(_ context.Context, name string) (*domain.MailDomain, error) {
 	name = strings.ToLower(name)
 	var fallback *domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
-		existing, ok := d.domains[id]
-		if !ok || strings.ToLower(existing.Name) != name {
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if strings.ToLower(existing.Name) != name {
 			continue
 		}
 		if existing.Status == domain.MailDomainStatusVerified {
@@ -309,9 +322,9 @@ func (d *fakeDomains) FindDomainByName(_ context.Context, name string) (*domain.
 func (d *fakeDomains) ListDomainsByName(_ context.Context, name string) ([]*domain.MailDomain, error) {
 	name = strings.ToLower(name)
 	var verified, pending []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
-		existing, ok := d.domains[id]
-		if !ok || strings.ToLower(existing.Name) != name {
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if strings.ToLower(existing.Name) != name {
 			continue
 		}
 		copied := *existing
@@ -327,9 +340,9 @@ func (d *fakeDomains) ListDomainsByName(_ context.Context, name string) ([]*doma
 func (d *fakeDomains) ListVerifiedDomainsByApex(_ context.Context, apex string) ([]*domain.MailDomain, error) {
 	apex = strings.ToLower(apex)
 	var out []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
-		existing, ok := d.domains[id]
-		if !ok || existing.Status != domain.MailDomainStatusVerified {
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.Status != domain.MailDomainStatusVerified {
 			continue
 		}
 		lower := strings.ToLower(existing.Name)
@@ -346,9 +359,9 @@ func (d *fakeDomains) ListPendingExternalDNSDomains(_ context.Context, limit int
 		return nil, nil
 	}
 	var out []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
-		existing, ok := d.domains[id]
-		if !ok || existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusPending {
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusPending {
 			continue
 		}
 		copied := *existing
@@ -365,9 +378,9 @@ func (d *fakeDomains) ListVerifiedExternalDNSDomainsForAudit(_ context.Context, 
 		return nil, nil
 	}
 	var out []*domain.MailDomain
-	for id := uint(1); id <= d.nextID; id++ {
-		existing, ok := d.domains[id]
-		if !ok || existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusVerified {
+	for _, id := range d.sortedIDs() {
+		existing := d.domains[id]
+		if existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES || existing.Status != domain.MailDomainStatusVerified {
 			continue
 		}
 		if existing.CheckedAt == nil || existing.CheckedAt.Before(checkedBefore) {
@@ -416,6 +429,9 @@ func (d *fakeDomains) VerifyDomain(_ context.Context, mailDomain *domain.MailDom
 	stored.LastError = ""
 	stored.LastErrorCode = ""
 	d.domains[mailDomain.ID] = &stored
+	mailDomain.Status = domain.MailDomainStatusVerified
+	mailDomain.LastError = ""
+	mailDomain.LastErrorCode = ""
 	for id, other := range d.domains {
 		if other.OrganizationID == mailDomain.OrganizationID || other.Status != domain.MailDomainStatusPending {
 			continue

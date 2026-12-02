@@ -40,7 +40,7 @@ type MailboxDomain struct {
 }
 
 func (s *service) CustomDomainsEnabled() bool {
-	return s.settings.CustomDomainsEnabled
+	return s.settings.CustomDomainsEnabled || s.settings.SESOwnDNSEnabled
 }
 
 // MailboxDomains lists the shared domain(s) and the organization's verified domains.
@@ -53,7 +53,7 @@ func (s *service) MailboxDomains(ctx context.Context, organizationID uint) ([]Ma
 	if len(domains) == 0 {
 		domains = append(domains, MailboxDomain{Name: s.settings.Domain, Shared: true})
 	}
-	if !s.settings.CustomDomainsEnabled || s.domains == nil {
+	if (!s.settings.CustomDomainsEnabled && !s.settings.SESOwnDNSEnabled) || s.domains == nil {
 		return domains, nil
 	}
 	connected, err := s.domains.ListDomains(ctx, organizationID)
@@ -133,7 +133,7 @@ func (s *service) SetDefaultMailDomain(ctx context.Context, organizationID, id u
 }
 
 func (s *service) domainsEnabled() bool {
-	return s.settings.CustomDomainsEnabled && s.domains != nil && s.zones != nil && s.domainProvider != nil
+	return s.cloudflareDomainsEnabled() || s.sesOwnDNSEnabled()
 }
 
 func (s *service) requireDomains() error {
@@ -308,7 +308,7 @@ func (s *service) normalizeDomainName(name string) (string, error) {
 // provider failure during setup does not fail the call: the domain stays pending with the
 // reason, and the owner can run the setup again. An empty capability means send_receive.
 func (s *service) ConnectMailDomain(ctx context.Context, organizationID, createdBy uint, name string, capability domain.MailDomainCapability) (*domain.MailDomain, error) {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	name, err := s.normalizeDomainName(name)
@@ -383,6 +383,9 @@ func (s *service) SetUpMailDomain(ctx context.Context, organizationID, id uint) 
 	if err != nil {
 		return nil, err
 	}
+	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+		return s.checkExternalDNSMailDomain(ctx, mailDomain)
+	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {
 		return nil, err
@@ -404,6 +407,9 @@ func (s *service) CheckMailDomain(ctx context.Context, organizationID, id uint) 
 	if err != nil {
 		return nil, err
 	}
+	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+		return s.checkExternalDNSMailDomain(ctx, mailDomain)
+	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {
 		return nil, err
@@ -423,10 +429,7 @@ func (s *service) CheckMailDomain(ctx context.Context, organizationID, id uint) 
 }
 
 func (s *service) DeleteMailDomain(ctx context.Context, organizationID, id uint) error {
-	if err := s.requireDomains(); err != nil {
-		return err
-	}
-	return s.domains.DeleteDomain(ctx, organizationID, id)
+	return s.deleteMailDomain(ctx, organizationID, id)
 }
 
 // setUp enables receiving (unless the domain only sends) and sending, adds the sending and DMARC

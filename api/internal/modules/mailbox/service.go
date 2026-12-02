@@ -133,8 +133,10 @@ type service struct {
 	zones          domain.MailZoneRepository
 	domainProvider mailtransport.DomainProvider
 	// mxResolver and nsResolver read public DNS for previews and zone removal; tests fake them.
-	mxResolver mxResolver
-	nsResolver nsResolver
+	mxResolver  mxResolver
+	nsResolver  nsResolver
+	publicDNS   mailtransport.PublicDNSResolver
+	sesIdentity mailtransport.SESIdentityClient
 	// setupMu guards domainSetups, the setups running in the background by domain ID.
 	setupMu      sync.Mutex
 	domainSetups map[uint]*domainSetupRun
@@ -356,6 +358,8 @@ func NewService(
 		domainProvider: domainProvider, transport: transport, snsVerifier: snsVerifier, notifier: notifier, settings: settings, now: time.Now,
 		background: func(run func()) { go run() },
 		mxResolver: net.DefaultResolver, nsResolver: net.DefaultResolver,
+		publicDNS:   mailtransport.NewPublicDNSResolver(settings.DNSResolvers, mailtransport.DefaultPublicDNSTimeout),
+		sesIdentity: mailtransport.NewUnconfiguredSESIdentityClient(),
 		recordAudit: auditstarter.RecordChange,
 		triage:      triage, triageModel: newTriageModel(settings.Triage, settings.AI), signatures: signatures, drafts: drafts,
 		assignments:  assignments,
