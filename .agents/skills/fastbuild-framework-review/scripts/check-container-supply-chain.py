@@ -140,6 +140,28 @@ def check_ignore_policy(failures: list[str]) -> None:
                 failures.append(f"{location} expired on {expiry_date.isoformat()}")
 
 
+def check_dockerignore_policy(failures: list[str]) -> None:
+    for rel_path in ("api/.dockerignore", "web/.dockerignore", "admin/.dockerignore"):
+        path = ROOT / rel_path
+        if not path.is_file():
+            failures.append(f"{rel_path} is missing")
+            continue
+        entries = {
+            line.strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        ignores_all_env = ".env*" in entries or ({".env", ".env.*"} <= entries)
+        if not ignores_all_env:
+            failures.append(
+                f"{rel_path} must exclude .env and .env.* (or .env*) from container build context"
+            )
+        if rel_path == "web/.dockerignore":
+            for pattern in ("*.pem", "*.key", "docker-compose.yml"):
+                if pattern not in entries:
+                    failures.append(f"{rel_path} must exclude {pattern}")
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -306,6 +328,7 @@ def main() -> int:
         )
 
     check_ignore_policy(failures)
+    check_dockerignore_policy(failures)
 
     require_markers(
         failures,
