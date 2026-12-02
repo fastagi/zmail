@@ -189,6 +189,8 @@ type MailMessagePO struct {
 	SendAttemptedAt *time.Time
 	// SendLane is the send limit lane the message counts against: personal or broadcast.
 	SendLane string `gorm:"size:16;not null;default:'personal'"`
+	// RecipientCount is the unique recipient count (To + Cc + Bcc, at least 1) charged to send quotas.
+	RecipientCount int `gorm:"not null;default:1"`
 	// SendLeaseUntil keeps a waiting message to one worker while it is being sent.
 	SendLeaseUntil *time.Time
 	// Placement is default, archive, folder, or trash; FolderID names the folder while in one.
@@ -348,6 +350,7 @@ func (po *MailMessagePO) toDomain() *domain.MailMessage {
 	}
 	message.References = strings.Fields(po.ReferencesHeader)
 	message.RFCMessageID = po.RFCMessageID
+	message.RecipientCount = max(1, po.RecipientCount)
 	message.Source = domain.MailSource(po.Source)
 	if message.Source == "" {
 		message.Source = domain.MailSourceZmail
@@ -406,6 +409,7 @@ func newMailMessagePO(message *domain.MailMessage) *MailMessagePO {
 	if po.SendLane == "" {
 		po.SendLane = string(domain.SendLanePersonal)
 	}
+	po.RecipientCount = message.EffectiveRecipientCount()
 	po.Placement = string(message.Placement)
 	if po.Placement == "" {
 		po.Placement = string(domain.MailPlacementDefault)
@@ -471,6 +475,7 @@ type MailDeletedSendPO struct {
 	MessageID       string    `gorm:"size:998;not null;default:'';index:idx_mail_deleted_sends_message_id"`
 	SendLane        string    `gorm:"size:16;not null;index:idx_mail_deleted_sends_lane,priority:2"`
 	SendAttemptedAt time.Time `gorm:"not null;index:idx_mail_deleted_sends_lane,priority:3;index:idx_mail_deleted_sends_mailbox,priority:2;index:idx_mail_deleted_sends_attempted"`
+	RecipientCount  int       `gorm:"not null;default:1"`
 	Bounced         bool      `gorm:"not null;default:false"`
 	Complained      bool      `gorm:"not null;default:false"`
 }

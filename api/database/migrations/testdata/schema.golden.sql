@@ -399,6 +399,7 @@ TABLE mail_deleted_sends
   COLUMN send_attempted_at timestamp with time zone NOT NULL
   COLUMN bounced boolean NOT NULL DEFAULT false
   COLUMN complained boolean NOT NULL DEFAULT false
+  COLUMN recipient_count integer NOT NULL DEFAULT 1
 
 TABLE mail_domains
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_domains_id_seq'::regclass)
@@ -534,6 +535,7 @@ TABLE mail_messages
   COLUMN scheduled_at timestamp with time zone
   COLUMN snoozed_until timestamp with time zone
   COLUMN outbound_provider character varying(32) NOT NULL DEFAULT ''::character varying
+  COLUMN recipient_count integer NOT NULL DEFAULT 1
 
 TABLE mail_roles
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_roles_id_seq'::regclass)
@@ -1280,6 +1282,7 @@ CONSTRAINT mail_content_access_audits.mail_content_access_audits_pkey PRIMARY KE
 CONSTRAINT mail_content_access_audits.mail_content_access_audits_reason_check CHECK ((btrim((reason)::text) <> ''::text))
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
 CONSTRAINT mail_deleted_sends.mail_deleted_sends_pkey PRIMARY KEY (id)
+CONSTRAINT mail_deleted_sends.mail_deleted_sends_recipient_count_check CHECK ((recipient_count >= 1))
 CONSTRAINT mail_domains.chk_mail_domains_capability CHECK (((capability)::text = ANY ((ARRAY['send_receive'::character varying, 'send_only'::character varying])::text[])))
 CONSTRAINT mail_domains.chk_mail_domains_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'verified'::character varying])::text[])))
 CONSTRAINT mail_domains.fk_mail_domains_mail_zone FOREIGN KEY (mail_zone_id) REFERENCES mail_zones(id)
@@ -1333,6 +1336,7 @@ CONSTRAINT mail_messages.chk_mail_messages_status CHECK (((status)::text = ANY (
 CONSTRAINT mail_messages.fk_mail_messages_mailbox FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON UPDATE CASCADE ON DELETE CASCADE
 CONSTRAINT mail_messages.mail_messages_folder_id_fkey FOREIGN KEY (folder_id) REFERENCES mail_folders(id) ON DELETE SET NULL
 CONSTRAINT mail_messages.mail_messages_pkey PRIMARY KEY (id)
+CONSTRAINT mail_messages.mail_messages_recipient_count_check CHECK ((recipient_count >= 1))
 CONSTRAINT mail_roles.mail_roles_color_check CHECK (((color)::text = ANY ((ARRAY['gray'::character varying, 'red'::character varying, 'orange'::character varying, 'yellow'::character varying, 'green'::character varying, 'teal'::character varying, 'blue'::character varying, 'purple'::character varying, 'pink'::character varying])::text[])))
 CONSTRAINT mail_roles.mail_roles_name_check CHECK (((char_length(btrim((name)::text)) >= 1) AND (char_length(btrim((name)::text)) <= 64)))
 CONSTRAINT mail_roles.mail_roles_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE

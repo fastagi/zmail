@@ -114,7 +114,8 @@ func (s *service) sendWaiting(ctx context.Context, organizationID uint, laneLimi
 		if countErr != nil {
 			return false, countErr
 		}
-		if sent >= int64(effectiveLimit) {
+		cost := int64(message.EffectiveRecipientCount())
+		if sent+cost > int64(effectiveLimit) {
 			if deferErr := s.repo.DeferWaitingSend(ctx, message.ID, now.Add(queuedSendDeferDailyLimit)); deferErr != nil {
 				return false, deferErr
 			}

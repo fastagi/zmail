@@ -237,7 +237,7 @@ func (r *Repository) ListMailboxDirectory(ctx context.Context, organizationID ui
 		Count     int64
 	}
 	if err := r.conn(ctx).Table("mail_messages").
-		Select("mailbox_id, COUNT(*) AS count").
+		Select("mailbox_id, COALESCE(SUM(recipient_count), 0) AS count").
 		Where("mailbox_id IN ? AND direction = ? AND send_lane = ? AND send_attempted_at >= ?",
 			ids, string(domain.MailDirectionOutbound), string(domain.SendLanePersonal), sentSince).
 		Group("mailbox_id").
@@ -249,7 +249,7 @@ func (r *Repository) ListMailboxDirectory(ctx context.Context, organizationID ui
 		Count     int64
 	}
 	if err := r.conn(ctx).Table("mail_deleted_sends").
-		Select("mailbox_id, COUNT(*) AS count").
+		Select("mailbox_id, COALESCE(SUM(recipient_count), 0) AS count").
 		Where("mailbox_id IN ? AND send_lane = ? AND send_attempted_at >= ?", ids, string(domain.SendLanePersonal), sentSince).
 		Group("mailbox_id").
 		Scan(&deletedCounts).Error; err != nil {

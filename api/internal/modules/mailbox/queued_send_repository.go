@@ -11,36 +11,38 @@ import (
 
 var _ domain.MailSnoozeRepository = (*repository)(nil)
 
-// CountWaitingSends counts the organization's messages waiting for room in the send limit.
-// Future scheduled sends are excluded so scheduling an email never blocks immediate sends.
+// CountWaitingSends sums the recipients of the organization's messages waiting for room in the
+// send limit. Future scheduled sends are excluded so scheduling an email never blocks immediate sends.
 func (r *repository) CountWaitingSends(ctx context.Context, organizationID uint) (int64, error) {
 	if r.db == nil {
 		return 0, domain.ErrServiceUnavailable
 	}
 	var count int64
 	err := r.conn(ctx).Model(&MailMessagePO{}).
+		Select("COALESCE(SUM(mail_messages.recipient_count), 0)").
 		Joins("JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id").
 		Where("mailboxes.organization_id = ? AND mail_messages.queued_reason = ?",
 			organizationID, domain.MailQueuedForSendLimit).
-		Count(&count).Error
+		Scan(&count).Error
 	return count, err
 }
 
-// CountScheduledSends counts pending scheduled outbound messages outside the trash. When mailboxID
-// is non-zero the count is scoped to that mailbox; when zero it counts across the organization.
+// CountScheduledSends sums the recipients of pending scheduled outbound messages outside the trash.
+// When mailboxID is non-zero the count is scoped to that mailbox; when zero it counts across the organization.
 func (r *repository) CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error) {
 	if r.db == nil {
 		return 0, domain.ErrServiceUnavailable
 	}
 	var count int64
 	query := r.conn(ctx).Model(&MailMessagePO{}).
+		Select("COALESCE(SUM(mail_messages.recipient_count), 0)").
 		Joins("JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id").
 		Where("mailboxes.organization_id = ? AND mail_messages.queued_reason = ? AND mail_messages.placement <> ?",
 			organizationID, domain.MailQueuedForSchedule, string(domain.MailPlacementTrash))
 	if mailboxID != 0 {
 		query = query.Where("mail_messages.mailbox_id = ?", mailboxID)
 	}
-	err := query.Count(&count).Error
+	err := query.Scan(&count).Error
 	return count, err
 }
 
@@ -118,11 +120,11 @@ func (r *repository) LeaseWaitingSends(
 	if limit <= 0 {
 		return nil, nil
 	}
-	var rows []MailMessagePO
+	var selected []MailMessagePO
 	err := r.conn(ctx).Transaction(func(tx *gorm.DB) error {
-		// One worker at a time works out an organization's room; the lock ends with the transaction.
-		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext('zmail.mail_send_queue'), ?::int)`,
-			organizationID).Error; err != nil {
+		// One worker or direct sender at a time works out an organization's room; the lock ends
+		// with the transaction.
+		if err := lockSendLaneDB(tx, organizationID, domain.SendLanePersonal); err != nil {
 			return err
 		}
 		// Only direct sends wait, so only the personal lane's attempts take their room.
@@ -132,16 +134,18 @@ func (r *repository) LeaseWaitingSends(
 			return err
 		}
 		if err := tx.Model(&MailMessagePO{}).
+			Select("COALESCE(SUM(mail_messages.recipient_count), 0)").
 			Joins("JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id").
 			Where("mailboxes.organization_id = ? AND mail_messages.queued_reason IS NOT NULL AND mail_messages.send_lease_until > ?",
 				organizationID, now).
-			Count(&held).Error; err != nil {
+			Scan(&held).Error; err != nil {
 			return err
 		}
-		take := min(sendLimit-int(attempts)-int(held), limit)
-		if take <= 0 {
+		room := sendLimit - int(attempts) - int(held)
+		if room <= 0 {
 			return nil
 		}
+		var candidates []MailMessagePO
 		if err := tx.Raw(`SELECT mail_messages.* FROM mail_messages
 			JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id
 			LEFT JOIN mailbox_outbound_freezes f ON f.mailbox_id = mailboxes.id
@@ -163,25 +167,39 @@ func (r *repository) LeaseWaitingSends(
 			domain.MailQueuedForSchedule,
 			now,
 			now,
-			take,
-		).Scan(&rows).Error; err != nil {
+			min(room, limit),
+		).Scan(&candidates).Error; err != nil {
 			return err
 		}
-		if len(rows) == 0 {
+		if len(candidates) == 0 {
 			return nil
 		}
-		ids := make([]uint, 0, len(rows))
-		for i := range rows {
-			ids = append(ids, rows[i].ID)
+		ids := make([]uint, 0, len(candidates))
+		for i := range candidates {
+			cost := max(1, candidates[i].RecipientCount)
+			if cost > sendLimit {
+				// Message exceeds the org's entire limit (e.g. operator lowered the limit); skip so
+				// it does not permanently block smaller messages behind it.
+				continue
+			}
+			if cost > room {
+				break
+			}
+			room -= cost
+			selected = append(selected, candidates[i])
+			ids = append(ids, candidates[i].ID)
+		}
+		if len(ids) == 0 {
+			return nil
 		}
 		return tx.Model(&MailMessagePO{}).Where("id IN ?", ids).Update("send_lease_until", leaseUntil).Error
 	})
 	if err != nil {
 		return nil, err
 	}
-	messages := make([]*domain.MailMessage, 0, len(rows))
-	for i := range rows {
-		messages = append(messages, rows[i].toDomain())
+	messages := make([]*domain.MailMessage, 0, len(selected))
+	for i := range selected {
+		messages = append(messages, selected[i].toDomain())
 	}
 	return messages, nil
 }

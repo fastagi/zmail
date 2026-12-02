@@ -400,6 +400,9 @@ type MailMessage struct {
 	SendAttemptedAt *time.Time
 	// SendLane is the lane the message counts against; personal when empty.
 	SendLane SendLane
+	// RecipientCount is the unique recipient count (To + Cc + Bcc, at least 1) charged to outbound
+	// send quotas.
+	RecipientCount int
 	// IdempotencyKey names an outbound message chosen by the sender; a later send with the same
 	// key in the same mailbox finds this message instead of sending again. Empty when unused.
 	IdempotencyKey string
@@ -431,6 +434,21 @@ type MailMessage struct {
 	RawSource []byte
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// EffectiveRecipientCount returns how many unique recipients this message counts as against
+// outbound send quotas (at least 1).
+func (m *MailMessage) EffectiveRecipientCount() int {
+	if m == nil {
+		return 1
+	}
+	if m.RecipientCount > 0 {
+		return m.RecipientCount
+	}
+	if n := len(m.To) + len(m.Cc) + len(m.Bcc); n > 0 {
+		return n
+	}
+	return 1
 }
 
 // MailAttachment is one file attached to a message.
@@ -1069,9 +1087,12 @@ type MailboxRepository interface {
 	// membership id 0 removes everyone's.
 	DeleteMailboxReads(ctx context.Context, mailboxID, membershipID uint) error
 	DeleteMessage(ctx context.Context, mailboxID, id uint) error
-	// CountOutboundSince counts the organization's outbound attempts in one lane since the given
-	// time, failed attempts included.
+	// CountOutboundSince counts the organization's outbound recipient attempts in one lane since the
+	// given time, failed attempts included.
 	CountOutboundSince(ctx context.Context, organizationID uint, lane SendLane, since time.Time) (int64, error)
+	// LockSendLane acquires a transaction-scoped advisory lock serializing quota checks and message
+	// inserts for one organization and lane.
+	LockSendLane(ctx context.Context, organizationID uint, lane SendLane) error
 	// CountPersonalOutcomesSince counts the organization's personal-lane attempts since the given
 	// time and, of those, the messages with a bounce and with a spam complaint.
 	CountPersonalOutcomesSince(ctx context.Context, organizationID uint, since time.Time) (attempted, bounced, complained int64, err error)

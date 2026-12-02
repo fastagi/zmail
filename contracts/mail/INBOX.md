@@ -779,9 +779,9 @@ waiting for the send limit stay queued.
 A send is never reported as successful before the provider accepts it.
 
 The send limit is split into three lanes. Each lane is counted separately per organization over a
-rolling 24 hours by the instants provider calls started, failed attempts count toward it, and a
-full lane never consumes another lane's room. Every message belongs to exactly one lane, fixed when
-it is stored:
+rolling 24 hours by unique recipient attempts (`to` + `cc` + `bcc`, deduplicated per message) at the
+instants provider calls started, failed attempts count toward it, and a full lane never consumes
+another lane's room. Every message belongs to exactly one lane, fixed when it is stored:
 
 When `MAILBOX_NEW_ORGANIZATION_DAILY_SEND_LIMIT` is set, an organization created less than
 `MAILBOX_NEW_ORGANIZATION_PERIOD` ago gets at most that many attempts in each lane, and at most that
@@ -803,8 +803,9 @@ and the same webhooks). No webhook is published when a message starts waiting. A
 moved to the trash is never sent (see [Placements](#placements)); deleting its mailbox deletes it too. One
 that a handover seals is not sent: it becomes `failed` with `failure_code` `send.canceled`. Broadcasts
 never wait this way; they pause as described in [Broadcasts](DELIVERY.md#broadcasts). This applies to both
-send routes and to template test sends. The limit is a soft bound: concurrent requests may exceed it by the number of
-requests in flight. There is no automatic retry. A client that retries a `502` without an
+send routes and to template test sends. Quota checks and message reservation are serialized per
+organization and lane under a transaction-scoped database advisory lock so concurrent requests cannot
+exceed the daily limit or waiting queue cap. There is no automatic retry. A client that retries a `502` without an
 `Idempotency-Key` may send a duplicate when the first attempt reached the provider but the answer
 was lost (`failure_code` `transport.unreachable`); see [Idempotency](#idempotency).
 

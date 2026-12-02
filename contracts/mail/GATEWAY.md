@@ -209,8 +209,8 @@ as before for the workspace.
 ```
 
 `member_count` is the members of a shared mailbox (0 for a personal one). `sent_last_24h` counts the
-mailbox's personal-lane send attempts whose provider call started in the rolling 24 hours, failed ones
-included: the same predicate as the personal lane of [Lane Usage](DELIVERY.md#lane-usage). In `meta`,
+mailbox's personal-lane unique recipient attempts whose provider call started in the rolling 24
+hours, failed ones included: the same predicate as the personal lane of [Lane Usage](DELIVERY.md#lane-usage). In `meta`,
 `daily_send_limit` is that lane's limit and `sent_last_24h` the organization's attempts in it, the
 figure the limit is checked against. Deleting sent mail for good, one message, the trash, sealed
 history, or a whole mailbox, frees no room: its attempts still count in both figures until they

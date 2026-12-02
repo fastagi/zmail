@@ -859,46 +859,94 @@ func (s *service) send(ctx context.Context, mailbox *domain.Mailbox, input SendI
 	if message.ScheduledAt != nil {
 		return s.queueForSchedule(ctx, mailbox, message)
 	}
-	sent, err := s.repo.CountOutboundSince(ctx, mailbox.OrganizationID, message.SendLane, s.now().Add(-sendLimitWindow))
-	if err != nil {
-		return nil, false, err
-	}
-	laneLimit, err := s.organizationLaneLimit(ctx, mailbox.OrganizationID, message.SendLane)
-	if err != nil {
-		return nil, false, err
-	}
-	laneLimit = s.effectiveSendLimit(mailbox, laneLimit)
-	if sent >= int64(laneLimit) {
-		if !queueAtLimit || s.enforcePublicDomainGuardrails(mailbox) {
-			return nil, false, ErrMailSendLimitReached
+	var (
+		queuedResponse  *domain.MailMessage
+		queuedCreated   bool
+		replayedMessage *domain.MailMessage
+		replayed        bool
+	)
+	err = s.repo.InTransaction(ctx, func(tx context.Context) error {
+		if lockErr := s.repo.LockSendLane(tx, mailbox.OrganizationID, message.SendLane); lockErr != nil {
+			return lockErr
 		}
-		return s.queueForSendLimit(ctx, mailbox, message)
-	}
-	if burstErr := s.checkPublicSendBurst(ctx, mailbox); burstErr != nil {
-		return nil, false, burstErr
-	}
-	if queueAtLimit {
-		// Older messages still wait: a new one queues behind them instead of overtaking them.
-		waiting, countErr := s.repo.CountWaitingSends(ctx, mailbox.OrganizationID)
+		if message.IdempotencyKey != "" {
+			existing, findErr := s.repo.FindMessageByIdempotencyKey(tx, mailbox.ID, message.IdempotencyKey)
+			if findErr == nil {
+				var replayErr error
+				replayedMessage, replayErr = replayOutbound(mailbox, existing, message.IdempotencyFingerprint)
+				replayed = true
+				return replayErr
+			}
+			if !errors.Is(findErr, ErrMailMessageNotFound) {
+				return findErr
+			}
+		}
+		sent, countErr := s.repo.CountOutboundSince(tx, mailbox.OrganizationID, message.SendLane, s.now().Add(-sendLimitWindow))
 		if countErr != nil {
-			return nil, false, countErr
+			return countErr
 		}
-		if waiting > 0 {
-			return s.queueForSendLimit(ctx, mailbox, message)
+		laneLimit, limitErr := s.organizationLaneLimit(tx, mailbox.OrganizationID, message.SendLane)
+		if limitErr != nil {
+			return limitErr
 		}
-	}
-
-	attemptedAt := s.now().UTC()
-	message.SendAttemptedAt = &attemptedAt
-	fingerprint := message.IdempotencyFingerprint
-	created, err := s.repo.CreateMessage(ctx, message)
+		effectiveLimit := s.effectiveSendLimit(mailbox, laneLimit)
+		cost := int64(message.EffectiveRecipientCount())
+		if effectiveLimit <= 0 || cost > int64(effectiveLimit) {
+			return ErrMailSendLimitReached
+		}
+		if sent+cost > int64(effectiveLimit) {
+			if !queueAtLimit || s.enforcePublicDomainGuardrails(mailbox) {
+				return ErrMailSendLimitReached
+			}
+			msg, created, qErr := s.queueForSendLimitLocked(tx, mailbox, message, laneLimit)
+			if qErr != nil {
+				return qErr
+			}
+			queuedResponse, queuedCreated = msg, created
+			return nil
+		}
+		if burstErr := s.checkPublicSendBurst(tx, mailbox); burstErr != nil {
+			return burstErr
+		}
+		if queueAtLimit {
+			// Older messages still wait: a new one queues behind them instead of overtaking them.
+			waiting, waitErr := s.repo.CountWaitingSends(tx, mailbox.OrganizationID)
+			if waitErr != nil {
+				return waitErr
+			}
+			if waiting > 0 {
+				msg, created, qErr := s.queueForSendLimitLocked(tx, mailbox, message, laneLimit)
+				if qErr != nil {
+					return qErr
+				}
+				queuedResponse, queuedCreated = msg, created
+				return nil
+			}
+		}
+		attemptedAt := s.now().UTC()
+		message.SendAttemptedAt = &attemptedAt
+		fingerprint := message.IdempotencyFingerprint
+		created, createErr := s.repo.CreateMessage(tx, message)
+		if createErr != nil {
+			return createErr
+		}
+		if !created {
+			// A concurrent request with the same key stored its message first.
+			var replayErr error
+			replayedMessage, replayErr = replayOutbound(mailbox, message, fingerprint)
+			replayed = true
+			return replayErr
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, false, err
 	}
-	if !created {
-		// A concurrent request with the same key stored its message first.
-		replayed, replayErr := replayOutbound(mailbox, message, fingerprint)
-		return replayed, false, replayErr
+	if queuedResponse != nil {
+		return queuedResponse, queuedCreated, nil
+	}
+	if replayed {
+		return replayedMessage, false, nil
 	}
 
 	files := make([]mailtransport.Attachment, 0, len(message.Attachments))
@@ -987,24 +1035,22 @@ func (s *service) deliver(
 	return message, true, result
 }
 
-// queueForSendLimit stores a direct send as a waiting message. At most one day's personal lane
-// limit of messages may wait per organization; one more is rejected and nothing is stored.
-func (s *service) queueForSendLimit(ctx context.Context, mailbox *domain.Mailbox, message *domain.MailMessage) (*domain.MailMessage, bool, error) {
-	waiting, err := s.repo.CountWaitingSends(ctx, mailbox.OrganizationID)
+// queueForSendLimitLocked stores a direct send as a waiting message while the caller holds the
+// organization's personal send-lane advisory lock. At most one day's personal lane limit of
+// recipients may wait per organization; one more is rejected and nothing is stored.
+func (s *service) queueForSendLimitLocked(tx context.Context, mailbox *domain.Mailbox, message *domain.MailMessage, laneLimit int) (*domain.MailMessage, bool, error) {
+	waiting, err := s.repo.CountWaitingSends(tx, mailbox.OrganizationID)
 	if err != nil {
 		return nil, false, err
 	}
-	laneLimit, err := s.organizationLaneLimit(ctx, mailbox.OrganizationID, domain.SendLanePersonal)
-	if err != nil {
-		return nil, false, err
-	}
-	if waiting >= int64(laneLimit) {
+	cost := int64(message.EffectiveRecipientCount())
+	if laneLimit <= 0 || waiting+cost > int64(laneLimit) {
 		return nil, false, ErrMailSendLimitReached
 	}
 	message.Status = domain.MailStatusQueued
 	message.QueuedReason = domain.MailQueuedForSendLimit
 	fingerprint := message.IdempotencyFingerprint
-	created, err := s.repo.CreateMessage(ctx, message)
+	created, err := s.repo.CreateMessage(tx, message)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1195,6 +1241,7 @@ func (s *service) buildOutbound(mailbox *domain.Mailbox, input SendInput) (*doma
 		To:                     to,
 		Cc:                     cc,
 		Bcc:                    bcc,
+		RecipientCount:         len(to) + len(cc) + len(bcc),
 		SentByMembershipID:     input.SentByMembershipID,
 		Subject:                cleanText(subject),
 		TextBody:               text,

@@ -804,6 +804,10 @@ func (r *fakeRepository) OrganizationSendPolicy(_ context.Context, organizationI
 	return policy, nil
 }
 
+func (r *fakeRepository) LockSendLane(context.Context, uint, domain.SendLane) error {
+	return nil
+}
+
 func (r *fakeRepository) CountOutboundSince(_ context.Context, organizationID uint, lane domain.SendLane, _ time.Time) (int64, error) {
 	var count int64
 	for _, message := range r.messages {
@@ -814,7 +818,7 @@ func (r *fakeRepository) CountOutboundSince(_ context.Context, organizationID ui
 		}
 		if ok && mailbox.OrganizationID == organizationID && message.Direction == domain.MailDirectionOutbound &&
 			message.QueuedReason == "" && messageLane == lane {
-			count++
+			count += int64(message.EffectiveRecipientCount())
 		}
 	}
 	return count, nil
@@ -844,7 +848,7 @@ func (r *fakeRepository) CountWaitingSends(_ context.Context, organizationID uin
 	for _, message := range r.messages {
 		mailbox, ok := r.mailboxes[message.MailboxID]
 		if ok && mailbox.OrganizationID == organizationID && message.QueuedReason == domain.MailQueuedForSendLimit {
-			count++
+			count += int64(message.EffectiveRecipientCount())
 		}
 	}
 	return count, nil
@@ -860,7 +864,7 @@ func (r *fakeRepository) CountScheduledSends(_ context.Context, organizationID, 
 		if mailboxID != 0 && message.MailboxID != mailboxID {
 			continue
 		}
-		count++
+		count += int64(message.EffectiveRecipientCount())
 	}
 	return count, nil
 }
@@ -1785,6 +1789,7 @@ func TestStatsCoversEveryDayOfTheWindow(t *testing.T) {
 
 func TestSendMessageRecordsWhatTheProviderSaidPerRecipient(t *testing.T) {
 	fixture := newServiceFixture(t)
+	fixture.service.settings.DailySendLimit = 10
 	ctx := context.Background()
 	mailbox := fixture.mailbox(t, 1, "hello")
 	fixture.transport.result = mailtransport.Result{

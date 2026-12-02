@@ -673,13 +673,31 @@ func (r *repository) DeleteMessage(ctx context.Context, mailboxID, id uint) erro
 	})
 }
 
-// CountOutboundSince counts messages of one lane the organization tried to send since the given
-// time, including failed attempts, across every mailbox it owns or has deleted.
+// CountOutboundSince counts recipient attempts of one lane the organization tried to send since
+// the given time, including failed attempts, across every mailbox it owns or has deleted.
 func (r *repository) CountOutboundSince(ctx context.Context, organizationID uint, lane domain.SendLane, since time.Time) (int64, error) {
 	if r.db == nil {
 		return 0, domain.ErrServiceUnavailable
 	}
 	return countLaneAttempts(r.conn(ctx), organizationID, lane, since)
+}
+
+// LockSendLane acquires a transaction-scoped advisory lock serializing quota checks, inserts, and
+// queue leasing for one organization and send lane.
+func (r *repository) LockSendLane(ctx context.Context, organizationID uint, lane domain.SendLane) error {
+	if r.db == nil {
+		return domain.ErrServiceUnavailable
+	}
+	return lockSendLaneDB(r.conn(ctx), organizationID, lane)
+}
+
+func lockSendLaneDB(db *gorm.DB, organizationID uint, lane domain.SendLane) error {
+	// Personal lane shares the queue lock key so direct sends and LeaseWaitingSends serialize.
+	key := "zmail.mail_send_queue"
+	if lane != "" && lane != domain.SendLanePersonal {
+		key = "zmail.mail_send_lane:" + string(lane)
+	}
+	return db.Exec(`SELECT pg_advisory_xact_lock(hashtext(?), ?::int)`, key, organizationID).Error
 }
 
 func (r *repository) CountPersonalOutcomesSince(ctx context.Context, organizationID uint, since time.Time) (int64, int64, int64, error) {
@@ -743,19 +761,20 @@ func deletedSends(db *gorm.DB, organizationID uint, lane domain.SendLane, since 
 		Where("organization_id = ? AND send_lane = ? AND send_attempted_at >= ?", organizationID, string(lane), since)
 }
 
-// countLaneAttempts counts the organization's attempts in one lane since the given time, those of
-// messages deleted since included.
+// countLaneAttempts sums the organization's recipient attempts in one lane since the given time,
+// those of messages deleted since included.
 func countLaneAttempts(db *gorm.DB, organizationID uint, lane domain.SendLane, since time.Time) (int64, error) {
 	var total int64
 	err := db.Raw(`SELECT (?) + (?)`,
-		laneAttempts(db, organizationID, lane, since).Select("COUNT(*)"),
-		deletedSends(db, organizationID, lane, since).Select("COUNT(*)")).Scan(&total).Error
+		laneAttempts(db, organizationID, lane, since).Select("COALESCE(SUM(mail_messages.recipient_count), 0)"),
+		deletedSends(db, organizationID, lane, since).Select("COALESCE(SUM(mail_deleted_sends.recipient_count), 0)")).Scan(&total).Error
 	return total, err
 }
 
 // keepDeletedSends records, before the given messages are deleted for good, the send attempts
-// among them still inside the rolling send window, with whether each bounced or drew a
-// complaint, and prunes the records that have left it. messages is a slice of ids or a subquery.
+// among them still inside the rolling send window, with their recipient counts and whether each
+// bounced or drew a complaint, and prunes the records that have left it. messages is a slice of ids
+// or a subquery.
 func keepDeletedSends(tx *gorm.DB, messages any) error {
 	since := time.Now().UTC().Add(-sendLimitWindow)
 	receipt := func(eventType domain.MailEventType) string {
@@ -763,9 +782,9 @@ func keepDeletedSends(tx *gorm.DB, messages any) error {
 			WHERE receipt.message_id = mail_messages.id AND receipt.type = '%s')`, eventType)
 	}
 	if err := tx.Exec(`INSERT INTO mail_deleted_sends
-		(organization_id, mailbox_id, message_id, send_lane, send_attempted_at, bounced, complained)
+		(organization_id, mailbox_id, message_id, send_lane, send_attempted_at, recipient_count, bounced, complained)
 		SELECT mailboxes.organization_id, mail_messages.mailbox_id, mail_messages.message_id, mail_messages.send_lane,
-			mail_messages.send_attempted_at, `+receipt(domain.MailEventBounced)+`, `+receipt(domain.MailEventComplained)+`
+			mail_messages.send_attempted_at, GREATEST(1, mail_messages.recipient_count), `+receipt(domain.MailEventBounced)+`, `+receipt(domain.MailEventComplained)+`
 		FROM mail_messages JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id
 		WHERE mail_messages.id IN (?) AND mail_messages.direction = ? AND mail_messages.send_attempted_at >= ?`,
 		messages, string(domain.MailDirectionOutbound), since).Error; err != nil {

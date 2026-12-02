@@ -63,11 +63,11 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 	for _, msg := range r.messages {
 		box, ok := r.mailboxes[msg.MailboxID]
 		if ok && box.OrganizationID == organizationID && msg.Direction == domain.MailDirectionOutbound && msg.QueuedReason == "" {
-			attempts++
+			attempts += msg.EffectiveRecipientCount()
 		}
 	}
-	take := min(sendLimit-attempts, limit)
-	if take <= 0 {
+	room := sendLimit - attempts
+	if room <= 0 {
 		return nil, nil
 	}
 	var candidates []*domain.MailMessage
@@ -88,13 +88,23 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 		candidates = append(candidates, &copied)
 	}
 	slices.SortFunc(candidates, func(a, b *domain.MailMessage) int { return int(a.ID) - int(b.ID) })
-	if len(candidates) > take {
-		candidates = candidates[:take]
-	}
+	var selected []*domain.MailMessage
 	for _, msg := range candidates {
+		if len(selected) >= limit {
+			break
+		}
+		cost := msg.EffectiveRecipientCount()
+		if cost > sendLimit {
+			continue
+		}
+		if cost > room {
+			break
+		}
+		room -= cost
 		r.leases[msg.ID] = leaseUntil
+		selected = append(selected, msg)
 	}
-	return candidates, nil
+	return selected, nil
 }
 
 func (r *scheduleSnoozeRepo) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {

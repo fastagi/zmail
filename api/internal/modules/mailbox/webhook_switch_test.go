@@ -27,6 +27,7 @@ func (p *recordingPublisher) publishedTypes() []string {
 // only for messages created at or after its seal boundary.
 func TestWebhookOnlyForEnabledSharedMailbox(t *testing.T) {
 	f := newPostgresAccessFixture(t)
+	f.service.settings.DailySendLimit = 20
 	ctx := context.Background()
 	publisher := &recordingPublisher{}
 	f.service.notifier = NewWebhookNotifier(webhookConfig(true), publisher)

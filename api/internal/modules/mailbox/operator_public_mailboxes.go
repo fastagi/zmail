@@ -194,7 +194,7 @@ func (r *repository) listOperatorPublicMailboxes(
 			COALESCE(f.state, '') AS outbound_freeze_state,
 			COALESCE(f.reason, '') AS outbound_freeze_reason,
 			f.updated_at AS outbound_freeze_updated_at,
-			(SELECT COUNT(*) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.created_at >= ?) AS daily_sent,
+			(SELECT COALESCE(SUM(msg.recipient_count), 0) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.created_at >= ?) AS daily_sent,
 			(SELECT COUNT(*) FROM mail_message_events ev JOIN mail_messages msg2 ON msg2.id = ev.message_id WHERE msg2.mailbox_id = m.id AND ev.type = 'bounced' AND ev.occurred_at >= ?) AS bounce_count,
 			(SELECT COUNT(*) FROM mail_message_events ev2 JOIN mail_messages msg3 ON msg3.id = ev2.message_id WHERE msg3.mailbox_id = m.id AND ev2.type = 'complained' AND ev2.occurred_at >= ?) AS complaint_count`,
 			since, since, since).
