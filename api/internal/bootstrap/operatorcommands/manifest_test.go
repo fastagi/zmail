@@ -25,4 +25,8 @@ func TestManifestRegistersBusinessOperatorCommands(t *testing.T) {
 	assert.True(t, application.HasCommand("webhook:replay"))
 	assert.True(t, application.HasCommand("webhook:prune"))
 	assert.True(t, application.HasCommand("user:provision"))
+	assert.True(t, application.HasCommand("backup:run"))
+	assert.True(t, application.HasCommand("backup:work"))
+	assert.True(t, application.HasCommand("backup:list"))
+	assert.True(t, application.HasCommand("backup:restore"))
 }

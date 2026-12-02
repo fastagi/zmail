@@ -75,6 +75,24 @@ TABLE authentication_sessions
   COLUMN revocation_reason character varying(32) NOT NULL DEFAULT ''::character varying
   COLUMN audience character varying(16) NOT NULL DEFAULT 'user'::character varying
 
+TABLE backup_runs
+  COLUMN id bigint NOT NULL DEFAULT nextval('backup_runs_id_seq'::regclass)
+  COLUMN backup_id character varying(64) NOT NULL
+  COLUMN status character varying(16) NOT NULL
+  COLUMN trigger character varying(16) NOT NULL DEFAULT 'scheduled'::character varying
+  COLUMN storage_key character varying(512) NOT NULL DEFAULT ''::character varying
+  COLUMN encryption character varying(32) NOT NULL DEFAULT 'aes-256-gcm'::character varying
+  COLUMN size_bytes bigint NOT NULL DEFAULT 0
+  COLUMN database_bytes bigint NOT NULL DEFAULT 0
+  COLUMN attachments_bytes bigint NOT NULL DEFAULT 0
+  COLUMN attachment_count integer NOT NULL DEFAULT 0
+  COLUMN ciphertext_sha256 character varying(64) NOT NULL DEFAULT ''::character varying
+  COLUMN pruned_count integer NOT NULL DEFAULT 0
+  COLUMN error_summary text NOT NULL DEFAULT ''::text
+  COLUMN started_at timestamp with time zone NOT NULL
+  COLUMN completed_at timestamp with time zone NOT NULL
+  COLUMN duration_ms bigint NOT NULL DEFAULT 0
+
 TABLE external_mail_address_records
   COLUMN organization_id bigint NOT NULL
   COLUMN provider character varying(16) NOT NULL
@@ -1168,6 +1186,10 @@ CONSTRAINT assets.fk_assets_user FOREIGN KEY (user_id) REFERENCES users(id) ON U
 CONSTRAINT audit_logs.audit_logs_pkey PRIMARY KEY (id)
 CONSTRAINT authentication_sessions.authentication_sessions_pkey PRIMARY KEY (id)
 CONSTRAINT authentication_sessions.chk_authentication_sessions_audience CHECK (((audience)::text = ANY ((ARRAY['user'::character varying, 'operator'::character varying])::text[])))
+CONSTRAINT backup_runs.backup_runs_pkey PRIMARY KEY (id)
+CONSTRAINT backup_runs.chk_backup_runs_sizes CHECK (((size_bytes >= 0) AND (database_bytes >= 0) AND (attachments_bytes >= 0) AND (attachment_count >= 0) AND (pruned_count >= 0) AND (duration_ms >= 0)))
+CONSTRAINT backup_runs.chk_backup_runs_status CHECK (((status)::text = ANY ((ARRAY['succeeded'::character varying, 'failed'::character varying])::text[])))
+CONSTRAINT backup_runs.chk_backup_runs_trigger CHECK (((trigger)::text = ANY ((ARRAY['scheduled'::character varying, 'manual'::character varying])::text[])))
 CONSTRAINT external_mail_address_records.chk_external_mail_address_records_key CHECK ((((address_key)::text = lower((address_key)::text)) AND ((address_key)::text <> ''::text)))
 CONSTRAINT external_mail_address_records.external_mail_address_records_exempt_user_id_fkey FOREIGN KEY (exempt_user_id) REFERENCES users(id) ON DELETE SET NULL
 CONSTRAINT external_mail_address_records.external_mail_address_records_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
@@ -1612,6 +1634,9 @@ INDEX CREATE INDEX idx_authentication_sessions_idle_expires_at ON authentication
 INDEX CREATE INDEX idx_authentication_sessions_revoked_at ON authentication_sessions USING btree (revoked_at)
 INDEX CREATE UNIQUE INDEX idx_authentication_sessions_token_hash ON authentication_sessions USING btree (token_hash)
 INDEX CREATE INDEX idx_authentication_sessions_user_id ON authentication_sessions USING btree (user_id)
+INDEX CREATE UNIQUE INDEX backup_runs_pkey ON backup_runs USING btree (id)
+INDEX CREATE INDEX idx_backup_runs_completed_at ON backup_runs USING btree (completed_at DESC)
+INDEX CREATE INDEX idx_backup_runs_status_completed_at ON backup_runs USING btree (status, completed_at DESC)
 INDEX CREATE UNIQUE INDEX external_mail_address_records_pkey ON external_mail_address_records USING btree (organization_id, provider, address_key)
 INDEX CREATE INDEX idx_external_mail_address_records_directory ON external_mail_address_records USING btree (organization_id, provider, directory_id) WHERE ((directory_id)::text <> ''::text)
 INDEX CREATE UNIQUE INDEX external_mail_authorizations_pkey ON external_mail_authorizations USING btree (id)
