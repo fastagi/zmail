@@ -38,7 +38,7 @@ func sessionAuth(authenticator domain.SessionAuthenticator) gin.HandlerFunc {
 		}
 
 		identity, err := authenticator.Authenticate(c.Request.Context(), credential)
-		if err != nil || identity == nil {
+		if err != nil || identity == nil || identity.Audience != domain.SessionAudienceUser {
 			switch {
 			case errors.Is(err, domain.ErrServiceUnavailable):
 				response.AbortWithCode(

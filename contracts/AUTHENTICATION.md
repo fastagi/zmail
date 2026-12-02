@@ -80,8 +80,9 @@ evidence.
 - The default absolute lifetime is 30 days and the default idle timeout is 7 days. Activity is
   touched at a bounded interval so authentication adds one indexed read per request without adding
   one write per request. Both limits are enforced server-side.
-- `POST /v1/logout` revokes the presented session before returning success. A revoked, expired, or
-  unknown credential receives `401 AUTH.UNAUTHORIZED` on later requests.
+- `POST /v1/logout` revokes the presented session before returning success. A revoked, expired,
+  wrong-audience (such as an operator console session), or unknown credential receives
+  `401 AUTH.UNAUTHORIZED` on customer routes.
 - Password change, successful password reset, account disablement, and account deletion invalidate
   existing access. Password change and reset revoke every session for that user in the same
   database transaction as the password update.

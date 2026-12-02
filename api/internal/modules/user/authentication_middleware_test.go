@@ -42,6 +42,8 @@ func TestSessionAuthMapsPublicFailureSemanticsWithoutCredentialDisclosure(t *tes
 		{name: "missing authenticator", header: "Bearer " + credential, wantStatus: 503, wantCode: domain.CodeServiceUnavailable},
 		{name: "missing credential", authenticator: &fakeSessionAuthenticator{}, wantStatus: 401, wantCode: "AUTH.UNAUTHORIZED"},
 		{name: "invalid credential", authenticator: &fakeSessionAuthenticator{err: domain.ErrAuthenticationRequired}, header: "Bearer " + credential, wantStatus: 401, wantCode: "AUTH.UNAUTHORIZED"},
+		{name: "operator audience session", authenticator: &fakeSessionAuthenticator{identity: &domain.AuthenticationIdentity{UserID: 7, Username: "ops", SessionID: "operator-session-id", Audience: domain.SessionAudienceOperator}}, header: "Bearer " + credential, wantStatus: 401, wantCode: "AUTH.UNAUTHORIZED"},
+		{name: "missing audience session", authenticator: &fakeSessionAuthenticator{identity: &domain.AuthenticationIdentity{UserID: 7, Username: "ada", SessionID: "missing-audience-id"}}, header: "Bearer " + credential, wantStatus: 401, wantCode: "AUTH.UNAUTHORIZED"},
 		{name: "disabled account", authenticator: &fakeSessionAuthenticator{err: domain.ErrAccountDisabled}, header: "Bearer " + credential, wantStatus: 403, wantCode: domain.CodeAccountDisabled},
 		{name: "persistence unavailable", authenticator: &fakeSessionAuthenticator{err: domain.ErrServiceUnavailable}, header: "Bearer " + credential, wantStatus: 503, wantCode: domain.CodeServiceUnavailable},
 	}
@@ -67,7 +69,7 @@ func TestSessionAuthMapsPublicFailureSemanticsWithoutCredentialDisclosure(t *tes
 func TestSessionAuthSetsResolvedIdentityAndKeepsSessionIDPrivate(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	authenticator := &fakeSessionAuthenticator{identity: &domain.AuthenticationIdentity{
-		UserID: 7, Username: "ada", SessionID: "private-session-id",
+		UserID: 7, Username: "ada", SessionID: "private-session-id", Audience: domain.SessionAudienceUser,
 	}}
 	engine := gin.New()
 	engine.Use(sessionAuth(authenticator))
