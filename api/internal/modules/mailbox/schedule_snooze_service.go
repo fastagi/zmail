@@ -40,6 +40,34 @@ func (s *service) queueForSchedule(
 	mailbox *domain.Mailbox,
 	message *domain.MailMessage,
 ) (*domain.MailMessage, bool, error) {
+	laneLimit, err := s.organizationLaneLimit(ctx, mailbox.OrganizationID, message.SendLane)
+	if err != nil {
+		return nil, false, err
+	}
+	effectiveLimit := s.effectiveSendLimit(mailbox, laneLimit)
+	if effectiveLimit <= 0 {
+		return nil, false, ErrMailSendLimitReached
+	}
+	if err := s.checkPublicMailboxFrozen(ctx, mailbox); err != nil {
+		return nil, false, err
+	}
+	if s.enforcePublicDomainGuardrails(mailbox) {
+		scheduled, countErr := s.repo.CountScheduledSends(ctx, mailbox.OrganizationID, mailbox.ID)
+		if countErr != nil {
+			return nil, false, countErr
+		}
+		if scheduled >= int64(effectiveLimit) {
+			return nil, false, ErrMailSendLimitReached
+		}
+	}
+	orgScheduled, err := s.repo.CountScheduledSends(ctx, mailbox.OrganizationID, 0)
+	if err != nil {
+		return nil, false, err
+	}
+	if orgScheduled >= int64(laneLimit) {
+		return nil, false, ErrMailSendLimitReached
+	}
+
 	message.Status = domain.MailStatusQueued
 	message.QueuedReason = domain.MailQueuedForSchedule
 	message.SendAttemptedAt = nil

@@ -140,9 +140,35 @@ func (s *service) effectiveSendLimit(mailbox *domain.Mailbox, laneLimit int) int
 	return min(laneLimit, sharedLimit)
 }
 
-func (s *service) checkPublicSendBurst(ctx context.Context, mailbox *domain.Mailbox) error {
-	if mailbox != nil && isPublicMailboxManuallyFrozen(mailbox.ID) {
+func (s *service) checkPublicMailboxFrozen(ctx context.Context, mailbox *domain.Mailbox) error {
+	if mailbox == nil {
+		return nil
+	}
+	state, bounces, complaints, err := s.repo.PublicMailboxFreezeState(ctx, mailbox.ID, s.now().Add(-sendLimitWindow))
+	if err != nil {
+		return err
+	}
+	switch state {
+	case domain.MailboxFreezeStateFrozen:
 		return ErrMailSendLimitReached
+	case domain.MailboxFreezeStateUnfrozen:
+		return nil
+	}
+	if isPublicMailboxManuallyFrozen(mailbox.ID) {
+		return ErrMailSendLimitReached
+	}
+	if !s.enforcePublicDomainGuardrails(mailbox) {
+		return nil
+	}
+	if complaints >= publicMailboxComplaintTripThreshold || bounces >= publicMailboxBounceTripThreshold {
+		return ErrMailSendLimitReached
+	}
+	return nil
+}
+
+func (s *service) checkPublicSendBurst(ctx context.Context, mailbox *domain.Mailbox) error {
+	if err := s.checkPublicMailboxFrozen(ctx, mailbox); err != nil {
+		return err
 	}
 	if !s.enforcePublicDomainGuardrails(mailbox) || s.publicLimits.burst == nil {
 		return nil

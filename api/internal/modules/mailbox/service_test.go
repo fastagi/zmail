@@ -850,6 +850,53 @@ func (r *fakeRepository) CountWaitingSends(_ context.Context, organizationID uin
 	return count, nil
 }
 
+func (r *fakeRepository) CountScheduledSends(_ context.Context, organizationID, mailboxID uint) (int64, error) {
+	var count int64
+	for _, message := range r.messages {
+		mailbox, ok := r.mailboxes[message.MailboxID]
+		if !ok || mailbox.OrganizationID != organizationID || message.QueuedReason != domain.MailQueuedForSchedule || message.Placement == domain.MailPlacementTrash {
+			continue
+		}
+		if mailboxID != 0 && message.MailboxID != mailboxID {
+			continue
+		}
+		count++
+	}
+	return count, nil
+}
+
+func (r *fakeRepository) DeferWaitingSend(_ context.Context, id uint, deferUntil time.Time) error {
+	if message, ok := r.messages[id]; ok && message.QueuedReason == domain.MailQueuedForSchedule {
+		at := deferUntil.UTC()
+		if message.ScheduledAt == nil || message.ScheduledAt.Before(at) {
+			message.ScheduledAt = &at
+		}
+	}
+	return nil
+}
+
+func (r *fakeRepository) PublicMailboxFreezeState(_ context.Context, mailboxID uint, since time.Time) (string, int, int, error) {
+	bounces, complaints := 0, 0
+	for msgID, events := range r.events {
+		msg, ok := r.messages[msgID]
+		if !ok || msg.MailboxID != mailboxID {
+			continue
+		}
+		for _, ev := range events {
+			if ev.OccurredAt.Before(since) {
+				continue
+			}
+			switch ev.Type {
+			case domain.MailEventBounced:
+				bounces++
+			case domain.MailEventComplained:
+				complaints++
+			}
+		}
+	}
+	return "", bounces, complaints, nil
+}
+
 func (r *fakeRepository) ListMessagesForOrganization(_ context.Context, organizationID uint, mailboxIDs []uint, filter domain.MailLogFilter) ([]*domain.MailMessage, int64, error) {
 	r.lastLogFilter = filter
 	r.lastLogMailboxes = mailboxIDs

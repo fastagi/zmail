@@ -254,6 +254,15 @@ func SummarizeMailEvents(events []MailEvent) MailEventType {
 	return summary
 }
 
+const (
+	// MailboxFreezeStateNone lets automatic abuse circuit breakers apply normally.
+	MailboxFreezeStateNone = ""
+	// MailboxFreezeStateFrozen blocks all outbound sends (direct and scheduled) on the mailbox.
+	MailboxFreezeStateFrozen = "frozen"
+	// MailboxFreezeStateUnfrozen records an explicit operator override of automatic circuit breakers.
+	MailboxFreezeStateUnfrozen = "unfrozen"
+)
+
 // Mailbox is one address an organization sends from and receives at. Who may read and send its
 // mail follows from its type: a personal mailbox's owner, or a shared mailbox's members. See
 // MailboxAccessFor.
@@ -1071,6 +1080,16 @@ type MailboxRepository interface {
 	OrganizationSendPolicy(ctx context.Context, organizationID uint) (OrganizationSendPolicy, error)
 	// CountWaitingSends counts the organization's messages waiting for room in the send limit.
 	CountWaitingSends(ctx context.Context, organizationID uint) (int64, error)
+	// CountScheduledSends counts pending scheduled outbound messages outside the trash, scoped to
+	// mailboxID when non-zero or the whole organization when mailboxID is zero.
+	CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error)
+	// DeferWaitingSend releases the worker lease on a queued message and pushes scheduled_at forward
+	// to at least deferUntil for scheduled messages so throttled or frozen mailboxes do not block
+	// other mailboxes in the organization.
+	DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error
+	// PublicMailboxFreezeState returns the persisted operator freeze state ("", "frozen", "unfrozen")
+	// plus 24h bounce and complaint counts recorded for one mailbox since since.
+	PublicMailboxFreezeState(ctx context.Context, mailboxID uint, since time.Time) (state string, bounces, complaints int, err error)
 	// WaitingSendOrganizations lists the organizations that have messages waiting for the send limit.
 	WaitingSendOrganizations(ctx context.Context) ([]uint, error)
 	// LeaseWaitingSends leases, until leaseUntil, the organization's oldest waiting messages whose

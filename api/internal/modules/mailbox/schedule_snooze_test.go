@@ -97,6 +97,11 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 	return candidates, nil
 }
 
+func (r *scheduleSnoozeRepo) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {
+	delete(r.leases, id)
+	return r.fakeRepository.DeferWaitingSend(ctx, id, deferUntil)
+}
+
 func (r *scheduleSnoozeRepo) StartWaitingSend(_ context.Context, id uint, attemptedAt time.Time) (bool, error) {
 	msg, ok := r.messages[id]
 	if !ok || msg.QueuedReason == "" || msg.Placement == domain.MailPlacementTrash {

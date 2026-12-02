@@ -26,6 +26,68 @@ func (r *repository) CountWaitingSends(ctx context.Context, organizationID uint)
 	return count, err
 }
 
+// CountScheduledSends counts pending scheduled outbound messages outside the trash. When mailboxID
+// is non-zero the count is scoped to that mailbox; when zero it counts across the organization.
+func (r *repository) CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error) {
+	if r.db == nil {
+		return 0, domain.ErrServiceUnavailable
+	}
+	var count int64
+	query := r.conn(ctx).Model(&MailMessagePO{}).
+		Joins("JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id").
+		Where("mailboxes.organization_id = ? AND mail_messages.queued_reason = ? AND mail_messages.placement <> ?",
+			organizationID, domain.MailQueuedForSchedule, string(domain.MailPlacementTrash))
+	if mailboxID != 0 {
+		query = query.Where("mail_messages.mailbox_id = ?", mailboxID)
+	}
+	err := query.Count(&count).Error
+	return count, err
+}
+
+// DeferWaitingSend releases the worker lease on a queued message and pushes scheduled_at forward
+// to at least deferUntil for scheduled messages so throttled or frozen mailboxes do not starve
+// other mailboxes in the same organization.
+func (r *repository) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {
+	if r.db == nil {
+		return domain.ErrServiceUnavailable
+	}
+	at := deferUntil.UTC()
+	now := time.Now().UTC()
+	return r.conn(ctx).Exec(`UPDATE mail_messages
+		SET send_lease_until = NULL,
+		    scheduled_at = CASE
+		      WHEN queued_reason = ? AND (scheduled_at IS NULL OR scheduled_at < ?) THEN ?
+		      ELSE scheduled_at
+		    END,
+		    updated_at = ?
+		WHERE id = ? AND queued_reason IS NOT NULL`,
+		domain.MailQueuedForSchedule, at, at, now, id,
+	).Error
+}
+
+// PublicMailboxFreezeState returns the persisted operator freeze state plus 24h bounce and
+// complaint counts recorded for one mailbox since since.
+func (r *repository) PublicMailboxFreezeState(ctx context.Context, mailboxID uint, since time.Time) (string, int, int, error) {
+	if r.db == nil {
+		return "", 0, 0, domain.ErrServiceUnavailable
+	}
+	var row struct {
+		State      string
+		Bounces    int
+		Complaints int
+	}
+	err := r.conn(ctx).Raw(`SELECT
+			COALESCE((SELECT f.state FROM mailbox_outbound_freezes f WHERE f.mailbox_id = ?), '') AS state,
+			COALESCE(SUM(CASE WHEN ev.type = 'bounced' THEN 1 ELSE 0 END), 0) AS bounces,
+			COALESCE(SUM(CASE WHEN ev.type = 'complained' THEN 1 ELSE 0 END), 0) AS complaints
+		FROM mail_message_events ev
+		JOIN mail_messages msg ON msg.id = ev.message_id
+		WHERE msg.mailbox_id = ? AND ev.type IN ('bounced', 'complained') AND ev.occurred_at >= ?`,
+		mailboxID, mailboxID, since.UTC(),
+	).Scan(&row).Error
+	return row.State, row.Bounces, row.Complaints, err
+}
+
 // WaitingSendOrganizations lists the organizations that have queued messages (waiting for room in
 // the send limit or scheduled for later delivery) outside the trash.
 func (r *repository) WaitingSendOrganizations(ctx context.Context) ([]uint, error) {
@@ -82,7 +144,9 @@ func (r *repository) LeaseWaitingSends(
 		}
 		if err := tx.Raw(`SELECT mail_messages.* FROM mail_messages
 			JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id
+			LEFT JOIN mailbox_outbound_freezes f ON f.mailbox_id = mailboxes.id
 			WHERE mailboxes.organization_id = ?
+			  AND COALESCE(f.state, '') <> ?
 			  AND mail_messages.placement <> ?
 			  AND (
 			    mail_messages.queued_reason = ?
@@ -93,6 +157,7 @@ func (r *repository) LeaseWaitingSends(
 			LIMIT ?
 			FOR UPDATE OF mail_messages SKIP LOCKED`,
 			organizationID,
+			domain.MailboxFreezeStateFrozen,
 			string(domain.MailPlacementTrash),
 			domain.MailQueuedForSendLimit,
 			domain.MailQueuedForSchedule,

@@ -41,6 +41,18 @@ type MailboxPO struct {
 	DeletedAt            gorm.DeletedAt
 }
 
+// MailboxOutboundFreezePO persists operator freeze/unfreeze overrides for one mailbox.
+type MailboxOutboundFreezePO struct {
+	MailboxID uint      `gorm:"primaryKey;autoIncrement:false"`
+	State     string    `gorm:"size:16;not null;index:idx_mailbox_outbound_freezes_state"`
+	Reason    string    `gorm:"size:255;not null;default:''"`
+	UpdatedAt time.Time `gorm:"not null"`
+}
+
+func (MailboxOutboundFreezePO) TableName() string {
+	return "mailbox_outbound_freezes"
+}
+
 func (MailboxPO) TableName() string {
 	return "mailboxes"
 }

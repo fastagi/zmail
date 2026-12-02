@@ -769,6 +769,7 @@ answers:
 | No provider configured | `503 MAILBOX.SENDER_NOT_CONFIGURED` | `failed` |
 | Organization's rolling 24-hour personal lane limit reached | `202` with the message | `queued`, `queued_reason` `send_limit` |
 | Limit reached and as many messages already waiting as the limit | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
+| Scheduled send (`scheduled_at`) while organization is suspended, mailbox is frozen (manual operator freeze or abuse circuit breaker), or pending scheduled messages reach the mailbox/organization cap | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
 | At least 20 personal-lane attempts in the rolling 24 hours, and 5% or more of them bounced or 0.3% or more drew a spam complaint | `403 MAILBOX.SENDING_PAUSED` | nothing stored |
 
 The sending pause covers the personal lane only (broadcasts have their own health check) and lifts by
