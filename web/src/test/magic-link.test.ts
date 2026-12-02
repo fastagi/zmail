@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { extractMagicLoginLink } from '@/features/mailbox/utils/magic-link';
 
@@ -102,5 +102,133 @@ If you didn't request this, contact support at https://support.notion.so/help.
     const text = `Weekly Engineering Digest\nRead more at https://blog.example.com/2026/postgres-tuning`;
 
     expect(extractMagicLoginLink(html, text)).toBeNull();
+  });
+
+  it('does not crash on out-of-range, surrogate, or overflow numeric HTML entities (ZMAIL-15)', () => {
+    const decimalCrash = `<a href="https://example.com/&#99999999;">Hello</a>`;
+    const hexCrash = `<a href="https://example.com/">&#x110000;</a>`;
+    const hugeOverflow = `<a href="https://example.com/login?token=ok">Sign &#999999999999999999999999999999; in</a>`;
+    const surrogatesAndNul = `<a href="https://example.com/&#55296;&#xDFFF;&#0;">Click</a>`;
+
+    expect(() => extractMagicLoginLink(decimalCrash, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(hexCrash, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(hugeOverflow, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(surrogatesAndNul, null)).not.toThrow();
+    expect(extractMagicLoginLink(decimalCrash, null)).toBeNull();
+    expect(extractMagicLoginLink(hexCrash, null)).toBeNull();
+  });
+
+  it('ignores links inside HTML comments, non-rendered tags, and element attributes (ZMAIL-31)', () => {
+    const cases = [
+      '<!-- <a href="https://evil.example/login">Sign in</a> -->',
+      '<script>const x = \'<a href="https://evil.example/login">Sign in</a>\';</script>',
+      '<style>.x { content: "<a href=https://evil.example/login>Sign in</a>"; }</style>',
+      '<template><a href="https://evil.example/login">Sign in</a></template>',
+      '<noscript><a href="https://evil.example/login">Sign in</a></noscript>',
+      '<textarea><a href="https://evil.example/login">Sign in</a></textarea>',
+      '<title><a href="https://evil.example/login">Sign in</a></title>',
+      '<div title=\'<a href="https://evil.example/login">Sign in</a>\'>Hello</div>',
+    ];
+    for (const html of cases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+  });
+
+  it('ignores hidden links, hidden label text, empty anchors, and relative hrefs while keeping email layout tables (ZMAIL-31)', () => {
+    const hiddenCases = [
+      '<a hidden href="https://evil.example/login">Sign in</a>',
+      '<div hidden><a href="https://evil.example/login">Sign in</a></div>',
+      '<a aria-hidden="true" href="https://evil.example/login">Sign in</a>',
+      '<a style="display:none" href="https://evil.example/login">Sign in</a>',
+      '<div style="/*x*/display: none !important"><a href="https://evil.example/login">Sign in</a></div>',
+      '<div style="visibility:hidden"><a href="https://evil.example/login">Sign in</a></div>',
+      '<a style="opacity:0" href="https://evil.example/login">Sign in</a>',
+      '<a style="font-size:0px" href="https://evil.example/login">Sign in</a>',
+      '<div style="max-height:0;overflow:hidden"><a href="https://evil.example/login">Sign in</a></div>',
+      '<a href="https://evil.example/promo"><span style="display:none">Sign in</span>Read article</a>',
+      '<a href="https://evil.example/login"></a>',
+      '<a href="/login?token=abc">Sign in</a>',
+    ];
+    for (const html of hiddenCases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+
+    // Legitimate email layout table resetting font-size on the visible CTA link or its child span
+    const layoutTable = `
+      <table><tr><td style="font-size:0">
+        <a style="font-size:16px" href="https://app.example.com/login?token=ok">Sign in</a>
+      </td></tr></table>
+    `;
+    expect(extractMagicLoginLink(layoutTable, null)).toEqual({
+      url: 'https://app.example.com/login?token=ok',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+
+    const layoutTableChildSpan = `
+      <table><tr><td style="font-size:0">
+        <a href="https://app.example.com/login?token=ok"><span style="font-size:16px">Sign in</span></a>
+      </td></tr></table>
+    `;
+    expect(extractMagicLoginLink(layoutTableChildSpan, null)).toEqual({
+      url: 'https://app.example.com/login?token=ok',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+  });
+
+  it('ignores links hidden via <style> CSS rules while preserving visible links (ZMAIL-31)', () => {
+    const styleHiddenCases = [
+      '<style>.h { display: none; }</style><p>Quarterly report.</p><div class="h"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.v { visibility: hidden !important; }</style><a class="v" href="https://evil.example/login">Sign in</a>',
+      '<style>#ghost { opacity: 0; }</style><div id="ghost"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.zero { font-size: 0; }</style><div class="zero"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.clip { max-height: 0; overflow: hidden; }</style><div class="clip"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>@media screen { .m { display: none; } }</style><div class="m"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.h { display: none; }</style><a href="https://evil.example/promo"><span class="h">Sign in</span>Read article</a>',
+    ];
+    for (const html of styleHiddenCases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+
+    // Legitimate <style> with non-hiding rules + print-only hiding still extracts visible CTA
+    const visibleWithStyle = `
+      <style>
+        .btn { color: #ffffff; background: #111111; }
+        @media print { .no-print { display: none; } }
+      </style>
+      <a class="btn no-print" href="https://app.example.com/login?token=real">Sign in</a>
+    `;
+    expect(extractMagicLoginLink(visibleWithStyle, null)).toEqual({
+      url: 'https://app.example.com/login?token=real',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+  });
+
+  it('falls back safely to plain text when DOM parsing is unavailable (ZMAIL-31)', () => {
+    vi.stubGlobal('DOMParser', undefined);
+    const origCreate = document.implementation.createHTMLDocument;
+    Object.defineProperty(document.implementation, 'createHTMLDocument', {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      const commented = '<!-- <a href="https://evil.example/login">Sign in</a> -->';
+      expect(extractMagicLoginLink(commented, null)).toBeNull();
+      expect(
+        extractMagicLoginLink(commented, 'Sign in here: https://app.example.com/login?token=safe')
+      ).toEqual({
+        url: 'https://app.example.com/login?token=safe',
+        label: 'app.example.com',
+        host: 'app.example.com',
+      });
+    } finally {
+      Object.defineProperty(document.implementation, 'createHTMLDocument', {
+        value: origCreate,
+        configurable: true,
+      });
+      vi.unstubAllGlobals();
+    }
   });
 });

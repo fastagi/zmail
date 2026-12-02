@@ -412,6 +412,9 @@ func (g *gmailMailSource) messages(ctx context.Context, accessToken string, ids 
 		if !found || !gmailInbound(message.LabelIDs) {
 			continue
 		}
+		if len(message.Payload.header()["From"]) > 1 {
+			continue
+		}
 		messages = append(messages, message.external())
 	}
 	return messages, nil
@@ -499,7 +502,9 @@ func (m gmailMessage) external() ExternalMessage {
 		Subject:    strings.Join(strings.Fields(truncateRunes(decodeHeader(header.Get("Subject")), domain.MaxMailSubjectLength)), " "),
 		References: parseReferences(header.Get("References")),
 	}
-	external.FromAddress, external.FromName = parseFromHeader(header.Get("From"))
+	if len(header["From"]) <= 1 {
+		external.FromAddress, external.FromName = parseFromHeader(header.Get("From"))
+	}
 	if id, ok := normalizeMessageID(header.Get("Message-Id")); ok {
 		external.RFCMessageID = id
 	}

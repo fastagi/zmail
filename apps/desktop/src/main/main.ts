@@ -27,83 +27,25 @@ import {
   formatExecutiveTrayStatus,
   registerSpotlightShortcuts,
 } from './tray-and-shortcuts.ts';
+import {
+  assertTrustedIpcEvent,
+  attachWebContentsGuards,
+  createAppNavigationPolicy,
+  createHardenedWindowOptions,
+  injectCspResponseHeaders,
+  isAllowedExternalOAuthUrl,
+  parseOAuthDeepLink,
+  ZMAIL_PROTOCOL,
+  type HardenedWindowOptions,
+} from './window-security.ts';
 
-export const ZMAIL_PROTOCOL = 'zmail';
-
-export interface HardenedWindowOptions {
-  width: number;
-  height: number;
-  minWidth: number;
-  minHeight: number;
-  title: string;
-  titleBarStyle: 'hiddenInset';
-  show: boolean;
-  webPreferences: {
-    preload: string;
-    contextIsolation: true;
-    nodeIntegration: false;
-    sandbox: true;
-    webSecurity: true;
-    allowRunningInsecureContent: false;
-  };
-}
-
-export function createHardenedWindowOptions(preloadPath: string): HardenedWindowOptions {
-  return {
-    width: 1380,
-    height: 880,
-    minWidth: 980,
-    minHeight: 640,
-    title: 'Zmail',
-    titleBarStyle: 'hiddenInset',
-    show: false,
-    webPreferences: {
-      preload: preloadPath,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-    },
-  };
-}
-
-export function parseOAuthDeepLink(rawUrl: string): OAuthCallbackPayload | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== `${ZMAIL_PROTOCOL}:`) {
-      return null;
-    }
-    const route = `${parsed.hostname}${parsed.pathname}`.replace(/\/+$/, '');
-    if (route !== 'oauth/callback') {
-      return null;
-    }
-    return {
-      code: parsed.searchParams.get('code'),
-      state: parsed.searchParams.get('state'),
-      account: parsed.searchParams.get('account'),
-      error: parsed.searchParams.get('error'),
-      rawUrl,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function isAllowedExternalOAuthUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === 'https:') {
-      return true;
-    }
-    if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
+export {
+  createHardenedWindowOptions,
+  isAllowedExternalOAuthUrl,
+  parseOAuthDeepLink,
+  ZMAIL_PROTOCOL,
+  type HardenedWindowOptions,
+};
 
 function extractDeepLinkArg(argv: readonly string[]): string | null {
   for (const arg of argv) {
@@ -126,6 +68,7 @@ export async function bootstrapDesktopApp(): Promise<void> {
     nativeImage,
     Notification,
     safeStorage,
+    session,
     shell,
     Tray,
   } = electron;
@@ -140,6 +83,11 @@ export async function bootstrapDesktopApp(): Promise<void> {
   const preloadPath = path.resolve(currentDir, '../preload/index.js');
   const rendererIndexHtml = path.resolve(currentDir, '../renderer/index.html');
   const devServerUrl = process.env.ZMAIL_DESKTOP_DEV_URL;
+  const navigationPolicy = createAppNavigationPolicy({
+    rendererIndexHtml,
+    devServerUrl,
+    isPackaged: Boolean(app.isPackaged),
+  });
 
   const userDataDir = app.getPath('userData');
   const keychain = new KeychainStore(
@@ -204,24 +152,15 @@ export async function bootstrapDesktopApp(): Promise<void> {
     }
   };
 
+  const hardenWebContents = (contents: InstanceType<typeof BrowserWindow>['webContents']): void => {
+    attachWebContentsGuards(contents, navigationPolicy, (url) => {
+      void shell.openExternal(url);
+    });
+  };
+
   const createMainWindow = async (): Promise<void> => {
     mainWindow = new BrowserWindow(createHardenedWindowOptions(preloadPath));
-
-    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (isAllowedExternalOAuthUrl(url)) {
-        void shell.openExternal(url);
-      }
-      return { action: 'deny' };
-    });
-
-    mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-      const allowedDevOrigin = devServerUrl ? new URL(devServerUrl).origin : null;
-      const isFileLoad = targetUrl.startsWith('file://');
-      const isAllowedDev = allowedDevOrigin !== null && targetUrl.startsWith(allowedDevOrigin);
-      if (!isFileLoad && !isAllowedDev) {
-        event.preventDefault();
-      }
-    });
+    hardenWebContents(mainWindow.webContents);
 
     mainWindow.once('ready-to-show', () => {
       mainWindow?.show();
@@ -235,7 +174,7 @@ export async function bootstrapDesktopApp(): Promise<void> {
       mainWindow = null;
     });
 
-    if (devServerUrl) {
+    if (navigationPolicy.allowedDevOrigin && devServerUrl) {
       await mainWindow.loadURL(devServerUrl);
     } else {
       await mainWindow.loadFile(rendererIndexHtml);
@@ -266,16 +205,27 @@ export async function bootstrapDesktopApp(): Promise<void> {
   };
 
   const registerIpcHandlers = (): void => {
-    ipcMain.handle(IPC_CHANNELS.AUTH_GET_TOKEN, (_event, accountId: string) => keychain.getToken(accountId));
-    ipcMain.handle(IPC_CHANNELS.AUTH_SET_TOKEN, (_event, req: SetTokenRequest) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleTrusted = <TArgs extends any[]>(
+      channel: string,
+      handler: (...args: TArgs) => unknown
+    ): void => {
+      ipcMain.handle(channel, (event, ...args: TArgs) => {
+        assertTrustedIpcEvent(event, mainWindow?.webContents ?? null, navigationPolicy);
+        return handler(...args);
+      });
+    };
+
+    handleTrusted(IPC_CHANNELS.AUTH_GET_TOKEN, (accountId: string) => keychain.getToken(accountId));
+    handleTrusted(IPC_CHANNELS.AUTH_SET_TOKEN, (req: SetTokenRequest) => {
       keychain.setToken(req.accountId, req.token);
       return { saved: true };
     });
-    ipcMain.handle(IPC_CHANNELS.AUTH_DELETE_TOKEN, (_event, accountId: string) => ({
+    handleTrusted(IPC_CHANNELS.AUTH_DELETE_TOKEN, (accountId: string) => ({
       deleted: keychain.deleteToken(accountId),
     }));
-    ipcMain.handle(IPC_CHANNELS.AUTH_LIST_ACCOUNTS, () => keychain.listAccountIds());
-    ipcMain.handle(IPC_CHANNELS.AUTH_OPEN_OAUTH_URL, async (_event, req: OpenOAuthUrlRequest): Promise<OpenOAuthUrlResult> => {
+    handleTrusted(IPC_CHANNELS.AUTH_LIST_ACCOUNTS, () => keychain.listAccountIds());
+    handleTrusted(IPC_CHANNELS.AUTH_OPEN_OAUTH_URL, async (req: OpenOAuthUrlRequest): Promise<OpenOAuthUrlResult> => {
       if (!isAllowedExternalOAuthUrl(req.url)) {
         return { opened: false, reason: 'Blocked disallowed OAuth URL protocol.' };
       }
@@ -283,37 +233,35 @@ export async function bootstrapDesktopApp(): Promise<void> {
       return { opened: true };
     });
 
-    ipcMain.handle(IPC_CHANNELS.STORE_UPSERT_MESSAGES, (_event, messages: CachedMailMessage[]) => {
+    handleTrusted(IPC_CHANNELS.STORE_UPSERT_MESSAGES, (messages: CachedMailMessage[]) => {
       const count = localStore.upsertMessages(messages);
       notifyIfFreshOtp(messages);
       updateTrayAndBadge(localStore.getUnreadCount());
       return { count };
     });
-    ipcMain.handle(IPC_CHANNELS.STORE_DELETE_MESSAGE, (_event, req: DeleteMessageRequest) => {
+    handleTrusted(IPC_CHANNELS.STORE_DELETE_MESSAGE, (req: DeleteMessageRequest) => {
       const deleted = localStore.deleteMessage(req.accountId, req.messageId);
       updateTrayAndBadge(localStore.getUnreadCount());
       return { deleted };
     });
-    ipcMain.handle(IPC_CHANNELS.STORE_SEARCH_MESSAGES, (_event, query: LocalSearchQuery) => localStore.search(query));
-    ipcMain.handle(IPC_CHANNELS.STORE_LIST_MESSAGES, (_event, query?: ListMessagesQuery) => localStore.listMessages(query));
-    ipcMain.handle(IPC_CHANNELS.STORE_GET_STATS, () => localStore.getStats());
+    handleTrusted(IPC_CHANNELS.STORE_SEARCH_MESSAGES, (query: LocalSearchQuery) => localStore.search(query));
+    handleTrusted(IPC_CHANNELS.STORE_LIST_MESSAGES, (query?: ListMessagesQuery) => localStore.listMessages(query));
+    handleTrusted(IPC_CHANNELS.STORE_GET_STATS, () => localStore.getStats());
 
-    ipcMain.handle(IPC_CHANNELS.SYNC_GET_CURSOR, (_event, accountId: string) => localStore.getDeltaCursor(accountId));
-    ipcMain.handle(IPC_CHANNELS.SYNC_SET_CURSOR, (_event, cursor: DeltaCursorState) => localStore.setDeltaCursor(cursor));
-    ipcMain.handle(IPC_CHANNELS.SYNC_RESET_ACCOUNT, (_event, accountId: string) => {
+    handleTrusted(IPC_CHANNELS.SYNC_GET_CURSOR, (accountId: string) => localStore.getDeltaCursor(accountId));
+    handleTrusted(IPC_CHANNELS.SYNC_SET_CURSOR, (cursor: DeltaCursorState) => localStore.setDeltaCursor(cursor));
+    handleTrusted(IPC_CHANNELS.SYNC_RESET_ACCOUNT, (accountId: string) => {
       localStore.resetAccount(accountId);
       updateTrayAndBadge(localStore.getUnreadCount());
       return { reset: true };
     });
 
-    ipcMain.handle(IPC_CHANNELS.APP_SET_BADGE_COUNT, (_event, count: number) => {
+    handleTrusted(IPC_CHANNELS.APP_SET_BADGE_COUNT, (count: number) => {
       updateTrayAndBadge(count);
       return { count: unreadCount };
     });
-    ipcMain.handle(IPC_CHANNELS.APP_NOTIFY, (_event, payload: NativeNotificationPayload) => {
-      if (!Notification.isSupported()) {
-        return { shown: false };
-      }
+    handleTrusted(IPC_CHANNELS.APP_NOTIFY, (payload: NativeNotificationPayload) => {
+      if (!Notification.isSupported()) return { shown: false };
       const notification = new Notification({
         title: payload.title,
         body: payload.body,
@@ -323,8 +271,8 @@ export async function bootstrapDesktopApp(): Promise<void> {
       notification.show();
       return { shown: true };
     });
-    ipcMain.handle(IPC_CHANNELS.APP_COPY_SECRET, (_event, req: CopySecretRequest) => secretClipboard.copySecret(req));
-    ipcMain.handle(IPC_CHANNELS.APP_UPDATE_BRIEF_SUMMARY, (_event, payload: BriefSummaryTrayPayload) => {
+    handleTrusted(IPC_CHANNELS.APP_COPY_SECRET, (req: CopySecretRequest) => secretClipboard.copySecret(req));
+    handleTrusted(IPC_CHANNELS.APP_UPDATE_BRIEF_SUMMARY, (payload: BriefSummaryTrayPayload) => {
       briefSummary = payload;
       updateTrayAndBadge(payload.unreadCount);
       return { updated: true };
@@ -348,7 +296,19 @@ export async function bootstrapDesktopApp(): Promise<void> {
     dispatchDeepLink(url);
   });
 
+  app.on('web-contents-created', (_event, contents: InstanceType<typeof BrowserWindow>['webContents']) => {
+    hardenWebContents(contents);
+  });
+
   await app.whenReady();
+  const cspHeader = navigationPolicy.buildCspHeader();
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') {
+      callback({ responseHeaders: injectCspResponseHeaders(details.responseHeaders, cspHeader) });
+      return;
+    }
+    callback({ responseHeaders: details.responseHeaders });
+  });
   registerIpcHandlers();
   tray = new Tray(nativeImage.createEmpty());
   updateTrayAndBadge(unreadCount);

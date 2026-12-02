@@ -1314,7 +1314,7 @@ func (s *service) ReceiveInbound(ctx context.Context, delivery InboundDelivery) 
 		Cc:          parsed.Cc,
 		Subject:     parsed.Subject,
 		TextBody:    parsed.TextBody,
-		HTMLBody:    parsed.HTMLBody,
+		HTMLBody:    sanitizeMailHTML(parsed.HTMLBody),
 		MessageID:   parsed.MessageID,
 		InReplyTo:   parsed.InReplyTo,
 		References:  parsed.References,

@@ -435,9 +435,12 @@ they existed. See [Listing And Search](#listing-and-search) for the filters.
 | `thread` | Only with `group=thread`: `{ "message_count", "message_ids", "unread", "starred", "label_ids" }` for the thread in the listed view |
 
 The detail response adds `text_body`, `html_body`, `message_id`, `in_reply_to`, `events` (the
-delivery history of an outbound message), and `attachments` (see [Attachments](#attachments)). `html_body` is
-untrusted sender content: a client must render it only inside a sandbox that runs no script and
-loads nothing with the user's credentials.
+delivery history of an outbound message), and `attachments` (see [Attachments](#attachments)). The API
+sanitizes `html_body` with a strict HTML allowlist (removing `<meta>`, `<base>`, `<link>`,
+`<script>`, embedded frames/objects, foreign SVG/MathML namespaces, forms, HTML comments, event
+handlers, and unsafe URI/CSS directives) before storing and returning it. `html_body` remains
+untrusted sender content: a client must still sanitize and render it only inside a sandbox that runs
+no script and loads nothing with the user's credentials.
 
 ### Placements
 

@@ -238,22 +238,76 @@ function restorePlaceholders(text: string, placeholders: readonly string[]): str
   );
 }
 
-/**
- * A link target that is safe in an email: http, https, or mailto, or a URL that begins with a
- * placeholder, which the sender fills. Anything else, such as `javascript:`, is refused.
- */
-export function safeUrl(url: string): boolean {
-  const trimmed = url.trim();
-  if (/^\{\{\s*[A-Za-z][A-Za-z0-9_]*\s*(\|[^}]*)?\}\}/u.test(trimmed)) return true;
-  if (/[\s"'<>]/u.test(trimmed)) return false;
-  return /^(https?:\/\/[^/\s]+|mailto:[^\s@]+@[^\s@]+)/iu.test(trimmed);
+const unsafeUrlChars = /[\u0000-\u001F\u007F\s"'<>]/u;
+const safeConcreteLinkPattern =
+  /^(?:https?:\/\/[^/\s?#]+(?:[/?#][^\s]*)?|mailto:[^\s@]+@[^\s@]+)$/iu;
+const safeConcreteImagePattern = /^https:\/\/[^/\s?#]+(?:[/?#][^\s]*)?$/iu;
+const safePlaceholderSuffixPattern = /^(?:\/(?!\/)|[?#])/u;
+
+function isSafeConcreteUrl(value: string): boolean {
+  return !unsafeUrlChars.test(value) && safeConcreteLinkPattern.test(value);
 }
 
-/** An image source: https only, or a placeholder. */
-export function safeImageSource(url: string): boolean {
+function isSafeConcreteImageSource(value: string): boolean {
+  return !unsafeUrlChars.test(value) && safeConcreteImagePattern.test(value);
+}
+
+function isSafeTemplatedUrl(
+  url: string,
+  isSafeConcrete: (value: string) => boolean,
+  allowedPrefix: RegExp
+): boolean {
   const trimmed = url.trim();
-  if (/^\{\{\s*[A-Za-z][A-Za-z0-9_]*\s*(\|[^}]*)?\}\}/u.test(trimmed)) return true;
-  return /^https:\/\/[^/\s"'<>]+[^\s"'<>]*$/iu.test(trimmed);
+  if (trimmed === '') return false;
+  const parts = parseTemplate(trimmed);
+  if (!parts || parts.length === 0) return false;
+  if (parts.every(part => part.kind === 'literal')) {
+    return isSafeConcrete(trimmed);
+  }
+
+  const first = parts[0]!;
+  if (first.kind === 'variable') {
+    if (first.fallback !== null && !isSafeConcrete(first.fallback)) return false;
+    if (parts.length === 1) return true;
+    const second = parts[1]!;
+    if (second.kind !== 'literal' || !safePlaceholderSuffixPattern.test(second.text)) {
+      return false;
+    }
+    for (const part of parts.slice(1)) {
+      if (part.kind === 'literal') {
+        if (unsafeUrlChars.test(part.text)) return false;
+      } else if (part.fallback !== null && unsafeUrlChars.test(part.fallback)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (!allowedPrefix.test(first.text)) return false;
+  let sample = '';
+  for (const part of parts) {
+    if (part.kind === 'literal') {
+      if (unsafeUrlChars.test(part.text)) return false;
+      sample += part.text;
+    } else {
+      if (part.fallback !== null && unsafeUrlChars.test(part.fallback)) return false;
+      sample += part.fallback && part.fallback !== '' ? part.fallback : 'x';
+    }
+  }
+  return isSafeConcrete(sample);
+}
+
+/**
+ * A link target that is safe in an email: http, https, or mailto, or a validated placeholder
+ * expression whose fallback and suffix cannot inject unsafe schemes or attributes.
+ */
+export function safeUrl(url: string): boolean {
+  return isSafeTemplatedUrl(url, isSafeConcreteUrl, /^(?:https?:\/\/|mailto:)/iu);
+}
+
+/** An image source: https only, or a validated placeholder expression. */
+export function safeImageSource(url: string): boolean {
+  return isSafeTemplatedUrl(url, isSafeConcreteImageSource, /^https:\/\//iu);
 }
 
 function attribute(value: string): string {

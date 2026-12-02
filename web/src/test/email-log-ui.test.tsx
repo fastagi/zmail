@@ -802,7 +802,8 @@ describe('emails console', () => {
     expect(frame.tagName).toBe('IFRAME');
     expect(frame.hasAttribute('sandbox')).toBe(true);
     expect(frame.getAttribute('sandbox')).toBe('');
-    expect(frame.getAttribute('srcdoc')).toContain(html);
+    expect(frame.getAttribute('srcdoc')).toContain('<p id="from-sender">Hi &amp; bye</p>');
+    expect(frame.getAttribute('srcdoc')).not.toContain('<script>');
     expect(frame.getAttribute('srcdoc')).toContain("default-src 'none'");
     expect(frame.hasAttribute('src')).toBe(false);
     expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');

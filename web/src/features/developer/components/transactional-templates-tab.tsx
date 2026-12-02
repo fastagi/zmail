@@ -14,7 +14,8 @@ import {
 } from '@/features/developer/utils/developer-scope';
 import { useTransactionalLog } from '@/features/developer/hooks/use-developer';
 import { OrganizationLostState } from '@/features/mailbox/components/mail-organization';
-import { EmptyState, ErrorAlert, MailHtmlFrame } from '@/features/mailbox/components/mail-shared';
+import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
+import { EmptyState, ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import type { MailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { useMailTemplate, useMailTemplates } from '@/features/mailbox/hooks/use-mail-templates';
 import type { MailTemplate, MailTemplateSummary } from '@/features/mailbox/types';

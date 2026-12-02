@@ -20,9 +20,9 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import {
   ErrorAlert,
-  MailHtmlFrame,
   ReaderArticleSkeleton,
   StaleNotice,
 } from '@/features/mailbox/components/mail-shared';
