@@ -200,6 +200,9 @@ func validateWhatsAppWebhookURL(raw string) bool {
 	if addr, parseErr := netip.ParseAddr(host); parseErr == nil {
 		return allowedBotWebhookAddress(addr.Unmap())
 	}
+	if !strings.Contains(host, ".") || strings.HasPrefix(host, ".") || strings.Contains(host, "..") {
+		return false
+	}
 	if isBlockedInternalBotHostname(host) {
 		return false
 	}
@@ -207,10 +210,10 @@ func validateWhatsAppWebhookURL(raw string) bool {
 }
 
 func isBlockedInternalBotHostname(host string) bool {
-	if host == "localhost" {
+	if host == "localhost" || host == "home.arpa" {
 		return true
 	}
-	for _, suffix := range []string{".localhost", ".local", ".internal", ".svc", ".cluster.local"} {
+	for _, suffix := range []string{".localhost", ".local", ".internal", ".svc", ".cluster.local", ".home.arpa"} {
 		if strings.HasSuffix(host, suffix) {
 			return true
 		}

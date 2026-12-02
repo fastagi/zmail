@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,7 +39,7 @@ func (s *service) takeBotTest(ctx context.Context, viewer domain.OrganizationCon
 	if s.botTestLimits == nil {
 		return nil
 	}
-	allowed, _, resetAt := s.botTestLimits.Take(ctx, fmt.Sprintf("org:%d:user:%d", viewer.OrganizationID, viewer.UserID))
+	allowed, _, resetAt := s.botTestLimits.Take(ctx, "user:"+strconv.FormatUint(uint64(viewer.UserID), 10))
 	if allowed {
 		return nil
 	}

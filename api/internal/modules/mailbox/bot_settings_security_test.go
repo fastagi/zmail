@@ -240,6 +240,14 @@ func TestBotSettingsRejectsSSRFWebhookURLs(t *testing.T) {
 		"https://0x7f000001/hook",
 		"https://localhost/hook",
 		"https://kubernetes.default.svc/hook",
+		"https://metadata/computeMetadata/v1/",
+		"https://kubernetes/api",
+		"https://redis:6379/hook",
+		"https://fastbuild-api:8025/hook",
+		"https://router.home.arpa/hook",
+		"https://home.arpa/hook",
+		"https://.example.com/hook",
+		"https://a..example.com/hook",
 	}
 	for _, raw := range badWhatsApp {
 		rec := call(owner, http.MethodPut, "/v1/mail-bot-settings", map[string]any{
@@ -260,21 +268,34 @@ func TestBotSettingsRejectsSSRFWebhookURLs(t *testing.T) {
 
 func TestBotSettingsTestEndpointIsRateLimited(t *testing.T) {
 	_, _, call := newCopilotTestHarness(t, nil)
-	owner := viewerOf(10, 1, domain.OrganizationRoleOwner)
+	ownerOrg10 := viewerOf(10, 1, domain.OrganizationRoleOwner)
+	ownerOrg20 := viewerOf(20, 1, domain.OrganizationRoleOwner)
+	ownerOrg30 := viewerOf(30, 1, domain.OrganizationRoleOwner)
 	other := viewerOf(10, 2, domain.OrganizationRoleMember)
 
-	for i := range 5 {
-		rec := call(owner, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
+	for i := range 3 {
+		rec := call(ownerOrg10, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
 		if rec.Code != http.StatusOK {
-			t.Fatalf("call %d status = %d, want 200; body = %s", i+1, rec.Code, rec.Body.String())
+			t.Fatalf("org 10 call %d status = %d, want 200; body = %s", i+1, rec.Code, rec.Body.String())
 		}
 	}
-	rec := call(owner, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
+	for i := range 2 {
+		rec := call(ownerOrg20, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("org 20 call %d status = %d, want 200; body = %s", i+1, rec.Code, rec.Body.String())
+		}
+	}
+	// Rotating Organization-Id must NOT bypass the per-user 5/minute limit.
+	rec := call(ownerOrg20, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
 	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("6th call status = %d, want 429; body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("6th call across orgs status = %d, want 429; body = %s", rec.Code, rec.Body.String())
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Fatalf("expected Retry-After header on 429 response")
+	}
+	rec = call(ownerOrg30, http.MethodPost, "/v1/mail-bot-settings/test", map[string]any{"kind": "briefing"})
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("org 30 call after quota exhaustion status = %d, want 429; body = %s", rec.Code, rec.Body.String())
 	}
 
 	// Independent user in the same org must still be allowed.
