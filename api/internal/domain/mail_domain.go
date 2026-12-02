@@ -95,7 +95,7 @@ type MailDomain struct {
 	DNSMode           MailDomainDNSMode
 	InboundTransition MailDomainInboundTransition
 	// VerificationToken is the per-organization ownership token expected at _zmail-verify.<name>.
-	VerificationToken string
+	VerificationToken string `json:"-"`
 	// SESDKIMTokens holds the Easy DKIM selector tokens issued by Amazon SES for external_dns_ses.
 	SESDKIMTokens []string
 	// SESRegion names the AWS SES region bound to an external_dns_ses domain.
@@ -144,6 +144,9 @@ type MailDomainRepository interface {
 	ListDomainsByName(ctx context.Context, name string) ([]*MailDomain, error)
 	// ListVerifiedDomainsByApex returns all verified domains equal to apex or nested under it.
 	ListVerifiedDomainsByApex(ctx context.Context, apex string) ([]*MailDomain, error)
+	// HasCrossOrgHierarchyConflict reports whether another organization owns (verified or
+	// previously verified) a domain equal to, an ancestor of, or a descendant of name.
+	HasCrossOrgHierarchyConflict(ctx context.Context, organizationID uint, name string) (bool, error)
 	// ListPendingExternalDNSDomains returns pending own-DNS domains ordered least recently checked first.
 	ListPendingExternalDNSDomains(ctx context.Context, limit int) ([]*MailDomain, error)
 	// ListVerifiedExternalDNSDomainsForAudit returns verified own-DNS domains due for a DNS drift check.

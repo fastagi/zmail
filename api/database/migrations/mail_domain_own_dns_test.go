@@ -72,3 +72,24 @@ func TestMailDomainOwnDNSUpDown(t *testing.T) {
 	require.NoError(t, (&addMailDomainOwnDNS{}).Up(db))
 	assert.Equal(t, migrated, dumpSchema(t, db), "up after down must leave the golden schema")
 }
+
+// TestMailDomainOwnDNSDownPopulatedTable verifies rollback succeeds when competing pending
+// external_dns_ses claims exist alongside legacy Cloudflare domains.
+func TestMailDomainOwnDNSDownPopulatedTable(t *testing.T) {
+	db, exec := mailClientFixture(t)
+	exec(`INSERT INTO organizations (id, name, slug, created_by, created_at, updated_at) VALUES (11, 'Beta', 'beta', 901, now(), now())`)
+	exec(`INSERT INTO mail_domains (id, organization_id, name, zone_id, zone_name, dns_mode, status, created_by, created_at, updated_at)
+		VALUES (1, 10, 'legacy.test', 'z-op', 'legacy.test', 'cloudflare_operator', 'verified', 901, now(), now())`)
+	exec(`INSERT INTO mail_domains (id, organization_id, name, zone_id, zone_name, dns_mode, status, verification_token, ses_region, created_by, created_at, updated_at)
+		VALUES (2, 10, 'shared.test', '', 'shared.test', 'external_dns_ses', 'pending', 'tok-10', 'ap-northeast-1', 901, now(), now())`)
+	exec(`INSERT INTO mail_domains (id, organization_id, name, zone_id, zone_name, dns_mode, status, verification_token, ses_region, created_by, created_at, updated_at)
+		VALUES (3, 11, 'shared.test', '', 'shared.test', 'external_dns_ses', 'pending', 'tok-11', 'ap-northeast-1', 901, now(), now())`)
+
+	require.NoError(t, (&addMailDomainOwnDNS{}).Down(db))
+
+	var remaining []string
+	require.NoError(t, db.Raw(`SELECT name FROM mail_domains ORDER BY id`).Scan(&remaining).Error)
+	assert.Equal(t, []string{"legacy.test"}, remaining, "legacy Cloudflare domains stay intact while external_dns_ses rows are removed on Down")
+
+	require.NoError(t, (&addMailDomainOwnDNS{}).Up(db))
+}

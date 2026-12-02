@@ -517,3 +517,31 @@ func TestResolverSelectionNormalizationAndFallbackDialer(t *testing.T) {
 		}
 	})
 }
+
+func TestFallbackDialerRotatesAcrossUDPResolvers(t *testing.T) {
+	var dialed []string
+	dialFn := newFallbackDialer([]string{"1.1.1.1:53", "8.8.8.8:53", "9.9.9.9:53"}, func(_ context.Context, _, addr string) (net.Conn, error) {
+		dialed = append(dialed, addr)
+		c1, c2 := net.Pipe()
+		_ = c2.Close()
+		return c1, nil
+	})
+
+	for i := 0; i < 3; i++ {
+		conn, err := dialFn(context.Background(), "udp", "ignored:53")
+		if err != nil {
+			t.Fatalf("dial %d: %v", i, err)
+		}
+		_ = conn.Close()
+	}
+
+	want := []string{"1.1.1.1:53", "8.8.8.8:53", "9.9.9.9:53"}
+	if len(dialed) != len(want) {
+		t.Fatalf("dialed = %v; want %v", dialed, want)
+	}
+	for i := range want {
+		if dialed[i] != want[i] {
+			t.Fatalf("dialed = %v; want %v (UDP retries must rotate across resolvers)", dialed, want)
+		}
+	}
+}

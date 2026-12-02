@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -308,20 +309,23 @@ func newFallbackDialer(resolvers []string, dial dialContextFunc) dialContextFunc
 		dial = d.DialContext
 	}
 	addrs := append([]string(nil), resolvers...)
+	var next atomic.Uint64
 	return func(ctx context.Context, network, _ string) (net.Conn, error) {
+		if len(addrs) == 0 {
+			return nil, errors.New("no dns resolvers configured")
+		}
+		start := int((next.Add(1) - 1) % uint64(len(addrs)))
 		var lastErr error
-		for _, addr := range addrs {
+		for i := 0; i < len(addrs); i++ {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
+			addr := addrs[(start+i)%len(addrs)]
 			conn, err := dial(ctx, network, addr)
 			if err == nil {
 				return conn, nil
 			}
 			lastErr = err
-		}
-		if lastErr == nil {
-			return nil, errors.New("no dns resolvers configured")
 		}
 		return nil, lastErr
 	}

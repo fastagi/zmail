@@ -36,9 +36,14 @@ func (m *addMailDomainOwnDNS) Up(db *gorm.DB) error {
 	)
 }
 
-// Down restores the global unique name index and drops the own-DNS columns.
+// Down removes external_dns_ses rows and deduplicates any remaining names before restoring the
+// global unique name index and dropping the own-DNS columns.
 func (m *addMailDomainOwnDNS) Down(db *gorm.DB) error {
 	return execStatements(db,
+		`DELETE FROM mail_domains WHERE dns_mode = 'external_dns_ses'`,
+		`DELETE FROM mail_domains a USING mail_domains b
+			WHERE a.name = b.name AND a.id <> b.id
+			AND ((b.status = 'verified' AND a.status <> 'verified') OR (b.status = a.status AND a.id > b.id))`,
 		`DROP INDEX IF EXISTS idx_mail_domains_org_name`,
 		`DROP INDEX IF EXISTS idx_mail_domains_verified_name`,
 		`CREATE UNIQUE INDEX idx_mail_domains_name ON mail_domains (name)`,
