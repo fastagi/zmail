@@ -1,16 +1,20 @@
 package migrations
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"strings"
 
 	"gorm.io/gorm"
 
-	capcrypto "github.com/fastagi/zmail/api/internal/capabilities/crypto"
 	"github.com/fastagi/zmail/api/internal/infra/migration"
 )
 
@@ -55,14 +59,12 @@ func (m *encryptMailBotWhatsAppWebhook) Up(db *gorm.DB) error {
 			if key == "" {
 				return errors.New("MAILBOX_SECRET_ENCRYPTION_KEY is required to encrypt existing mail_bot_settings.whatsapp_webhook_url rows")
 			}
-			enc := capcrypto.NewAESEncryptorFromString(key)
 			for _, row := range rows {
 				raw := strings.TrimSpace(row.URL)
-				cipher, err := enc.Encrypt([]byte(raw))
+				sealed, err := sealBotWebhookForMigration(key, raw)
 				if err != nil {
 					return fmt.Errorf("encrypt mail_bot_settings id=%d whatsapp_webhook_url: %w", row.ID, err)
 				}
-				sealed := "enc:v1:" + base64.StdEncoding.EncodeToString(cipher)
 				masked := maskBotWebhookURLForMigration(raw)
 				if err := db.Exec(
 					`UPDATE mail_bot_settings SET encrypted_whatsapp_webhook = ?, whatsapp_webhook_masked = ? WHERE id = ?`,
@@ -86,6 +88,26 @@ func (m *encryptMailBotWhatsAppWebhook) Down(db *gorm.DB) error {
 		`ALTER TABLE mail_bot_settings DROP COLUMN IF EXISTS whatsapp_webhook_masked`,
 		`ALTER TABLE mail_bot_settings DROP COLUMN IF EXISTS encrypted_whatsapp_webhook`,
 	)
+}
+
+// sealBotWebhookForMigration mirrors mailbox.sealBotSecret ("enc:v1:" + base64(nonce || AES-256-GCM(SHA256(key), plaintext)))
+// using only standard library crypto so migrations remain self-contained and never import live capability packages.
+func sealBotWebhookForMigration(key, plaintext string) (string, error) {
+	derived := sha256.Sum256([]byte(key))
+	block, err := aes.NewCipher(derived[:])
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	return "enc:v1:" + base64.StdEncoding.EncodeToString(ciphertext), nil
 }
 
 func maskBotWebhookURLForMigration(raw string) string {
