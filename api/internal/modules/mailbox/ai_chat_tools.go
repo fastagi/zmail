@@ -125,7 +125,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 				sourceMsg = full
 			}
 		}
-		masked := maskInboundSecrets(sourceMsg)
+		masked := maskMessageSecrets(sourceMsg)
 		from := formatMaskedSender(sourceMsg)
 		if fromFilter != "" && !strings.Contains(strings.ToLower(from), fromFilter) {
 			continue
@@ -134,10 +134,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 		if subj == "" {
 			subj = "(无主题)"
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		if lowerQuery != "" && !strings.Contains(strings.ToLower(from+"\n"+subj+"\n"+plain), lowerQuery) {
 			continue
 		}
@@ -208,14 +205,11 @@ func (b *viewerMailToolBackend) ReadThread(ctx context.Context, input mcp.ReadTh
 	outMsgs := make([]mcp.ThreadMessage, 0, len(thread))
 	subject := ""
 	for _, msg := range thread {
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		if subject == "" && strings.TrimSpace(masked.Subject) != "" {
 			subject = strings.TrimSpace(masked.Subject)
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		outMsgs = append(outMsgs, mcp.ThreadMessage{
 			MessageID: formatScopedID(mailboxID, msg.ID),
 			From:      formatMaskedSender(msg),

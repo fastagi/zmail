@@ -226,20 +226,18 @@ func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) 
 			Note:           "Zmail AI 幕僚长",
 		}
 	}
-	// Always treat bot push content as inbound-sensitive so even test/synthetic messages are masked.
-	probe := *message
-	probe.Direction = domain.MailDirectionInbound
-	masked := maskInboundSecrets(&probe)
+	masked := maskMessageSecrets(message)
 
-	sender := probe.FromAddress
-	if probe.FromName != "" {
-		sender = probe.FromName + " <" + probe.FromAddress + ">"
+	sender := message.FromAddress
+	if message.FromName != "" {
+		sender = message.FromName + " <" + message.FromAddress + ">"
 	}
 	sender, senderMasked := maskSecretsInText(sender)
 	safeMailboxAddress := sanitizeFeishuPlainText(mailboxAddress)
 	safeSender := escapeFeishuLarkMD(sender)
+	plain, extraMasked := maskedPlainBody(masked)
 
-	if masked.Masked || senderMasked {
+	if masked.Masked || senderMasked || extraMasked {
 		title := "Zmail 安全邮件提醒"
 		if safeMailboxAddress != "" {
 			title = "Zmail 安全邮件提醒 · " + safeMailboxAddress
@@ -259,10 +257,6 @@ func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) 
 	subject := sanitizeFeishuPlainText(masked.Subject)
 	if subject == "" {
 		subject = "(无主题)"
-	}
-	plain := strings.TrimSpace(masked.TextBody)
-	if plain == "" {
-		plain = triage.HTMLText(masked.HTMLBody)
 	}
 	snippet := inboxSnippet(plain)
 	if snippet == "" {

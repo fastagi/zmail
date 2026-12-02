@@ -301,16 +301,13 @@ func (s *service) previewArchiveChatAction(
 		if mb == nil {
 			continue
 		}
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		from := formatMaskedSender(msg)
 		subj := strings.TrimSpace(masked.Subject)
 		if subj == "" {
 			subj = "(无主题)"
 		}
-		plain := strings.TrimSpace(masked.TextBody)
-		if plain == "" {
-			plain = triage.HTMLText(masked.HTMLBody)
-		}
+		plain, _ := maskedPlainBody(masked)
 		if !isNoiseMessage(from, subj, plain, nil) {
 			continue
 		}

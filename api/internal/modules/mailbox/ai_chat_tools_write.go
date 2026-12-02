@@ -22,12 +22,9 @@ func (b *viewerMailToolBackend) DraftReply(ctx context.Context, input mcp.DraftR
 	if err != nil {
 		return mcp.DraftReplyOutput{}, err
 	}
-	masked := maskInboundSecrets(msg)
+	masked := maskMessageSecrets(msg)
 	subj := replySubjectLine(masked.Subject)
-	plain := strings.TrimSpace(masked.TextBody)
-	if plain == "" {
-		plain = triage.HTMLText(masked.HTMLBody)
-	}
+	plain, _ := maskedPlainBody(masked)
 	maskedInstructions, _ := maskSecretsInText(strings.TrimSpace(input.Instructions))
 	maskedInstructions = triage.CutRunes(maskedInstructions, triage.MaxDraftInstructionsLength)
 

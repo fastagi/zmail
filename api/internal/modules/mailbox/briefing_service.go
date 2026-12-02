@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
-	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
 const (
@@ -152,16 +151,13 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 			result.Stats.UnreadTotal++
 		}
 
-		masked := maskInboundSecrets(msg)
+		masked := maskMessageSecrets(msg)
 		from := formatMaskedSender(msg)
 		subject := strings.TrimSpace(masked.Subject)
 		if subject == "" {
 			subject = "(无主题)"
 		}
-		plainBody := strings.TrimSpace(masked.TextBody)
-		if plainBody == "" {
-			plainBody = triage.HTMLText(masked.HTMLBody)
-		}
+		plainBody, _ := maskedPlainBody(masked)
 		snippet := inboxSnippet(plainBody)
 		threadID := msg.ThreadID
 		if threadID == 0 {

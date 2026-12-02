@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -246,7 +247,7 @@ func BuildInput(message *domain.MailMessage, roleName string, examples []domain.
 		MailboxRole: roleName,
 		From:        maskedSender(message, masker),
 		Subject:     masked.Subject,
-		Body:        CutRunes(maskedBodyText(masked), BodyLimit),
+		Body:        CutRunes(maskedBodyText(masked, masker), BodyLimit),
 		Examples:    make([]Example, 0, len(examples)),
 	}
 	for _, example := range examples {
@@ -267,7 +268,7 @@ func BuildDraftInput(thread []*domain.MailMessage, templates []*domain.MailTempl
 		masked := masker.MaskInbound(message)
 		input.Messages = append(input.Messages, DraftMessage{
 			ID: message.ID, Direction: string(message.Direction), From: maskedSender(message, masker),
-			Subject: masked.Subject, Body: CutRunes(maskedBodyText(masked), DraftMessageLimit), At: message.CreatedAt.UTC(),
+			Subject: masked.Subject, Body: CutRunes(maskedBodyText(masked, masker), DraftMessageLimit), At: message.CreatedAt.UTC(),
 		})
 	}
 	for _, template := range templates {
@@ -315,51 +316,233 @@ func maskedSender(message *domain.MailMessage, masker SecretMasker) string {
 	if message.FromName != "" {
 		sender = message.FromName + " <" + message.FromAddress + ">"
 	}
-	if message.Direction != domain.MailDirectionInbound {
+	if masker == nil {
 		return sender
 	}
 	masked, _ := masker.MaskText(sender)
 	return masked
 }
 
-func maskedBodyText(content MaskedContent) string {
+func maskedBodyText(content MaskedContent, masker SecretMasker) string {
 	if strings.TrimSpace(content.TextBody) != "" {
 		return content.TextBody
 	}
-	return HTMLText(content.HTMLBody)
+	plain := HTMLText(content.HTMLBody)
+	if plain != "" && masker != nil {
+		plain, _ = masker.MaskText(plain)
+	}
+	return plain
 }
 
-// HTMLText is the visible text of an HTML body: script and style content dropped, blocks joined by spaces.
+const maxHTMLTextDepth = 256
+
+var (
+	cssCommentRe = regexp.MustCompile(`/\*[\s\S]*?\*/`)
+	cssClipZero  = regexp.MustCompile(`^rect\(\s*0(?:px|pt|em|rem|%)?\s*[,\s]\s*0(?:px|pt|em|rem|%)?\s*[,\s]\s*0(?:px|pt|em|rem|%)?\s*[,\s]\s*0(?:px|pt|em|rem|%)?\s*\)$`)
+)
+
+// HTMLText is the visible text of an HTML body: non-prose tags, hidden attributes, and visually
+// hidden inline styles are dropped so invisible markup cannot leak secrets or inject prompts.
 func HTMLText(body string) string {
 	if body == "" {
 		return ""
 	}
-	tokenizer := html.NewTokenizer(strings.NewReader(body))
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		return ""
+	}
 	var out strings.Builder
-	skip := 0
-	for {
-		switch tokenizer.Next() {
-		case html.ErrorToken:
-			return strings.Join(strings.Fields(out.String()), " ")
-		case html.StartTagToken:
-			if name, _ := tokenizer.TagName(); string(name) == "script" || string(name) == "style" {
-				skip++
+	var walk func(n *html.Node, depth int)
+	walk = func(n *html.Node, depth int) {
+		if n == nil || depth > maxHTMLTextDepth {
+			return
+		}
+		switch n.Type {
+		case html.ElementNode:
+			if isHiddenHTMLElement(n) {
+				return
 			}
 			out.WriteByte(' ')
-		case html.EndTagToken:
-			if name, _ := tokenizer.TagName(); (string(name) == "script" || string(name) == "style") && skip > 0 {
-				skip--
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, depth+1)
 			}
 			out.WriteByte(' ')
-		case html.TextToken:
-			if skip == 0 {
-				out.Write(tokenizer.Text())
+		case html.TextNode:
+			out.WriteString(n.Data)
+		default:
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, depth+1)
 			}
-		case html.SelfClosingTagToken:
-			out.WriteByte(' ')
-		case html.CommentToken, html.DoctypeToken:
 		}
 	}
+	walk(doc, 0)
+	return strings.Join(strings.Fields(out.String()), " ")
+}
+
+func isHiddenHTMLElement(n *html.Node) bool {
+	switch strings.ToLower(n.Data) {
+	case "script", "style", "head", "title", "textarea", "template", "noscript",
+		"svg", "iframe", "object", "embed", "noframes", "noembed":
+		return true
+	}
+	for _, attr := range n.Attr {
+		key := strings.ToLower(strings.TrimSpace(attr.Key))
+		if key == "hidden" {
+			return true
+		}
+		if key == "style" && isHiddenInlineStyle(attr.Val) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHiddenInlineStyle(style string) bool {
+	cleaned := strings.ToLower(cssCommentRe.ReplaceAllString(style, ""))
+	var zeroDim, overflowHidden bool
+	for _, decl := range strings.Split(cleaned, ";") {
+		prop, val, ok := strings.Cut(decl, ":")
+		if !ok {
+			continue
+		}
+		prop = strings.TrimSpace(prop)
+		val = stripCSSImportant(val)
+		if val == "" {
+			continue
+		}
+		switch prop {
+		case "display":
+			if val == "none" {
+				return true
+			}
+		case "visibility":
+			if val == "hidden" || val == "collapse" {
+				return true
+			}
+		case "opacity":
+			if n, _, parsed := parseCSSNumber(val); parsed && n <= 0 {
+				return true
+			}
+		case "font-size":
+			if isZeroFontSize(val) {
+				return true
+			}
+		case "color":
+			if isTransparentCSSColor(val) {
+				return true
+			}
+		case "mso-hide":
+			if val == "all" {
+				return true
+			}
+		case "clip":
+			if cssClipZero.MatchString(val) {
+				return true
+			}
+		case "clip-path":
+			if strings.HasPrefix(val, "inset(100%") || strings.HasPrefix(val, "inset(50%") {
+				return true
+			}
+		case "text-indent":
+			if n, _, parsed := parseCSSNumber(val); parsed && n <= -999 {
+				return true
+			}
+		case "height", "max-height", "width", "max-width":
+			if n, _, parsed := parseCSSNumber(val); parsed && n == 0 {
+				zeroDim = true
+			}
+		case "overflow", "overflow-x", "overflow-y":
+			if val == "hidden" || val == "clip" {
+				overflowHidden = true
+			}
+		}
+	}
+	return zeroDim && overflowHidden
+}
+
+func stripCSSImportant(val string) string {
+	v := strings.TrimSpace(val)
+	if strings.HasSuffix(v, "!important") {
+		v = strings.TrimSpace(strings.TrimSuffix(v, "!important"))
+	}
+	return v
+}
+
+func parseCSSNumber(val string) (float64, string, bool) {
+	v := strings.TrimSpace(val)
+	if v == "" {
+		return 0, "", false
+	}
+	i := 0
+	if v[i] == '+' || v[i] == '-' {
+		i++
+	}
+	digits := false
+	dot := false
+	for i < len(v) {
+		ch := v[i]
+		if ch >= '0' && ch <= '9' {
+			digits = true
+			i++
+		} else if ch == '.' && !dot {
+			dot = true
+			i++
+		} else {
+			break
+		}
+	}
+	if !digits {
+		return 0, "", false
+	}
+	n, err := strconv.ParseFloat(v[:i], 64)
+	if err != nil {
+		return 0, "", false
+	}
+	return n, strings.TrimSpace(v[i:]), true
+}
+
+func isZeroFontSize(val string) bool {
+	n, unit, ok := parseCSSNumber(val)
+	if !ok {
+		return false
+	}
+	if n <= 0 {
+		return true
+	}
+	return (unit == "px" || unit == "pt") && n < 1
+}
+
+func isTransparentCSSColor(val string) bool {
+	if val == "transparent" {
+		return true
+	}
+	if strings.HasPrefix(val, "#") {
+		hex := val[1:]
+		if len(hex) == 4 && hex[3] == '0' {
+			return true
+		}
+		if len(hex) == 8 && hex[6:] == "00" {
+			return true
+		}
+		return false
+	}
+	for _, prefix := range []string{"rgba(", "hsla(", "rgb(", "hsl("} {
+		if strings.HasPrefix(val, prefix) && strings.HasSuffix(val, ")") {
+			inner := val[len(prefix) : len(val)-1]
+			if _, afterSlash, hasSlash := strings.Cut(inner, "/"); hasSlash {
+				if n, _, ok := parseCSSNumber(afterSlash); ok && n <= 0 {
+					return true
+				}
+			}
+			parts := strings.Split(inner, ",")
+			if len(parts) == 4 {
+				if n, _, ok := parseCSSNumber(parts[3]); ok && n <= 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // CutRunes keeps the first limit characters.
