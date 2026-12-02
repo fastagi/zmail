@@ -35,6 +35,13 @@ const AUTH_URL_QUERY_RE =
 
 const LOCALHOST_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
+function safeFromCodePoint(n: number): string {
+  if (!Number.isInteger(n) || n <= 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) {
+    return '\uFFFD';
+  }
+  return String.fromCodePoint(n);
+}
+
 function decodeHtmlEntities(value: string): string {
   return value
     .replace(/&amp;/giu, '&')
@@ -43,14 +50,8 @@ function decodeHtmlEntities(value: string): string {
     .replace(/&quot;/giu, '"')
     .replace(/&#0*39;|&apos;/giu, "'")
     .replace(/&nbsp;/giu, ' ')
-    .replace(/&#(\d+);/gu, (_, code: string) => {
-      const n = Number(code);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-    })
-    .replace(/&#x([0-9a-f]+);/giu, (_, hex: string) => {
-      const n = Number.parseInt(hex, 16);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-    });
+    .replace(/&#(\d+);/gu, (_, code: string) => safeFromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/giu, (_, hex: string) => safeFromCodePoint(Number.parseInt(hex, 16)));
 }
 
 function stripTagsAndNormalize(htmlFragment: string): string {

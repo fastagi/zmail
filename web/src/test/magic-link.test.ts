@@ -103,4 +103,18 @@ If you didn't request this, contact support at https://support.notion.so/help.
 
     expect(extractMagicLoginLink(html, text)).toBeNull();
   });
+
+  it('does not crash on out-of-range, surrogate, or overflow numeric HTML entities (ZMAIL-15)', () => {
+    const decimalCrash = `<a href="https://example.com/&#99999999;">Hello</a>`;
+    const hexCrash = `<a href="https://example.com/">&#x110000;</a>`;
+    const hugeOverflow = `<a href="https://example.com/login?token=ok">Sign &#999999999999999999999999999999; in</a>`;
+    const surrogatesAndNul = `<a href="https://example.com/&#55296;&#xDFFF;&#0;">Click</a>`;
+
+    expect(() => extractMagicLoginLink(decimalCrash, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(hexCrash, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(hugeOverflow, null)).not.toThrow();
+    expect(() => extractMagicLoginLink(surrogatesAndNul, null)).not.toThrow();
+    expect(extractMagicLoginLink(decimalCrash, null)).toBeNull();
+    expect(extractMagicLoginLink(hexCrash, null)).toBeNull();
+  });
 });
