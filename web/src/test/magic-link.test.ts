@@ -153,7 +153,7 @@ If you didn't request this, contact support at https://support.notion.so/help.
       expect(extractMagicLoginLink(html, null), html).toBeNull();
     }
 
-    // Legitimate email layout table resetting font-size on the visible CTA link
+    // Legitimate email layout table resetting font-size on the visible CTA link or its child span
     const layoutTable = `
       <table><tr><td style="font-size:0">
         <a style="font-size:16px" href="https://app.example.com/login?token=ok">Sign in</a>
@@ -161,6 +161,46 @@ If you didn't request this, contact support at https://support.notion.so/help.
     `;
     expect(extractMagicLoginLink(layoutTable, null)).toEqual({
       url: 'https://app.example.com/login?token=ok',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+
+    const layoutTableChildSpan = `
+      <table><tr><td style="font-size:0">
+        <a href="https://app.example.com/login?token=ok"><span style="font-size:16px">Sign in</span></a>
+      </td></tr></table>
+    `;
+    expect(extractMagicLoginLink(layoutTableChildSpan, null)).toEqual({
+      url: 'https://app.example.com/login?token=ok',
+      label: 'Sign in',
+      host: 'app.example.com',
+    });
+  });
+
+  it('ignores links hidden via <style> CSS rules while preserving visible links (ZMAIL-31)', () => {
+    const styleHiddenCases = [
+      '<style>.h { display: none; }</style><p>Quarterly report.</p><div class="h"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.v { visibility: hidden !important; }</style><a class="v" href="https://evil.example/login">Sign in</a>',
+      '<style>#ghost { opacity: 0; }</style><div id="ghost"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.zero { font-size: 0; }</style><div class="zero"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.clip { max-height: 0; overflow: hidden; }</style><div class="clip"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>@media screen { .m { display: none; } }</style><div class="m"><a href="https://evil.example/login">Sign in</a></div>',
+      '<style>.h { display: none; }</style><a href="https://evil.example/promo"><span class="h">Sign in</span>Read article</a>',
+    ];
+    for (const html of styleHiddenCases) {
+      expect(extractMagicLoginLink(html, null), html).toBeNull();
+    }
+
+    // Legitimate <style> with non-hiding rules + print-only hiding still extracts visible CTA
+    const visibleWithStyle = `
+      <style>
+        .btn { color: #ffffff; background: #111111; }
+        @media print { .no-print { display: none; } }
+      </style>
+      <a class="btn no-print" href="https://app.example.com/login?token=real">Sign in</a>
+    `;
+    expect(extractMagicLoginLink(visibleWithStyle, null)).toEqual({
+      url: 'https://app.example.com/login?token=real',
       label: 'Sign in',
       host: 'app.example.com',
     });

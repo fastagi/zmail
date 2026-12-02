@@ -95,11 +95,12 @@ function isZeroOpacity(value: string | undefined): boolean {
   return Number.isFinite(num) && num <= 0;
 }
 
-function isElementDirectlyHidden(el: Element, styles: Map<string, string>): boolean {
-  if (NON_RENDERED_TAGS.has(el.tagName.toLowerCase())) return true;
-  if (el.hasAttribute('hidden')) return true;
-  if (el.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true') return true;
+interface StyleVisibilityIndex {
+  hidden: Set<Element>;
+  fontSize: Map<Element, string>;
+}
 
+function hasHidingDeclarations(styles: Map<string, string>): boolean {
   if (styles.get('display') === 'none') return true;
   const visibility = styles.get('visibility');
   if (visibility === 'hidden' || visibility === 'collapse') return true;
@@ -125,14 +126,147 @@ function isElementDirectlyHidden(el: Element, styles: Map<string, string>): bool
   return false;
 }
 
-function isHiddenInTree(el: Element, root: Node): boolean {
+function isElementDirectlyHidden(el: Element, styles: Map<string, string>): boolean {
+  if (NON_RENDERED_TAGS.has(el.tagName.toLowerCase())) return true;
+  if (el.hasAttribute('hidden')) return true;
+  if (el.getAttribute('aria-hidden')?.trim().toLowerCase() === 'true') return true;
+  return hasHidingDeclarations(styles);
+}
+
+function scanCssRules(
+  css: string,
+  queryRoot: ParentNode,
+  index: StyleVisibilityIndex
+): void {
+  const len = css.length;
+  let pos = 0;
+  while (pos < len) {
+    while (pos < len && /[\s;]/u.test(css[pos]!)) pos += 1;
+    if (pos >= len) break;
+
+    // Read prelude up to '{' or ';' (skipping top-level semicolon at-rules like @charset)
+    let preludeEnd = pos;
+    let quote: string | null = null;
+    while (preludeEnd < len) {
+      const ch = css[preludeEnd]!;
+      if (quote) {
+        if (ch === '\\') {
+          preludeEnd += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '{' || ch === ';') {
+        break;
+      }
+      preludeEnd += 1;
+    }
+    if (preludeEnd >= len) break;
+    if (css[preludeEnd] === ';') {
+      pos = preludeEnd + 1;
+      continue;
+    }
+
+    const prelude = css.slice(pos, preludeEnd).trim();
+    // Find matching closing '}'
+    const bodyStart = preludeEnd + 1;
+    let cursor = bodyStart;
+    let depth = 1;
+    quote = null;
+    while (cursor < len && depth > 0) {
+      const ch = css[cursor]!;
+      if (quote) {
+        if (ch === '\\') {
+          cursor += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+      }
+      cursor += 1;
+    }
+    const body = css.slice(bodyStart, depth === 0 ? cursor - 1 : cursor);
+    pos = cursor;
+
+    if (!prelude) continue;
+    if (prelude.startsWith('@')) {
+      const lowerPrelude = prelude.toLowerCase();
+      if (lowerPrelude.startsWith('@media')) {
+        const printOnly = /\bprint\b/u.test(lowerPrelude) && !/\b(?:screen|all)\b/u.test(lowerPrelude);
+        if (!printOnly) {
+          scanCssRules(body, queryRoot, index);
+        }
+      } else if (
+        lowerPrelude.startsWith('@supports') ||
+        lowerPrelude.startsWith('@layer') ||
+        lowerPrelude.startsWith('@container')
+      ) {
+        scanCssRules(body, queryRoot, index);
+      }
+      continue;
+    }
+
+    const decls = parseInlineStyle(body);
+    const hides = hasHidingDeclarations(decls);
+    const fontSize = decls.get('font-size');
+    if (!hides && fontSize === undefined) continue;
+
+    for (const rawSelector of prelude.split(',')) {
+      const selector = rawSelector.trim();
+      if (!selector || selector.includes('::')) continue;
+      try {
+        for (const matched of Array.from(queryRoot.querySelectorAll(selector))) {
+          if (hides) index.hidden.add(matched);
+          if (fontSize !== undefined) index.fontSize.set(matched, fontSize);
+        }
+      } catch {
+        // Ignore unsupported or malformed selectors.
+      }
+    }
+  }
+}
+
+function buildStyleVisibilityIndex(
+  styleElements: Iterable<Element>,
+  queryRoot: ParentNode
+): StyleVisibilityIndex {
+  const index: StyleVisibilityIndex = {
+    hidden: new Set<Element>(),
+    fontSize: new Map<Element, string>(),
+  };
+  for (const styleEl of styleElements) {
+    const raw = styleEl.textContent;
+    if (raw) {
+      scanCssRules(stripCssComments(raw), queryRoot, index);
+    }
+  }
+  return index;
+}
+
+/**
+ * Checks whether `el` or any ancestor up to `root` is hidden by attributes, inline CSS, or
+ * `<style>` rules. Returns `null` if hidden; otherwise returns whether `el` inherits `font-size:0`
+ * (allowing child elements inside `<a>` to restore a visible non-zero `font-size`).
+ */
+function getInheritedZeroFontIfVisible(
+  el: Element,
+  root: Node,
+  styleIndex: StyleVisibilityIndex
+): boolean | null {
   let effectiveFontSize: string | undefined;
   let current: Element | null = el;
   while (current && current !== root) {
+    if (styleIndex.hidden.has(current)) return null;
     const styles = parseInlineStyle(current.getAttribute('style'));
-    if (isElementDirectlyHidden(current, styles)) return true;
-    if (effectiveFontSize === undefined && styles.has('font-size')) {
-      effectiveFontSize = styles.get('font-size');
+    if (isElementDirectlyHidden(current, styles)) return null;
+    if (effectiveFontSize === undefined) {
+      effectiveFontSize = styles.get('font-size') ?? styleIndex.fontSize.get(current);
     }
     const parent: Node | null = current.parentNode;
     current = parent && parent.nodeType === 1 ? (parent as Element) : null;
@@ -140,7 +274,11 @@ function isHiddenInTree(el: Element, root: Node): boolean {
   return isZeroCssLength(effectiveFontSize);
 }
 
-function collectVisibleText(node: Node, inheritedZeroFont: boolean): string {
+function collectVisibleText(
+  node: Node,
+  inheritedZeroFont: boolean,
+  styleIndex: StyleVisibilityIndex
+): string {
   if (node.nodeType === 3) {
     return inheritedZeroFont ? '' : (node.textContent ?? '');
   }
@@ -148,9 +286,10 @@ function collectVisibleText(node: Node, inheritedZeroFont: boolean): string {
     return '';
   }
   const el = node as Element;
+  if (styleIndex.hidden.has(el)) return '';
   const styles = parseInlineStyle(el.getAttribute('style'));
   if (isElementDirectlyHidden(el, styles)) return '';
-  const fontSize = styles.get('font-size');
+  const fontSize = styles.get('font-size') ?? styleIndex.fontSize.get(el);
   const zeroFont = fontSize !== undefined ? isZeroCssLength(fontSize) : inheritedZeroFont;
 
   if (el.tagName.toLowerCase() === 'img') {
@@ -158,7 +297,7 @@ function collectVisibleText(node: Node, inheritedZeroFont: boolean): string {
   }
   let out = '';
   for (const child of Array.from(el.childNodes)) {
-    const chunk = collectVisibleText(child, zeroFont);
+    const chunk = collectVisibleText(child, zeroFont, styleIndex);
     if (chunk) {
       out += (out ? ' ' : '') + chunk;
     }
@@ -166,24 +305,35 @@ function collectVisibleText(node: Node, inheritedZeroFont: boolean): string {
   return out;
 }
 
-function extractVisibleAnchorText(anchor: Element): string {
+function extractVisibleAnchorText(
+  anchor: Element,
+  inheritedZeroFont: boolean,
+  styleIndex: StyleVisibilityIndex
+): string {
   const parts: string[] = [];
   for (const child of Array.from(anchor.childNodes)) {
-    const chunk = collectVisibleText(child, false);
+    const chunk = collectVisibleText(child, inheritedZeroFont, styleIndex);
     if (chunk) parts.push(chunk);
   }
   return parts.join(' ').replace(/\s+/gu, ' ').trim();
 }
 
-function parseInertHtmlRoot(html: string): { root: Node; anchors: Element[] } | null {
+function parseInertHtmlRoot(
+  html: string
+): { root: Node; anchors: Element[]; styleIndex: StyleVisibilityIndex } | null {
   if (typeof document !== 'undefined' && typeof document.implementation?.createHTMLDocument === 'function') {
     try {
       const inertDoc = document.implementation.createHTMLDocument('');
       const template = inertDoc.createElement('template');
       template.innerHTML = html;
+      const styleIndex = buildStyleVisibilityIndex(
+        template.content.querySelectorAll('style'),
+        template.content
+      );
       return {
         root: template.content,
         anchors: Array.from(template.content.querySelectorAll('a[href]')),
+        styleIndex,
       };
     } catch {
       return null;
@@ -193,9 +343,11 @@ function parseInertHtmlRoot(html: string): { root: Node; anchors: Element[] } | 
     try {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       if (!doc.body) return null;
+      const styleIndex = buildStyleVisibilityIndex(doc.querySelectorAll('style'), doc.body);
       return {
         root: doc.body,
         anchors: Array.from(doc.body.querySelectorAll('a[href]')),
+        styleIndex,
       };
     } catch {
       return null;
@@ -260,13 +412,18 @@ function extractFromHtml(html: string): MagicLoginLink | null {
 
   let best: (MagicLoginLink & { score: number }) | null = null;
   for (const anchor of parsedDom.anchors) {
-    if (isHiddenInTree(anchor, parsedDom.root)) continue;
+    const inheritedZeroFont = getInheritedZeroFontIfVisible(
+      anchor,
+      parsedDom.root,
+      parsedDom.styleIndex
+    );
+    if (inheritedZeroFont === null) continue;
 
     const rawHref = anchor.getAttribute('href') ?? '';
     const parsedResult = parseSafeAuthUrl(rawHref);
     if (!parsedResult) continue;
 
-    const label = extractVisibleAnchorText(anchor);
+    const label = extractVisibleAnchorText(anchor, inheritedZeroFont, parsedDom.styleIndex);
     if (!label) continue;
     if (isExcludedLink(parsedResult.parsed, label)) continue;
 
