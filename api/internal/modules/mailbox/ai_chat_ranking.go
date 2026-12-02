@@ -148,7 +148,10 @@ func (s *service) answerSearchOrBriefingChat(
 		}
 	}
 
-	briefing, _ := s.GetMailBriefing(ctx, viewer, 168)
+	briefing, err := s.buildMailBriefing(ctx, viewer, 168, input.MailboxID, false)
+	if err != nil {
+		return MailAIChatResult{}, err
+	}
 
 	citations := make([]MailAIChatCitation, 0, min(len(candidates), 8))
 	for i, c := range candidates {

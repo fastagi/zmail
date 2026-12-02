@@ -90,6 +90,16 @@ type SharedMailboxHealthItem struct {
 }
 
 func (s *service) GetMailBriefing(ctx context.Context, viewer domain.OrganizationContext, windowHours int) (MailBriefing, error) {
+	return s.buildMailBriefing(ctx, viewer, windowHours, nil, true)
+}
+
+func (s *service) buildMailBriefing(
+	ctx context.Context,
+	viewer domain.OrganizationContext,
+	windowHours int,
+	mailboxID *uint,
+	enrichAI bool,
+) (MailBriefing, error) {
 	if windowHours == 0 {
 		windowHours = DefaultBriefingWindowHours
 	}
@@ -109,9 +119,21 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 		SharedMailboxHealth: []SharedMailboxHealthItem{},
 	}
 
-	readable, mailboxIDs, err := s.readableMailboxesForViewer(ctx, viewer)
-	if err != nil {
-		return MailBriefing{}, err
+	var readable map[uint]*domain.Mailbox
+	var mailboxIDs []uint
+	var err error
+	if mailboxID != nil {
+		mb, authErr := s.authorizeMailbox(ctx, viewer, *mailboxID, canView)
+		if authErr != nil {
+			return MailBriefing{}, authErr
+		}
+		readable = map[uint]*domain.Mailbox{mb.ID: mb}
+		mailboxIDs = []uint{mb.ID}
+	} else {
+		readable, mailboxIDs, err = s.readableMailboxesForViewer(ctx, viewer)
+		if err != nil {
+			return MailBriefing{}, err
+		}
 	}
 	if len(mailboxIDs) == 0 {
 		result.Headline = deterministicBriefingHeadline(result.Stats, windowHours)
@@ -230,9 +252,11 @@ func (s *service) GetMailBriefing(ctx context.Context, viewer domain.Organizatio
 	}
 
 	result.Headline = deterministicBriefingHeadline(result.Stats, windowHours)
-	if aiHeadline, ok := s.enrichBriefingHeadline(ctx, result); ok {
-		result.Headline = aiHeadline
-		result.AIPowered = true
+	if enrichAI {
+		if aiHeadline, ok := s.enrichBriefingHeadline(ctx, result); ok {
+			result.Headline = aiHeadline
+			result.AIPowered = true
+		}
 	}
 	return result, nil
 }
