@@ -81,7 +81,9 @@ func (s *service) dispatchOrganizationQueue(ctx context.Context, organizationID 
 }
 
 // sendWaiting sends one leased waiting message, cancels it when its mailbox is gone or sealed, or
-// defers it when per-mailbox public-domain limits, burst throttles, or freezes block delivery.
+// defers it when daily limits, burst throttles, or freezes block delivery. Quota checks, freeze
+// checks, burst checks, and StartWaitingSend execute atomically under the organization's personal
+// send-lane advisory lock so concurrent workers and direct sends cannot overshoot the limit.
 // It reports whether the message finished (sent, failed, or canceled).
 func (s *service) sendWaiting(ctx context.Context, organizationID uint, laneLimit int, message *domain.MailMessage) (bool, error) {
 	mailbox, err := s.repo.FindMailbox(ctx, organizationID, message.MailboxID)
@@ -92,61 +94,66 @@ func (s *service) sendWaiting(ctx context.Context, organizationID uint, laneLimi
 	if err != nil {
 		return false, err
 	}
-	now := s.now().UTC()
-	if freezeErr := s.checkPublicMailboxFrozen(ctx, mailbox); freezeErr != nil {
-		if errors.Is(freezeErr, ErrMailSendLimitReached) {
-			if deferErr := s.repo.DeferWaitingSend(ctx, message.ID, now.Add(queuedSendDeferFrozen)); deferErr != nil {
-				return false, deferErr
-			}
-			return false, nil
-		}
-		return false, freezeErr
-	}
-	effectiveLimit := s.effectiveSendLimit(mailbox, laneLimit)
-	if effectiveLimit <= 0 {
-		if deferErr := s.repo.DeferWaitingSend(ctx, message.ID, now.Add(queuedSendDeferDailyLimit)); deferErr != nil {
-			return false, deferErr
-		}
-		return false, nil
-	}
-	if s.enforcePublicDomainGuardrails(mailbox) {
-		sent, countErr := s.repo.CountOutboundSince(ctx, organizationID, domain.SendLanePersonal, now.Add(-sendLimitWindow))
-		if countErr != nil {
-			return false, countErr
-		}
-		cost := int64(message.EffectiveRecipientCount())
-		if sent+cost > int64(effectiveLimit) {
-			if deferErr := s.repo.DeferWaitingSend(ctx, message.ID, now.Add(queuedSendDeferDailyLimit)); deferErr != nil {
-				return false, deferErr
-			}
-			return false, nil
-		}
-	}
-	if burstErr := s.checkPublicSendBurst(ctx, mailbox); burstErr != nil {
-		if errors.Is(burstErr, ErrMailSendLimitReached) {
-			deferFor := time.Minute
-			if retryErr, ok := errors.AsType[*RetryAfterError](burstErr); ok && retryErr.RetryAfter > 0 {
-				deferFor = max(time.Second, retryErr.RetryAfter)
-			}
-			if deferErr := s.repo.DeferWaitingSend(ctx, message.ID, now.Add(deferFor)); deferErr != nil {
-				return false, deferErr
-			}
-			return false, nil
-		}
-		return false, burstErr
-	}
-	// Load the attachments before starting the attempt: a message that cannot be loaded stays
-	// waiting and is leased again when its lease expires, instead of being started and never sent.
+	// Load the attachments before taking the send-lane lock and starting the attempt: a message
+	// that cannot be loaded stays waiting and is leased again when its lease expires.
 	files, err := s.storedFiles(ctx, message.ID)
 	if err != nil {
 		slog.WarnContext(ctx, "mail_queued_send.attachments_unavailable",
 			slog.Uint64("message_id", uint64(message.ID)), slog.String("error", err.Error()))
 		return false, nil
 	}
-	attemptedAt := s.now().UTC()
-	started, err := s.repo.StartWaitingSend(ctx, message.ID, attemptedAt)
+
+	var (
+		started     bool
+		attemptedAt time.Time
+	)
+	err = s.repo.InTransaction(ctx, func(tx context.Context) error {
+		if lockErr := s.repo.LockSendLane(tx, organizationID, domain.SendLanePersonal); lockErr != nil {
+			return lockErr
+		}
+		now := s.now().UTC()
+		if freezeErr := s.checkPublicMailboxFrozen(tx, mailbox); freezeErr != nil {
+			if errors.Is(freezeErr, ErrMailSendLimitReached) {
+				return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferFrozen))
+			}
+			return freezeErr
+		}
+		currentLaneLimit, limitErr := s.organizationLaneLimit(tx, organizationID, domain.SendLanePersonal)
+		if limitErr != nil {
+			return limitErr
+		}
+		if currentLaneLimit == 0 && laneLimit == 0 {
+			return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferDailyLimit))
+		}
+		effectiveLimit := s.effectiveSendLimit(mailbox, currentLaneLimit)
+		if effectiveLimit <= 0 {
+			return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferDailyLimit))
+		}
+		sent, countErr := s.repo.CountOutboundSince(tx, organizationID, domain.SendLanePersonal, now.Add(-sendLimitWindow))
+		if countErr != nil {
+			return countErr
+		}
+		cost := int64(message.EffectiveRecipientCount())
+		if sent+cost > int64(effectiveLimit) {
+			return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferDailyLimit))
+		}
+		if burstErr := s.checkPublicSendBurst(tx, mailbox); burstErr != nil {
+			if errors.Is(burstErr, ErrMailSendLimitReached) {
+				deferFor := time.Minute
+				if retryErr, ok := errors.AsType[*RetryAfterError](burstErr); ok && retryErr.RetryAfter > 0 {
+					deferFor = max(time.Second, retryErr.RetryAfter)
+				}
+				return s.repo.DeferWaitingSend(tx, message.ID, now.Add(deferFor))
+			}
+			return burstErr
+		}
+		attemptedAt = now
+		var startErr error
+		started, startErr = s.repo.StartWaitingSend(tx, message.ID, attemptedAt)
+		return startErr
+	})
 	if err != nil || !started {
-		// Deleted or canceled since the lease: nothing to send.
+		// Deferred, deleted, or canceled since the lease: nothing to send.
 		return false, err
 	}
 	message.QueuedReason = ""

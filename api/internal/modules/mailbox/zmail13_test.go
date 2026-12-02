@@ -264,3 +264,121 @@ func TestZMAIL13ConcurrentSendTOCTOURacePostgres(t *testing.T) {
 		t.Fatalf("rejectedCount = %d; want 5", got)
 	}
 }
+
+func TestZMAIL13DirectSendsRacingWithScheduledWorkerDispatchPostgres(t *testing.T) {
+	repo, db := openRepository(t)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("db.DB(): %v", err)
+	}
+	sqlDB.SetMaxOpenConns(20)
+	sqlDB.SetMaxIdleConns(20)
+
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	var nowMu sync.RWMutex
+	getNow := func() time.Time {
+		nowMu.RLock()
+		defer nowMu.RUnlock()
+		return now
+	}
+
+	ownerID := uint(802)
+	viewer := viewerOf(14, ownerID, domain.OrganizationRoleOwner)
+	box := &domain.Mailbox{
+		OrganizationID: 14,
+		CreatedBy:      ownerID,
+		Address:        "schedrace@acme.example",
+		DisplayName:    "SchedRace",
+		Type:           domain.MailboxTypePersonal,
+		Origin:         domain.MailboxOriginZmail,
+		OwnerUserID:    &ownerID,
+	}
+	if err := repo.CreateMailbox(ctx, box, config.DefaultMailboxMaxPerOrganization); err != nil {
+		t.Fatalf("CreateMailbox: %v", err)
+	}
+
+	transport := &slowCountingTransport{delay: 25 * time.Millisecond}
+	svc := NewService(
+		repo,
+		&fakeMemberships{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		transport,
+		&fakeNotifier{},
+		Settings{
+			Domain:         "mail.example",
+			DailySendLimit: 5,
+		},
+		nil,
+		ratelimit.NewMemoryStores(),
+		nil,
+		nil,
+	)
+	svc.now = getNow
+
+	// Schedule 5 messages (equal to DailySendLimit=5) due at T+2m.
+	due := now.Add(2 * time.Minute)
+	for i := 0; i < 5; i++ {
+		if _, _, err := svc.SendMessage(ctx, viewer, box.ID, SendInput{
+			To:          []string{fmt.Sprintf("sched%d@external.example", i)},
+			Subject:     fmt.Sprintf("Scheduled %d", i),
+			Text:        "hello",
+			ScheduledAt: &due,
+		}); err != nil {
+			t.Fatalf("schedule #%d: %v", i, err)
+		}
+	}
+
+	// Advance clock to due+1s and race DispatchQueuedSends against 5 concurrent direct SendMessage calls.
+	nowMu.Lock()
+	now = due.Add(time.Second)
+	nowMu.Unlock()
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 10)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if _, err := svc.DispatchQueuedSends(ctx, 25); err != nil {
+			errs <- fmt.Errorf("DispatchQueuedSends: %w", err)
+		}
+	}()
+	// Small stagger so DispatchQueuedSends leases m1..m5 and enters deliver(m1) while direct sends hit.
+	time.Sleep(10 * time.Millisecond)
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			_, _, sendErr := svc.SendMessage(ctx, viewer, box.ID, SendInput{
+				To:      []string{fmt.Sprintf("direct%d@external.example", idx)},
+				Subject: fmt.Sprintf("Direct %d", idx),
+				Text:    "hello",
+			})
+			if sendErr != nil && !errors.Is(sendErr, ErrMailSendLimitReached) {
+				errs <- fmt.Errorf("direct #%d: %w", idx, sendErr)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+
+	if got := transport.count.Load(); got != 5 {
+		t.Fatalf("total transport deliveries = %d; want exactly 5 (must not overshoot daily limit across direct+worker)", got)
+	}
+	used, err := repo.CountOutboundSince(ctx, 14, domain.SendLanePersonal, getNow().Add(-sendLimitWindow))
+	if err != nil {
+		t.Fatalf("CountOutboundSince: %v", err)
+	}
+	if used != 5 {
+		t.Fatalf("CountOutboundSince = %d; want 5", used)
+	}
+}

@@ -107,8 +107,26 @@ func (r *scheduleSnoozeRepo) LeaseWaitingSends(
 	return selected, nil
 }
 
+func (r *scheduleSnoozeRepo) CountLeasedSends(_ context.Context, organizationID uint, now time.Time) (int64, error) {
+	var held int64
+	for _, msg := range r.messages {
+		box, ok := r.mailboxes[msg.MailboxID]
+		if !ok || box.OrganizationID != organizationID || msg.QueuedReason == "" {
+			continue
+		}
+		if until, leased := r.leases[msg.ID]; leased && until.After(now) {
+			held += int64(msg.EffectiveRecipientCount())
+		}
+	}
+	return held, nil
+}
+
 func (r *scheduleSnoozeRepo) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {
-	delete(r.leases, id)
+	if msg, ok := r.messages[id]; ok && msg.QueuedReason == domain.MailQueuedForSchedule {
+		delete(r.leases, id)
+	} else if ok && msg.QueuedReason != "" {
+		r.leases[id] = deferUntil.UTC()
+	}
 	return r.fakeRepository.DeferWaitingSend(ctx, id, deferUntil)
 }
 

@@ -148,13 +148,10 @@ func (s *service) checkPublicMailboxFrozen(ctx context.Context, mailbox *domain.
 	if err != nil {
 		return err
 	}
-	switch state {
-	case domain.MailboxFreezeStateFrozen:
+	if state == domain.MailboxFreezeStateFrozen {
 		return ErrMailSendLimitReached
-	case domain.MailboxFreezeStateUnfrozen:
-		return nil
 	}
-	if isPublicMailboxManuallyFrozen(mailbox.ID) {
+	if state == "" && isPublicMailboxManuallyFrozen(mailbox.ID) {
 		return ErrMailSendLimitReached
 	}
 	if !s.enforcePublicDomainGuardrails(mailbox) {

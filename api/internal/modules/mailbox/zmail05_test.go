@@ -366,3 +366,329 @@ func TestZMAIL05PersistedFreezeAndAutoCircuitBreakerPostgres(t *testing.T) {
 		t.Fatalf("send after operator unfreeze = %v; want nil", err)
 	}
 }
+
+func TestZMAIL05CircuitBreakerPersistsAfterDeletingComplainedMessagePostgres(t *testing.T) {
+	repo, db := openRepository(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	if err := db.Exec(`CREATE TABLE IF NOT EXISTS users (id bigserial PRIMARY KEY, email varchar(255) NOT NULL DEFAULT '')`).Error; err != nil {
+		t.Fatalf("create users table: %v", err)
+	}
+	if err := db.Exec(`INSERT INTO users (id, email) VALUES (710, 'del@acme.example') ON CONFLICT (id) DO NOTHING`).Error; err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+
+	ownerID := uint(710)
+	viewer := viewerOf(11, ownerID, domain.OrganizationRoleOwner)
+	pub := &domain.Mailbox{
+		OrganizationID: 11,
+		CreatedBy:      ownerID,
+		Address:        "deleter@zmail.im",
+		DisplayName:    "Deleter",
+		Type:           domain.MailboxTypePersonal,
+		Origin:         domain.MailboxOriginZmail,
+		OwnerUserID:    &ownerID,
+	}
+	if err := repo.CreateMailbox(ctx, pub, config.DefaultMailboxMaxPerOrganization); err != nil {
+		t.Fatalf("CreateMailbox: %v", err)
+	}
+
+	svc := NewService(
+		repo,
+		&fakeMemberships{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		&fakeTransport{},
+		&fakeNotifier{},
+		Settings{
+			Domain:                  "zmail.im",
+			PublicDomains:           []string{"zmail.im"},
+			CustomDomainsEnabled:    true,
+			DailySendLimit:          200,
+			PublicDailySendLimitNew: 10,
+			PublicDailySendLimit:    30,
+		},
+		nil,
+		ratelimit.NewMemoryStores(),
+		nil,
+		nil,
+	)
+	svc.now = func() time.Time { return now }
+
+	// Send a 2-recipient message, record a complaint on it, then permanently delete the message.
+	sentMsg, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"v1@external.example", "v2@external.example"},
+		Subject: "Spam",
+		Text:    "hello",
+	})
+	if err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	if _, _, err := repo.AddMessageEvents(ctx, sentMsg.ID, []domain.MailEvent{{
+		MessageID:  sentMsg.ID,
+		Type:       domain.MailEventComplained,
+		Recipient:  "v1@external.example",
+		OccurredAt: now,
+	}}); err != nil {
+		t.Fatalf("AddMessageEvents: %v", err)
+	}
+	if err := repo.DeleteMessage(ctx, pub.ID, sentMsg.ID); err != nil {
+		t.Fatalf("DeleteMessage: %v", err)
+	}
+
+	// Circuit breaker must remain tripped on direct and scheduled sends after deletion.
+	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"v3@external.example"},
+		Subject: "After delete",
+		Text:    "hello",
+	}); !errors.Is(err, ErrMailSendLimitReached) {
+		t.Fatalf("direct send after deleting complained message = %v; want ErrMailSendLimitReached", err)
+	}
+	due := now.Add(2 * time.Minute)
+	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:          []string{"v4@external.example"},
+		Subject:     "Scheduled after delete",
+		Text:        "hello",
+		ScheduledAt: &due,
+	}); !errors.Is(err, ErrMailSendLimitReached) {
+		t.Fatalf("scheduled send after deleting complained message = %v; want ErrMailSendLimitReached", err)
+	}
+
+	// Operator console must still show frozen, complaint_count=1, and daily_sent=2.
+	rows, err := repo.listOperatorPublicMailboxes(ctx, now.Add(-24*time.Hour), "deleter@zmail.im")
+	if err != nil {
+		t.Fatalf("listOperatorPublicMailboxes: %v", err)
+	}
+	if len(rows) != 1 || rows[0].Status != "frozen" || rows[0].ComplaintCount != 1 || rows[0].DailySent != 2 {
+		t.Fatalf("operator row after delete = %+v; want frozen, complaint_count=1, daily_sent=2", rows)
+	}
+}
+
+func TestZMAIL05UnfreezeClearsPriorIncidentButRetripsOnNewAbusePostgres(t *testing.T) {
+	repo, db := openRepository(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	if err := db.Exec(`CREATE TABLE IF NOT EXISTS users (id bigserial PRIMARY KEY, email varchar(255) NOT NULL DEFAULT '')`).Error; err != nil {
+		t.Fatalf("create users table: %v", err)
+	}
+	if err := db.Exec(`INSERT INTO users (id, email) VALUES (711, 'retrip@acme.example') ON CONFLICT (id) DO NOTHING`).Error; err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+
+	ownerID := uint(711)
+	viewer := viewerOf(12, ownerID, domain.OrganizationRoleOwner)
+	pub := &domain.Mailbox{
+		OrganizationID: 12,
+		CreatedBy:      ownerID,
+		Address:        "retrip@zmail.im",
+		DisplayName:    "Retrip",
+		Type:           domain.MailboxTypePersonal,
+		Origin:         domain.MailboxOriginZmail,
+		OwnerUserID:    &ownerID,
+	}
+	if err := repo.CreateMailbox(ctx, pub, config.DefaultMailboxMaxPerOrganization); err != nil {
+		t.Fatalf("CreateMailbox: %v", err)
+	}
+
+	svc := NewService(
+		repo,
+		&fakeMemberships{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		&fakeTransport{},
+		&fakeNotifier{},
+		Settings{
+			Domain:                  "zmail.im",
+			PublicDomains:           []string{"zmail.im"},
+			CustomDomainsEnabled:    true,
+			DailySendLimit:          200,
+			PublicDailySendLimitNew: 10,
+			PublicDailySendLimit:    30,
+		},
+		nil,
+		ratelimit.NewMemoryStores(),
+		nil,
+		nil,
+	)
+	svc.now = func() time.Time { return now }
+
+	// Incident 1 at T0: complaint trips circuit breaker.
+	msg1, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"a@external.example"},
+		Subject: "First",
+		Text:    "hello",
+	})
+	if err != nil {
+		t.Fatalf("msg1: %v", err)
+	}
+	if _, _, err := repo.AddMessageEvents(ctx, msg1.ID, []domain.MailEvent{{
+		MessageID:  msg1.ID,
+		Type:       domain.MailEventComplained,
+		Recipient:  "a@external.example",
+		OccurredAt: now,
+	}}); err != nil {
+		t.Fatalf("AddMessageEvents #1: %v", err)
+	}
+
+	// Operator unfreezes at T1 = T0 + 1m.
+	now = now.Add(time.Minute)
+	if err := repo.setPublicMailboxFreeze(ctx, pub.ID, false, "", now); err != nil {
+		t.Fatalf("setPublicMailboxFreeze(unfreeze): %v", err)
+	}
+	svc.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())
+
+	// Sending succeeds right after unfreeze.
+	msg2, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"b@external.example"},
+		Subject: "Second",
+		Text:    "hello",
+	})
+	if err != nil {
+		t.Fatalf("msg2 after unfreeze: %v", err)
+	}
+
+	// Incident 2 at T2 = T1 + 1m: a NEW complaint arrives after unfreeze and MUST re-trip the breaker.
+	now = now.Add(time.Minute)
+	if _, _, err := repo.AddMessageEvents(ctx, msg2.ID, []domain.MailEvent{{
+		MessageID:  msg2.ID,
+		Type:       domain.MailEventComplained,
+		Recipient:  "b@external.example",
+		OccurredAt: now,
+	}}); err != nil {
+		t.Fatalf("AddMessageEvents #2: %v", err)
+	}
+
+	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"c@external.example"},
+		Subject: "Third",
+		Text:    "hello",
+	}); !errors.Is(err, ErrMailSendLimitReached) {
+		t.Fatalf("send after post-unfreeze complaint = %v; want ErrMailSendLimitReached", err)
+	}
+
+	rows, err := repo.listOperatorPublicMailboxes(ctx, now.Add(-24*time.Hour), "retrip@zmail.im")
+	if err != nil {
+		t.Fatalf("listOperatorPublicMailboxes: %v", err)
+	}
+	if len(rows) != 1 || rows[0].Status != "frozen" || rows[0].ComplaintCount != 1 {
+		t.Fatalf("operator row after post-unfreeze complaint = %+v; want frozen, complaint_count=1", rows)
+	}
+}
+
+func TestZMAIL05PublicMailboxNeverQueuesSendLimitAndDeferBacksOffSendLimitPostgres(t *testing.T) {
+	repo, _ := openRepository(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	ownerID := uint(712)
+	viewer := viewerOf(13, ownerID, domain.OrganizationRoleOwner)
+	pub := &domain.Mailbox{
+		OrganizationID: 13,
+		CreatedBy:      ownerID,
+		Address:        "public@zmail.im",
+		DisplayName:    "Public",
+		Type:           domain.MailboxTypePersonal,
+		Origin:         domain.MailboxOriginZmail,
+		OwnerUserID:    &ownerID,
+	}
+	custom := &domain.Mailbox{
+		OrganizationID: 13,
+		CreatedBy:      ownerID,
+		Address:        "team@acme.example",
+		DisplayName:    "Team",
+		Type:           domain.MailboxTypePersonal,
+		Origin:         domain.MailboxOriginZmail,
+		OwnerUserID:    &ownerID,
+	}
+	for _, mb := range []*domain.Mailbox{pub, custom} {
+		if err := repo.CreateMailbox(ctx, mb, config.DefaultMailboxMaxPerOrganization); err != nil {
+			t.Fatalf("CreateMailbox(%s): %v", mb.Address, err)
+		}
+	}
+
+	// Seed 1 waiting send_limit message on custom mailbox while sent=0 in current 24h window.
+	waiting := &domain.MailMessage{
+		MailboxID:      custom.ID,
+		Direction:      domain.MailDirectionOutbound,
+		Status:         domain.MailStatusQueued,
+		QueuedReason:   domain.MailQueuedForSendLimit,
+		SendLane:       domain.SendLanePersonal,
+		FromAddress:    custom.Address,
+		To:             []string{"wait@external.example"},
+		RecipientCount: 1,
+		Subject:        "Waiting",
+		TextBody:       "body",
+		CreatedAt:      now.Add(-time.Minute),
+	}
+	if _, err := repo.CreateMessage(ctx, waiting); err != nil {
+		t.Fatalf("CreateMessage waiting: %v", err)
+	}
+
+	svc := NewService(
+		repo,
+		&fakeMemberships{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		&fakeTransport{},
+		&fakeNotifier{},
+		Settings{
+			Domain:                  "zmail.im",
+			PublicDomains:           []string{"zmail.im"},
+			CustomDomainsEnabled:    true,
+			DailySendLimit:          200,
+			PublicDailySendLimitNew: 10,
+			PublicDailySendLimit:    30,
+		},
+		nil,
+		ratelimit.NewMemoryStores(),
+		nil,
+		nil,
+	)
+	svc.now = func() time.Time { return now }
+
+	// Public mailbox must NOT queue as queued_reason='send_limit' behind org waiting sends.
+	if msg, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+		To:      []string{"dest@external.example"},
+		Subject: "Should reject",
+		Text:    "hello",
+	}); !errors.Is(err, ErrMailSendLimitReached) {
+		t.Fatalf("public send behind org waiting sends = (%+v, %v); want ErrMailSendLimitReached", msg, err)
+	}
+
+	// DeferWaitingSend on a send_limit row must enforce backoff via send_lease_until.
+	deferUntil := now.Add(5 * time.Minute)
+	if err := repo.DeferWaitingSend(ctx, waiting.ID, deferUntil); err != nil {
+		t.Fatalf("DeferWaitingSend: %v", err)
+	}
+	leasedNow, err := repo.LeaseWaitingSends(ctx, 13, now, now.Add(queuedSendLease), now.Add(-sendLimitWindow), 200, 10)
+	if err != nil {
+		t.Fatalf("LeaseWaitingSends(now): %v", err)
+	}
+	if len(leasedNow) != 0 {
+		t.Fatalf("leased %d send_limit rows before deferUntil; want 0", len(leasedNow))
+	}
+	leasedLater, err := repo.LeaseWaitingSends(ctx, 13, deferUntil.Add(time.Second), deferUntil.Add(queuedSendLease), deferUntil.Add(-sendLimitWindow), 200, 10)
+	if err != nil {
+		t.Fatalf("LeaseWaitingSends(later): %v", err)
+	}
+	if len(leasedLater) != 1 || leasedLater[0].ID != waiting.ID {
+		t.Fatalf("leased after deferUntil = %+v; want [%d]", leasedLater, waiting.ID)
+	}
+}

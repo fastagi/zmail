@@ -854,6 +854,10 @@ func (r *fakeRepository) CountWaitingSends(_ context.Context, organizationID uin
 	return count, nil
 }
 
+func (r *fakeRepository) CountLeasedSends(context.Context, uint, time.Time) (int64, error) {
+	return 0, nil
+}
+
 func (r *fakeRepository) CountScheduledSends(_ context.Context, organizationID, mailboxID uint) (int64, error) {
 	var count int64
 	for _, message := range r.messages {

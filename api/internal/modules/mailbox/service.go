@@ -894,7 +894,14 @@ func (s *service) send(ctx context.Context, mailbox *domain.Mailbox, input SendI
 		if effectiveLimit <= 0 || cost > int64(effectiveLimit) {
 			return ErrMailSendLimitReached
 		}
-		if sent+cost > int64(effectiveLimit) {
+		var leased int64
+		if message.SendLane == domain.SendLanePersonal {
+			var leaseErr error
+			if leased, leaseErr = s.repo.CountLeasedSends(tx, mailbox.OrganizationID, s.now().UTC()); leaseErr != nil {
+				return leaseErr
+			}
+		}
+		if sent+leased+cost > int64(effectiveLimit) {
 			if !queueAtLimit || s.enforcePublicDomainGuardrails(mailbox) {
 				return ErrMailSendLimitReached
 			}
@@ -915,6 +922,9 @@ func (s *service) send(ctx context.Context, mailbox *domain.Mailbox, input SendI
 				return waitErr
 			}
 			if waiting > 0 {
+				if s.enforcePublicDomainGuardrails(mailbox) {
+					return ErrMailSendLimitReached
+				}
 				msg, created, qErr := s.queueForSendLimitLocked(tx, mailbox, message, laneLimit)
 				if qErr != nil {
 					return qErr

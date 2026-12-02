@@ -27,6 +27,22 @@ func (r *repository) CountWaitingSends(ctx context.Context, organizationID uint)
 	return count, err
 }
 
+// CountLeasedSends sums recipients of queued messages currently held under an active worker lease
+// at now so direct sends cannot consume capacity already leased to due scheduled or waiting sends.
+func (r *repository) CountLeasedSends(ctx context.Context, organizationID uint, now time.Time) (int64, error) {
+	if r.db == nil {
+		return 0, domain.ErrServiceUnavailable
+	}
+	var held int64
+	err := r.conn(ctx).Model(&MailMessagePO{}).
+		Select("COALESCE(SUM(mail_messages.recipient_count), 0)").
+		Joins("JOIN mailboxes ON mailboxes.id = mail_messages.mailbox_id").
+		Where("mailboxes.organization_id = ? AND mail_messages.queued_reason IS NOT NULL AND mail_messages.send_lease_until > ?",
+			organizationID, now.UTC()).
+		Scan(&held).Error
+	return held, err
+}
+
 // CountScheduledSends sums the recipients of pending scheduled outbound messages outside the trash.
 // When mailboxID is non-zero the count is scoped to that mailbox; when zero it counts across the organization.
 func (r *repository) CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error) {
@@ -46,9 +62,9 @@ func (r *repository) CountScheduledSends(ctx context.Context, organizationID, ma
 	return count, err
 }
 
-// DeferWaitingSend releases the worker lease on a queued message and pushes scheduled_at forward
-// to at least deferUntil for scheduled messages so throttled or frozen mailboxes do not starve
-// other mailboxes in the same organization.
+// DeferWaitingSend backs off a queued message until deferUntil: scheduled messages release their
+// worker lease and advance scheduled_at so they do not hold lease slots or starve other mailboxes;
+// non-scheduled waiting messages hold send_lease_until until deferUntil to prevent hot-loop spins.
 func (r *repository) DeferWaitingSend(ctx context.Context, id uint, deferUntil time.Time) error {
 	if r.db == nil {
 		return domain.ErrServiceUnavailable
@@ -56,19 +72,23 @@ func (r *repository) DeferWaitingSend(ctx context.Context, id uint, deferUntil t
 	at := deferUntil.UTC()
 	now := time.Now().UTC()
 	return r.conn(ctx).Exec(`UPDATE mail_messages
-		SET send_lease_until = NULL,
+		SET send_lease_until = CASE WHEN queued_reason = ? THEN NULL::timestamptz ELSE ?::timestamptz END,
 		    scheduled_at = CASE
 		      WHEN queued_reason = ? AND (scheduled_at IS NULL OR scheduled_at < ?) THEN ?
 		      ELSE scheduled_at
 		    END,
 		    updated_at = ?
 		WHERE id = ? AND queued_reason IS NOT NULL`,
-		domain.MailQueuedForSchedule, at, at, now, id,
+		domain.MailQueuedForSchedule, at,
+		domain.MailQueuedForSchedule, at, at,
+		now, id,
 	).Error
 }
 
 // PublicMailboxFreezeState returns the persisted operator freeze state plus 24h bounce and
-// complaint counts recorded for one mailbox since since.
+// complaint counts recorded for one mailbox since since (including permanently deleted messages in
+// mail_deleted_sends). When state is "unfrozen", only events after the unfreeze timestamp count so
+// unfreezing clears a prior incident without disabling the circuit breaker for future abuse.
 func (r *repository) PublicMailboxFreezeState(ctx context.Context, mailboxID uint, since time.Time) (string, int, int, error) {
 	if r.db == nil {
 		return "", 0, 0, domain.ErrServiceUnavailable
@@ -78,14 +98,39 @@ func (r *repository) PublicMailboxFreezeState(ctx context.Context, mailboxID uin
 		Bounces    int
 		Complaints int
 	}
-	err := r.conn(ctx).Raw(`SELECT
-			COALESCE((SELECT f.state FROM mailbox_outbound_freezes f WHERE f.mailbox_id = ?), '') AS state,
-			COALESCE(SUM(CASE WHEN ev.type = 'bounced' THEN 1 ELSE 0 END), 0) AS bounces,
-			COALESCE(SUM(CASE WHEN ev.type = 'complained' THEN 1 ELSE 0 END), 0) AS complaints
-		FROM mail_message_events ev
-		JOIN mail_messages msg ON msg.id = ev.message_id
-		WHERE msg.mailbox_id = ? AND ev.type IN ('bounced', 'complained') AND ev.occurred_at >= ?`,
-		mailboxID, mailboxID, since.UTC(),
+	sinceUTC := since.UTC()
+	err := r.conn(ctx).Raw(`WITH freeze_row AS (
+			SELECT state, updated_at
+			FROM mailbox_outbound_freezes
+			WHERE mailbox_id = ?
+		),
+		live_events AS (
+			SELECT
+				COALESCE(SUM(CASE WHEN ev.type = 'bounced' THEN 1 ELSE 0 END), 0) AS bounces,
+				COALESCE(SUM(CASE WHEN ev.type = 'complained' THEN 1 ELSE 0 END), 0) AS complaints
+			FROM mail_message_events ev
+			JOIN mail_messages msg ON msg.id = ev.message_id
+			LEFT JOIN freeze_row f ON TRUE
+			WHERE msg.mailbox_id = ?
+			  AND ev.type IN ('bounced', 'complained')
+			  AND ev.occurred_at >= ?
+			  AND (f.state IS DISTINCT FROM 'unfrozen' OR ev.occurred_at > f.updated_at)
+		),
+		deleted_events AS (
+			SELECT
+				COALESCE(SUM(CASE WHEN ds.bounced THEN 1 ELSE 0 END), 0) AS bounces,
+				COALESCE(SUM(CASE WHEN ds.complained THEN 1 ELSE 0 END), 0) AS complaints
+			FROM mail_deleted_sends ds
+			LEFT JOIN freeze_row f ON TRUE
+			WHERE ds.mailbox_id = ?
+			  AND ds.send_attempted_at >= ?
+			  AND (f.state IS DISTINCT FROM 'unfrozen' OR ds.send_attempted_at > f.updated_at)
+		)
+		SELECT
+			COALESCE((SELECT state FROM freeze_row), '') AS state,
+			(SELECT bounces FROM live_events) + (SELECT bounces FROM deleted_events) AS bounces,
+			(SELECT complaints FROM live_events) + (SELECT complaints FROM deleted_events) AS complaints`,
+		mailboxID, mailboxID, sinceUTC, mailboxID, sinceUTC,
 	).Scan(&row).Error
 	return row.State, row.Bounces, row.Complaints, err
 }

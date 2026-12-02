@@ -65,16 +65,24 @@ func resolvePublicMailboxFreeze(
 	updatedAt *time.Time,
 	bounceCount, complaintCount int,
 ) (bool, string, *time.Time) {
-	switch state {
-	case domain.MailboxFreezeStateFrozen:
+	if state == domain.MailboxFreezeStateFrozen {
 		if strings.TrimSpace(reason) == "" {
 			reason = "operator_manual_freeze"
 		}
 		return true, reason, updatedAt
-	case domain.MailboxFreezeStateUnfrozen:
-		return false, "", updatedAt
 	}
-	return currentPublicMailboxFreeze(mailboxID, bounceCount, complaintCount)
+	if state == "" {
+		return currentPublicMailboxFreeze(mailboxID, bounceCount, complaintCount)
+	}
+	// state == "unfrozen": SQL already excludes events at or before updatedAt, so any remaining
+	// counts represent new post-unfreeze abuse that must re-trip the circuit breaker.
+	if complaintCount >= publicMailboxComplaintTripThreshold {
+		return true, "complaint_circuit_breaker", nil
+	}
+	if bounceCount >= publicMailboxBounceTripThreshold {
+		return true, "bounce_circuit_breaker", nil
+	}
+	return false, "", updatedAt
 }
 
 func currentPublicMailboxFreeze(mailboxID uint, bounceCount, complaintCount int) (bool, string, *time.Time) {
@@ -189,15 +197,19 @@ func (r *repository) listOperatorPublicMailboxes(
 		DailySent               int
 		UpdatedAt               time.Time
 	}
+	sinceUTC := since.UTC()
 	query := r.db.WithContext(ctx).Table("mailboxes m").
 		Select(`m.id, m.address, m.owner_user_id, COALESCE(u.email, '') AS owner_email, m.updated_at,
 			COALESCE(f.state, '') AS outbound_freeze_state,
 			COALESCE(f.reason, '') AS outbound_freeze_reason,
 			f.updated_at AS outbound_freeze_updated_at,
-			(SELECT COALESCE(SUM(msg.recipient_count), 0) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.created_at >= ?) AS daily_sent,
-			(SELECT COUNT(*) FROM mail_message_events ev JOIN mail_messages msg2 ON msg2.id = ev.message_id WHERE msg2.mailbox_id = m.id AND ev.type = 'bounced' AND ev.occurred_at >= ?) AS bounce_count,
-			(SELECT COUNT(*) FROM mail_message_events ev2 JOIN mail_messages msg3 ON msg3.id = ev2.message_id WHERE msg3.mailbox_id = m.id AND ev2.type = 'complained' AND ev2.occurred_at >= ?) AS complaint_count`,
-			since, since, since).
+			(SELECT COALESCE(SUM(msg.recipient_count), 0) FROM mail_messages msg WHERE msg.mailbox_id = m.id AND msg.direction = 'outbound' AND msg.send_attempted_at >= ?)
+				+ (SELECT COALESCE(SUM(ds.recipient_count), 0) FROM mail_deleted_sends ds WHERE ds.mailbox_id = m.id AND ds.send_attempted_at >= ?) AS daily_sent,
+			(SELECT COUNT(*) FROM mail_message_events ev JOIN mail_messages msg2 ON msg2.id = ev.message_id WHERE msg2.mailbox_id = m.id AND ev.type = 'bounced' AND ev.occurred_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ev.occurred_at > f.updated_at))
+				+ (SELECT COUNT(*) FROM mail_deleted_sends ds2 WHERE ds2.mailbox_id = m.id AND ds2.bounced AND ds2.send_attempted_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ds2.send_attempted_at > f.updated_at)) AS bounce_count,
+			(SELECT COUNT(*) FROM mail_message_events ev2 JOIN mail_messages msg3 ON msg3.id = ev2.message_id WHERE msg3.mailbox_id = m.id AND ev2.type = 'complained' AND ev2.occurred_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ev2.occurred_at > f.updated_at))
+				+ (SELECT COUNT(*) FROM mail_deleted_sends ds3 WHERE ds3.mailbox_id = m.id AND ds3.complained AND ds3.send_attempted_at >= ? AND (f.state IS DISTINCT FROM 'unfrozen' OR ds3.send_attempted_at > f.updated_at)) AS complaint_count`,
+			sinceUTC, sinceUTC, sinceUTC, sinceUTC, sinceUTC, sinceUTC).
 		Joins("LEFT JOIN users u ON u.id = m.owner_user_id").
 		Joins("LEFT JOIN mailbox_outbound_freezes f ON f.mailbox_id = m.id").
 		Where("m.deleted_at IS NULL AND m.origin = 'zmail' AND m.type = 'personal'")

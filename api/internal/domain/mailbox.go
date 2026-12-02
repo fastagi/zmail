@@ -1101,6 +1101,8 @@ type MailboxRepository interface {
 	OrganizationSendPolicy(ctx context.Context, organizationID uint) (OrganizationSendPolicy, error)
 	// CountWaitingSends counts the organization's messages waiting for room in the send limit.
 	CountWaitingSends(ctx context.Context, organizationID uint) (int64, error)
+	// CountLeasedSends sums recipients of queued messages currently held under an active worker lease.
+	CountLeasedSends(ctx context.Context, organizationID uint, now time.Time) (int64, error)
 	// CountScheduledSends counts pending scheduled outbound messages outside the trash, scoped to
 	// mailboxID when non-zero or the whole organization when mailboxID is zero.
 	CountScheduledSends(ctx context.Context, organizationID, mailboxID uint) (int64, error)
