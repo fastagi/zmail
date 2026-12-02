@@ -86,6 +86,12 @@ func readMail(raw []byte, strict bool) (*parsedMail, error) {
 	}
 	parsed.References = parseReferences(message.Header.Get("References"))
 
+	if len(message.Header["From"]) > 1 {
+		if strict {
+			return nil, &domain.MailClientSubmitError{Kind: domain.MailClientSubmitInvalid, Reason: "The message must have a single From header"}
+		}
+		return nil, ErrMailInboundUnparseable
+	}
 	parsed.FromAddress, parsed.FromName = parseFromHeader(message.Header.Get("From"))
 
 	walker := &mimeWalker{strict: strict}

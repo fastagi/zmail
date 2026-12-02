@@ -184,3 +184,41 @@ func TestParseReferencesHeader(t *testing.T) {
 		t.Fatalf("long chain = %v; want the last %d ids", got, maxMailReferences)
 	}
 }
+
+func TestParseMailRejectsMultipleFromHeaders(t *testing.T) {
+	raw := crlf(
+		"From: CEO <ceo@victim.example>",
+		"from: attacker@evil.example",
+		"To: hello@mail.example",
+		"Subject: Urgent wire",
+		"",
+		"Please send funds.",
+	)
+	if parsed, err := parseMail(raw); !errors.Is(err, ErrMailInboundUnparseable) {
+		t.Fatalf("parseMail with duplicate From = (%+v, %v); want ErrMailInboundUnparseable", parsed, err)
+	}
+
+	_, err := parseSubmission(raw)
+	var submitErr *domain.MailClientSubmitError
+	if !errors.As(err, &submitErr) || submitErr.Kind != domain.MailClientSubmitInvalid {
+		t.Fatalf("parseSubmission with duplicate From = %v; want MailClientSubmitInvalid", err)
+	}
+
+	gmailMsg := gmailMessage{
+		ID: "gm-dup-from",
+		Payload: gmailMessagePart{
+			Headers: []struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			}{
+				{Name: "From", Value: "ceo@victim.example"},
+				{Name: "FROM", Value: "attacker@evil.example"},
+				{Name: "Subject", Value: "Urgent"},
+			},
+		},
+	}
+	if ext := gmailMsg.external(); ext.FromAddress != "" || ext.FromName != "" {
+		t.Fatalf("gmail external with duplicate From = (%q, %q); want empty", ext.FromAddress, ext.FromName)
+	}
+}
+
