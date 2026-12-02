@@ -186,13 +186,17 @@ Inspect offsite backup health through any of three surfaces:
 1. **Admin Console**: sign in as an operator with `operator:manage` permission and open
    `/console/backups`. Confirm the latest backup status, timestamp, duration, artifact size,
    retention counts, and that no recent run failed.
-2. **Operator HTTP API**: call `GET /v1/operator/backups` with an authenticated bearer token that
+2. **Operator HTTP API**: call `GET /v1/operator/backups` with an authenticated operator session
+   cookie (`__Host-fastbuild_operator` in production, `fastbuild_operator` outside production) that
    holds `operator:manage`:
 
    ```bash
-   curl -fsS -H "Authorization: Bearer <operator-token>" \
+   curl -fsS -H "Cookie: __Host-fastbuild_operator=<operator-session-cookie>" \
      https://<host>/v1/operator/backups
    ```
+
+   For unattended shell checks without an operator browser session cookie, prefer `backup:list`
+   below or open `/console/backups` in the Admin Console.
 
 3. **CLI (`backup:list`)**:
    - Self-host Compose:
@@ -263,17 +267,22 @@ Run all commands in `deploy/self-host/` using
    ./restore.sh --backup-id latest --verify-only
    ```
 
-3. Restore into PostgreSQL and re-apply Zmail's least-privilege roles (`zmail_owner` and
-   `zmail_app` from
+3. Restore into a fresh empty PostgreSQL database and re-apply Zmail's least-privilege roles
+   (`zmail_owner` and `zmail_app` from
    [deploy/self-host/postgres-init/zmail-roles.psql](../../deploy/self-host/postgres-init/zmail-roles.psql)):
 
    ```bash
-   ./restore.sh --backup-id latest --force --reapply-roles
+   ./restore.sh --backup-id latest --reapply-roles
    ```
 
-   If the instance also backed up a local filesystem attachment directory, pass
-   `--attachments-dir <host-path>` (the directory must be writable by uid `70`, the `postgres` user
-   inside `backup-worker`).
+   Do **not** pass `--force` on a fresh database restore: omitting `--force` ensures `backup:restore`
+   refuses to proceed if `DB_HOST`/`DB_NAME` accidentally points at an existing non-empty database.
+   Pass `--force` only when intentionally overwriting a non-empty database.
+
+   If the instance also backed up a local filesystem attachment directory (`BACKUP_ATTACHMENTS_DIR`),
+   pass `--attachments-dir <host-path>` (the directory must be writable by uid `70`, the `postgres`
+   user inside `backup-worker`; remember to also bind-mount `BACKUP_ATTACHMENTS_DIR` read-only on
+   `backup-worker` in `compose.yaml` so scheduled backups can read it).
 
    `restore.sh` ensures `postgres` is healthy, stops `web`, `api`, and all workers, runs
    `backup:restore` as the bootstrap superuser `zmail` without exposing `POSTGRES_PASSWORD` in
@@ -304,14 +313,16 @@ For managed PostgreSQL or non-Compose hosts with `pg_restore` and `fastbuild` in
    ./deploy/self-host/restore.sh --direct --backup-id latest --verify-only
    ```
 
-3. Restore the database (and optional attachment directory):
+3. Restore into the fresh empty database (and optional attachment directory):
 
    ```bash
-   ./deploy/self-host/restore.sh --direct --backup-id latest --force \
+   ./deploy/self-host/restore.sh --direct --backup-id latest \
      --attachments-dir /var/lib/zmail/attachments
    ```
 
-   This invokes `fastbuild backup:restore --backup-id=latest --force --attachments-dir=...`.
+   This invokes `fastbuild backup:restore --backup-id=latest --attachments-dir=...`, which succeeds
+   on an empty database and refuses a non-empty target database unless `--force` is explicitly
+   passed.
 4. Apply any pending migrations before starting the API and workers:
 
    ```bash
@@ -340,7 +351,7 @@ ORDER BY table_name;
 ```
 
 Confirm that `users`, `organizations`, `mailboxes`, `mail_messages`, `mail_attachments`, and
-`schema_migrations` (or your instance's migration table) have the expected counts.
+`migrations` have the expected counts.
 
 ### 2. Attachment Integrity (SHA-256 Checksums)
 
@@ -350,7 +361,7 @@ Confirm that `users`, `organizations`, `mailboxes`, `mail_messages`, `mail_attac
   ```bash
   docker compose exec -T postgres psql -U zmail -d zmail -c "
   SELECT count(*) AS attachment_rows,
-         coalesce(sum(size_bytes), 0) AS total_bytes
+         coalesce(sum(size), 0) AS total_bytes
   FROM mail_attachments;
   "
   ```

@@ -5,12 +5,14 @@
 #
 # Examples (self-host Docker Compose):
 #   ./restore.sh --backup-id latest --verify-only
-#   ./restore.sh --backup-id latest --force --reapply-roles
-#   ./restore.sh --backup-id 20261202T030000Z --force --reapply-roles --attachments-dir /var/lib/zmail/attachments
+#   ./restore.sh --backup-id latest --reapply-roles               # fresh empty database
+#   ./restore.sh --backup-id latest --force --reapply-roles       # overwrite non-empty database
+#   ./restore.sh --backup-id 20261202T030000Z --reapply-roles --attachments-dir /var/lib/zmail/attachments
 #
 # Examples (direct host CLI against a fresh PostgreSQL database):
 #   ./restore.sh --direct --backup-id latest --verify-only
-#   ./restore.sh --direct --backup-id latest --force
+#   ./restore.sh --direct --backup-id latest
+#   ./restore.sh --direct --backup-id latest --force              # overwrite non-empty database
 #
 # Secrets are never printed and never passed as command-line arguments.
 
@@ -32,7 +34,7 @@ usage: $PROGRAM [options]
 Options:
   --backup-id <id>         Backup ID to restore, or "latest" (default: latest)
   --verify-only            Download, decrypt, and verify without modifying the database
-  --force                  Confirm destructive restore into the target database
+  --force                  Allow overwriting a non-empty target database (omitted for fresh DBs)
   --direct                 Run host fastbuild binary directly instead of Docker Compose
   --attachments-dir <path> Target directory for restored filesystem attachments
   --reapply-roles          Re-run postgres-init/zmail-roles.psql after Compose restore
@@ -139,9 +141,6 @@ done
 if [ "$verify_only" -eq 1 ] && [ "$force" -eq 1 ]; then
 	die "--verify-only and --force are mutually exclusive"
 fi
-if [ "$verify_only" -eq 0 ] && [ "$force" -eq 0 ]; then
-	die "specify --verify-only to test without modifying the database, or --force to restore"
-fi
 if [ "$verify_only" -eq 1 ] && [ "$reapply_roles" -eq 1 ]; then
 	die "--reapply-roles cannot be used with --verify-only"
 fi
@@ -166,7 +165,7 @@ if [ "$direct" -eq 1 ]; then
 	set -- backup:restore --backup-id="$backup_id"
 	if [ "$verify_only" -eq 1 ]; then
 		set -- "$@" --verify-only
-	else
+	elif [ "$force" -eq 1 ]; then
 		set -- "$@" --force
 	fi
 	if [ -n "$attachments_dir" ]; then
@@ -201,6 +200,10 @@ compose --profile external-mail --profile backup stop \
 
 # Build the docker compose run arguments without placing DB_PASSWORD in argv.
 # Passing `-e DB_PASSWORD` without `=value` forwards it from this command's environment only.
+set -- backup:restore --backup-id="$backup_id"
+if [ "$force" -eq 1 ]; then
+	set -- "$@" --force
+fi
 if [ -n "$attachments_dir" ]; then
 	mkdir -p "$attachments_dir"
 	abs_attachments="$(cd "$attachments_dir" && pwd)"
@@ -210,14 +213,14 @@ if [ -n "$attachments_dir" ]; then
 		-e DB_PASSWORD \
 		-v "$abs_attachments:/restore-attachments:rw" \
 		backup-worker \
-		backup:restore --backup-id="$backup_id" --force --attachments-dir=/restore-attachments
+		"$@" --attachments-dir=/restore-attachments
 else
 	echo "$(date -u +%FT%TZ) restoring offsite backup (backup_id=$backup_id)"
 	DB_PASSWORD="$postgres_password" compose --profile backup run --rm --no-deps \
 		-e DB_USERNAME=zmail \
 		-e DB_PASSWORD \
 		backup-worker \
-		backup:restore --backup-id="$backup_id" --force
+		"$@"
 fi
 unset postgres_password
 

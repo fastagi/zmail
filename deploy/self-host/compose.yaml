@@ -288,6 +288,10 @@ services:
     <<: *hardening
     tmpfs:
       - /tmp
+    # If BACKUP_ATTACHMENTS_DIR is set in .env, bind-mount that host directory read-only into
+    # backup-worker at the same path (otherwise backup:run fails on the missing directory):
+    # volumes:
+    #   - /var/lib/zmail/attachments:/var/lib/zmail/attachments:ro
     depends_on:
       postgres:
         condition: service_healthy

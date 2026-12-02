@@ -146,9 +146,11 @@ To turn it on, set in `.env`:
 - `BACKUP_ENCRYPTION_KEY`, at least 32 characters (generate with `openssl rand -hex 32`). Keep a
   copy outside this server and **never** store it in the backup bucket: without it, encrypted
   backups cannot be decrypted.
-- Optionally `BACKUP_ATTACHMENTS_DIR`, `BACKUP_RETENTION_DAILY` (default `7`),
-  `BACKUP_RETENTION_WEEKLY` (default `4`), `BACKUP_SCHEDULE_INTERVAL` (default `24h`), and
-  `BACKUP_REQUEST_TIMEOUT` (default `5m`).
+- Optionally `BACKUP_ATTACHMENTS_DIR` (if set in Compose, add a matching read-only bind mount on
+  `backup-worker` in `compose.yaml` so the container can read it; an explicit directory that does
+  not exist fails the backup rather than silently archiving zero files), `BACKUP_RETENTION_DAILY`
+  (default `7`), `BACKUP_RETENTION_WEEKLY` (default `4`), `BACKUP_SCHEDULE_INTERVAL` (default
+  `24h`), and `BACKUP_REQUEST_TIMEOUT` (default `5m`).
 - `COMPOSE_PROFILES=backup` (or comma-separated with other profiles, for example
   `COMPOSE_PROFILES=external-mail,backup`) to run the scheduled `backup-worker` service
   (`backup:work`).
@@ -169,11 +171,12 @@ from the shell:
 docker compose --profile backup run --rm --no-deps backup-worker backup:list --json
 ```
 
-To verify or restore an offsite backup into a fresh PostgreSQL database:
+To verify or restore an offsite backup into a fresh PostgreSQL database (omit `--force` for a fresh
+empty database; pass `--force` only to overwrite an existing non-empty database):
 
 ```bash
 ./restore.sh --backup-id latest --verify-only
-./restore.sh --backup-id latest --force --reapply-roles
+./restore.sh --backup-id latest --reapply-roles
 docker compose up -d --wait
 ```
 
