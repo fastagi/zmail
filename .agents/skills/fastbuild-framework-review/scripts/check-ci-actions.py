@@ -22,6 +22,47 @@ PERMISSION_PATTERN = re.compile(r"^\s+(?P<scope>[a-z-]+):\s*(?P<access>read|writ
 PRIVILEGED_PR_TRIGGER_PATTERN = re.compile(
     r'''(?m)^(?:pull_request_target|"pull_request_target"|'pull_request_target')\s*:'''
 )
+RUN_LINE_PATTERN = re.compile(r"^(?P<indent>\s*)(?:-\s+)?run:\s*(?P<rest>.*)$")
+EXPRESSION_PATTERN = re.compile(r"\$\{\{[^}]*\}\}")
+
+
+def check_run_expression_interpolation(
+    failures: list[str], relative: Path, content: str
+) -> None:
+    lines = content.splitlines()
+    index = 0
+    while index < len(lines):
+        match = RUN_LINE_PATTERN.match(lines[index])
+        if match is None:
+            index += 1
+            continue
+
+        rest = match.group("rest").strip()
+        if rest in {"|", "|-", "|+", ">", ">-", ">+"}:
+            run_indent = len(match.group("indent"))
+            index += 1
+            while index < len(lines):
+                body_line = lines[index]
+                if not body_line.strip():
+                    index += 1
+                    continue
+                body_indent = len(body_line) - len(body_line.lstrip(" "))
+                if body_indent <= run_indent:
+                    break
+                if EXPRESSION_PATTERN.search(body_line):
+                    failures.append(
+                        f"{relative}:{index + 1} must pass GitHub expressions via env: "
+                        "instead of interpolating ${{ ... }} inside run:"
+                    )
+                index += 1
+            continue
+
+        if EXPRESSION_PATTERN.search(rest):
+            failures.append(
+                f"{relative}:{index + 1} must pass GitHub expressions via env: "
+                "instead of interpolating ${{ ... }} inside run:"
+            )
+        index += 1
 
 
 @dataclass(frozen=True)
@@ -148,6 +189,7 @@ def main() -> int:
             )
         if PRIVILEGED_PR_TRIGGER_PATTERN.search(content):
             failures.append(f"{relative} must not use pull_request_target")
+        check_run_expression_interpolation(failures, relative, content)
 
         for line_number, line in enumerate(content.splitlines(), start=1):
             if "uses:" not in line:
