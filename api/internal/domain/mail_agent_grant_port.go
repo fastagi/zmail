@@ -44,7 +44,7 @@ type MailAgentGrantPort interface {
 	IssueAgentGrantPort(ctx context.Context, viewer OrganizationContext, mailboxID uint, input IssueMailAgentGrantInput) (*MailAgentGrant, error)
 	ListAgentGrantsPort(ctx context.Context, viewer OrganizationContext, mailboxID uint, page, perPage int) ([]*MailAgentGrant, int64, error)
 	RevokeAgentGrantPort(ctx context.Context, viewer OrganizationContext, mailboxID, grantID uint) error
-	AgentGrantActivityPort(ctx context.Context, viewer OrganizationContext, mailboxID, grantID uint) ([]*MailAgentAuditEntry, error)
+	AgentGrantActivityPort(ctx context.Context, viewer OrganizationContext, mailboxID, grantID uint, filter ...MailAgentAuditFilter) ([]*MailAgentAuditEntry, error)
 	ListAgentDraftsPort(ctx context.Context, viewer OrganizationContext, mailboxID uint, page, perPage int) ([]*MailAgentDraft, int64, error)
 	AgentMailEventsPort(ctx context.Context, viewer OrganizationContext, apiKeyID, after uint, limit int) (MailAgentFeedPage, error)
 	SaveAgentDraftPort(ctx context.Context, viewer OrganizationContext, apiKeyID uint, input MailAgentDraftInput) (*MailAgentDraft, bool, error)

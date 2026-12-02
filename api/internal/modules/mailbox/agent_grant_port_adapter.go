@@ -27,8 +27,8 @@ func (s *service) RevokeAgentGrantPort(ctx context.Context, viewer domain.Organi
 	return s.RevokeAgentGrant(ctx, viewer, mailboxID, grantID)
 }
 
-func (s *service) AgentGrantActivityPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint) ([]*domain.MailAgentAuditEntry, error) {
-	return s.AgentGrantActivity(ctx, viewer, mailboxID, grantID)
+func (s *service) AgentGrantActivityPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, grantID uint, filter ...domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error) {
+	return s.AgentGrantActivity(ctx, viewer, mailboxID, grantID, filter...)
 }
 
 func (s *service) ListAgentDraftsPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, page, perPage int) ([]*domain.MailAgentDraft, int64, error) {

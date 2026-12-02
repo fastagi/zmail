@@ -115,7 +115,7 @@ export interface paths {
         put?: never;
         /**
          * Store a reply draft for a person to review
-         * @description The key must hold the `mail:agent` scope and a working grant that received the message, holds `draft`, and whose key owner can send from the mailbox. One pending draft per grant and message; a later draft replaces its body. Nothing is sent.
+         * @description The key must hold the `mail:agent` scope and a working grant that received the message, holds `draft`, and whose key owner can send from the mailbox. One pending draft per grant and message; a later draft replaces its body. Optional `html` is sanitized server-side against an allowlist of safe formatting tags. Nothing is sent.
          */
         post: operations["createAgentMailDraft"];
         delete?: never;
@@ -2082,7 +2082,7 @@ export interface paths {
         };
         /**
          * List a grant's newest agent reads and drafts
-         * @description Same issuers as the listing. At most the newest 100 audit rows, newest first; ids and the action only, never content.
+         * @description Same issuers as the listing. At most 100 audit rows per page, newest first; ids and the action only, never content. Optional `action`, `before`, and `limit` query parameters allow inspecting older rows or filtering by action without losing `read_revealed` events to draft activity.
          */
         get: operations["listMailboxAgentGrantActivity"];
         put?: never;
@@ -9274,6 +9274,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The key exceeded its per-minute agent draft or request rate limit (`COMMON.RATE_LIMITED`); see `Retry-After`. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -14630,7 +14640,14 @@ export interface operations {
     };
     listMailboxAgentGrantActivity: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter audit rows to a single action (`read`, `read_revealed`, or `draft`). */
+                action?: "read" | "read_revealed" | "draft";
+                /** @description Return audit rows with `id` strictly smaller than this cursor for backward pagination. */
+                before?: number;
+                /** @description Maximum audit rows to return (1 to 100, default 100). */
+                limit?: number;
+            };
             header: {
                 /** @description Active organization for organization-scoped routes; verified against membership. */
                 "Organization-Id": components["parameters"]["OrganizationContext"];

@@ -211,7 +211,7 @@ func TestRepositoryNilDBServiceUnavailable(t *testing.T) {
 	if err := repo.AddAgentAudit(ctx, &domain.MailAgentAuditEntry{}); !errors.Is(err, domain.ErrServiceUnavailable) {
 		t.Fatalf("AddAgentAudit err = %v", err)
 	}
-	if _, err := repo.ListAgentAudit(ctx, 1, nil, 10); !errors.Is(err, domain.ErrServiceUnavailable) {
+	if _, err := repo.ListAgentAudit(ctx, 1, nil, domain.MailAgentAuditFilter{Limit: 10}); !errors.Is(err, domain.ErrServiceUnavailable) {
 		t.Fatalf("ListAgentAudit err = %v", err)
 	}
 	if _, err := repo.SaveAgentDraft(ctx, &domain.MailAgentDraft{}); !errors.Is(err, domain.ErrServiceUnavailable) {

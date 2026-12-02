@@ -166,6 +166,13 @@ type MailAgentEvent struct {
 	CreatedAt      time.Time
 }
 
+// MailAgentAuditFilter narrows and pages a grant's audit log.
+type MailAgentAuditFilter struct {
+	Action   MailAgentAction
+	BeforeID uint
+	Limit    int
+}
+
 // MailAgentAuditEntry records one agent read or draft by ids only, never content.
 type MailAgentAuditEntry struct {
 	ID             uint
@@ -236,8 +243,8 @@ type MailAgentRepository interface {
 	ListAgentMessageEvents(ctx context.Context, grantIDs []uint, messageID uint) ([]*MailAgentEvent, error)
 	// AddAgentAudit records one agent read or draft.
 	AddAgentAudit(ctx context.Context, entry *MailAgentAuditEntry) error
-	// ListAgentAudit reads a grant's newest audit rows created at or after sealedBefore.
-	ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, limit int) ([]*MailAgentAuditEntry, error)
+	// ListAgentAudit reads a grant's audit rows created at or after sealedBefore, newest first.
+	ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, filter MailAgentAuditFilter) ([]*MailAgentAuditEntry, error)
 	// SaveAgentDraft stores the pending draft of a grant and message, replacing its body when one
 	// exists; created reports a new draft.
 	SaveAgentDraft(ctx context.Context, draft *MailAgentDraft) (created bool, err error)

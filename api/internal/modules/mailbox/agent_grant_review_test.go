@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,7 +148,7 @@ func TestAgentGrantMetadataHidesSealedEra(t *testing.T) {
 	expectError(t, "activity of a sealed-era grant", err, ErrMailAgentGrantNotFound)
 	err = f.service.RevokeAgentGrant(ctx, f.admin, f.personal.ID, old.ID)
 	expectError(t, "revoking a sealed-era grant", err, ErrMailAgentGrantNotFound)
-	audit, err := f.service.agents.ListAgentAudit(ctx, old.ID, &fresh.CreatedAt, 100)
+	audit, err := f.service.agents.ListAgentAudit(ctx, old.ID, &fresh.CreatedAt, domain.MailAgentAuditFilter{Limit: 100})
 	if err != nil || len(audit) != 0 {
 		t.Fatalf("sealed-era audit = %+v %v", audit, err)
 	}
@@ -276,6 +277,115 @@ func TestAgentReadsAreRateLimitedPerKey(t *testing.T) {
 	}
 	if recorder, _ = f.call(engine, http.MethodGet, "/v1/agent-mail-events", "c", ""); recorder.Code != http.StatusOK {
 		t.Fatalf("another key = %d; limits are per key", recorder.Code)
+	}
+}
+
+func TestAgentDraftsRateLimitedSanitizedAndAuditNonEviction(t *testing.T) {
+	f := newAgentFixture(t)
+	// Low per-key read/draft limit to exercise throttling quickly.
+	f.service.agentReads = newAgentReadLimit(nil, Settings{MailAgent: configMailAgent(3)})
+	grant := f.mustGrant(t, f.b, f.personal, "b", func(in *IssueAgentGrantInput) {
+		in.Capabilities = []string{"read", "draft"}
+		in.RevealSecrets = true
+	})
+	message := f.deliver(t, f.personal, "security@sender.test", "Code", agentCodeText, "zmail18-1")
+	engine := f.agentRouter()
+
+	// 1. Read the message (logs read_revealed).
+	rec, _ := f.call(engine, http.MethodGet, fmt.Sprintf("/v1/agent-mail-messages/%d", message.ID), "b", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET agent message = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Save a draft with malicious HTML -> must be sanitized on store and return.
+	maliciousHTML := `<p>Hello</p><script>alert(1)</script><img src=x onerror=alert(1)><svg onload=alert(1)></svg><a href="javascript:alert(1)">bad</a><a href="https://example.com/ok">good</a>`
+	draftPayload := fmt.Sprintf(`{"message_id":%d,"text":"Safe reply","html":%q}`, message.ID, maliciousHTML)
+	rec, body := f.call(engine, http.MethodPost, "/v1/agent-mail-drafts", "b", draftPayload)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("first POST draft = %d %s", rec.Code, rec.Body.String())
+	}
+	draftData, _ := body["data"].(map[string]any)
+	gotHTML, _ := draftData["html"].(string)
+	for _, forbidden := range []string{"<script", "onerror", "<svg", "<img", "javascript:"} {
+		if strings.Contains(strings.ToLower(gotHTML), forbidden) {
+			t.Fatalf("unsanitized HTML returned in draft response (%q): %s", forbidden, gotHTML)
+		}
+	}
+	if !strings.Contains(gotHTML, "<p>Hello</p>") || !strings.Contains(gotHTML, "https://example.com/ok") {
+		t.Fatalf("safe HTML markup stripped unexpectedly: %s", gotHTML)
+	}
+
+	// 3. Subsequent POST /v1/agent-mail-drafts must be throttled with 429 + Retry-After.
+	var hit429 bool
+	for i := 0; i < 10; i++ {
+		rec, body = f.call(engine, http.MethodPost, "/v1/agent-mail-drafts", "b", draftPayload)
+		if rec.Code == http.StatusTooManyRequests {
+			if body["error_code"] != domain.CodeRateLimited || rec.Header().Get("Retry-After") == "" {
+				t.Fatalf("429 missing error_code or Retry-After: %v header=%q", body, rec.Header().Get("Retry-After"))
+			}
+			hit429 = true
+			break
+		}
+	}
+	if !hit429 {
+		t.Fatalf("expected POST /v1/agent-mail-drafts to hit 429 rate limit")
+	}
+
+	// 4. Even after >100 draft audit rows accumulate, read_revealed must NOT be evicted from inspection.
+	ctx := context.Background()
+	for i := 0; i < domain.MaxMailAgentActivity+5; i++ {
+		if err := f.service.agents.AddAgentAudit(ctx, &domain.MailAgentAuditEntry{
+			OrganizationID: f.b.OrganizationID,
+			MailboxID:      f.personal.ID,
+			GrantID:        grant.ID,
+			APIKeyID:       f.keys["b"],
+			MessageID:      message.ID,
+			Action:         domain.MailAgentActionDraft,
+			CreatedAt:      f.service.now().UTC(),
+		}); err != nil {
+			t.Fatalf("seed draft audit %d: %v", i, err)
+		}
+	}
+
+	// Action filter directly surfaces read_revealed despite >100 newer draft rows.
+	rec, body = f.call(engine, http.MethodGet, fmt.Sprintf("/v1/mailboxes/%d/agent-grants/%d/activity?action=read_revealed", f.personal.ID, grant.ID), "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET activity?action=read_revealed = %d %s", rec.Code, rec.Body.String())
+	}
+	revealedRows, _ := body["data"].([]any)
+	if len(revealedRows) != 1 {
+		t.Fatalf("expected 1 read_revealed audit row via action filter, got %d: %v", len(revealedRows), revealedRows)
+	}
+	firstRow, _ := revealedRows[0].(map[string]any)
+	if firstRow["action"] != string(domain.MailAgentActionReadRevealed) {
+		t.Fatalf("unexpected row action: %v", firstRow)
+	}
+
+	// Cursor pagination via ?before=<oldest_id> also reaches the older read_revealed row.
+	rec, body = f.call(engine, http.MethodGet, fmt.Sprintf("/v1/mailboxes/%d/agent-grants/%d/activity?limit=100", f.personal.ID, grant.ID), "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET activity page 1 = %d %s", rec.Code, rec.Body.String())
+	}
+	page1, _ := body["data"].([]any)
+	if len(page1) != 100 {
+		t.Fatalf("expected 100 rows on page 1, got %d", len(page1))
+	}
+	lastPage1, _ := page1[len(page1)-1].(map[string]any)
+	oldestID := uint(lastPage1["id"].(float64))
+	rec, body = f.call(engine, http.MethodGet, fmt.Sprintf("/v1/mailboxes/%d/agent-grants/%d/activity?before=%d&limit=100", f.personal.ID, grant.ID, oldestID), "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET activity page 2 = %d %s", rec.Code, rec.Body.String())
+	}
+	page2, _ := body["data"].([]any)
+	foundRevealed := false
+	for _, raw := range page2 {
+		row, _ := raw.(map[string]any)
+		if row["action"] == string(domain.MailAgentActionReadRevealed) {
+			foundRevealed = true
+		}
+	}
+	if !foundRevealed {
+		t.Fatalf("expected cursor pagination (before=%d) to reach read_revealed row, got %d rows", oldestID, len(page2))
 	}
 }
 

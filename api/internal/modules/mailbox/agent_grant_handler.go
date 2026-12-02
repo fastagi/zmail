@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -212,7 +213,12 @@ func (h *Handler) AgentGrantActivity(c *gin.Context) {
 	if !ok {
 		return
 	}
-	entries, err := h.agents.AgentGrantActivity(c.Request.Context(), viewer, mailboxID, grantID)
+	filter, err := parseAgentActivityQuery(c)
+	if err != nil {
+		response.HandleError(c, "Invalid agent grant activity query", err)
+		return
+	}
+	entries, err := h.agents.AgentGrantActivity(c.Request.Context(), viewer, mailboxID, grantID, filter)
 	if err != nil {
 		response.HandleError(c, "Failed to list agent grant activity", err)
 		return
@@ -273,6 +279,32 @@ func agentScope(c *gin.Context) (domain.OrganizationContext, uint, bool) {
 		return domain.OrganizationContext{}, 0, false
 	}
 	return viewer, keyID, true
+}
+
+func parseAgentActivityQuery(c *gin.Context) (domain.MailAgentAuditFilter, error) {
+	filter := domain.MailAgentAuditFilter{Limit: domain.MaxMailAgentActivity}
+	if raw := strings.TrimSpace(c.Query("action")); raw != "" {
+		action := domain.MailAgentAction(raw)
+		if action != domain.MailAgentActionRead && action != domain.MailAgentActionReadRevealed && action != domain.MailAgentActionDraft {
+			return domain.MailAgentAuditFilter{}, fmt.Errorf("%w: action must be read, read_revealed, or draft", domain.ErrInvalidInput)
+		}
+		filter.Action = action
+	}
+	if raw := strings.TrimSpace(c.Query("before")); raw != "" {
+		parsed, err := strconv.ParseUint(raw, 10, 63)
+		if err != nil || parsed == 0 {
+			return domain.MailAgentAuditFilter{}, fmt.Errorf("%w: before must be a positive audit id", domain.ErrInvalidInput)
+		}
+		filter.BeforeID = uint(parsed)
+	}
+	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > domain.MaxMailAgentActivity {
+			return domain.MailAgentAuditFilter{}, fmt.Errorf("%w: limit must be between 1 and %d", domain.ErrInvalidInput, domain.MaxMailAgentActivity)
+		}
+		filter.Limit = parsed
+	}
+	return filter, nil
 }
 
 // parseAgentFeedQuery reads after (a cursor from next_cursor, default 0) and limit (1 to 100,
@@ -364,7 +396,7 @@ func (h *Handler) CreateAgentDraft(c *gin.Context) {
 	}
 	draft, created, err := h.agents.SaveAgentDraft(c.Request.Context(), viewer, keyID, AgentDraftInput(req))
 	if err != nil {
-		response.HandleError(c, "Failed to save agent draft", err)
+		respondAgentError(c, "Failed to save agent draft", err)
 		return
 	}
 	privateResponse(c)

@@ -7333,8 +7333,9 @@ paths:
     get:
       operationId: listMailboxAgentGrantActivity
       summary: List a grant's newest agent reads and drafts
-      description: Same issuers as the listing. At most the newest 100 audit rows, newest first; ids and the
-        action only, never content.
+      description: Same issuers as the listing. At most 100 audit rows per page, newest first; ids and the
+        action only, never content. Optional `action`, `before`, and `limit` query parameters allow inspecting
+        older rows or filtering by action without losing `read_revealed` events to draft activity.
       tags:
         - Mailboxes
       security:
@@ -7343,6 +7344,31 @@ paths:
         - $ref: '#/components/parameters/OrganizationContext'
         - $ref: '#/components/parameters/MailboxID'
         - $ref: '#/components/parameters/AgentGrantID'
+        - name: action
+          in: query
+          required: false
+          description: Filter audit rows to a single action (`read`, `read_revealed`, or `draft`).
+          schema:
+            type: string
+            enum:
+              - read
+              - read_revealed
+              - draft
+        - name: before
+          in: query
+          required: false
+          description: Return audit rows with `id` strictly smaller than this cursor for backward pagination.
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          description: Maximum audit rows to return (1 to 100, default 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
         '200':
           description: The grant's newest audit rows.
@@ -9122,7 +9148,8 @@ paths:
       summary: Store a reply draft for a person to review
       description: The key must hold the `mail:agent` scope and a working grant that received the message, holds
         `draft`, and whose key owner can send from the mailbox. One pending draft per grant and message; a later
-        draft replaces its body. Nothing is sent.
+        draft replaces its body. Optional `html` is sanitized server-side against an allowlist of safe formatting
+        tags. Nothing is sent.
       tags:
         - Mailboxes
       security:
@@ -9161,6 +9188,18 @@ paths:
         '422':
           description: Empty or oversized `text` or `html` (`MAILBOX.MESSAGE_INVALID`), or a malformed body
             (`VALIDATION.FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: The key exceeded its per-minute agent draft or request rate limit (`COMMON.RATE_LIMITED`);
+            see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
           content:
             application/json:
               schema:

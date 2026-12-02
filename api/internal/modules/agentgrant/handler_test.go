@@ -17,8 +17,18 @@ import (
 )
 
 type fakeAgentGrantPort struct {
-	err error
+	err            error
+	lastAuditQuery domain.MailAgentAuditFilter
 }
+
+type fakeRetryAfterErr struct {
+	err   error
+	after time.Duration
+}
+
+func (e fakeRetryAfterErr) Error() string                   { return e.err.Error() }
+func (e fakeRetryAfterErr) Unwrap() error                   { return e.err }
+func (e fakeRetryAfterErr) RetryAfterDuration() time.Duration { return e.after }
 
 func (f *fakeAgentGrantPort) IssueAgentGrantPort(_ context.Context, viewer domain.OrganizationContext, mailboxID uint, input domain.IssueMailAgentGrantInput) (*domain.MailAgentGrant, error) {
 	if f.err != nil {
@@ -52,7 +62,10 @@ func (f *fakeAgentGrantPort) RevokeAgentGrantPort(_ context.Context, _ domain.Or
 	return f.err
 }
 
-func (f *fakeAgentGrantPort) AgentGrantActivityPort(_ context.Context, _ domain.OrganizationContext, _, grantID uint) ([]*domain.MailAgentAuditEntry, error) {
+func (f *fakeAgentGrantPort) AgentGrantActivityPort(_ context.Context, _ domain.OrganizationContext, _, grantID uint, filter ...domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error) {
+	if len(filter) > 0 {
+		f.lastAuditQuery = filter[0]
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -110,6 +123,7 @@ func newAgentGrantTestRouter(t *testing.T, port domain.MailAgentGrantPort) *gin.
 		c.Next()
 	})
 	h := NewHandler(port)
+	response.DefaultErrorMapper.Register(domain.ErrInvalidInput, http.StatusBadRequest, domain.CodeInvalidInput)
 	h.RegisterErrorMappings(response.DefaultErrorMapper)
 	h.RegisterRoutes(root.Prefix("/v1"))
 	return engine
@@ -184,5 +198,34 @@ func TestAgentGrantHandlerFunctionalFlow(t *testing.T) {
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/v1/mailboxes/1/agent-grants/999", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 on ErrMailAgentGrantNotFound, got %d", rec.Code)
+	}
+
+	// 9. Activity query filter parsing & validation
+	port.err = nil
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/mailboxes/1/agent-grants/11/activity?action=read_revealed&before=42&limit=25", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET activity with filter: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if port.lastAuditQuery.Action != domain.MailAgentActionReadRevealed || port.lastAuditQuery.BeforeID != 42 || port.lastAuditQuery.Limit != 25 {
+		t.Fatalf("unexpected parsed audit filter: %+v", port.lastAuditQuery)
+	}
+	for _, bad := range []string{"?action=invalid", "?before=0", "?before=abc", "?limit=0", "?limit=101"} {
+		rec = httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/mailboxes/1/agent-grants/11/activity"+bad, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("GET activity%s: status=%d want 400", bad, rec.Code)
+		}
+	}
+
+	// 10. Draft rate-limit returns 429 with Retry-After header
+	port.err = fakeRetryAfterErr{err: domain.ErrMailAgentRateLimited, after: 15 * time.Second}
+	body, _ = json.Marshal(map[string]any{"message_id": 5, "text": "Draft reply"})
+	req = httptest.NewRequest(http.MethodPost, "/v1/agent-mail-drafts", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "15" {
+		t.Fatalf("POST agent-mail-drafts rate-limited: status=%d retry-after=%q body=%s", rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
 	}
 }

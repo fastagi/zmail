@@ -58,8 +58,8 @@ func (r *repository) AddAgentAudit(ctx context.Context, entry *domain.MailAgentA
 	return r.agentGrantRepo().AddAgentAudit(ctx, entry)
 }
 
-func (r *repository) ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, limit int) ([]*domain.MailAgentAuditEntry, error) {
-	return r.agentGrantRepo().ListAgentAudit(ctx, grantID, sealedBefore, limit)
+func (r *repository) ListAgentAudit(ctx context.Context, grantID uint, sealedBefore *time.Time, filter domain.MailAgentAuditFilter) ([]*domain.MailAgentAuditEntry, error) {
+	return r.agentGrantRepo().ListAgentAudit(ctx, grantID, sealedBefore, filter)
 }
 
 func (r *repository) SaveAgentDraft(ctx context.Context, draft *domain.MailAgentDraft) (bool, error) {

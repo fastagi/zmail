@@ -120,11 +120,14 @@ A grant:
 mailbox's grants newest first (`page`, `per_page`). `DELETE
 /v1/mailboxes/:mailbox_id/agent-grants/:grant_id` revokes at once and answers `204`, also for an
 already ended grant; an id that is not a grant of the mailbox is `404 MAILBOX.AGENT_GRANT_NOT_FOUND`.
-`GET /v1/mailboxes/:mailbox_id/agent-grants/:grant_id/activity` returns the grant's newest 100 audit
-rows, newest first: `{ "id", "grant_id", "api_key_id", "message_id", "action", "created_at" }` with
-`action` `read`, `read_revealed`, or `draft`. Audit rows never hold a subject or a body and are kept
-90 days (`MAIL_AGENT_AUDIT_RETENTION`). Like sealed mail, grants and audit rows created before a
-mailbox's seal boundary are hidden from everyone: they are not listed, and their ids answer
+`GET /v1/mailboxes/:mailbox_id/agent-grants/:grant_id/activity` returns up to 100 audit rows per
+page, newest first: `{ "id", "grant_id", "api_key_id", "message_id", "action", "created_at" }` with
+`action` `read`, `read_revealed`, or `draft`. Optional query parameters `action` (`read`,
+`read_revealed`, or `draft`), `before` (positive audit row id cursor for backward pagination), and
+`limit` (`1..100`, default `100`) narrow or page through history (`400 COMMON.INVALID_INPUT`
+otherwise). Audit rows never hold a subject or a body and are kept 90 days
+(`MAIL_AGENT_AUDIT_RETENTION`). Like sealed mail, grants and audit rows created before a mailbox's
+seal boundary are hidden from everyone: they are not listed, and their ids answer
 `404 MAILBOX.AGENT_GRANT_NOT_FOUND`.
 
 A grant stops working at once, on every agent route, when any of these happens:
@@ -181,8 +184,9 @@ in the organization, ascending:
 - A key without a working grant gets an empty feed. Events are kept 30 days
   (`MAIL_AGENT_EVENT_RETENTION`); every `mail:broadcast:work` pass deletes older events and audit
   rows in small batches, and `mail:agent-events:prune` deletes old events at once.
-- Each key may make 600 requests a minute across the feed and message reads
-  (`MAIL_AGENT_READS_PER_MINUTE`); past that it gets `429 COMMON.RATE_LIMITED` with `Retry-After`.
+- Each key may make 600 requests a minute across the feed, message reads, and drafts
+  (`MAIL_AGENT_READS_PER_MINUTE`, with drafts additionally capped at 60/min per key); past that it
+  gets `429 COMMON.RATE_LIMITED` with `Retry-After`.
 
 ### Reading And Drafting
 
@@ -201,9 +205,11 @@ and mail of other mailboxes, is `404 MAILBOX.MESSAGE_NOT_FOUND`, as if it did no
 
 It needs a working grant that received the message, holds `draft`, and whose key owner still has
 `send` (`403 PERMISSION.DENIED` otherwise; a message the key cannot read is `404`). `text` is
-required, and `text` and `html` are at most 100 KB each (`422 MAILBOX.MESSAGE_INVALID`). A grant keeps
-one pending draft per message: the first answers `201`, a later one replaces its body and answers
-`200`. Each draft writes a `draft` audit row. A draft:
+required, and `text` and `html` are at most 100 KB each (`422 MAILBOX.MESSAGE_INVALID`); `html` is
+sanitized server-side against an allowlist of safe reply-formatting tags before storage. Requests
+are rate-limited per key (`429 COMMON.RATE_LIMITED` with `Retry-After`). A grant keeps one pending
+draft per message: the first answers `201`, a later one replaces its body and answers `200`. Each
+draft writes a `draft` audit row. A draft:
 
 ```json
 { "id": 21, "mailbox_id": 3, "grant_id": 7, "message_id": 5512, "api_key_id": 12,
