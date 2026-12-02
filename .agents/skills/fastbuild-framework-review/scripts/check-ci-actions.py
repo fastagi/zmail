@@ -22,7 +22,8 @@ PERMISSION_PATTERN = re.compile(r"^\s+(?P<scope>[a-z-]+):\s*(?P<access>read|writ
 PRIVILEGED_PR_TRIGGER_PATTERN = re.compile(
     r'''(?m)^(?:pull_request_target|"pull_request_target"|'pull_request_target')\s*:'''
 )
-RUN_LINE_PATTERN = re.compile(r"^(?P<indent>\s*)(?:-\s+)?run:\s*(?P<rest>.*)$")
+RUN_LINE_PATTERN = re.compile(r"^(?P<prefix>\s*(?:-\s+)?)run:\s*(?P<rest>.*)$")
+BLOCK_SCALAR_HEADER_PATTERN = re.compile(r"^[|>](?:[+-]?\d?|\d?[+-]?)(?:\s+#.*)?$")
 EXPRESSION_PATTERN = re.compile(r"\$\{\{[^}]*\}\}")
 
 
@@ -38,8 +39,8 @@ def check_run_expression_interpolation(
             continue
 
         rest = match.group("rest").strip()
-        if rest in {"|", "|-", "|+", ">", ">-", ">+"}:
-            run_indent = len(match.group("indent"))
+        if BLOCK_SCALAR_HEADER_PATTERN.fullmatch(rest):
+            run_indent = len(match.group("prefix"))
             index += 1
             while index < len(lines):
                 body_line = lines[index]
@@ -341,5 +342,41 @@ def main() -> int:
     return 0
 
 
+def self_test() -> int:
+    sibling_env_yaml = (
+        "    steps:\n"
+        "      - run: |\n"
+        "          echo \"$SAFE\"\n"
+        "        env:\n"
+        "          SAFE: ${{ github.event.pull_request.title }}\n"
+    )
+    failures: list[str] = []
+    check_run_expression_interpolation(failures, Path("sibling.yml"), sibling_env_yaml)
+    if failures:
+        print(f"self-test failed: false positive on sibling env after '- run: |': {failures}", file=sys.stderr)
+        return 1
+
+    for header in ("| # comment", "|2", ">-2 # fold"):
+        bad_yaml = (
+            "    steps:\n"
+            f"      - name: Bad\n"
+            f"        run: {header}\n"
+            "          echo \"${{ matrix.plugin }}\"\n"
+        )
+        bad_failures: list[str] = []
+        check_run_expression_interpolation(bad_failures, Path("bad.yml"), bad_yaml)
+        if len(bad_failures) != 1:
+            print(
+                f"self-test failed: expected 1 failure for block header {header!r}, got {bad_failures}",
+                file=sys.stderr,
+            )
+            return 1
+
+    print("check-ci-actions self-test passed.")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv[1:]:
+        raise SystemExit(self_test())
     raise SystemExit(main())
