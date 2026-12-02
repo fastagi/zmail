@@ -147,3 +147,25 @@ func TestMailDomainHandlerFunctionalFlow(t *testing.T) {
 		t.Fatalf("expected 403 for member connecting domain, got %d", rec.Code)
 	}
 }
+
+func TestMailDomainErrorMappingsMatchContract(t *testing.T) {
+	mapper := &response.ErrorMapper{}
+	NewHandler(&fakeMailDomainPort{}).RegisterErrorMappings(mapper)
+
+	cases := []struct {
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{domain.ErrMailDomainLimitReached, http.StatusUnprocessableEntity, domain.CodeMailDomainLimitReached},
+		{domain.ErrMailDomainNotVerified, http.StatusUnprocessableEntity, domain.CodeMailDomainNotVerified},
+		{domain.ErrMailDomainsDisabled, http.StatusNotFound, domain.CodeMailDomainsDisabled},
+		{domain.ErrMailZoneLimitReached, http.StatusUnprocessableEntity, domain.CodeMailZoneLimitReached},
+	}
+	for _, tc := range cases {
+		got := mapper.Resolve(tc.err)
+		if got.StatusCode != tc.wantStatus || got.ErrorCode != tc.wantCode {
+			t.Errorf("Resolve(%v) = (%d, %q), want (%d, %q)", tc.err, got.StatusCode, got.ErrorCode, tc.wantStatus, tc.wantCode)
+		}
+	}
+}

@@ -4,12 +4,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 )
 
-const sendLaneWindowHours = 24
+const (
+	sendLaneWindowHours = 24
+	maskedLocalPart     = "••"
+)
 
 // SendTransactionalMessageRequest is the body of POST /v1/transactional-messages.
 type SendTransactionalMessageRequest struct {
@@ -129,15 +131,18 @@ func optionalString(value string) *string {
 
 func maskRecipient(address string) string {
 	at := strings.LastIndex(address, "@")
-	if at <= 0 {
-		return "***"
+	if at < 0 {
+		return maskedLocalPart
 	}
-	local, host := address[:at], address[at+1:]
-	first, size := utf8.DecodeRuneInString(local)
-	if size == 0 || first == utf8.RuneError {
-		return "***@" + host
+	local := []rune(address[:at])
+	keep := 2
+	if len(local) <= 2 {
+		keep = 1
 	}
-	return string(first) + "***@" + host
+	if keep > len(local) {
+		keep = len(local)
+	}
+	return string(local[:keep]) + maskedLocalPart + address[at:]
 }
 
 func toTransactionalMessageResponse(message *domain.TransactionalMessage) TransactionalMessageResponse {

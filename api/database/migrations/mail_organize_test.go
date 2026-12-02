@@ -33,6 +33,10 @@ func mailOrganizeFixture(t *testing.T) (*gorm.DB, func(string, ...any)) {
 // rebuilds the same column order.
 func rollBackMailOrganize(t *testing.T, db *gorm.DB) {
 	t.Helper()
+	require.NoError(t, (&addMailRecipientCount{}).Down(db))
+	require.NoError(t, (&addOutboundMessageProvider{}).Down(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Down(db))
+	require.NoError(t, (&widenExternalMailBackfillDays{}).Down(db))
 	require.NoError(t, (&addMailSubmissionFields{}).Down(db))
 	require.NoError(t, (&addMailImapUIDs{}).Down(db))
 	require.NoError(t, (&addMailboxPendingOwner{}).Down(db))
@@ -75,6 +79,10 @@ func applyMailOrganize(t *testing.T, db *gorm.DB) {
 	require.NoError(t, (&addMailboxPendingOwner{}).Up(db))
 	require.NoError(t, (&addMailImapUIDs{}).Up(db))
 	require.NoError(t, (&addMailSubmissionFields{}).Up(db))
+	require.NoError(t, (&widenExternalMailBackfillDays{}).Up(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Up(db))
+	require.NoError(t, (&addOutboundMessageProvider{}).Up(db))
+	require.NoError(t, (&addMailRecipientCount{}).Up(db))
 }
 
 // TestMailOrganizeMigrationUpDown rolls both organize migrations back over stored folders, labels,

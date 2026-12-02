@@ -41,11 +41,18 @@ func TestMailSubmissionFieldsUpDown(t *testing.T) {
 	assert.Equal(t, "", attachments[1].ContentID, "an attachment without a content id defaults to none")
 	assert.False(t, attachments[1].Inline)
 
+	// Later migrations that add columns to mail_messages roll back first to preserve column order.
+	require.NoError(t, (&addMailRecipientCount{}).Down(db))
+	require.NoError(t, (&addOutboundMessageProvider{}).Down(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Down(db))
 	require.NoError(t, (&addMailSubmissionFields{}).Down(db))
 	schema := dumpSchema(t, db)
 	for _, column := range []string{"bcc_addresses", "sent_by_membership_id", "content_id", "inline"} {
 		assert.NotContains(t, schema, column)
 	}
 	require.NoError(t, (&addMailSubmissionFields{}).Up(db))
+	require.NoError(t, (&addMessageScheduleAndSnooze{}).Up(db))
+	require.NoError(t, (&addOutboundMessageProvider{}).Up(db))
+	require.NoError(t, (&addMailRecipientCount{}).Up(db))
 	assert.Equal(t, migrated, dumpSchema(t, db), "up after down must leave the golden schema")
 }

@@ -304,3 +304,22 @@ func TestEmailsHandlerDirectAndTemplateModes(t *testing.T) {
 		t.Fatalf("POST /v1/emails multiple to: expected 422, got %d", rec.Code)
 	}
 }
+
+func TestMaskRecipientMatchesContract(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"lilei@example.com", "li••@example.com"},
+		{"ab@example.com", "a••@example.com"},
+		{"a@example.com", "a••@example.com"},
+		{"élise@example.com", "él••@example.com"},
+		{"@example.com", "••@example.com"},
+		{"not-an-email", "••"},
+	}
+	for _, tc := range cases {
+		if got := maskRecipient(tc.in); got != tc.want {
+			t.Errorf("maskRecipient(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
