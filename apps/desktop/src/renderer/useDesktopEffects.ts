@@ -41,6 +41,18 @@ export function useDesktopEffects({
   onStatusChange,
 }: DesktopEffectsOptions): void {
   useEffect(() => {
+    const preventFileDropNavigation = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('dragover', preventFileDropNavigation);
+    window.addEventListener('drop', preventFileDropNavigation);
+    return () => {
+      window.removeEventListener('dragover', preventFileDropNavigation);
+      window.removeEventListener('drop', preventFileDropNavigation);
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();

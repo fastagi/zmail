@@ -14,8 +14,14 @@ export interface GlobalShortcut {
   unregisterAll(): void;
 }
 
+export interface WebFrameMain {
+  url: string;
+  parent: WebFrameMain | null;
+}
+
 export interface IpcMainInvokeEvent {
   sender: unknown;
+  senderFrame: WebFrameMain | null;
 }
 
 export interface IpcMain {
@@ -39,10 +45,35 @@ export interface ContextBridge {
   exposeInMainWorld(apiKey: string, api: unknown): void;
 }
 
+export interface WebRequestHeadersDetails {
+  resourceType?: string;
+  responseHeaders?: Record<string, string[]>;
+}
+
+export interface ElectronSession {
+  webRequest: {
+    onHeadersReceived(
+      listener: (
+        details: WebRequestHeadersDetails,
+        callback: (response: { responseHeaders?: Record<string, string[]> }) => void
+      ) => void
+    ): void;
+  };
+}
+
 export interface WebContents {
+  mainFrame: WebFrameMain | null;
+  session?: ElectronSession;
+  isDestroyed(): boolean;
   send(channel: string, ...args: unknown[]): void;
   setWindowOpenHandler(handler: (details: { url: string }) => { action: 'allow' | 'deny' }): void;
   on(event: 'will-navigate', listener: (event: { preventDefault(): void }, url: string) => void): void;
+  on(event: 'will-redirect', listener: (event: { preventDefault(): void }, url: string) => void): void;
+  on(
+    event: 'will-frame-navigate',
+    listener: (details: { preventDefault(): void; url: string; isMainFrame: boolean }) => void
+  ): void;
+  on(event: 'will-attach-webview', listener: (event: { preventDefault(): void }) => void): void;
 }
 
 export declare class BrowserWindow {
@@ -86,7 +117,12 @@ export const shell: {
   openExternal(url: string): Promise<void>;
 };
 
+export const session: {
+  defaultSession: ElectronSession;
+};
+
 export const app: {
+  isPackaged?: boolean;
   requestSingleInstanceLock(): boolean;
   quit(): void;
   getPath(name: string): string;
