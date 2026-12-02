@@ -26,8 +26,10 @@ type OperatorOrganizationResponse struct {
 	SuspendedAt      *time.Time `json:"suspended_at"`
 	SuspensionReason string     `json:"suspension_reason"`
 	// DailySendLimit, when set, replaces the instance limit of every send lane.
-	DailySendLimit *int      `json:"daily_send_limit"`
-	CreatedAt      time.Time `json:"created_at"`
+	DailySendLimit *int `json:"daily_send_limit"`
+	// OutboundProviderPolicy selects which outbound provider(s) deliver the organization's mail.
+	OutboundProviderPolicy domain.OutboundProviderPolicy `json:"outbound_provider_policy"`
+	CreatedAt              time.Time                     `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
@@ -281,8 +283,9 @@ func newOperatorOrganizationResponse(row *OrganizationPO, members int64) Operato
 		MemberCount:      members,
 		SuspendedAt:      row.SuspendedAt,
 		SuspensionReason: row.SuspensionReason,
-		DailySendLimit:   row.DailySendLimit,
-		CreatedAt:        row.CreatedAt,
+		DailySendLimit:         row.DailySendLimit,
+		OutboundProviderPolicy: domain.OutboundProviderPolicy(row.OutboundProviderPolicy).Normalized(),
+		CreatedAt:              row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
 }

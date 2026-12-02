@@ -80,6 +80,7 @@ type OperatorOutboundMessage struct {
 	Status           string     `json:"status"`
 	FailureCode      string     `json:"failure_code"`
 	LastEvent        string     `json:"last_event"`
+	OutboundProvider string     `json:"outbound_provider"`
 	CreatedAt        time.Time  `json:"created_at"`
 	SendAttemptedAt  *time.Time `json:"send_attempted_at"`
 	// BroadcastID names the organization broadcast that created the message, or is null. Only
@@ -313,7 +314,8 @@ func (h *OperatorMetricsHandler) outbound(
 			ID: row.ID, OrganizationID: row.OrganizationID, OrganizationName: names[row.OrganizationID],
 			MailboxID: row.MailboxID, MailboxAddress: row.MailboxAddress, FromAddress: row.FromAddress,
 			Subject: row.Subject, Status: row.Status, FailureCode: row.FailureCode, LastEvent: row.LastEvent,
-			CreatedAt: row.CreatedAt.UTC(), SendAttemptedAt: utcPointer(row.SendAttemptedAt),
+			OutboundProvider: row.OutboundProvider,
+			CreatedAt:        row.CreatedAt.UTC(), SendAttemptedAt: utcPointer(row.SendAttemptedAt),
 			BroadcastID: row.BroadcastID,
 		}
 	}

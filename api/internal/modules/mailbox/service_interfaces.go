@@ -232,6 +232,9 @@ type TransactionalService interface {
 	// RecordDeliveryEvent stores one signed provider event about an outbound mailbox message or a
 	// transactional message. Its Recorded is false when the event was already stored.
 	RecordDeliveryEvent(ctx context.Context, delivery DeliveryEvent) (DeliveryEventResult, error)
+	// RecordSESEvent verifies an Amazon SNS notification for Amazon SES events, confirms
+	// subscription handshakes, and ingests Bounce, Complaint, and Delivery events.
+	RecordSESEvent(ctx context.Context, raw []byte) (SESDeliveryEventResult, error)
 }
 
 // ClientAccessService owns IMAP/SMTP app passwords and organization mail client settings.

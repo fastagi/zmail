@@ -314,6 +314,9 @@ func (r *Repository) FinishTransactional(ctx context.Context, id uint, lease tim
 	if outcome.ProviderMessageID != "" {
 		values["provider_message_id"] = outcome.ProviderMessageID
 	}
+	if outcome.OutboundProvider != "" {
+		values["outbound_provider"] = outcome.OutboundProvider
+	}
 	if outcome.SentAt != nil {
 		values["sent_at"] = PGTime(*outcome.SentAt)
 	}

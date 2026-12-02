@@ -165,6 +165,13 @@ func (s *service) RecordDeliveryEvent(ctx context.Context, delivery DeliveryEven
 	if err != nil {
 		return DeliveryEventResult{}, err
 	}
+	return s.ingestProviderEvent(ctx, providerMessageID, event)
+}
+
+// ingestProviderEvent matches one verified provider delivery event to its outbound mailbox or
+// transactional message, updates delivery status, applies suppression rules, and publishes
+// webhooks idempotently.
+func (s *service) ingestProviderEvent(ctx context.Context, providerMessageID string, event domain.MailEvent) (DeliveryEventResult, error) {
 	message, mailbox, err := s.repo.FindOutboundMessageByProviderID(ctx, providerMessageID)
 	if errors.Is(err, ErrMailMessageNotFound) && suppressesAddress(event.Type) {
 		// A bounce or complaint for a message deleted since still counts in the sending-health

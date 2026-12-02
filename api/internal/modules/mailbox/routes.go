@@ -254,6 +254,7 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 	r.POST("/cloudflare-connections/:connection_id/inbound-mail-messages", h.ReceiveInbound).Name("cloudflare_connections.inbound.store")
 	r.POST("/inbound-mail-messages", h.ReceiveInbound).Name("inbound_mail_messages.store")
 	r.POST("/mail-delivery-events", h.ReceiveDeliveryEvent).Name("mail_delivery_events.store")
+	r.POST("/mail-delivery-events/ses", h.ReceiveSESDeliveryEvent).Name("mail_delivery_events.ses.store")
 	// Provider notifications are authenticated by the provider's own proof (a Google-signed token,
 	// a Graph subscription's clientState), never by a session or key; they only mark a connection due.
 	r.POST("/external-mail-notifications/gmail", h.ReceiveGmailPush).Name("external_mail_notifications.gmail.store").

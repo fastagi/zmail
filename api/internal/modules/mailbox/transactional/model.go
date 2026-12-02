@@ -35,6 +35,7 @@ type TransactionalMessagePO struct {
 	ProviderMessageID      *string
 	RFCMessageID           string `gorm:"column:rfc_message_id"`
 	FailureCode            string
+	OutboundProvider       string
 	LastEvent              *string
 	SentAt                 *time.Time
 	CreatedAt              time.Time
@@ -79,6 +80,7 @@ func toMessagePO(message *domain.TransactionalMessage) (*TransactionalMessagePO,
 		ProviderMessageID:      message.ProviderMessageID,
 		RFCMessageID:           message.RFCMessageID,
 		FailureCode:            message.FailureCode,
+		OutboundProvider:       message.OutboundProvider,
 		SentAt:                 PGTimePointer(message.SentAt),
 		CreatedAt:              message.CreatedAt,
 		UpdatedAt:              message.UpdatedAt,
@@ -124,6 +126,7 @@ func (po *TransactionalMessagePO) toDomain() *domain.TransactionalMessage {
 		ProviderMessageID:      po.ProviderMessageID,
 		RFCMessageID:           po.RFCMessageID,
 		FailureCode:            po.FailureCode,
+		OutboundProvider:       po.OutboundProvider,
 		CreatedAt:              po.CreatedAt,
 		UpdatedAt:              po.UpdatedAt,
 	}

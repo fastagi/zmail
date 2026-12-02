@@ -41,6 +41,7 @@ var ProviderSet = wire.NewSet(
 	// Console test sends go to the caller's account address, read through the user starter.
 	NewAccountDirectory,
 	mailtransport.New,
+	mailtransport.NewSESFromConfig,
 	mailtransport.NewDomainProvider,
 	SettingsFromConfig,
 	// The product webhook catalog: the webhook starter's definitions plus the mail events.
@@ -71,6 +72,7 @@ func ProvideService(
 	zones domain.MailZoneRepository,
 	domainProvider mailtransport.DomainProvider,
 	transport mailtransport.Transport,
+	sesTransport *mailtransport.SES,
 	notifier mailNotifier,
 	settings Settings,
 	transactional domain.TransactionalMailRepository,
@@ -84,6 +86,9 @@ func ProvideService(
 ) *service {
 	svc := NewService(repo, memberships, templates, contacts, broadcasts, organize, domains, zones, domainProvider,
 		transport, notifier, settings, transactional, limits, accounts, notices)
+	if sesTransport != nil {
+		svc.sesTransport = sesTransport
+	}
 	svc.inviter = inviter
 	svc.notifications = notifications
 	svc.reverifier = reverifier
@@ -173,6 +178,7 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 			"2026_12_31_090000_add_mailbox_pending_members",
 			"2027_01_01_090000_add_message_schedule_and_snooze",
 			"2027_01_02_090000_add_mail_bot_settings",
+			"2027_01_03_100000_add_outbound_message_provider",
 		),
 	)
 	return assembly.NewStaticStarterManifest(config.StarterMailbox, opts...)

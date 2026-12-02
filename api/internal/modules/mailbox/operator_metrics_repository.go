@@ -169,10 +169,11 @@ type platformOutboundRow struct {
 	MailboxAddress  string
 	FromAddress     string
 	Subject         string
-	Status          string
-	FailureCode     string
-	LastEvent       string
-	CreatedAt       time.Time
+	Status           string
+	FailureCode      string
+	LastEvent        string
+	OutboundProvider string
+	CreatedAt        time.Time
 	SendAttemptedAt *time.Time
 	BroadcastID     *uint
 }
@@ -209,6 +210,7 @@ func (r *repository) platformOutbound(
 		Select(`mail_messages.id, mailboxes.organization_id, mail_messages.mailbox_id,
 			mailboxes.address AS mailbox_address, mail_messages.from_address, mail_messages.subject,
 			mail_messages.status, mail_messages.failure_code, mail_messages.last_event,
+			mail_messages.outbound_provider,
 			mail_messages.created_at, mail_messages.send_attempted_at, ` + broadcastOfMessage + ` AS broadcast_id`).
 		Order("mail_messages.created_at DESC, mail_messages.id DESC").
 		Offset((page - 1) * perPage).

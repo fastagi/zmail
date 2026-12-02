@@ -146,6 +146,8 @@ type service struct {
 	// tests use it to end that setup at the worst moment.
 	setupClaimHook func()
 	transport      mailtransport.Transport
+	sesTransport   mailtransport.Transport
+	snsVerifier    *mailtransport.SNSVerifier
 	notifier       mailNotifier
 	// notices tells the broadcast starter how it ended or stopped; nil sends no notices.
 	notices broadcastNoticeSender
@@ -335,13 +337,17 @@ func NewService(
 		encryptor = crypto.NewAESEncryptorFromString(settings.SecretEncryptionKey)
 		fingerprintKey = transactionalFingerprintKey(settings.SecretEncryptionKey)
 	}
+	var snsVerifier *mailtransport.SNSVerifier
+	if settings.SESSNSTopicARN != "" {
+		snsVerifier = mailtransport.NewSNSVerifier(settings.SESSNSTopicARN)
+	}
 	return &service{
 		notices:       notices,
 		transactional: transactional, accounts: accounts, transactionalLimits: newTransactionalLimits(limits, settings),
 		encryptor: encryptor, fingerprintKey: fingerprintKey,
 		repo: repo, inbox: inbox, snooze: snooze, roles: roles, directory: directory, ledger: ledger, memberships: memberships, templates: templates, contacts: contacts, broadcasts: broadcasts,
 		organize: organize, domains: domains, zones: zones,
-		domainProvider: domainProvider, transport: transport, notifier: notifier, settings: settings, now: time.Now,
+		domainProvider: domainProvider, transport: transport, snsVerifier: snsVerifier, notifier: notifier, settings: settings, now: time.Now,
 		background: func(run func()) { go run() },
 		mxResolver: net.DefaultResolver, nsResolver: net.DefaultResolver,
 		recordAudit: auditstarter.RecordChange,
@@ -937,6 +943,7 @@ func (s *service) deliver(
 
 	message.Status = domain.MailStatusSent
 	message.MessageID = outcome.MessageID
+	message.OutboundProvider = outcome.Provider
 	if outcome.RFCMessageID != "" {
 		message.RFCMessageID = outcome.RFCMessageID
 	}
@@ -953,7 +960,7 @@ func (s *service) deliver(
 	occurredAt := s.now().UTC()
 	events := sendEvents(outcome, sendErr == nil, occurredAt)
 	err := s.apply(recordContext, func(tx context.Context) ([]MailNotification, error) {
-		if updateErr := s.repo.UpdateMessageDelivery(tx, message.ID, message.Status, message.MessageID, message.RFCMessageID, message.FailureCode); updateErr != nil {
+		if updateErr := s.repo.UpdateMessageDelivery(tx, message.ID, message.Status, message.MessageID, message.RFCMessageID, message.FailureCode, message.OutboundProvider); updateErr != nil {
 			return nil, updateErr
 		}
 		if len(events) > 0 {

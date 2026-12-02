@@ -28,9 +28,10 @@ const (
 
 // operatorChange is one operator edit of an organization's controls; nil fields stay as they are.
 type operatorChange struct {
-	suspend        *bool
-	reason         string
-	dailySendLimit **int
+	suspend                *bool
+	reason                 string
+	dailySendLimit         **int
+	outboundProviderPolicy *domain.OutboundProviderPolicy
 }
 
 type suspendOrganizationRequest struct {
@@ -97,6 +98,29 @@ func (h *OperatorHandler) SetSendLimit(c *gin.Context) {
 	h.update(c, organizationID, "set_send_limit", operatorChange{dailySendLimit: &limit})
 }
 
+type outboundProviderPolicyRequest struct {
+	OutboundProviderPolicy string `json:"outbound_provider_policy" binding:"required"`
+}
+
+// SetOutboundProvider serves PUT /v1/operator/organizations/:id/outbound-provider.
+func (h *OperatorHandler) SetOutboundProvider(c *gin.Context) {
+	organizationID, ok := handler.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	var request outboundProviderPolicyRequest
+	if !handler.BindJSON(c, &request) {
+		return
+	}
+	policy := domain.OutboundProviderPolicy(strings.TrimSpace(request.OutboundProviderPolicy))
+	if !policy.Valid() {
+		response.AbortWithCode(c, http.StatusUnprocessableEntity, response.ErrorCodeValidationFailed,
+			"outbound_provider_policy must be cloudflare, ses, or cloudflare_then_ses")
+		return
+	}
+	h.update(c, organizationID, "set_outbound_provider", operatorChange{outboundProviderPolicy: &policy})
+}
+
 func (h *OperatorHandler) update(c *gin.Context, organizationID uint, action string, change operatorChange) {
 	before, after, err := h.store.operatorUpdate(c.Request.Context(), organizationID, change)
 	if err != nil {
@@ -110,6 +134,12 @@ func (h *OperatorHandler) update(c *gin.Context, organizationID uint, action str
 	}
 	if change.dailySendLimit != nil {
 		changes["daily_send_limit"] = domain.AuditValueChange{Before: before.DailySendLimit, After: after.DailySendLimit}
+	}
+	if change.outboundProviderPolicy != nil {
+		changes["outbound_provider_policy"] = domain.AuditValueChange{
+			Before: before.OutboundProviderPolicy,
+			After:  after.OutboundProviderPolicy,
+		}
 	}
 	auditstarter.RecordChange(c.Request.Context(), auditstarter.Change{
 		Action:     action,
@@ -171,6 +201,10 @@ func (r *repository) operatorUpdate(
 		if change.dailySendLimit != nil {
 			row.DailySendLimit = *change.dailySendLimit
 			updates["daily_send_limit"] = row.DailySendLimit
+		}
+		if change.outboundProviderPolicy != nil {
+			row.OutboundProviderPolicy = string(*change.outboundProviderPolicy)
+			updates["outbound_provider_policy"] = row.OutboundProviderPolicy
 		}
 		if len(updates) > 0 {
 			if updateErr := tx.Model(&OrganizationPO{}).Where("id = ?", row.ID).Updates(updates).Error; updateErr != nil {

@@ -203,6 +203,19 @@ func TestOperatorControlsSuspendRestoreAndLimitAnOrganization(t *testing.T) {
 	_, unlimited, err := repo.operatorUpdate(ctx, acme.ID, operatorChange{dailySendLimit: &cleared})
 	require.NoError(t, err)
 	assert.Nil(t, unlimited.DailySendLimit)
+	assert.Equal(t, domain.OutboundProviderPolicyCloudflare, unlimited.OutboundProviderPolicy)
+
+	sesPolicy := domain.OutboundProviderPolicySES
+	beforePolicy, afterSES, err := repo.operatorUpdate(ctx, acme.ID, operatorChange{outboundProviderPolicy: &sesPolicy})
+	require.NoError(t, err)
+	assert.Equal(t, domain.OutboundProviderPolicyCloudflare, beforePolicy.OutboundProviderPolicy)
+	assert.Equal(t, domain.OutboundProviderPolicySES, afterSES.OutboundProviderPolicy)
+
+	failoverPolicy := domain.OutboundProviderPolicyCloudflareThenSES
+	beforeFailover, afterFailover, err := repo.operatorUpdate(ctx, acme.ID, operatorChange{outboundProviderPolicy: &failoverPolicy})
+	require.NoError(t, err)
+	assert.Equal(t, domain.OutboundProviderPolicySES, beforeFailover.OutboundProviderPolicy)
+	assert.Equal(t, domain.OutboundProviderPolicyCloudflareThenSES, afterFailover.OutboundProviderPolicy)
 
 	_, _, err = repo.operatorUpdate(ctx, acme.ID+1000, operatorChange{suspend: &suspend, reason: "x"})
 	require.ErrorIs(t, err, domain.ErrOrganizationNotFound)
@@ -230,6 +243,12 @@ func TestOperatorControlHandlersValidateTheirBodies(t *testing.T) {
 		{"limit rejects zero", http.MethodPut, "/1/send-limit", `{"daily_send_limit":0}`, h.SetSendLimit, 422, response.ErrorCodeValidationFailed},
 		{"limit set", http.MethodPut, "/1/send-limit", `{"daily_send_limit":5000}`, h.SetSendLimit, 200, ""},
 		{"limit cleared", http.MethodPut, "/1/send-limit", `{"daily_send_limit":null}`, h.SetSendLimit, 200, ""},
+		{"provider policy required", http.MethodPut, "/1/outbound-provider", `{}`, h.SetOutboundProvider, 422, response.ErrorCodeValidationFailed},
+		{"provider policy rejects unknown", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"smtp"}`, h.SetOutboundProvider, 422, response.ErrorCodeValidationFailed},
+		{"provider policy rejects invalid json", http.MethodPut, "/1/outbound-provider", `[]`, h.SetOutboundProvider, 400, response.ErrorCodeInvalidInput},
+		{"provider policy cloudflare", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"cloudflare"}`, h.SetOutboundProvider, 200, ""},
+		{"provider policy ses", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"ses"}`, h.SetOutboundProvider, 200, ""},
+		{"provider policy failover", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"cloudflare_then_ses"}`, h.SetOutboundProvider, 200, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -69,6 +69,7 @@ func InitApplication() (*app.Application, error) {
 	rosterRepository := roster.NewRepository(db)
 	domainProvider := mailtransport.NewDomainProvider(configConfig)
 	transport := mailtransport.New(configConfig)
+	ses := mailtransport.NewSESFromConfig(configConfig)
 	catalog, err := mailbox.NewWebhookCatalog()
 	if err != nil {
 		return nil, err
@@ -101,7 +102,7 @@ func InitApplication() (*app.Application, error) {
 	authAbuseGuard := user.NewAuthAbuseGuard(configConfig, stores)
 	userService := user.ProvideService(userRepository, userRepository, sessionService, eventBus, userMailer, accountDeletionPolicy, authAbuseGuard, configConfig)
 	mailEventPublisher := mailbox.NewMailEventPublisher(eventBus)
-	mailboxService := mailbox.ProvideService(mailboxRepository, membershipDirectory, mailboxRepository, rosterRepository, mailboxRepository, mailboxRepository, mailboxRepository, mailboxRepository, domainProvider, transport, webhookNotifier, settings, mailboxRepository, stores, accountDirectory, broadcastNoticeSender, organizationService, notificationService, userService, mailEventPublisher)
+	mailboxService := mailbox.ProvideService(mailboxRepository, membershipDirectory, mailboxRepository, rosterRepository, mailboxRepository, mailboxRepository, mailboxRepository, mailboxRepository, domainProvider, transport, ses, webhookNotifier, settings, mailboxRepository, stores, accountDirectory, broadcastNoticeSender, organizationService, notificationService, userService, mailEventPublisher)
 	apikeyService := apikey.ProvideService(apikeyRepository, mailboxService)
 	apikeyHandler := apikey.NewHandler(apikeyService)
 	userHandler := user.NewHandler(userService, userService, userService, sessionService, userMailer, authAbuseGuard, userService)
@@ -259,6 +260,7 @@ func InitApplicationWithConfig(cfg *config.Config) (*app.Application, error) {
 	rosterRepository := roster.NewRepository(db)
 	domainProvider := mailtransport.NewDomainProvider(cfg)
 	transport := mailtransport.New(cfg)
+	ses := mailtransport.NewSESFromConfig(cfg)
 	catalog, err := mailbox.NewWebhookCatalog()
 	if err != nil {
 		return nil, err
@@ -291,7 +293,7 @@ func InitApplicationWithConfig(cfg *config.Config) (*app.Application, error) {
 	authAbuseGuard := user.NewAuthAbuseGuard(cfg, stores)
 	userService := user.ProvideService(userRepository, userRepository, sessionService, eventBus, userMailer, accountDeletionPolicy, authAbuseGuard, cfg)
 	mailEventPublisher := mailbox.NewMailEventPublisher(eventBus)
-	mailboxService := mailbox.ProvideService(mailboxRepository, membershipDirectory, mailboxRepository, rosterRepository, mailboxRepository, mailboxRepository, mailboxRepository, mailboxRepository, domainProvider, transport, webhookNotifier, settings, mailboxRepository, stores, accountDirectory, broadcastNoticeSender, organizationService, notificationService, userService, mailEventPublisher)
+	mailboxService := mailbox.ProvideService(mailboxRepository, membershipDirectory, mailboxRepository, rosterRepository, mailboxRepository, mailboxRepository, mailboxRepository, mailboxRepository, domainProvider, transport, ses, webhookNotifier, settings, mailboxRepository, stores, accountDirectory, broadcastNoticeSender, organizationService, notificationService, userService, mailEventPublisher)
 	apikeyService := apikey.ProvideService(apikeyRepository, mailboxService)
 	apikeyHandler := apikey.NewHandler(apikeyService)
 	userHandler := user.NewHandler(userService, userService, userService, sessionService, userMailer, authAbuseGuard, userService)

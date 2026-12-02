@@ -621,6 +621,33 @@ func (h *Handler) ReceiveDeliveryEvent(c *gin.Context) {
 	response.Success(c, body)
 }
 
+// ReceiveSESDeliveryEvent accepts one Amazon SNS HTTPS webhook carrying Amazon SES events.
+// Authentication uses the SNS X.509 signature and TopicArn allowlist rather than a user session.
+func (h *Handler) ReceiveSESDeliveryEvent(c *gin.Context) {
+	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, MaxSESDeliveryEventBytes+1))
+	if err != nil {
+		response.HandleError(c, "Delivery event is invalid", ErrMailDeliveryEventInvalid)
+		return
+	}
+	if len(raw) > MaxSESDeliveryEventBytes {
+		response.HandleError(c, "Delivery event is too large", ErrMailInboundTooLarge)
+		return
+	}
+	result, err := h.service.RecordSESEvent(c.Request.Context(), raw)
+	if err != nil {
+		response.HandleError(c, "Failed to record SES delivery event", err)
+		return
+	}
+	response.Success(c, SESDeliveryEventResponse{
+		Type:       result.Type,
+		Confirmed:  result.Confirmed,
+		EventType:  result.EventType,
+		Recorded:   result.Recorded,
+		Duplicates: result.Duplicates,
+		Unmatched:  result.Unmatched,
+	})
+}
+
 func mailboxScope(c *gin.Context) (viewer domain.OrganizationContext, mailboxID uint, ok bool) {
 	return viewerScope(c, "mailbox_id")
 }
