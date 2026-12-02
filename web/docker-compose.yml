@@ -1,4 +1,6 @@
-version: '3.8'
+# Local development container preview only. Never deploy this file directly to
+# production; production deployments must inject runtime origins and secrets
+# via their orchestrator and place the container behind a TLS-terminating proxy.
 
 services:
   fastbuild-web:
@@ -8,9 +10,11 @@ services:
     container_name: fastbuild-web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${FASTBUILD_WEB_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: /api
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      SESSION_SECRET: local-compose-session-secret-change-me-32-chars
+      MOCK_BFF_ENABLED: ${MOCK_BFF_ENABLED:-false}
+      # Required (>= 32 chars) only when MOCK_BFF_ENABLED=true.
+      SESSION_SECRET: ${SESSION_SECRET:-}

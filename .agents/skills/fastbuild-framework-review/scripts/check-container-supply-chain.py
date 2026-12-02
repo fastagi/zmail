@@ -162,6 +162,49 @@ def check_dockerignore_policy(failures: list[str]) -> None:
                     failures.append(f"{rel_path} must exclude {pattern}")
 
 
+def check_web_compose_policy(failures: list[str]) -> None:
+    path = ROOT / "web/docker-compose.yml"
+    if not path.is_file():
+        failures.append("web/docker-compose.yml is missing")
+        return
+
+    content = path.read_text(encoding="utf-8")
+    lines = content.splitlines()
+    if not any("local development" in line.lower() for line in lines[:5] if line.lstrip().startswith("#")):
+        failures.append("web/docker-compose.yml must be labeled local-development-only in its header comment")
+
+    in_ports = False
+    ports_indent = 0
+    found_port = False
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if in_ports and indent <= ports_indent:
+            in_ports = False
+        if stripped == "ports:":
+            in_ports = True
+            ports_indent = indent
+            continue
+        if in_ports and stripped.startswith("-"):
+            found_port = True
+            mapping = stripped[1:].strip().strip("\"'")
+            if not (mapping.startswith("127.0.0.1:") or mapping.startswith("${FASTBUILD_WEB_BIND_ADDRESS:-127.0.0.1}:")):
+                failures.append(
+                    f"web/docker-compose.yml:{line_no} must bind published ports to 127.0.0.1 by default (got {mapping!r})"
+                )
+        if re.match(r"^SESSION_SECRET\s*:", stripped):
+            _, raw_value = stripped.split(":", 1)
+            value = raw_value.strip().strip("\"'")
+            if value and not re.fullmatch(r"\$\{SESSION_SECRET(?::[-?][^}]*)?\}", value):
+                failures.append(
+                    f"web/docker-compose.yml:{line_no} must not hardcode SESSION_SECRET"
+                )
+    if not found_port:
+        failures.append("web/docker-compose.yml must define a loopback-bound port mapping")
+
+
 def main() -> int:
     failures: list[str] = []
 
@@ -329,6 +372,7 @@ def main() -> int:
 
     check_ignore_policy(failures)
     check_dockerignore_policy(failures)
+    check_web_compose_policy(failures)
 
     require_markers(
         failures,
