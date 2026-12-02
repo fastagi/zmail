@@ -229,19 +229,38 @@ type fakeDomains struct {
 
 func (d *fakeDomains) CreateDomain(_ context.Context, mailDomain *domain.MailDomain, limit int) error {
 	owned := 0
+	pendingOwnDNS := 0
 	for _, existing := range d.domains {
 		if existing.Name == mailDomain.Name {
-			if mailDomain.DNSMode != domain.MailDomainDNSModeExternalDNSSES ||
-				existing.Status == domain.MailDomainStatusVerified ||
+			if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+				if existing.Status == domain.MailDomainStatusVerified ||
+					existing.VerifiedAt != nil ||
+					existing.OrganizationID == mailDomain.OrganizationID {
+					return ErrMailDomainTaken
+				}
+			} else if existing.Status == domain.MailDomainStatusVerified ||
+				existing.VerifiedAt != nil ||
+				existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES ||
 				existing.OrganizationID == mailDomain.OrganizationID {
 				return ErrMailDomainTaken
 			}
 		}
 		if existing.OrganizationID == mailDomain.OrganizationID {
 			owned++
+			if existing.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+				existing.Status == domain.MailDomainStatusPending &&
+				existing.VerifiedAt == nil {
+				pendingOwnDNS++
+			}
 		}
 	}
 	if owned >= limit {
+		return ErrMailDomainLimitReached
+	}
+	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+		(mailDomain.Status == "" || mailDomain.Status == domain.MailDomainStatusPending) &&
+		mailDomain.VerifiedAt == nil &&
+		pendingOwnDNS >= domain.MaxPendingExternalDNSDomainsPerOrganization {
 		return ErrMailDomainLimitReached
 	}
 	d.nextID++
@@ -354,6 +373,21 @@ func (d *fakeDomains) ListVerifiedDomainsByApex(_ context.Context, apex string) 
 	return out, nil
 }
 
+func (d *fakeDomains) HasCrossOrgHierarchyConflict(_ context.Context, organizationID uint, name string) (bool, error) {
+	for _, existing := range d.domains {
+		if existing.OrganizationID == organizationID {
+			continue
+		}
+		if existing.Status != domain.MailDomainStatusVerified && existing.VerifiedAt == nil {
+			continue
+		}
+		if isAncestorOrDescendant(existing.Name, name) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (d *fakeDomains) ListPendingExternalDNSDomains(_ context.Context, limit int) ([]*domain.MailDomain, error) {
 	if limit <= 0 {
 		return nil, nil
@@ -419,7 +453,11 @@ func (d *fakeDomains) VerifyDomain(_ context.Context, mailDomain *domain.MailDom
 		return ErrMailDomainNotFound
 	}
 	for _, other := range d.domains {
-		if other.ID != mailDomain.ID && other.Name == existing.Name && other.Status == domain.MailDomainStatusVerified {
+		if other.ID == mailDomain.ID || other.OrganizationID == mailDomain.OrganizationID {
+			continue
+		}
+		if (other.Status == domain.MailDomainStatusVerified || other.VerifiedAt != nil) &&
+			isAncestorOrDescendant(other.Name, existing.Name) {
 			return ErrMailDomainTaken
 		}
 	}
@@ -433,12 +471,12 @@ func (d *fakeDomains) VerifyDomain(_ context.Context, mailDomain *domain.MailDom
 	mailDomain.LastError = ""
 	mailDomain.LastErrorCode = ""
 	for id, other := range d.domains {
-		if other.OrganizationID == mailDomain.OrganizationID || other.Status != domain.MailDomainStatusPending {
+		if other.OrganizationID == mailDomain.OrganizationID ||
+			other.Status != domain.MailDomainStatusPending ||
+			other.VerifiedAt != nil {
 			continue
 		}
-		if other.Name == existing.Name ||
-			strings.HasSuffix(other.Name, "."+existing.Name) ||
-			strings.HasSuffix(existing.Name, "."+other.Name) {
+		if isAncestorOrDescendant(other.Name, existing.Name) {
 			delete(d.domains, id)
 		}
 	}
@@ -451,12 +489,12 @@ func (d *fakeDomains) DeleteDomain(_ context.Context, organizationID, id uint) e
 		return ErrMailDomainNotFound
 	}
 	for _, mailbox := range d.mailbox.mailboxes {
-		if strings.HasSuffix(mailbox.Address, "@"+existing.Name) {
+		if mailbox.OrganizationID == organizationID && strings.HasSuffix(mailbox.Address, "@"+existing.Name) {
 			return ErrMailDomainInUse
 		}
 	}
 	for _, template := range d.mailbox.templates {
-		if strings.HasSuffix(template.FromAddress, "@"+existing.Name) {
+		if template.OrganizationID == organizationID && strings.HasSuffix(template.FromAddress, "@"+existing.Name) {
 			return ErrMailDomainInUse
 		}
 	}

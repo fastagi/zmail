@@ -205,7 +205,7 @@ func (s *service) attachZones(ctx context.Context, organizationID uint, domains 
 			break
 		}
 	}
-	if !managed {
+	if !managed || s.zones == nil {
 		return nil
 	}
 	zones, err := s.zones.ListZones(ctx, organizationID)
@@ -494,7 +494,11 @@ func (s *service) PreviewMailDomain(ctx context.Context, name string) (*MailDoma
 	}
 	lookupContext, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 	defer cancel()
-	records, err := s.mxResolver.LookupMX(lookupContext, name)
+	mxLookup := s.mxResolver
+	if (s.settings.SESOwnDNSEnabled || len(s.settings.DNSResolvers) > 0) && s.publicDNS != nil {
+		mxLookup = s.publicDNS
+	}
+	records, err := mxLookup.LookupMX(lookupContext, name)
 	if err == nil {
 		for _, record := range records {
 			host := strings.TrimSuffix(strings.ToLower(record.Host), ".")
@@ -513,14 +517,14 @@ func (s *service) PreviewMailDomain(ctx context.Context, name string) (*MailDoma
 }
 
 func (s *service) ListMailZones(ctx context.Context, organizationID uint) ([]*domain.MailZone, error) {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	return s.zones.ListZones(ctx, organizationID)
 }
 
 func (s *service) GetMailZone(ctx context.Context, organizationID, id uint) (*domain.MailZone, error) {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	return s.zones.FindZone(ctx, organizationID, id)
@@ -533,7 +537,7 @@ func (s *service) GetMailZone(ctx context.Context, organizationID, id uint) (*do
 // does a name that does not exist (NXDOMAIN) count as not delegated. The zone stays locked while
 // this runs, and a provider refusal keeps the row.
 func (s *service) DeleteMailZone(ctx context.Context, organizationID, id uint) error {
-	if err := s.requireDomains(); err != nil {
+	if err := s.requireCloudflareDomains(); err != nil {
 		return err
 	}
 	err := s.zones.DeleteZone(ctx, organizationID, id, func(providerContext context.Context, zone *domain.MailZone) error {
@@ -583,7 +587,7 @@ func (s *service) requireUndelegated(ctx context.Context, apex string, nxdomainU
 // serves DNS the registrar points at and is never released. A zone with domains is released only
 // with force, which removes its domains too; they are pending while the zone is.
 func (s *service) ReleasePendingZone(ctx context.Context, apex string, force bool) error {
-	if !s.domainsEnabled() {
+	if !s.cloudflareDomainsEnabled() {
 		return ErrMailDomainsDisabled
 	}
 	apex = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(apex)), ".")
@@ -647,6 +651,9 @@ func (s *service) EnableMailDomainReceiving(ctx context.Context, organizationID,
 	}
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.enableExternalDNSReceiving(ctx, mailDomain)
+	}
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
 	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {

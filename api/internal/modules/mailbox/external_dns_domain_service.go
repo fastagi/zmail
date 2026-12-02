@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/mailtransport"
 )
@@ -66,6 +68,33 @@ func isAncestorOrDescendant(a, b string) bool {
 	a = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(a)), ".")
 	b = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(b)), ".")
 	return a == b || strings.HasSuffix(a, "."+b) || strings.HasSuffix(b, "."+a)
+}
+
+// ensureCloudflareDomainAvailable checks whether name may be claimed via a Cloudflare mode.
+// Never-verified external_dns_ses claims from other organizations do not squat Cloudflare onboarding.
+func (s *service) ensureCloudflareDomainAvailable(ctx context.Context, organizationID uint, name string) error {
+	existingClaims, err := s.domains.ListDomainsByName(ctx, name)
+	if err != nil {
+		return err
+	}
+	for _, existing := range existingClaims {
+		if existing.Status == domain.MailDomainStatusVerified ||
+			existing.VerifiedAt != nil ||
+			existing.DNSMode != domain.MailDomainDNSModeExternalDNSSES ||
+			existing.OrganizationID == organizationID {
+			return ErrMailDomainTaken
+		}
+	}
+	return nil
+}
+
+// storeDomainCheck persists a Cloudflare domain check result, using VerifyDomain on verification
+// so competing unverified claims are atomically pruned.
+func (s *service) storeDomainCheck(ctx context.Context, mailDomain *domain.MailDomain, verified bool) error {
+	if verified {
+		return s.domains.VerifyDomain(ctx, mailDomain)
+	}
+	return s.domains.UpdateDomain(ctx, mailDomain)
 }
 
 // ConnectMailDomainWithMode connects a custom domain using the requested DNS onboarding mode.
@@ -127,7 +156,7 @@ func (s *service) connectExternalDNSMailDomain(
 	}
 	hasCompetingClaim := false
 	for _, existing := range existingClaims {
-		if existing.Status == domain.MailDomainStatusVerified || existing.OrganizationID == organizationID {
+		if existing.Status == domain.MailDomainStatusVerified || existing.VerifiedAt != nil || existing.OrganizationID == organizationID {
 			return nil, ErrMailDomainTaken
 		}
 		hasCompetingClaim = true
@@ -178,20 +207,15 @@ func (s *service) connectExternalDNSMailDomain(
 	return s.present(ctx, mailDomain)
 }
 
-// checkCrossOrgHierarchy refuses when another organization holds a verified domain equal to,
-// an ancestor of, or a descendant of name under the same registrable apex.
-func (s *service) checkCrossOrgHierarchy(ctx context.Context, organizationID uint, name, apex string) error {
-	verified, err := s.domains.ListVerifiedDomainsByApex(ctx, apex)
+// checkCrossOrgHierarchy refuses when another organization owns (verified or previously verified)
+// a domain equal to, an ancestor of, or a descendant of name.
+func (s *service) checkCrossOrgHierarchy(ctx context.Context, organizationID uint, name, _ string) error {
+	conflict, err := s.domains.HasCrossOrgHierarchyConflict(ctx, organizationID, name)
 	if err != nil {
 		return err
 	}
-	for _, other := range verified {
-		if other.OrganizationID == organizationID {
-			continue
-		}
-		if isAncestorOrDescendant(other.Name, name) {
-			return ErrMailDomainTaken
-		}
+	if conflict {
+		return ErrMailDomainTaken
 	}
 	return nil
 }
@@ -219,6 +243,7 @@ func (s *service) provisionSESIdentity(ctx context.Context, domainName string) (
 		return mailtransport.SESDomainIdentity{}, err
 	}
 	if err := s.sesIdentity.SetMailFrom(ctx, domainName, sesMailFromDomain(domainName)); err != nil {
+		s.cleanupSESIdentityIfUnused(ctx, domainName)
 		return mailtransport.SESDomainIdentity{}, err
 	}
 	return identity, nil
@@ -359,8 +384,22 @@ func (s *service) checkExternalDNS(ctx context.Context, mailDomain *domain.MailD
 		identity, getErr := s.sesIdentity.GetDomainIdentity(ctx, mailDomain.Name)
 		if getErr != nil {
 			if errors.Is(getErr, mailtransport.ErrSESIdentityNotFound) {
-				// Identity disappeared out-of-band; evaluate DNS with nil identity so domain cannot stay verified.
-				sesIdentity = nil
+				// Identity disappeared out-of-band. During explicit/pending checks, re-provision
+				// once _zmail-verify ownership proof passes so the owner is never trapped forever.
+				if !driftAudit {
+					verifyRec, verifyErr := verifyOwnershipToken(ctx, s.publicDNS, mailDomain.Name, apex, mailDomain.VerificationToken)
+					if verifyErr != nil {
+						return s.storeExternalDNSFailure(ctx, mailDomain, now, verifyErr, driftAudit)
+					}
+					if verifyRec.Status == domain.MailDomainRecordOK {
+						reprovisioned, provErr := s.provisionSESIdentity(ctx, mailDomain.Name)
+						if provErr != nil {
+							return s.storeExternalDNSFailure(ctx, mailDomain, now, provErr, driftAudit)
+						}
+						mailDomain.SESDKIMTokens = reprovisioned.DKIMTokens
+						sesIdentity = &reprovisioned
+					}
+				}
 			} else {
 				return s.storeExternalDNSFailure(ctx, mailDomain, now, getErr, driftAudit)
 			}
@@ -487,7 +526,8 @@ func (s *service) deleteMailDomain(ctx context.Context, organizationID, id uint)
 		if err != nil {
 			return err
 		}
-		if existing.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
+		if existing.DNSMode == domain.MailDomainDNSModeExternalDNSSES &&
+			(existing.VerifiedAt != nil || len(existing.SESDKIMTokens) > 0) {
 			externalName = existing.Name
 		}
 	}
@@ -500,8 +540,9 @@ func (s *service) deleteMailDomain(ctx context.Context, organizationID, id uint)
 	return nil
 }
 
-// cleanupSESIdentityIfUnused calls DeleteDomainIdentity when no other verified row exists for
-// domainName, preventing stale Easy DKIM CNAMEs from authenticating a future tenant.
+// cleanupSESIdentityIfUnused calls DeleteDomainIdentity when no other owned or SES-provisioned
+// domain row remains for domainName, preventing stale Easy DKIM CNAMEs from authenticating a
+// future tenant while protecting another organization's active pending onboarding.
 func (s *service) cleanupSESIdentityIfUnused(ctx context.Context, domainName string) {
 	if s.sesIdentity == nil {
 		return
@@ -515,7 +556,9 @@ func (s *service) cleanupSESIdentityIfUnused(ctx context.Context, domainName str
 		return
 	}
 	for _, row := range remaining {
-		if row.Status == domain.MailDomainStatusVerified {
+		if row.Status == domain.MailDomainStatusVerified ||
+			row.VerifiedAt != nil ||
+			(row.DNSMode == domain.MailDomainDNSModeExternalDNSSES && len(row.SESDKIMTokens) > 0) {
 			return
 		}
 	}
@@ -546,31 +589,53 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 		preview.SuggestedCapability = suggested
 	}
 
-	lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
-	defer cancel()
-
-	if cname, err := s.publicDNS.LookupCNAME(lookupCtx, preview.Name); err == nil {
-		cname = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(cname)), ".")
-		if cname != "" && cname != preview.Name {
-			preview.HasCNAMEConflict = true
-		}
-	}
-	if nsRecords, err := s.publicDNS.LookupNS(lookupCtx, preview.Apex); err == nil {
-		hosts := make([]string, 0, len(nsRecords))
-		for _, rec := range nsRecords {
-			hosts = append(hosts, rec.Host)
-		}
-		preview.DetectedDNSProvider = detectDNSProvider(hosts)
-	}
-	if txtRecords, err := s.publicDNS.LookupTXT(lookupCtx, preview.Name); err == nil {
-		for _, raw := range txtRecords {
-			norm := normalizeRecordContent("TXT", raw)
-			if recordTag(norm) == "v=spf1" {
-				preview.ExistingSPF = norm
-				break
+	var (
+		hasCNAME    bool
+		provider    string
+		existingSPF string
+	)
+	var group errgroup.Group
+	group.Go(func() error {
+		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
+		defer cancel()
+		if cname, err := s.publicDNS.LookupCNAME(lookupCtx, preview.Name); err == nil {
+			cname = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(cname)), ".")
+			if cname != "" && cname != preview.Name {
+				hasCNAME = true
 			}
 		}
-	}
+		return nil
+	})
+	group.Go(func() error {
+		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
+		defer cancel()
+		if nsRecords, err := s.publicDNS.LookupNS(lookupCtx, preview.Apex); err == nil {
+			hosts := make([]string, 0, len(nsRecords))
+			for _, rec := range nsRecords {
+				hosts = append(hosts, rec.Host)
+			}
+			provider = detectDNSProvider(hosts)
+		}
+		return nil
+	})
+	group.Go(func() error {
+		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
+		defer cancel()
+		if txtRecords, err := s.publicDNS.LookupTXT(lookupCtx, preview.Name); err == nil {
+			for _, raw := range txtRecords {
+				norm := normalizeRecordContent("TXT", raw)
+				if recordTag(norm) == "v=spf1" {
+					existingSPF = norm
+					break
+				}
+			}
+		}
+		return nil
+	})
+	_ = group.Wait()
+	preview.HasCNAMEConflict = hasCNAME
+	preview.DetectedDNSProvider = provider
+	preview.ExistingSPF = existingSPF
 }
 
 // checkExternalDNSDomains polls pending external_dns_ses domains (expiring unverified claims older
@@ -588,11 +653,25 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 			checked++
 			updated, checkErr := s.checkExternalDNS(ctx, mailDomain, false)
 			if checkErr != nil {
+				if errors.Is(checkErr, ErrMailDomainTaken) && mailDomain.VerifiedAt == nil {
+					if delErr := s.domains.DeleteDomain(ctx, mailDomain.OrganizationID, mailDomain.ID); delErr != nil &&
+						!errors.Is(delErr, ErrMailDomainNotFound) {
+						slog.WarnContext(ctx, "superseded own-DNS mail domain was not removed",
+							slog.String("domain", mailDomain.Name), slog.String("error", delErr.Error()))
+					} else if len(mailDomain.SESDKIMTokens) > 0 {
+						s.cleanupSESIdentityIfUnused(ctx, mailDomain.Name)
+					}
+					continue
+				}
+				now := s.now().UTC()
+				mailDomain.CheckedAt = &now
+				_ = s.domains.UpdateDomain(ctx, mailDomain)
 				slog.WarnContext(ctx, "pending own-DNS mail domain check failed",
 					slog.String("domain", mailDomain.Name), slog.String("error", checkErr.Error()))
 				continue
 			}
-			if updated.Status == domain.MailDomainStatusPending &&
+			if mailDomain.VerifiedAt == nil &&
+				updated.Status == domain.MailDomainStatusPending &&
 				s.now().UTC().Sub(mailDomain.CreatedAt) > pendingExternalDNSDomainLifetime {
 				if delErr := s.domains.DeleteDomain(ctx, mailDomain.OrganizationID, mailDomain.ID); delErr != nil &&
 					!errors.Is(delErr, ErrMailDomainNotFound) {
@@ -600,7 +679,9 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 						slog.String("domain", mailDomain.Name), slog.String("error", delErr.Error()))
 					continue
 				}
-				s.cleanupSESIdentityIfUnused(ctx, mailDomain.Name)
+				if len(mailDomain.SESDKIMTokens) > 0 {
+					s.cleanupSESIdentityIfUnused(ctx, mailDomain.Name)
+				}
 				slog.InfoContext(ctx, "pending own-DNS mail domain expired", slog.String("domain", mailDomain.Name))
 			}
 		}

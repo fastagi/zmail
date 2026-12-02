@@ -322,10 +322,8 @@ func (s *service) ConnectMailDomain(ctx context.Context, organizationID, created
 	default:
 		return nil, ErrMailDomainInvalid
 	}
-	if _, lookupErr := s.domains.FindDomainByName(ctx, name); lookupErr == nil {
-		return nil, ErrMailDomainTaken
-	} else if !errors.Is(lookupErr, ErrMailDomainNotFound) {
-		return nil, lookupErr
+	if err := s.ensureCloudflareDomainAvailable(ctx, organizationID, name); err != nil {
+		return nil, err
 	}
 	zone, err := s.resolveZone(ctx, organizationID, createdBy, name)
 	if err != nil {
@@ -386,6 +384,9 @@ func (s *service) SetUpMailDomain(ctx context.Context, organizationID, id uint) 
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.checkExternalDNSMailDomain(ctx, mailDomain)
 	}
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
+	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {
 		return nil, err
@@ -409,6 +410,9 @@ func (s *service) CheckMailDomain(ctx context.Context, organizationID, id uint) 
 	}
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.checkExternalDNSMailDomain(ctx, mailDomain)
+	}
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
 	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {
@@ -544,7 +548,7 @@ func (s *service) check(ctx context.Context, mailDomain *domain.MailDomain, fail
 				slog.String("domain", mailDomain.Name), slog.String("error", mailDomain.LastError))
 		}
 	}
-	if err := s.domains.UpdateDomain(ctx, mailDomain); err != nil {
+	if err := s.storeDomainCheck(ctx, mailDomain, verified); err != nil {
 		return nil, err
 	}
 	return mailDomain, nil
@@ -677,7 +681,7 @@ func compareRecord(required domain.MailDomainRecord, existing []mailtransport.DN
 func normalizeRecordContent(recordType, content string) string {
 	content = strings.TrimSpace(content)
 	if strings.EqualFold(recordType, "TXT") {
-		if strings.HasPrefix(content, `"`) && strings.HasSuffix(content, `"`) {
+		if len(content) >= 2 && strings.HasPrefix(content, `"`) && strings.HasSuffix(content, `"`) {
 			content = strings.ReplaceAll(content[1:len(content)-1], `" "`, "")
 		}
 		return strings.Join(strings.Fields(content), " ")

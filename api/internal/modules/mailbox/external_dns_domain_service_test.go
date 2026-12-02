@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"strings"
@@ -108,13 +109,16 @@ func (f *fakeSESIdentityClient) markVerified(domainName string) {
 }
 
 type fakePublicDNS struct {
-	mu     sync.Mutex
-	txt    map[string][]string
-	mx     map[string][]*net.MX
-	cname  map[string]string
-	ns     map[string][]*net.NS
-	txtErr error
-	mxErr  error
+	mu       sync.Mutex
+	txt      map[string][]string
+	mx       map[string][]*net.MX
+	cname    map[string]string
+	ns       map[string][]*net.NS
+	txtErr   error
+	mxErr    error
+	cnameErr error
+	onCNAME  func(ctx context.Context)
+	onNS     func(ctx context.Context)
 }
 
 func newFakePublicDNS() *fakePublicDNS {
@@ -152,20 +156,38 @@ func (f *fakePublicDNS) LookupMX(_ context.Context, name string) ([]*net.MX, err
 	return append([]*net.MX(nil), records...), nil
 }
 
-func (f *fakePublicDNS) LookupCNAME(_ context.Context, name string) (string, error) {
+func (f *fakePublicDNS) LookupCNAME(ctx context.Context, name string) (string, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hook := f.onCNAME
+	cnameErr := f.cnameErr
 	target, ok := f.cname[strings.ToLower(name)]
+	f.mu.Unlock()
+	if hook != nil {
+		hook(ctx)
+	}
+	if cnameErr != nil {
+		return "", cnameErr
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if !ok {
 		return "", &net.DNSError{Name: name, IsNotFound: true}
 	}
 	return target, nil
 }
 
-func (f *fakePublicDNS) LookupNS(_ context.Context, name string) ([]*net.NS, error) {
+func (f *fakePublicDNS) LookupNS(ctx context.Context, name string) ([]*net.NS, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hook := f.onNS
 	records, ok := f.ns[strings.ToLower(name)]
+	f.mu.Unlock()
+	if hook != nil {
+		hook(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !ok {
 		return nil, &net.DNSError{Name: name, IsNotFound: true}
 	}
@@ -629,5 +651,256 @@ func TestExternalDNSDriftAuditKeepsVerifiedOnTransientTimeout(t *testing.T) {
 	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
 	if err != nil || got.Status != domain.MailDomainStatusVerified {
 		t.Fatalf("transient timeout should not regress verified domain: %+v, %v", got, err)
+	}
+}
+
+func TestExternalDNSVerificationTokenOmittedFromJSON(t *testing.T) {
+	raw, err := json.Marshal(&domain.MailDomain{
+		ID:                1,
+		Name:              "example.com",
+		VerificationToken: "super-secret-verify-token",
+	})
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if strings.Contains(string(raw), "super-secret-verify-token") {
+		t.Fatalf("VerificationToken leaked into JSON: %s", string(raw))
+	}
+}
+
+func TestExternalDNSCompetingDeletePreservesVictimSESIdentityAndReprovisions(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	// Org 1 connects victim.com (single-screen UX provisions SES identity and stores DKIM tokens).
+	victim, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "victim.com", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("victim connect: %v", err)
+	}
+	// Org 2 creates a competing Stage-1-only claim and immediately deletes it.
+	attacker, err := f.service.ConnectMailDomainWithMode(
+		ctx, 2, 2, "victim.com", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("attacker connect: %v", err)
+	}
+	if err := f.service.DeleteMailDomain(ctx, 2, attacker.ID); err != nil {
+		t.Fatalf("attacker delete: %v", err)
+	}
+	if len(f.ses.deleteCalls) != 0 {
+		t.Fatalf("attacker delete must not remove victim's SES identity: deleteCalls=%v", f.ses.deleteCalls)
+	}
+
+	// Simulate SES identity disappearing out-of-band; Org 1 publishing _zmail-verify must re-provision it.
+	delete(f.ses.identities, "victim.com")
+	f.dns.publishFullOwnDNS("victim.com", "ap-northeast-1", victim.VerificationToken, victim.SESDKIMTokens, false)
+	checked, err := f.service.CheckMailDomain(ctx, 1, victim.ID)
+	if err != nil {
+		t.Fatalf("victim check after out-of-band SES deletion: %v", err)
+	}
+	if _, ok := f.ses.identities["victim.com"]; !ok {
+		t.Fatalf("expected CheckMailDomain to re-provision missing SES identity; status=%s code=%s", checked.Status, checked.LastErrorCode)
+	}
+}
+
+func TestExternalDNSPreviouslyVerifiedDomainDoesNotExpireAfter14Days(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	dom, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "prod.test", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	f.dns.publishFullOwnDNS("prod.test", "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+	f.ses.markVerified("prod.test")
+	if _, err := f.service.CheckMailDomain(ctx, 1, dom.ID); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+
+	// Day 15: owner calls EnableMailDomainReceiving (status regresses to pending until MX is added).
+	f.domains.domains[dom.ID].CreatedAt = f.now.Add(-15 * 24 * time.Hour)
+	if _, err := f.service.EnableMailDomainReceiving(ctx, 1, dom.ID); err != nil {
+		t.Fatalf("EnableMailDomainReceiving: %v", err)
+	}
+
+	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
+		t.Fatalf("CheckPendingZones: %v", err)
+	}
+	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
+	if err != nil {
+		t.Fatalf("previously-verified domain was expired and deleted: %v", err)
+	}
+	if got.VerifiedAt == nil || len(f.ses.deleteCalls) != 0 {
+		t.Fatalf("previously-verified domain or SES identity was damaged: got=%+v deleteCalls=%v", got, f.ses.deleteCalls)
+	}
+}
+
+func TestExternalDNSOnlyModeGuardsCloudflarePaths(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+	f.service.settings.CustomDomainsEnabled = false
+	f.service.zones = nil
+	f.service.domainProvider = nil
+
+	// Existing Cloudflare domain in DB must not be regressed or panicked when Cloudflare is disabled.
+	cfDom := &domain.MailDomain{
+		OrganizationID: 1,
+		Name:           "cf.example.com",
+		ZoneID:         "z-1",
+		ZoneName:       "example.com",
+		DNSMode:        domain.MailDomainDNSModeCloudflareOperator,
+		Capability:     domain.MailDomainSendOnly,
+		Status:         domain.MailDomainStatusVerified,
+		CreatedBy:      1,
+	}
+	if err := f.domains.CreateDomain(ctx, cfDom, 10); err != nil {
+		t.Fatalf("seed cf domain: %v", err)
+	}
+
+	if _, err := f.service.ListMailZones(ctx, 1); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("ListMailZones err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.GetMailZone(ctx, 1, 1); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("GetMailZone err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if err := f.service.DeleteMailZone(ctx, 1, 1); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("DeleteMailZone err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if err := f.service.ReleasePendingZone(ctx, "example.com", false); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("ReleasePendingZone err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.ListMailDNSRecords(ctx, 1, 1); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("ListMailDNSRecords err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.ConnectCloudflareDomain(ctx, 1, 1, "conn-1", "cf2.example.com", domain.MailDomainSendReceive); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("ConnectCloudflareDomain err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.CheckMailDomain(ctx, 1, cfDom.ID); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("CheckMailDomain(cf) err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.SetUpMailDomain(ctx, 1, cfDom.ID); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("SetUpMailDomain(cf) err = %v; want ErrMailDomainsDisabled", err)
+	}
+	if _, err := f.service.EnableMailDomainReceiving(ctx, 1, cfDom.ID); !errors.Is(err, ErrMailDomainsDisabled) {
+		t.Fatalf("EnableMailDomainReceiving(cf) err = %v; want ErrMailDomainsDisabled", err)
+	}
+	// Cloudflare domain stayed verified.
+	gotCF, err := f.domains.FindDomain(ctx, 1, cfDom.ID)
+	if err != nil || gotCF.Status != domain.MailDomainStatusVerified {
+		t.Fatalf("cf domain was mutated: %+v, %v", gotCF, err)
+	}
+}
+
+func TestExternalDNSSetMailFromFailureCleansUpSESIdentity(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+	f.ses.setMailErr = errors.New("ses mail-from failure")
+
+	if _, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "leak.test", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
+	); err == nil {
+		t.Fatal("expected error when SetMailFrom fails")
+	}
+	if len(f.ses.deleteCalls) != 1 || f.ses.deleteCalls[0] != "leak.test" {
+		t.Fatalf("SES deleteCalls on SetMailFrom failure = %v; want [leak.test]", f.ses.deleteCalls)
+	}
+}
+
+func TestExternalDNSPendingClaimDoesNotSquatCloudflareAndSupersededClaimDoesNotStarvePoll(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	// Org 1 squats victim.example.com with an unverified external_dns_ses pending claim.
+	squat, err := f.service.ConnectMailDomainWithMode(
+		ctx, 1, 1, "victim.example.com", domain.MailDomainSendReceive, domain.MailDomainDNSModeExternalDNSSES,
+	)
+	if err != nil {
+		t.Fatalf("squat connect: %v", err)
+	}
+	// Org 2 connects victim.example.com via Cloudflare operator zone -> must NOT be blocked by unverified own-DNS claim.
+	f.zones.zones["example.com"] = "cf-zone-1"
+	cfDom, err := f.service.ConnectMailDomain(ctx, 2, 2, "victim.example.com", domain.MailDomainSendReceive)
+	if err != nil {
+		t.Fatalf("Cloudflare ConnectMailDomain blocked by unverified external_dns_ses claim: %v", err)
+	}
+	if cfDom.Status != domain.MailDomainStatusVerified {
+		t.Fatalf("cfDom status = %s; want verified", cfDom.Status)
+	}
+	// Competing unverified own-DNS claim was pruned on Cloudflare verification.
+	if _, err := f.domains.FindDomain(ctx, 1, squat.ID); !errors.Is(err, ErrMailDomainNotFound) {
+		t.Fatalf("squat pending claim should be pruned on Cloudflare verify; err=%v", err)
+	}
+
+	// Superseded pending claim on a descendant under an already-verified ancestor must be pruned during CheckPendingZones.
+	superseded := &domain.MailDomain{
+		OrganizationID:    1,
+		Name:              "sub.victim.example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		VerificationToken: "tok-superseded",
+		SESRegion:         "ap-northeast-1",
+		Status:            domain.MailDomainStatusPending,
+		CreatedBy:         1,
+	}
+	if err := f.domains.CreateDomain(ctx, superseded, 10); err != nil {
+		t.Fatalf("seed superseded: %v", err)
+	}
+	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
+		t.Fatalf("CheckPendingZones: %v", err)
+	}
+	if _, err := f.domains.FindDomain(ctx, 1, superseded.ID); !errors.Is(err, ErrMailDomainNotFound) {
+		t.Fatalf("superseded pending claim must be removed so it cannot starve polling; err=%v", err)
+	}
+}
+
+func TestExternalDNSPreviewRunsLookupsConcurrentlyAndUsesPublicDNSForMX(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+
+	// Set a different MX on s.mxResolver vs s.publicDNS to prove PreviewMailDomain uses s.publicDNS.
+	otherMX := newFakePublicDNS()
+	otherMX.mx["cn.example.com"] = []*net.MX{{Host: "foreign.mx.other.net", Pref: 10}}
+	f.service.mxResolver = otherMX
+
+	f.dns.mx["cn.example.com"] = []*net.MX{{Host: "inbound-smtp.ap-northeast-1.amazonaws.com", Pref: 10}}
+	f.dns.ns["example.com"] = []*net.NS{{Host: "f1g1ns1.dnspod.net"}}
+	f.dns.txt["cn.example.com"] = []string{"v=spf1 include:_spf.qq.com ~all"}
+
+	// Prove LookupCNAME and LookupNS run concurrently: LookupCNAME waits until LookupNS starts.
+	nsStarted := make(chan struct{})
+	f.dns.onNS = func(context.Context) {
+		select {
+		case <-nsStarted:
+		default:
+			close(nsStarted)
+		}
+	}
+	f.dns.onCNAME = func(lookupCtx context.Context) {
+		select {
+		case <-nsStarted:
+		case <-lookupCtx.Done():
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	f.dns.cnameErr = context.DeadlineExceeded
+
+	start := time.Now()
+	preview, err := f.service.PreviewMailDomain(ctx, "cn.example.com")
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("PreviewMailDomain: %v", err)
+	}
+	if elapsed >= 250*time.Millisecond {
+		t.Fatalf("PreviewMailDomain ran lookups sequentially (elapsed=%v); want concurrent", elapsed)
+	}
+	if preview.DetectedDNSProvider != "tencent_dnspod" ||
+		preview.ExistingSPF != "v=spf1 include:_spf.qq.com ~all" ||
+		preview.SuggestedCapability != domain.MailDomainSendReceive ||
+		len(preview.ExistingMX) != 1 || preview.ExistingMX[0] != "inbound-smtp.ap-northeast-1.amazonaws.com" {
+		t.Fatalf("preview = %+v", preview)
 	}
 }

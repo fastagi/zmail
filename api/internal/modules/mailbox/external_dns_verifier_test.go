@@ -788,3 +788,26 @@ func TestExternalDNS_StageOneOnlyMode(t *testing.T) {
 		require.Equal(t, domain.MailDomainRecordMissing, eval.Records[0].Status)
 	})
 }
+
+func TestExternalDNS_SingleQuoteTXTDoesNotPanic(t *testing.T) {
+	resolver := newFakePublicDNSResolver()
+	resolver.txt["_zmail-verify.example.com"] = []string{`"`}
+	resolver.txt["example.com"] = []string{`"`}
+	resolver.txt["zmail-bounce.example.com"] = []string{`"`}
+	resolver.txt["_dmarc.example.com"] = []string{`"`}
+
+	mailDomain := &domain.MailDomain{
+		Name:              "example.com",
+		ZoneName:          "example.com",
+		DNSMode:           domain.MailDomainDNSModeExternalDNSSES,
+		Capability:        domain.MailDomainSendOnly,
+		VerificationToken: "tok-safe",
+		SESRegion:         "ap-northeast-1",
+		SESDKIMTokens:     []string{"tok1", "tok2", "tok3"},
+	}
+
+	eval, err := evaluateExternalDNS(context.Background(), resolver, mailDomain, "example.com", nil)
+	require.NoError(t, err)
+	require.False(t, eval.VerificationOK)
+	require.False(t, eval.AllRecordsOK)
+}
