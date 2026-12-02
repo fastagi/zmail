@@ -21,6 +21,7 @@ type fakeTransactionalPort struct {
 	err             error
 	lastSendInput   domain.MailTransactionalSendInput
 	lastDirectInput domain.MailDirectSendInput
+	lastGetViewer   domain.OrganizationContext
 }
 
 func (f *fakeTransactionalPort) TransactionalEnabledPort() bool { return f.enabled }
@@ -59,7 +60,8 @@ func (f *fakeTransactionalPort) SendDirectTransactionalPort(_ context.Context, a
 	}, true, nil
 }
 
-func (f *fakeTransactionalPort) GetTransactionalPort(_ context.Context, _ uint, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
+func (f *fakeTransactionalPort) GetTransactionalPort(_ context.Context, viewer domain.OrganizationContext, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
+	f.lastGetViewer = viewer
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -153,11 +155,17 @@ func TestTransactionalHandlerFunctionalFlow(t *testing.T) {
 		t.Fatalf("POST transactional-messages: status=%d location=%q body=%s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 
-	// 2. GET /v1/transactional-messages/77 -> 200
+	// 2. GET /v1/transactional-messages/77 & /v1/emails/77 -> 200 and forward viewer
 	rec = httptest.NewRecorder()
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/transactional-messages/77", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET transactional-messages/77: status=%d", rec.Code)
+	if rec.Code != http.StatusOK || port.lastGetViewer.OrganizationID != 1 || port.lastGetViewer.Role != domain.OrganizationRoleOwner {
+		t.Fatalf("GET transactional-messages/77: status=%d viewer=%+v", rec.Code, port.lastGetViewer)
+	}
+	port.lastGetViewer = domain.OrganizationContext{}
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/emails/77", nil))
+	if rec.Code != http.StatusOK || port.lastGetViewer.OrganizationID != 1 || port.lastGetViewer.Role != domain.OrganizationRoleOwner {
+		t.Fatalf("GET emails/77: status=%d viewer=%+v", rec.Code, port.lastGetViewer)
 	}
 
 	// 3. GET /v1/transactional-mail-log & detail -> 200

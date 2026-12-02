@@ -312,18 +312,35 @@ func (s *service) SendTransactionalTest(ctx context.Context, viewer domain.Organ
 	return message, err
 }
 
-// GetTransactional reads a message of an organization and mode with its first events. A message
-// of the other mode is not found, so a test key never learns about live mail.
-func (s *service) GetTransactional(ctx context.Context, organizationID uint, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
+// GetTransactional reads a message of an organization and mode with its first events. Non-developer
+// members are refused with ErrOrganizationFeatureNotGranted; a message of the other mode or outside
+// the caller's developer or API-key sending-domain scope is not found so callers never learn about
+// messages outside their scope.
+func (s *service) GetTransactional(ctx context.Context, viewer domain.OrganizationContext, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
+	if !canUseDeveloperTools(viewer) {
+		return nil, domain.ErrOrganizationFeatureNotGranted
+	}
 	if s.transactional == nil {
 		return nil, ErrTransactionalMessageNotFound
 	}
-	message, err := s.transactional.FindTransactional(ctx, organizationID, id)
+	message, err := s.transactional.FindTransactional(ctx, viewer.OrganizationID, id)
 	if err != nil {
 		return nil, err
 	}
 	if message.Mode != mode {
 		return nil, ErrTransactionalMessageNotFound
+	}
+	if err := s.requireDeveloperSender(ctx, viewer, message.FromAddress); err != nil {
+		if errors.Is(err, domain.ErrDeveloperDomainNotAllowed) {
+			return nil, ErrTransactionalMessageNotFound
+		}
+		return nil, err
+	}
+	if err := requireAPIKeySendingDomain(ctx, message.FromAddress); err != nil {
+		if errors.Is(err, domain.ErrAPIKeyDomainNotAllowed) {
+			return nil, ErrTransactionalMessageNotFound
+		}
+		return nil, err
 	}
 	return s.withTransactionalEvents(ctx, message)
 }

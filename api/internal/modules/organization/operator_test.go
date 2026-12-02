@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fastagi/zmail/api/internal/domain"
+	"github.com/fastagi/zmail/api/internal/infra/router"
 	"github.com/fastagi/zmail/api/internal/modules/user"
 	"github.com/fastagi/zmail/api/pkg/response"
 )
@@ -275,4 +277,90 @@ type operatorStoreStub struct{ operatorStore }
 
 func (operatorStoreStub) operatorUpdate(context.Context, uint, operatorChange) (*OperatorOrganizationResponse, *OperatorOrganizationResponse, error) {
 	return &OperatorOrganizationResponse{}, &OperatorOrganizationResponse{}, nil
+}
+
+func TestSuspendedOrganizationBlocksMemberFeatureUpdatesAndInvitationAccept(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := newOrganizationRepositoryTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo, repo, nil, InvitationPolicy{}, nil)
+	h := NewHandler(svc, NewContextResolver(svc), nil)
+	h.RegisterErrorMappings(response.DefaultErrorMapper)
+
+	ctx := context.Background()
+	ownerID := createOrganizationTestUser(t, db, "route-susp-owner")
+	memberID := createOrganizationTestUser(t, db, "route-susp-member")
+	inviteeID := createOrganizationTestUser(t, db, "route-susp-invitee")
+	outsiderID := createOrganizationTestUser(t, db, "route-susp-outsider")
+
+	acme := &domain.Organization{Name: "Acme Suspended", Slug: "acme-suspended", CreatedBy: ownerID}
+	require.NoError(t, repo.CreateWithOwner(ctx, acme, &domain.OrganizationMembership{
+		UserID: ownerID, Role: domain.OrganizationRoleOwner,
+	}))
+	memberPO := &OrganizationMembershipPO{
+		OrganizationID: acme.ID, UserID: memberID, Role: string(domain.OrganizationRoleMember),
+	}
+	require.NoError(t, db.Create(memberPO).Error)
+	require.NoError(t, db.Model(&OrganizationMembershipPO{}).Where("id = ?", memberPO.ID).Update("can_use_mail_clients", false).Error)
+
+	const rawToken = "oinv_suspended_route.secret_value_12345678"
+	invitation := newPendingInvitation(acme.ID, ownerID, "route-susp-invitee@example.com", rawToken, time.Now().UTC())
+	require.NoError(t, repo.CreateInvitation(ctx, invitation, time.Now().UTC()))
+
+	suspend := true
+	_, _, err := repo.operatorUpdate(ctx, acme.ID, operatorChange{suspend: &suspend, reason: "abuse"})
+	require.NoError(t, err)
+
+	var currentUserID uint
+	engine := gin.New()
+	routes := router.New(engine)
+	routes.MiddlewareGroup("auth", func(c *gin.Context) {
+		c.Set("userID", currentUserID)
+		c.Next()
+	})
+	h.RegisterMiddleware(routes)
+	h.RegisterRoutes(routes)
+
+	// 1. Owner cannot mutate member feature grants on a suspended organization.
+	currentUserID = ownerID
+	req := httptest.NewRequest(
+		http.MethodPatch,
+		fmt.Sprintf("/organizations/%d/members/%d/features", acme.ID, memberPO.ID),
+		strings.NewReader(`{"mail_clients":true}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), domain.CodeOrganizationSuspended)
+
+	var persistedMember OrganizationMembershipPO
+	require.NoError(t, db.First(&persistedMember, memberPO.ID).Error)
+	assert.False(t, persistedMember.CanUseMailClients, "feature grant must remain unchanged when org is suspended")
+
+	// 2. Outsider receives 404 ORGANIZATION.NOT_FOUND without learning suspension state.
+	currentUserID = outsiderID
+	req = httptest.NewRequest(
+		http.MethodPatch,
+		fmt.Sprintf("/organizations/%d/members/%d/features", acme.ID, memberPO.ID),
+		strings.NewReader(`{"mail_clients":true}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), domain.CodeOrganizationNotFound)
+
+	// 3. Invitee cannot accept a pending invitation into a suspended organization.
+	currentUserID = inviteeID
+	req = httptest.NewRequest(
+		http.MethodPost,
+		"/organization-invitations/accept",
+		strings.NewReader(fmt.Sprintf(`{"token":%q}`, rawToken)),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), domain.CodeOrganizationSuspended)
 }

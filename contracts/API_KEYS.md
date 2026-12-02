@@ -109,7 +109,7 @@ stores `NULL` for both.
 | Field on the key | Effect on API key routes |
 |---|---|
 | `organization_id` | The key acts in that organization. `Organization-Id` becomes optional: when absent the bound organization is used; a different value is `403 API_KEY.ORGANIZATION_MISMATCH`. The owner's current membership and feature grants still apply exactly as for an unrestricted key. A `member` with the `developer` grant may only name `sending_domains` inside the grant's scope (`403 DEVELOPER.DOMAIN_NOT_ALLOWED`); omitting them copies an explicit scope's domains, and an all-domains scope leaves the key open (see [mail/DELIVERY.md](mail/DELIVERY.md#developer-access)). |
-| `sending_domains` | Every send checks the domain of the from address (for `POST /v1/outbound-mail-messages` the `from` field, for `POST /v1/transactional-messages` the template's `from_address`). Matching is exact and ignores case; a subdomain is a different domain. Any other domain is `403 API_KEY.DOMAIN_NOT_ALLOWED` and nothing is stored or sent. |
+| `sending_domains` | Every send checks the domain of the from address (for `POST /v1/outbound-mail-messages` the `from` field, for `POST /v1/transactional-messages` the template's `from_address`). Matching is exact and ignores case; a subdomain is a different domain. Any other domain is `403 API_KEY.DOMAIN_NOT_ALLOWED` and nothing is stored or sent. Transactional message reads (`GET /v1/transactional-messages/:message_id`, `GET /v1/emails/:message_id`) enforce the same domain match against the stored `from` address, returning `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND` for other domains. |
 
 A restriction never widens a key: a domain later removed from the organization stays listed on the
 key but no longer sends, because the mailbox rules refuse it. Mail clients signing in with mail
@@ -129,8 +129,10 @@ last-used update cannot clear revocation.
 ## Authentication And Scopes
 
 API clients send the plaintext key in `X-API-Key` to routes using the starter-owned `api_key`
-middleware. Validation rejects missing, unknown, expired, and revoked keys. Successful validation
-adds the key owner, scopes, mode, and restriction to request context.
+middleware. Validation rejects missing, unknown, expired, and revoked keys, as well as keys owned by
+disabled (`403 AUTH.ACCOUNT_DISABLED`) or deleted (`401 API_KEY.INVALID`) accounts without updating
+`last_used_at`. Successful validation adds the key owner, scopes, mode, and restriction to request
+context.
 
 Scopes attenuate what a key may do; they never elevate the key beyond its owning user. Scope checks
 are exact, except that `*` matches every required scope. A route that needs scopes applies
@@ -159,6 +161,7 @@ atomic, and throttled to at most once per minute per active key.
 | 401 | `API_KEY.INVALID` | Client key is unknown or malformed |
 | 401 | `API_KEY.EXPIRED` | Client key has expired |
 | 401 | `API_KEY.REVOKED` | Client key was revoked |
+| 403 | `AUTH.ACCOUNT_DISABLED` | Key owner's account is disabled |
 | 403 | `PERMISSION.DENIED` | Authenticated key lacks a required scope, or is a test key on a route without test support |
 | 403 | `API_KEY.ORGANIZATION_MISMATCH` | An organization-bound key sent `Organization-Id` naming another organization |
 | 403 | `API_KEY.DOMAIN_NOT_ALLOWED` | A domain-restricted key tried to send from an address on another domain |

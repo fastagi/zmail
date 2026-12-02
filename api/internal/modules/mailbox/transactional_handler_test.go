@@ -29,6 +29,8 @@ type txHandlerFixture struct {
 	// grant is the caller's developer grant: transactional sends of a member's key need one. It
 	// covers the fixture's sending domain unless a test changes it; nil is a member without one.
 	grant *domain.DeveloperGrant
+	// restriction is an optional API key organization/domain restriction placed in request context.
+	restriction *domain.APIKeyRestriction
 }
 
 func newTxHandlerFixture(t *testing.T, edit func(*Settings)) *txHandlerFixture {
@@ -64,6 +66,9 @@ func newTxHandlerFixture(t *testing.T, edit func(*Settings)) *txHandlerFixture {
 		c.Set("apiKeyScopes", key.scopes)
 		c.Set("apiKeyMode", key.mode)
 		c.Set("userID", uint(txUser))
+		if f.restriction != nil {
+			c.Request = c.Request.WithContext(domain.WithAPIKeyRestriction(c.Request.Context(), *f.restriction))
+		}
 		c.Next()
 	})
 	routes.MiddlewareGroup("auth", func(c *gin.Context) {
@@ -162,6 +167,70 @@ func TestTransactionalSendRoute(t *testing.T) {
 	otherMode, body := f.request(http.MethodGet, fmt.Sprintf("/v1/transactional-messages/%d", id), "test", "", "")
 	if otherMode.Code != http.StatusNotFound || body["error_code"] != domain.CodeMailTransactionalMessageNotFound {
 		t.Fatalf("test key read = %d %s", otherMode.Code, otherMode.Body.String())
+	}
+}
+
+func TestTransactionalReadEnforcesDeveloperAndDomainScope(t *testing.T) {
+	f := newTxHandlerFixture(t, nil)
+	created, body := f.request(http.MethodPost, "/v1/transactional-messages", "live", "read-scope-1", codeBody)
+	if created.Code != http.StatusAccepted {
+		t.Fatalf("send = %d %s", created.Code, created.Body.String())
+	}
+	id := uint(body["data"].(map[string]any)["id"].(float64))
+
+	paths := []string{
+		fmt.Sprintf("/v1/transactional-messages/%d", id),
+		fmt.Sprintf("/v1/emails/%d", id),
+	}
+
+	// 1. Member with api_keys but without the developer grant is refused with 403 ORGANIZATION.FEATURE_NOT_GRANTED.
+	f.role = domain.OrganizationRoleMember
+	f.grant = nil
+	f.restriction = nil
+	for _, path := range append(append([]string{}, paths...), "/v1/transactional-messages/999999") {
+		rec, resp := f.request(http.MethodGet, path, "live", "", "")
+		if rec.Code != http.StatusForbidden || resp["error_code"] != domain.CodeOrganizationFeatureNotGranted {
+			t.Fatalf("non-developer GET %s = %d %s; want 403 %s", path, rec.Code, rec.Body.String(), domain.CodeOrganizationFeatureNotGranted)
+		}
+	}
+
+	// 2. Developer restricted to another domain sees 404 (no cross-domain existence disclosure).
+	f.grant = &domain.DeveloperGrant{Domains: []string{"fast-ui.com"}}
+	for _, path := range paths {
+		rec, resp := f.request(http.MethodGet, path, "live", "", "")
+		if rec.Code != http.StatusNotFound || resp["error_code"] != domain.CodeMailTransactionalMessageNotFound {
+			t.Fatalf("out-of-scope developer GET %s = %d %s; want 404 %s", path, rec.Code, rec.Body.String(), domain.CodeMailTransactionalMessageNotFound)
+		}
+	}
+
+	// 3. Developer with AllDomains=true (org verified domains only, excluding shared platform domain)
+	// cannot read a message sent from the shared platform domain.
+	f.grant = &domain.DeveloperGrant{AllDomains: true}
+	for _, path := range paths {
+		rec, resp := f.request(http.MethodGet, path, "live", "", "")
+		if rec.Code != http.StatusNotFound || resp["error_code"] != domain.CodeMailTransactionalMessageNotFound {
+			t.Fatalf("all-domains developer GET shared-domain %s = %d %s; want 404 %s", path, rec.Code, rec.Body.String(), domain.CodeMailTransactionalMessageNotFound)
+		}
+	}
+
+	// 4. Even an owner using a domain-restricted API key for another domain sees 404.
+	f.role = domain.OrganizationRoleOwner
+	f.grant = nil
+	f.restriction = &domain.APIKeyRestriction{OrganizationID: 10, SendingDomains: []string{"fast-ui.com"}}
+	for _, path := range paths {
+		rec, resp := f.request(http.MethodGet, path, "live", "", "")
+		if rec.Code != http.StatusNotFound || resp["error_code"] != domain.CodeMailTransactionalMessageNotFound {
+			t.Fatalf("domain-restricted key GET %s = %d %s; want 404 %s", path, rec.Code, rec.Body.String(), domain.CodeMailTransactionalMessageNotFound)
+		}
+	}
+
+	// 5. An owner with a matching API key sending domain reads both endpoints cleanly.
+	f.restriction = &domain.APIKeyRestriction{OrganizationID: 10, SendingDomains: []string{"mail.example"}}
+	for _, path := range paths {
+		rec, resp := f.request(http.MethodGet, path, "live", "", "")
+		if data, _ := resp["data"].(map[string]any); rec.Code != http.StatusOK || data["to"] != "lilei@example.com" {
+			t.Fatalf("allowed key GET %s = %d %s; want 200 with to=lilei@example.com", path, rec.Code, rec.Body.String())
+		}
 	}
 }
 

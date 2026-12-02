@@ -69,7 +69,7 @@ type MailTransactionalPort interface {
 	TransactionalEnabledPort() bool
 	SendTransactionalPort(ctx context.Context, actor MailTransactionalActor, input MailTransactionalSendInput) (*TransactionalMessage, bool, error)
 	SendDirectTransactionalPort(ctx context.Context, actor MailTransactionalActor, input MailDirectSendInput) (*TransactionalMessage, bool, error)
-	GetTransactionalPort(ctx context.Context, organizationID uint, mode APIKeyMode, id uint) (*TransactionalMessage, error)
+	GetTransactionalPort(ctx context.Context, viewer OrganizationContext, mode APIKeyMode, id uint) (*TransactionalMessage, error)
 	ListTransactionalLogPort(ctx context.Context, organizationID uint, filter TransactionalLogFilter) (MailTransactionalLogPage, error)
 	GetTransactionalLogEntryPort(ctx context.Context, organizationID, id uint) (*TransactionalMessage, error)
 	SendTransactionalTestPort(ctx context.Context, viewer OrganizationContext, input MailTransactionalTestInput) (*TransactionalMessage, error)

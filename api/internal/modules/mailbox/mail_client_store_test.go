@@ -228,6 +228,33 @@ func TestAuthenticateClientUniformFailure(t *testing.T) {
 
 	f.Exec(t, `UPDATE mail_app_passwords SET scope_imap = false, scope_smtp = true WHERE id = ?`, f.BobPwdID)
 	refuse("smtp-only password", "bob@mail.example", f.BobSecret)
+	refuseSMTP := func(what, username, secret string) {
+		t.Helper()
+		principal, err := f.Service.AuthenticateClient(ctx, username, secret, domain.MailClientProtocolSMTP, "203.0.113.9")
+		if err != domain.ErrMailClientAuthFailed || principal != nil { //nolint:errorlint // the very same value
+			t.Fatalf("%s (SMTP) = %+v, %v; want exactly ErrMailClientAuthFailed", what, principal, err)
+		}
+	}
+
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Alice.UserID)
+	refuse("disabled user", "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Alice.UserID)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Bob.UserID)
+	refuseSMTP("disabled user", "bob@mail.example", f.BobSecret)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Bob.UserID)
+
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Alice.UserID)
+	refuse("soft-deleted user", "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Alice.UserID)
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Bob.UserID)
+	refuseSMTP("soft-deleted user", "bob@mail.example", f.BobSecret)
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Bob.UserID)
+
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Alice.OrganizationID)
+	refuse("suspended organization", "alice@mail.example", f.AliceSecret)
+	refuseSMTP("suspended organization", "bob@mail.example", f.BobSecret)
+	f.Exec(t, `UPDATE organizations SET suspended_at = NULL, suspension_reason = '' WHERE id = ?`, f.Alice.OrganizationID)
+	f.Login(t, "alice@mail.example", f.AliceSecret)
 
 	if err := f.Service.RevokeAppPassword(ctx, f.Alice, f.AlicePassword); err != nil {
 		t.Fatal(err)
@@ -464,6 +491,21 @@ func TestRevalidateClients(t *testing.T) {
 	if _, err := f.Service.UpdateMailClientSettings(ctx, f.Owner, true); err != nil {
 		t.Fatal(err)
 	}
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Alice.UserID)
+	check(false, true)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Alice.UserID)
+	check(true, true)
+
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Alice.UserID)
+	check(false, true)
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Alice.UserID)
+	check(true, true)
+
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Alice.OrganizationID)
+	check(false, false)
+	f.Exec(t, `UPDATE organizations SET suspended_at = NULL, suspension_reason = '' WHERE id = ?`, f.Alice.OrganizationID)
+	check(true, true)
+
 	if err := f.Service.RevokeAppPassword(ctx, f.Alice, f.AlicePassword); err != nil {
 		t.Fatal(err)
 	}

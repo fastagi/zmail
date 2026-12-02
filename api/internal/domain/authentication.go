@@ -15,7 +15,8 @@ type AuthenticationIdentity struct {
 }
 
 // SessionAudience records which sign-in surface issued a session. A surface accepts only sessions
-// issued for it, so a public-login credential can never act as an operator console session.
+// issued for it, so neither a public-login credential acting as an operator console session nor an
+// operator console credential acting on customer routes is accepted.
 type SessionAudience string
 
 const (

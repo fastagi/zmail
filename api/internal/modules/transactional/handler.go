@@ -99,7 +99,7 @@ func (h *Handler) GetTransactional(c *gin.Context) {
 	if !ok {
 		return
 	}
-	message, err := h.service.GetTransactionalPort(c.Request.Context(), viewer.OrganizationID, apikey.APIKeyModeFromContext(c), messageID)
+	message, err := h.service.GetTransactionalPort(c.Request.Context(), viewer, apikey.APIKeyModeFromContext(c), messageID)
 	if err != nil {
 		response.HandleError(c, "Failed to get transactional message", err)
 		return

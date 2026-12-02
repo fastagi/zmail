@@ -223,3 +223,66 @@ func TestSMTPGatewayRefusesAnIMAPOnlyPassword(t *testing.T) {
 		t.Fatalf("an imap-only password = %v; want 535", err)
 	}
 }
+
+func TestSMTPGatewayEnforcesAccountAndOrganizationStatus(t *testing.T) {
+	f := newMailClientFixture(t)
+	secret := f.smtpPassword(t, f.Bob)
+	g := startSMTPGateway(t, f)
+
+	refuseAuth := func(what string) {
+		t.Helper()
+		client := dialSMTPS(t, g.Implicit)
+		err := client.Auth(smtp.PlainAuth("", "bob@mail.example", secret, "smtp.test"))
+		if smtpCode(err) != 535 {
+			t.Fatalf("%s AUTH PLAIN = %v; want 535", what, err)
+		}
+	}
+
+	// Sign-in is refused for disabled users, soft-deleted users, and suspended organizations.
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Bob.UserID)
+	refuseAuth("disabled user")
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Bob.UserID)
+
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Bob.UserID)
+	refuseAuth("soft-deleted user")
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Bob.UserID)
+
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Bob.OrganizationID)
+	refuseAuth("suspended organization")
+	f.Exec(t, `UPDATE organizations SET suspended_at = NULL, suspension_reason = '' WHERE id = ?`, f.Bob.OrganizationID)
+
+	// An already-authenticated session is cut off at MAIL FROM if the user is disabled.
+	client := dialSMTPS(t, g.Implicit)
+	if err := client.Auth(smtp.PlainAuth("", "bob@mail.example", secret, "smtp.test")); err != nil {
+		t.Fatalf("AUTH PLAIN: %v", err)
+	}
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Bob.UserID)
+	if err := client.Mail("bob@mail.example"); smtpCode(err) != 421 {
+		t.Fatalf("disabled user MAIL FROM = %v; want 421", err)
+	}
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Bob.UserID)
+
+	// An already-authenticated session is cut off at DATA if the organization is suspended mid-transaction.
+	client = dialSMTPS(t, g.Implicit)
+	if err := client.Auth(smtp.PlainAuth("", "bob@mail.example", secret, "smtp.test")); err != nil {
+		t.Fatalf("AUTH PLAIN: %v", err)
+	}
+	if err := client.Mail("bob@mail.example"); err != nil {
+		t.Fatalf("MAIL FROM: %v", err)
+	}
+	if err := client.Rcpt("carol@example.com"); err != nil {
+		t.Fatalf("RCPT TO: %v", err)
+	}
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Bob.OrganizationID)
+	w, err := client.Data()
+	if err == nil {
+		_, _ = fmt.Fprint(w, "From: bob@mail.example\r\nTo: carol@example.com\r\nSubject: blocked\r\n\r\nhi\r\n")
+		err = w.Close()
+	}
+	if smtpCode(err) != 421 {
+		t.Fatalf("suspended org DATA = %v; want 421", err)
+	}
+	if len(f.Transport.sent) != 0 {
+		t.Fatalf("sent %d messages; want 0", len(f.Transport.sent))
+	}
+}

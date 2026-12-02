@@ -259,6 +259,18 @@ func TestIMAPAuthFailureIsGeneric(t *testing.T) {
 	if _, err := f.Service.UpdateMailClientSettings(ctx, f.Owner, true); err != nil {
 		t.Fatal(err)
 	}
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Alice.UserID)
+	refuse("disabled user", "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Alice.UserID)
+
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Alice.UserID)
+	refuse("soft-deleted user", "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Alice.UserID)
+
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Alice.OrganizationID)
+	refuse("suspended organization", "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE organizations SET suspended_at = NULL, suspension_reason = '' WHERE id = ?`, f.Alice.OrganizationID)
+
 	if err := f.Service.RevokeAppPassword(ctx, f.Alice, f.AlicePassword); err != nil {
 		t.Fatal(err)
 	}
@@ -510,6 +522,34 @@ func TestIMAPAccessChangesDisconnect(t *testing.T) {
 	if _, err := f.Service.UpdateMailClientSettings(ctx, f.Owner, false); err != nil {
 		t.Fatal(err)
 	}
+	waitDisconnected(t, bob, 2*time.Second)
+}
+
+func TestIMAPAccountAndOrgEnforcementDisconnects(t *testing.T) {
+	f := newMailClientFixture(t)
+	gateway := startIMAPGateway(t, f, imapgateway.Config{})
+	gateway.runSweeper(t, 200*time.Millisecond)
+
+	alice := gateway.login(t, "alice@mail.example", f.AliceSecret)
+	bob := gateway.login(t, "bob@mail.example", f.BobSecret)
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusDisabled), f.Alice.UserID)
+	waitDisconnected(t, alice, 2*time.Second)
+	if err := bob.Noop().Wait(); err != nil {
+		t.Fatalf("Bob disconnected when Alice was disabled: %v", err)
+	}
+	f.Exec(t, `UPDATE users SET status = ? WHERE id = ?`, int(domain.UserStatusActive), f.Alice.UserID)
+
+	alice = gateway.login(t, "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE users SET deleted_at = now() WHERE id = ?`, f.Alice.UserID)
+	waitDisconnected(t, alice, 2*time.Second)
+	if err := bob.Noop().Wait(); err != nil {
+		t.Fatalf("Bob disconnected when Alice was deleted: %v", err)
+	}
+	f.Exec(t, `UPDATE users SET deleted_at = NULL WHERE id = ?`, f.Alice.UserID)
+
+	alice = gateway.login(t, "alice@mail.example", f.AliceSecret)
+	f.Exec(t, `UPDATE organizations SET suspended_at = now(), suspension_reason = 'abuse' WHERE id = ?`, f.Alice.OrganizationID)
+	waitDisconnected(t, alice, 2*time.Second)
 	waitDisconnected(t, bob, 2*time.Second)
 }
 

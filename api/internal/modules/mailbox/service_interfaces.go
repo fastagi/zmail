@@ -213,8 +213,9 @@ type TransactionalService interface {
 	// SendDirectTransactional sends one direct (template-free) transactional message for an API key;
 	// created is false for an idempotent replay.
 	SendDirectTransactional(ctx context.Context, actor TransactionalActor, input TransactionalDirectSendInput) (message *domain.TransactionalMessage, created bool, err error)
-	// GetTransactional reads a transactional message of the organization and mode.
-	GetTransactional(ctx context.Context, organizationID uint, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error)
+	// GetTransactional reads a transactional message of the organization and mode within the
+	// caller's developer and API-key sending-domain scope.
+	GetTransactional(ctx context.Context, viewer domain.OrganizationContext, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error)
 	// SendTransactionalTest sends a transactional template to the caller's own account address.
 	SendTransactionalTest(ctx context.Context, viewer domain.OrganizationContext, input TransactionalTestInput) (*domain.TransactionalMessage, error)
 	// ListTransactionalLog lists the organization's transactional messages for the console.

@@ -36,13 +36,15 @@ type mailClientRepository interface {
 	// FindClientPassword finds a password that is not revoked by its secret hash, or answers
 	// ErrMailAppPasswordNotFound.
 	FindClientPassword(ctx context.Context, secretHash string) (*clientPassword, error)
-	// FindClientViewer resolves a password's membership, or answers domain.ErrOrganizationNotFound.
+	// FindClientViewer resolves a password's membership for an active user in a non-suspended
+	// organization, or answers domain.ErrOrganizationNotFound.
 	FindClientViewer(ctx context.Context, organizationID, membershipID, userID uint) (*clientViewer, error)
 	// TouchAppPassword records a sign-in unless one was recorded after notBefore.
 	TouchAppPassword(ctx context.Context, id uint, ip string, protocol domain.MailClientProtocol, at, notBefore time.Time) error
 	// ValidClientPasswords lists, of ids, the passwords that may still sign in: not revoked, with a
-	// scope (scopes never change, and each sign-in checked its protocol's), membership present with
-	// the mail_clients feature, and the organization switch on.
+	// scope (scopes never change, and each sign-in checked its protocol's), active user account,
+	// non-suspended organization, membership present with the mail_clients feature, and the
+	// organization switch on.
 	ValidClientPasswords(ctx context.Context, ids []uint) (map[uint]bool, error)
 	// FolderExists reports whether the mailbox has the user folder.
 	FolderExists(ctx context.Context, mailboxID, folderID uint) (bool, error)
@@ -91,8 +93,8 @@ func (r *repository) FindClientViewer(ctx context.Context, organizationID, membe
 		Select(`organizations.name AS organization_name, organizations.slug AS organization_slug, memberships.role,
 			memberships.can_use_broadcasts, memberships.can_use_contacts, memberships.can_use_templates,
 			memberships.can_use_api_keys, memberships.can_use_mail_clients, users.email`).
-		Joins("JOIN organizations ON organizations.id = memberships.organization_id").
-		Joins("JOIN users ON users.id = memberships.user_id").
+		Joins("JOIN organizations ON organizations.id = memberships.organization_id AND organizations.suspended_at IS NULL").
+		Joins("JOIN users ON users.id = memberships.user_id AND users.deleted_at IS NULL AND users.status = ?", int(domain.UserStatusActive)).
 		Where("memberships.id = ? AND memberships.organization_id = ? AND memberships.user_id = ?", membershipID, organizationID, userID).
 		Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -143,6 +145,8 @@ func (r *repository) ValidClientPasswords(ctx context.Context, ids []uint) (map[
 		Select("passwords.id, memberships.role, memberships.can_use_mail_clients").
 		Joins(`JOIN organization_memberships AS memberships ON memberships.id = passwords.membership_id
 			AND memberships.organization_id = passwords.organization_id AND memberships.user_id = passwords.user_id`).
+		Joins("JOIN organizations ON organizations.id = memberships.organization_id AND organizations.suspended_at IS NULL").
+		Joins("JOIN users ON users.id = memberships.user_id AND users.deleted_at IS NULL AND users.status = ?", int(domain.UserStatusActive)).
 		Joins("LEFT JOIN mail_client_settings AS settings ON settings.organization_id = passwords.organization_id").
 		Where("passwords.id IN ? AND passwords.revoked_at IS NULL AND (passwords.scope_imap OR passwords.scope_smtp) AND COALESCE(settings.access_enabled, true)", ids).
 		Scan(&rows).Error

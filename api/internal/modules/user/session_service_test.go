@@ -150,6 +150,41 @@ func TestAuthenticationSessionLogoutRouteRevokesPresentedCredential(t *testing.T
 	assert.Equal(t, response.ErrorCodeUnauthorized, failure.ErrorCode)
 }
 
+func TestSessionAuthRejectsOperatorAudienceSessionsOnCustomerRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	sessions, _, user := newAuthenticationSessionFixture(t)
+	issued, err := sessions.Issue(context.Background(), user, domain.SessionAudienceOperator)
+	require.NoError(t, err)
+
+	handler := NewHandler(nil, nil, nil, sessions, nil, newAuthAbuseGuard(config.AuthenticationRateLimitConfig{}), nil)
+	engine := gin.New()
+	routes := router.New(engine).Prefix("/v1")
+	handler.RegisterMiddleware(routes)
+	handler.RegisterRoutes(routes)
+
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{method: http.MethodGet, path: "/v1/users/profile"},
+		{method: http.MethodPost, path: "/v1/logout"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Header.Set("Authorization", "Bearer "+issued.AccessToken)
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusUnauthorized, rec.Code, "%s %s: %s", tc.method, tc.path, rec.Body.String())
+		var failure response.ErrorResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &failure))
+		assert.Equal(t, response.ErrorCodeUnauthorized, failure.ErrorCode)
+	}
+
+	// Rejecting on customer routes does not revoke the operator session itself.
+	identity, err := sessions.Authenticate(context.Background(), issued.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, domain.SessionAudienceOperator, identity.Audience)
+}
+
 func TestPasswordSecurityEventsRevokeExistingAuthenticationSessions(t *testing.T) {
 	tests := []struct {
 		name string

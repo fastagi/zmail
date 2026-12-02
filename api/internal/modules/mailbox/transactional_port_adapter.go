@@ -45,8 +45,8 @@ func (s *service) SendDirectTransactionalPort(ctx context.Context, actor domain.
 	})
 }
 
-func (s *service) GetTransactionalPort(ctx context.Context, organizationID uint, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
-	return s.GetTransactional(ctx, organizationID, mode, id)
+func (s *service) GetTransactionalPort(ctx context.Context, viewer domain.OrganizationContext, mode domain.APIKeyMode, id uint) (*domain.TransactionalMessage, error) {
+	return s.GetTransactional(ctx, viewer, mode, id)
 }
 
 func (s *service) ListTransactionalLogPort(ctx context.Context, organizationID uint, filter domain.TransactionalLogFilter) (domain.MailTransactionalLogPage, error) {

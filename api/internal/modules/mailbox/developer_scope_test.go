@@ -197,6 +197,38 @@ func TestTransactionalSendFollowsTheKeyOwnersCurrentScope(t *testing.T) {
 	}
 }
 
+func TestTransactionalReadFollowsTheKeyOwnersCurrentScope(t *testing.T) {
+	f := newTxFixture(t, nil)
+	ctx := context.Background()
+
+	inScope := developerActor(&domain.DeveloperGrant{Domains: []string{"mail.example"}}, domain.MemberFeatures{Developer: true})
+	sent, _ := f.send(t, inScope, codeInput("dev-read-1", "a@example.com", "111111"))
+
+	if got, err := f.service.GetTransactional(ctx, inScope.Viewer, domain.APIKeyModeLive, sent.ID); err != nil || got.ID != sent.ID {
+		t.Fatalf("in-scope developer read = %+v, %v", got, err)
+	}
+
+	narrowed := developerActor(&domain.DeveloperGrant{Domains: []string{"fast-ui.com"}}, domain.MemberFeatures{Developer: true})
+	if _, err := f.service.GetTransactional(ctx, narrowed.Viewer, domain.APIKeyModeLive, sent.ID); !errors.Is(err, ErrTransactionalMessageNotFound) {
+		t.Fatalf("narrowed developer read error = %v; want ErrTransactionalMessageNotFound", err)
+	}
+
+	allDomains := developerActor(&domain.DeveloperGrant{AllDomains: true}, domain.MemberFeatures{Developer: true})
+	if _, err := f.service.GetTransactional(ctx, allDomains.Viewer, domain.APIKeyModeLive, sent.ID); !errors.Is(err, ErrTransactionalMessageNotFound) {
+		t.Fatalf("all-domains developer read of shared-domain message error = %v; want ErrTransactionalMessageNotFound", err)
+	}
+
+	apiOnly := developerActor(nil, domain.MemberFeatures{APIKeys: true})
+	if _, err := f.service.GetTransactional(ctx, apiOnly.Viewer, domain.APIKeyModeLive, sent.ID); !errors.Is(err, domain.ErrOrganizationFeatureNotGranted) {
+		t.Fatalf("non-developer read error = %v; want ErrOrganizationFeatureNotGranted", err)
+	}
+
+	owner := viewerOf(10, txUser, domain.OrganizationRoleOwner)
+	if got, err := f.service.GetTransactional(ctx, owner, domain.APIKeyModeLive, sent.ID); err != nil || got.ID != sent.ID {
+		t.Fatalf("owner read = %+v, %v", got, err)
+	}
+}
+
 func TestTemplateRoutesServeDevelopersAndMarkTheirScope(t *testing.T) {
 	f := newTxHandlerFixture(t, nil)
 	f.grant = &domain.DeveloperGrant{Domains: []string{"fast-ui.com"}}

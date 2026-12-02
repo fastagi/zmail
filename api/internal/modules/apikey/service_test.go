@@ -185,6 +185,22 @@ func TestServiceValidateScopeDenied(t *testing.T) {
 	}
 }
 
+func TestServiceValidatePreservesAccountDisabledWithoutRecordingUse(t *testing.T) {
+	repo := newFakeRepository()
+	service := NewService(repo)
+
+	created, err := service.CreateForUser(context.Background(), 7, &APIKeyCreateRequest{
+		Name:   "disabled-owner",
+		Scopes: []string{"mail:send"},
+	})
+	require.NoError(t, err)
+	repo.findByHashErr = domain.ErrAccountDisabled
+
+	_, err = service.Validate(context.Background(), created.PlaintextKey, "mail:send")
+	require.ErrorIs(t, err, domain.ErrAccountDisabled)
+	assert.Nil(t, repo.keys[created.APIKey.ID].LastUsedAt)
+}
+
 func TestServiceRejectsInvalidScopesBeforePersistence(t *testing.T) {
 	tests := []struct {
 		name   string

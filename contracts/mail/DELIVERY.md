@@ -425,8 +425,11 @@ A key restricted to sending domains is checked on both sending routes before any
 sender: `POST /v1/outbound-mail-messages` compares the domain of `from`, and
 `POST /v1/transactional-messages` the domain of the template's `from_address`, ignoring case. Any
 other domain is `403 API_KEY.DOMAIN_NOT_ALLOWED`; nothing is stored, sent, or counted in a send
-limit. The restriction does not change what the key may read, and it does not apply to agent drafts,
-which never send. Unrestricted keys behave exactly as before.
+limit. Transactional message reads (`GET /v1/transactional-messages/:message_id` and
+`GET /v1/emails/:message_id`) also compare the message's `from` domain against `sending_domains`
+and return `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND` for messages outside the key's domains.
+The restriction does not change mailbox reads, and it does not apply to agent drafts, which never
+send. Unrestricted keys behave exactly as before.
 
 | Route | Required scope |
 |---|---|
@@ -487,11 +490,13 @@ The scope is checked when it matters, against the grant as it stands then:
 - creating an organization-bound API key: `sending_domains` must lie in the scope
   (`403 DEVELOPER.DOMAIN_NOT_ALLOWED`); a key created without them takes the listed domains of an
   explicit scope, and stays open under an all-domains scope;
-- every transactional send by a member's key and every console test send by a member: the member
-  needs the grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`) and the template's sender domain must be in
-  scope (`403 DEVELOPER.DOMAIN_NOT_ALLOWED`), whoever created the template. Narrowing or withdrawing a
-  grant applies to the next send; keys are never deleted, and a key the member also holds under a
-  separate `api_keys` grant keeps working for `mail:send`.
+- every transactional send and read (`GET /v1/transactional-messages/:message_id`,
+  `GET /v1/emails/:message_id`) by a member's key and every console test send by a member: the
+  member needs the grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`) and the template or message sender
+  domain must be in scope (`403 DEVELOPER.DOMAIN_NOT_ALLOWED` on sends,
+  `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND` on reads), whoever created the template. Narrowing or
+  withdrawing a grant applies to the next request; keys are never deleted, and a key the member also
+  holds under a separate `api_keys` grant keeps working for `mail:send`.
 
 Mailbox sends (`POST /v1/outbound-mail-messages`) are governed by mailbox access, not by this scope.
 
@@ -692,9 +697,12 @@ none. Messages and their events are deleted 30 days after `created_at`.
 
 ### Reading A Message
 
-`GET /v1/transactional-messages/:message_id` needs `mail:transactional` and returns the same object
-with up to 50 events (`type`, `detail`, `occurred_at`), oldest first. A live key reads only live
-messages and a test key only test messages; a message of the other mode or another organization is
+`GET /v1/transactional-messages/:message_id` (and `GET /v1/emails/:message_id`) needs
+`mail:transactional` and returns the same object with up to 50 events (`type`, `detail`,
+`occurred_at`), oldest first. A member's key requires the `developer` grant
+(`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test key only
+test messages; a message of the other mode, another organization, or a sender domain outside the
+key owner's developer scope or the key's `sending_domains` is
 `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
 
 ### Send Log
@@ -753,7 +761,7 @@ per-recipient rate limit on, and answers `202` with the message, including `to`.
 | Scope missing | 403 | `PERMISSION.DENIED` | No |
 | Not a member, or no such organization | 404 | `ORGANIZATION.NOT_FOUND` | No |
 | Unknown template key | 404 | `MAILBOX.TEMPLATE_NOT_FOUND` | No |
-| Unknown message, or another mode's message | 404 | `MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND` | No |
+| Unknown message, another mode's message, or out-of-scope sender domain on read | 404 | `MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND` | No |
 | Same key, different content | 409 | `MAILBOX.IDEMPOTENCY_CONFLICT` | With a new key |
 | Body too large | 413 | `COMMON.REQUEST_TOO_LARGE` | After fixing |
 | A field failed validation | 422 | `COMMON.VALIDATION_FAILED` | After fixing |
