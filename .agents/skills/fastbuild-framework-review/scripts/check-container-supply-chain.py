@@ -249,6 +249,34 @@ def check_admin_nginx_policy(failures: list[str]) -> None:
             "admin nginx location ^~ /api/ must return 404 instead of proxying arbitrary API paths"
         )
 
+    if "map $http_x_real_ip" in content or "map $http_x_forwarded_proto" in content:
+        failures.append(
+            "admin nginx must not trust client-supplied X-Real-IP or X-Forwarded-Proto unconditionally"
+        )
+    if (
+        "include /tmp/nginx/trusted-proxy-geo.inc;" not in content
+        or "include /tmp/nginx/trusted-proxies.inc;" not in content
+    ):
+        failures.append(
+            "admin nginx must gate real-IP and forwarded-proto headers on ADMIN_TRUSTED_PROXIES"
+        )
+    proxy_inc_path = ROOT / "admin/deploy/nginx/templates/api-proxy.inc.template"
+    if not proxy_inc_path.is_file():
+        failures.append("admin/deploy/nginx/templates/api-proxy.inc.template is missing")
+    else:
+        proxy_inc = proxy_inc_path.read_text(encoding="utf-8")
+        if "$proxy_add_x_forwarded_for" in proxy_inc or "$admin_real_ip" in proxy_inc:
+            failures.append(
+                "admin nginx proxy must overwrite X-Real-IP and X-Forwarded-For with verified $remote_addr"
+            )
+        if (
+            "proxy_set_header X-Real-IP $remote_addr;" not in proxy_inc
+            or "proxy_set_header X-Forwarded-For $remote_addr;" not in proxy_inc
+        ):
+            failures.append(
+                "admin nginx proxy must set X-Real-IP and X-Forwarded-For to $remote_addr"
+            )
+
 
 def main() -> int:
     failures: list[str] = []

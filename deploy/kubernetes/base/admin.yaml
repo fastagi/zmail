@@ -35,6 +35,12 @@ spec:
           env:
             - name: ADMIN_API_UPSTREAM
               value: http://fastbuild-api:8025
+            # Set to your ingress/load-balancer pod CIDR in an overlay so nginx honors X-Real-IP
+            # only from the ingress and discards spoofed forwarding headers from untrusted peers.
+            - name: ADMIN_TRUSTED_PROXIES
+              value: ""
+            - name: ADMIN_REAL_IP_HEADER
+              value: X-Real-IP
           readinessProbe:
             httpGet:
               path: /healthz

@@ -81,6 +81,8 @@ The `VITE_*` variables in the table above are accepted as `--build-arg`. Runtime
 | ----------------------- | --------------------------- | ----------------------------------------------------------------------------- |
 | `ADMIN_API_UPSTREAM`    | `http://fastbuild-api:8025` | API base URL (scheme, host, port; no path). It must resolve when nginx starts |
 | `ADMIN_CSP_CONNECT_SRC` | `'self'`                    | CSP `connect-src`; add the API origin only if `VITE_API_BASE_URL` is absolute |
+| `ADMIN_TRUSTED_PROXIES` | *(empty)*                   | Comma-separated ingress/LB IPs or CIDRs allowed to supply forwarded client IP and protocol headers; empty ignores all forwarding headers |
+| `ADMIN_REAL_IP_HEADER`  | `X-Real-IP`                 | Trusted forwarding header read from `ADMIN_TRUSTED_PROXIES` (`X-Real-IP` or `X-Forwarded-For`) |
 
 The image serves:
 
@@ -95,8 +97,9 @@ The image serves:
 Every static response carries the [security headers](#security-headers). Kubernetes wiring is in
 [`deploy/kubernetes/base/admin.yaml`](../../deploy/kubernetes/base/admin.yaml); the example overlay
 selects the `operator` starter and sets `OPERATOR_ALLOWED_ORIGINS`. Route the whole admin host to
-the `fastbuild-admin` Service and terminate TLS at the ingress. Ingress should overwrite
-`X-Real-IP` with the client address, as it does for Web.
+the `fastbuild-admin` Service and terminate TLS at the ingress. Ingress must overwrite `X-Real-IP`
+with the client address (and strip client `X-Forwarded-For`), and `ADMIN_TRUSTED_PROXIES` must be
+set to the ingress pod CIDR so nginx forwards only the verified client IP to the API.
 
 Container verification:
 

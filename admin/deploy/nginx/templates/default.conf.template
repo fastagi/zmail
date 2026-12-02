@@ -1,18 +1,18 @@
 # Rendered at start-up with ADMIN_* environment values only (NGINX_ENVSUBST_FILTER). The upstream
 # host must resolve when nginx starts; in Kubernetes the API Service name does.
-map $http_x_forwarded_proto $admin_forwarded_proto {
-    default $http_x_forwarded_proto;
-    "" $scheme;
-}
+include /tmp/nginx/trusted-proxy-geo.inc;
 
-map $http_x_real_ip $admin_real_ip {
-    default $http_x_real_ip;
-    "" $remote_addr;
+map "$admin_trusted_proxy:$http_x_forwarded_proto" $admin_forwarded_proto {
+    default $scheme;
+    "1:http" http;
+    "1:https" https;
 }
 
 server {
     listen 8080 default_server;
     server_name _;
+
+    include /tmp/nginx/trusted-proxies.inc;
 
     root /usr/share/nginx/html;
     index index.html;

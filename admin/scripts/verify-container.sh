@@ -143,6 +143,17 @@ docker run --rm --entrypoint sh "${IMAGE_TAG}" -c '
   fi
 ' || fail "image contains a package manager, build evidence, an environment file, or writable config"
 
+if docker run --rm \
+  --read-only \
+  --tmpfs /tmp:uid=101,gid=101 \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --env ADMIN_API_UPSTREAM=http://127.0.0.1:9 \
+  --env ADMIN_TRUSTED_PROXIES=0.0.0.0/0 \
+  "${IMAGE_TAG}" >/dev/null 2>&1; then
+  fail "container accepted trust-all ADMIN_TRUSTED_PROXIES=0.0.0.0/0"
+fi
+
 # Run as Kubernetes does: read-only root, no capabilities, writable /tmp only. The API upstream is a
 # closed local port so /api/* must answer 502 from the proxy, not 200 from the SPA fallback.
 docker run --detach \

@@ -71,8 +71,10 @@ takes replicas out of traffic without restarting them.
    `fastbuild-api:8025` (returning `404` for all other `/api/*` paths, including `/api/metrics`), so
    the operator session cookie stays first-party. Route the whole admin host (for example
    `https://admin.example.com`) to the `fastbuild-admin` Service; do not add a separate `/api` rule.
-   Put that exact origin in `OPERATOR_ALLOWED_ORIGINS` (the example overlay does) and add the admin
-   pod CIDR to `SERVER_TRUSTED_PROXIES`. Build the image with
+   Put that exact origin in `OPERATOR_ALLOWED_ORIGINS` (the example overlay does), configure your
+   ingress to overwrite `X-Real-IP` and `X-Forwarded-Proto` on requests to `fastbuild-admin` (just
+   as for Web), set `ADMIN_TRUSTED_PROXIES` on `fastbuild-admin` to the ingress pod CIDR, and add
+   the admin pod CIDR to `SERVER_TRUSTED_PROXIES`. Build the image with
    `VITE_OPTIONAL_FEATURES=operator,...` matching the API starters. To host the console on object
    storage and a CDN instead, drop `admin.yaml` and follow
    [`admin/docs/DEPLOYMENT.md`](../../admin/docs/DEPLOYMENT.md).

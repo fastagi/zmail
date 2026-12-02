@@ -58,9 +58,11 @@ LABEL org.opencontainers.image.title="FastBuild Admin" \
 COPY --from=runtime-root / /
 
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# Same-origin API gateway target and CSP connect-src; override per deployment at runtime.
+# Same-origin API gateway target, CSP connect-src, and trusted proxy settings; override at runtime.
 ENV ADMIN_API_UPSTREAM=http://fastbuild-api:8025
 ENV ADMIN_CSP_CONNECT_SRC="'self'"
+ENV ADMIN_TRUSTED_PROXIES=""
+ENV ADMIN_REAL_IP_HEADER=X-Real-IP
 ENV NGINX_ENVSUBST_FILTER=^ADMIN_
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp/nginx
 
