@@ -190,7 +190,7 @@ An operator organization is `{ id, name, slug, created_by, member_count, suspend
 suspension_reason, daily_send_limit, outbound_provider_policy, created_at, updated_at }`.
 `suspended_at` is `null` unless the organization is suspended, `suspension_reason` is `""` unless it
 is, `daily_send_limit` is `null` unless an operator set one, and `outbound_provider_policy` is
-`cloudflare` (default), `ses`, or `cloudflare_then_ses`.
+`cloudflare` (default), `ses`, `cloudflare_then_ses`, or `round_robin`.
 An operator member is `{ id, user_id, username, nickname, email, role, joined_at }`, where `id` is
 the membership ID and `role` is `owner`, `admin`, or `member`. Memberships of deleted accounts are
 excluded from both the list and `member_count`.
@@ -213,7 +213,7 @@ the before and after values.
 | Suspend | `POST /v1/operator/organizations/:id/suspend` | `{ "reason": "…" }` |
 | Restore | `POST /v1/operator/organizations/:id/restore` | — |
 | Set send limit | `PUT /v1/operator/organizations/:id/send-limit` | `{ "daily_send_limit": 5000 }` or `null` |
-| Set outbound provider | `PUT /v1/operator/organizations/:id/outbound-provider` | `{ "outbound_provider_policy": "cloudflare" \| "ses" \| "cloudflare_then_ses" }` |
+| Set outbound provider | `PUT /v1/operator/organizations/:id/outbound-provider` | `{ "outbound_provider_policy": "cloudflare" \| "ses" \| "cloudflare_then_ses" \| "round_robin" }` |
 
 - A suspended organization answers every request that names it in `Organization-Id`, browser
   session or API key, with `403 ORGANIZATION.SUSPENDED`. Nothing more is sent for it: broadcasts
@@ -226,11 +226,16 @@ the before and after values.
   `422 COMMON.VALIDATION_FAILED`; a body that is not a JSON object is `400 COMMON.INVALID_INPUT`.
   A limit replaces the instance limit of every send lane (personal, broadcast, transactional) and
   the new-organization cap; `null` returns the organization to them.
-- `outbound_provider_policy` is required and must be `cloudflare`, `ses`, or `cloudflare_then_ses`,
-  otherwise `422 COMMON.VALIDATION_FAILED`. `cloudflare` (default) preserves existing Cloudflare
-  sending; `ses` routes outbound sends through Amazon SES; `cloudflare_then_ses` fails over to
-  Amazon SES only on Cloudflare quota/rate-limit (`429`) or `5xx` responses, never on `4xx` content
-  rejections or unknown-outcome network failures.
+- `outbound_provider_policy` is required. An unknown value returns `422 COMMON.VALIDATION_FAILED`.
+  `cloudflare` uses the default transport or the domain's bound Cloudflare account. `ses` selects
+  Amazon SES. `cloudflare_then_ses` tries Cloudflare first and falls back on quota/rate-limit or `5xx`
+  responses.
+- `round_robin` alternates the first attempt between Cloudflare and Amazon SES per organization.
+  The rotation begins with Cloudflare and is shared by the API and mail workers. A send uses one
+  configured provider if only one is available. A quota/rate-limit rejection, `5xx`, `401`, or a
+  local unconfigured transport can advance the same send to the next provider once. A content or
+  recipient rejection, bounce, suppression, or unknown delivery outcome ends the attempt. The
+  outbound log records the provider that handled the send.
 - An unknown organization returns `404 ORGANIZATION.NOT_FOUND`.
 
 ## Mail Metrics

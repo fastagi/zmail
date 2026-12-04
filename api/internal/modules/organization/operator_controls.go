@@ -115,7 +115,7 @@ func (h *OperatorHandler) SetOutboundProvider(c *gin.Context) {
 	policy := domain.OutboundProviderPolicy(strings.TrimSpace(request.OutboundProviderPolicy))
 	if !policy.Valid() {
 		response.AbortWithCode(c, http.StatusUnprocessableEntity, response.ErrorCodeValidationFailed,
-			"outbound_provider_policy must be cloudflare, ses, or cloudflare_then_ses")
+			"outbound_provider_policy must be cloudflare, ses, cloudflare_then_ses, or round_robin")
 		return
 	}
 	h.update(c, organizationID, "set_outbound_provider", operatorChange{outboundProviderPolicy: &policy})

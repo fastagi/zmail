@@ -83,11 +83,17 @@ func ProvideService(
 	notifications domain.NotificationPublisher,
 	reverifier domain.CredentialReverifier,
 	mailEvents domain.MailEventPublisher,
+	cfg *config.Config,
 ) *service {
 	svc := NewService(repo, memberships, templates, contacts, broadcasts, organize, domains, zones, domainProvider,
 		transport, notifier, settings, transactional, limits, accounts, notices)
 	if sesTransport != nil {
 		svc.sesTransport = sesTransport
+	}
+	mailConfig := cfg.Mailbox.Resolved(cfg.IsProduction())
+	if mailConfig.Provider != config.MailboxProviderCloudflare &&
+		mailConfig.CloudflareAccountID != "" && mailConfig.CloudflareAPIToken != "" {
+		svc.cloudflareTransport = mailtransport.NewCloudflare(mailConfig)
 	}
 	svc.inviter = inviter
 	svc.notifications = notifications

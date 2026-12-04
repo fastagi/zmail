@@ -284,8 +284,13 @@ validated only when the starter is selected.
 | Key | Default | Rule |
 |---|---|---|
 | `MAILBOX_DOMAIN` | `mail.localhost` outside production | The address domain of every mailbox. Production requires an explicit lowercase domain. |
-| `MAILBOX_PROVIDER` | `log` outside production | `log` records outbound mail without delivering it and is rejected in production. `cloudflare` delivers through the Cloudflare Email Sending REST API. |
+| `MAILBOX_PROVIDER` | `log` outside production | Default outbound transport. `cloudflare` uses Cloudflare Email Sending, `ses` uses Amazon SESv2, and `log` records mail locally and is rejected in production. |
 | `MAILBOX_CLOUDFLARE_ACCOUNT_ID`, `MAILBOX_CLOUDFLARE_API_TOKEN` | empty | Both are required when the provider is `cloudflare`. The token is a secret. |
+| `MAILBOX_SES_REGION`, `MAILBOX_SES_ACCESS_KEY_ID`, `MAILBOX_SES_SECRET_ACCESS_KEY` | empty | Set together to enable SES as the default transport or for an organization whose provider policy uses SES. Required when `MAILBOX_PROVIDER=ses`. |
+| `MAILBOX_SES_SESSION_TOKEN` | empty | Required for temporary AWS credentials. |
+| `MAILBOX_SES_CONFIGURATION_SET` | empty | Optional SES configuration set attached to each send. |
+| `MAILBOX_SES_ENDPOINT` | regional AWS endpoint | Optional endpoint override. Production requires HTTPS. |
+| `MAILBOX_SES_SNS_TOPIC_ARN` | empty | Exact SNS topic ARN accepted by `POST /v1/mail-delivery-events/ses`. Empty disables the callback. |
 | `MAILBOX_REQUEST_TIMEOUT` | `15s` | Bounds one provider call; greater than 0 and at most `60s`. |
 | `MAILBOX_INBOUND_SECRET` | empty | Shared secret of at least 32 characters that signs deliveries from the mail edge. Empty keeps inbound mail disabled. |
 | `MAIL_APP_PASSWORD_PEPPER` | empty | Secret of at least 32 characters that keys the HMAC-SHA256 of every mail client password (see `contracts/MAILBOXES.md`, Mail Client Access). No default, also outside production: empty keeps creating mail client passwords off. Changing it makes every existing password stop working. |

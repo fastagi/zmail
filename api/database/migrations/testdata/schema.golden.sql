@@ -863,6 +863,7 @@ TABLE organizations
   COLUMN suspension_reason character varying(500) NOT NULL DEFAULT ''::character varying
   COLUMN daily_send_limit integer
   COLUMN outbound_provider_policy character varying(32) NOT NULL DEFAULT 'cloudflare'::character varying
+  COLUMN outbound_provider_next_ses boolean NOT NULL DEFAULT false
 
 TABLE password_reset_tokens
   COLUMN id bigint NOT NULL DEFAULT nextval('password_reset_tokens_id_seq'::regclass)
@@ -1481,7 +1482,7 @@ CONSTRAINT organization_memberships.fk_organization_memberships_user FOREIGN KEY
 CONSTRAINT organization_memberships.organization_memberships_pkey PRIMARY KEY (id)
 CONSTRAINT organization_memberships.organization_memberships_role_check CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'admin'::character varying, 'member'::character varying])::text[])))
 CONSTRAINT organizations.chk_organizations_daily_send_limit CHECK (((daily_send_limit IS NULL) OR ((daily_send_limit >= 1) AND (daily_send_limit <= 1000000))))
-CONSTRAINT organizations.chk_organizations_outbound_provider_policy CHECK (((outbound_provider_policy)::text = ANY ((ARRAY['cloudflare'::character varying, 'ses'::character varying, 'cloudflare_then_ses'::character varying])::text[])))
+CONSTRAINT organizations.chk_organizations_outbound_provider_policy CHECK (((outbound_provider_policy)::text = ANY ((ARRAY['cloudflare'::character varying, 'ses'::character varying, 'cloudflare_then_ses'::character varying, 'round_robin'::character varying])::text[])))
 CONSTRAINT organizations.fk_organizations_creator FOREIGN KEY (created_by) REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT
 CONSTRAINT organizations.organizations_pkey PRIMARY KEY (id)
 CONSTRAINT password_reset_tokens.password_reset_tokens_pkey PRIMARY KEY (id)

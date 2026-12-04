@@ -219,6 +219,12 @@ func TestOperatorControlsSuspendRestoreAndLimitAnOrganization(t *testing.T) {
 	assert.Equal(t, domain.OutboundProviderPolicySES, beforeFailover.OutboundProviderPolicy)
 	assert.Equal(t, domain.OutboundProviderPolicyCloudflareThenSES, afterFailover.OutboundProviderPolicy)
 
+	rotationPolicy := domain.OutboundProviderPolicyRoundRobin
+	beforeRotation, afterRotation, err := repo.operatorUpdate(ctx, acme.ID, operatorChange{outboundProviderPolicy: &rotationPolicy})
+	require.NoError(t, err)
+	assert.Equal(t, domain.OutboundProviderPolicyCloudflareThenSES, beforeRotation.OutboundProviderPolicy)
+	assert.Equal(t, domain.OutboundProviderPolicyRoundRobin, afterRotation.OutboundProviderPolicy)
+
 	_, _, err = repo.operatorUpdate(ctx, acme.ID+1000, operatorChange{suspend: &suspend, reason: "x"})
 	require.ErrorIs(t, err, domain.ErrOrganizationNotFound)
 }
@@ -251,6 +257,7 @@ func TestOperatorControlHandlersValidateTheirBodies(t *testing.T) {
 		{"provider policy cloudflare", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"cloudflare"}`, h.SetOutboundProvider, 200, ""},
 		{"provider policy ses", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"ses"}`, h.SetOutboundProvider, 200, ""},
 		{"provider policy failover", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"cloudflare_then_ses"}`, h.SetOutboundProvider, 200, ""},
+		{"provider policy rotation", http.MethodPut, "/1/outbound-provider", `{"outbound_provider_policy":"round_robin"}`, h.SetOutboundProvider, 200, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

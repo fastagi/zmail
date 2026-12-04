@@ -23144,6 +23144,7 @@ components:
         - cloudflare
         - ses
         - cloudflare_then_ses
+        - round_robin
     SESDeliveryEventResult:
       type: object
       additionalProperties: false

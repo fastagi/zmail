@@ -1099,6 +1099,8 @@ type MailboxRepository interface {
 	// OrganizationSendPolicy returns what bounds the organization's sending; the zero policy when
 	// the organization is unknown.
 	OrganizationSendPolicy(ctx context.Context, organizationID uint) (OrganizationSendPolicy, error)
+	// TakeOutboundProviderTurn advances the rotation and reports whether this turn starts with SES.
+	TakeOutboundProviderTurn(ctx context.Context, organizationID uint) (bool, error)
 	// CountWaitingSends counts the organization's messages waiting for room in the send limit.
 	CountWaitingSends(ctx context.Context, organizationID uint) (int64, error)
 	// CountLeasedSends sums recipients of queued messages currently held under an active worker lease.

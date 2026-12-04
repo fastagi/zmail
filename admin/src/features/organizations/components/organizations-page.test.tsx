@@ -6,6 +6,7 @@ import { OrganizationControls } from '@/features/organizations/components/organi
 import { parseSendLimit } from '@/features/organizations/send-limit';
 import { OrganizationDetailPage } from '@/features/organizations/components/organization-detail-page';
 import { OrganizationsPage } from '@/features/organizations/components/organizations-page';
+import { organizationsQueryKey } from '@/features/organizations/hooks/use-organizations';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -269,7 +270,10 @@ describe('OrganizationControls', () => {
     );
   });
 
-  it('updates the outbound provider policy', async () => {
+  it.each([
+    ['Amazon SES', 'ses'],
+    ['Rotate Cloudflare and Amazon SES', 'round_robin'],
+  ])('updates the outbound provider policy to %s', async (label, policy) => {
     const fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) =>
       Promise.resolve(
         json({
@@ -280,7 +284,12 @@ describe('OrganizationControls', () => {
       ),
     );
     vi.stubGlobal('fetch', fetchMock);
-    render(withQueryClient(<OrganizationControls organization={acme} />));
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <OrganizationControls organization={acme} />
+      </QueryClientProvider>,
+    );
 
     const saveButton = screen.getByRole('button', { name: 'Save provider policy' });
     expect(saveButton).toBeDisabled();
@@ -288,8 +297,8 @@ describe('OrganizationControls', () => {
     const trigger = screen.getByRole('combobox', { name: 'Outbound provider policy' });
     expect(trigger).toHaveTextContent('Cloudflare (default)');
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-    const sesOption = await screen.findByRole('option', { name: 'Amazon SES' });
-    fireEvent.click(sesOption);
+    const option = await screen.findByRole('option', { name: label });
+    fireEvent.click(option);
 
     expect(saveButton).toBeEnabled();
     fireEvent.click(saveButton);
@@ -299,9 +308,14 @@ describe('OrganizationControls', () => {
         '/api/v1/operator/organizations/7/outbound-provider',
         expect.objectContaining({
           method: 'PUT',
-          body: JSON.stringify({ outbound_provider_policy: 'ses' }),
+          body: JSON.stringify({ outbound_provider_policy: policy }),
         }),
       ),
+    );
+    await waitFor(() =>
+      expect(queryClient.getQueryData([...organizationsQueryKey, acme.id])).toMatchObject({
+        outbound_provider_policy: policy,
+      }),
     );
   });
 });

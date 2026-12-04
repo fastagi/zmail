@@ -52,6 +52,7 @@ A message the provider rejects answers `502` and is kept as `failed`.
    `mailbox`.
 
 For mailbox permissions, delivery events, and API scopes, see the [mailbox contract](contracts/MAILBOXES.md).
+For Amazon SES as an outbound provider, see the [self-hosting guide](deploy/self-host/README.md#amazon-ses-outbound).
 
 <details>
 <summary>FastBuild scaffold and contributor guide</summary>

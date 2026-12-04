@@ -234,8 +234,16 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 			primaryIsDefault = false
 		}
 	}
+	if policy == domain.OutboundProviderPolicyRoundRobin {
+		if primaryIsDefault && s.settings.Provider != config.MailboxProviderCloudflare {
+			primary = s.cloudflareTransport
+		}
+		return s.sendWithProviderRotation(ctx, org, primary, message)
+	}
 	secondary := s.sesTransport
-	if _, primaryIsSES := primary.(*mailtransport.SES); primaryIsSES || (primaryIsDefault && s.settings.Provider == config.MailboxProviderSES) {
+	_, primaryIsSES := primary.(*mailtransport.SES)
+	if policy == domain.OutboundProviderPolicyCloudflareThenSES &&
+		(primaryIsSES || (primaryIsDefault && s.settings.Provider == config.MailboxProviderSES)) {
 		secondary = nil
 	}
 	result, err := mailtransport.RouteSend(ctx, string(policy), primary, secondary, message)
@@ -243,6 +251,23 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 		result.Provider = s.settings.Provider
 	}
 	return result, err
+}
+
+func (s *service) sendWithProviderRotation(ctx context.Context, org uint, cloudflare mailtransport.Transport, message mailtransport.Message) (mailtransport.Result, error) {
+	first, next := cloudflare, s.sesTransport
+	if first == nil {
+		first, next = next, nil
+	}
+	if next != nil {
+		startWithSES, err := s.repo.TakeOutboundProviderTurn(ctx, org)
+		if err != nil {
+			return mailtransport.Result{}, err
+		}
+		if startWithSES {
+			first, next = next, first
+		}
+	}
+	return mailtransport.RouteSend(ctx, mailtransport.PolicyRoundRobin, first, next, message)
 }
 
 // Tenant administrators enable routing for each receiving domain once in their own

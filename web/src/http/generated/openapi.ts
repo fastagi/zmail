@@ -6565,9 +6565,9 @@ export interface components {
             lane: "transactional" | "broadcast" | "personal";
             /** @description The lane's rolling 24-hour limit. */
             limit: number;
-            /** @description Provider calls of the lane that started in the window, failed attempts included. */
+            /** @description Unique recipient attempts of the lane whose provider calls started in the window, failed attempts and deleted sends included. */
             used: number;
-            /** @description For `transactional` and `personal`, messages waiting for room in the lane; for `broadcast`, the pending recipients of broadcasts paused because the lane was full. */
+            /** @description For `personal`, unique recipients waiting for room in the lane; for `transactional`, messages waiting for room in the lane; for `broadcast`, the pending recipients of broadcasts paused because the lane was full. */
             waiting: number;
         };
         MailSendLaneUsageList: {
@@ -7710,7 +7710,7 @@ export interface components {
          * @description Per-organization outbound mail provider routing policy.
          * @enum {string}
          */
-        OutboundProviderPolicy: "cloudflare" | "ses" | "cloudflare_then_ses";
+        OutboundProviderPolicy: "cloudflare" | "ses" | "cloudflare_then_ses" | "round_robin";
         PaginationLinks: {
             first: string;
             last: string;
@@ -13761,7 +13761,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
+            /** @description The recipient-weighted send limit is full and the waiting queue is at capacity, a public mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -14418,7 +14418,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["RequestTooLarge"];
-            /** @description A field failed validation, the local part is invalid (`MAILBOX.ADDRESS_INVALID`) or a role address on the shared domain (`MAILBOX.ADDRESS_RESERVED`), the named domain is still pending (`MAILBOX.DOMAIN_NOT_VERIFIED`), or the type, owner, or members are invalid (`MAILBOX.ACCESS_INVALID`). A domain the organization did not connect is `404 MAILBOX.DOMAIN_NOT_FOUND`. */
+            /** @description A field failed validation, the local part is invalid (`MAILBOX.ADDRESS_INVALID`) or a role address on the shared domain (`MAILBOX.ADDRESS_RESERVED`), the named domain is still pending or targets a shared/public domain when public-domain guardrails are active (`MAILBOX.DOMAIN_NOT_VERIFIED`; public-domain mailboxes must be claimed via `POST /v1/public-mailbox/claim`), or the type, owner, or members are invalid (`MAILBOX.ACCESS_INVALID`). A domain the organization did not connect is `404 MAILBOX.DOMAIN_NOT_FOUND`. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14793,7 +14793,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The mailbox is already shared (`MAILBOX.ACCESS_CONFLICT`). */
+            /** @description The mailbox is already shared, is a connected private mailbox, or is a guarded public-domain mailbox that cannot be handed over (`MAILBOX.ACCESS_CONFLICT`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15528,7 +15528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
+            /** @description The recipient-weighted send limit is full and the waiting queue is at capacity, a public mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -18598,7 +18598,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The send limit is full and as many messages already wait as the limit allows (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
+            /** @description The recipient-weighted send limit is full and the waiting queue is at capacity, a public mailbox hit its daily/burst/freeze limit, or a scheduled send (`scheduled_at`) was rejected because the organization is suspended, the mailbox is frozen, or the pending scheduled queue cap was reached (`MAILBOX.SEND_LIMIT_REACHED`); nothing is stored. */
             429: {
                 headers: {
                     [name: string]: unknown;

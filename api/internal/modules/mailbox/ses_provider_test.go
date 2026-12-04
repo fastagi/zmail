@@ -500,7 +500,7 @@ func (r *failingPolicyRepo) OrganizationSendPolicy(context.Context, uint) (domai
 	return domain.OrganizationSendPolicy{}, r.policyErr
 }
 
-func TestSendWithConnectionFailsClosedOnPolicyReadErrorAndAvoidsDuplicateSESFailover(t *testing.T) {
+func TestSendWithConnectionOutboundProviderPolicy(t *testing.T) {
 	t.Run("OrganizationSendPolicy DB error fails closed without calling Cloudflare or SES", func(t *testing.T) {
 		cf := &fakeTransport{result: mailtransport.Result{Provider: config.MailboxProviderCloudflare, MessageID: "cf-1"}}
 		sesClient := &recordingSESClient{nextID: "ses-1"}
@@ -516,6 +516,28 @@ func TestSendWithConnectionFailsClosedOnPolicyReadErrorAndAvoidsDuplicateSESFail
 		require.ErrorIs(t, err, domain.ErrServiceUnavailable)
 		assert.Empty(t, cf.sent, "Cloudflare must not be called when org policy lookup fails")
 		assert.Empty(t, sesClient.inputs, "SES must not be called when org policy lookup fails")
+	})
+
+	t.Run("MAILBOX_PROVIDER=ses accepts an explicit organization SES policy", func(t *testing.T) {
+		sesClient := &recordingSESClient{nextID: "ses-1"}
+		transport := mailtransport.NewSESWithClient(sesClient, "")
+		repo := newFakeRepository()
+		repo.sendPolicies = map[uint]domain.OrganizationSendPolicy{
+			10: {OutboundProviderPolicy: domain.OutboundProviderPolicySES},
+		}
+		svc := &service{
+			repo:         repo,
+			transport:    transport,
+			sesTransport: transport,
+			settings:     Settings{Provider: config.MailboxProviderSES},
+		}
+		result, err := svc.sendWithConnection(context.Background(), 10, mailtransport.Message{
+			FromAddress: "team@mail.example", To: []string{"user@example.com"}, Subject: "s", TextBody: "b",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, config.MailboxProviderSES, result.Provider)
+		assert.Equal(t, "ses-1", result.MessageID)
+		assert.Len(t, sesClient.inputs, 1)
 	})
 
 	t.Run("MAILBOX_PROVIDER=ses with cloudflare_then_ses never calls SES twice on 429", func(t *testing.T) {
@@ -540,6 +562,77 @@ func TestSendWithConnectionFailsClosedOnPolicyReadErrorAndAvoidsDuplicateSESFail
 		assert.Len(t, primaryClient.inputs, 1)
 		assert.Empty(t, secondaryClient.inputs, "SES must not synchronously fail over to SES a second time")
 	})
+}
+
+func TestSendWithConnectionRotatesProvidersAndFallsBackOnce(t *testing.T) {
+	ctx := context.Background()
+	const org = 10
+	message := mailtransport.Message{
+		FromAddress: "team@mail.example", To: []string{"user@example.com"}, Subject: "s", TextBody: "b",
+	}
+	repo := newFakeRepository()
+	repo.sendPolicies = map[uint]domain.OrganizationSendPolicy{
+		org: {OutboundProviderPolicy: domain.OutboundProviderPolicyRoundRobin},
+	}
+	cloudflare := &fakeTransport{result: mailtransport.Result{Provider: config.MailboxProviderCloudflare}}
+	sesClient := &recordingSESClient{}
+	ses := mailtransport.NewSESWithClient(sesClient, "")
+	svc := &service{
+		repo:                repo,
+		transport:           ses,
+		cloudflareTransport: cloudflare,
+		sesTransport:        ses,
+		settings:            Settings{Provider: config.MailboxProviderSES},
+	}
+
+	for _, provider := range []string{config.MailboxProviderCloudflare, config.MailboxProviderSES} {
+		result, err := svc.sendWithConnection(ctx, org, message)
+		require.NoError(t, err)
+		assert.Equal(t, provider, result.Provider)
+	}
+	assert.Len(t, cloudflare.sent, 1)
+	assert.Len(t, sesClient.inputs, 1)
+
+	cloudflare.err = &mailtransport.Error{Code: "provider.http_401", Responded: true, StatusCode: http.StatusUnauthorized}
+	result, err := svc.sendWithConnection(ctx, org, message)
+	require.NoError(t, err)
+	assert.Equal(t, config.MailboxProviderSES, result.Provider)
+	assert.Len(t, cloudflare.sent, 2)
+	assert.Len(t, sesClient.inputs, 2)
+
+	cloudflare.err = nil
+	sesClient.err = &mailtransport.Error{Code: "provider.http_503", Responded: true, StatusCode: http.StatusServiceUnavailable}
+	result, err = svc.sendWithConnection(ctx, org, message)
+	require.NoError(t, err)
+	assert.Equal(t, config.MailboxProviderCloudflare, result.Provider)
+	assert.Len(t, cloudflare.sent, 3)
+	assert.Len(t, sesClient.inputs, 3)
+
+	cloudflare.err = &mailtransport.Error{Code: "transport.network", Responded: false}
+	_, err = svc.sendWithConnection(ctx, org, message)
+	require.ErrorIs(t, err, cloudflare.err)
+	assert.Len(t, cloudflare.sent, 4)
+	assert.Len(t, sesClient.inputs, 3)
+
+	sesClient.err = &mailtransport.Error{Code: "ses.message_rejected", Permanent: true, Responded: true, StatusCode: http.StatusBadRequest}
+	_, err = svc.sendWithConnection(ctx, org, message)
+	require.ErrorIs(t, err, sesClient.err)
+	assert.Len(t, cloudflare.sent, 4)
+	assert.Len(t, sesClient.inputs, 4)
+
+	cloudflare.err = &mailtransport.Error{Code: "provider.http_503", Responded: true, StatusCode: http.StatusServiceUnavailable}
+	_, err = svc.sendWithConnection(ctx, org, message)
+	require.ErrorIs(t, err, sesClient.err)
+	assert.Len(t, cloudflare.sent, 5)
+	assert.Len(t, sesClient.inputs, 5)
+
+	svc.cloudflareTransport = nil
+	sesClient.err = nil
+	result, err = svc.sendWithConnection(ctx, org, message)
+	require.NoError(t, err)
+	assert.Equal(t, config.MailboxProviderSES, result.Provider)
+	assert.Len(t, sesClient.inputs, 6)
+	assert.True(t, repo.nextProviderSES[org], "a send with only one provider does not advance the rotation")
 }
 
 func TestFailTransactionalRecordsOutboundProviderOnSyncBounce(t *testing.T) {

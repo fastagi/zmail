@@ -306,6 +306,7 @@ const enUS = {
         cloudflare: 'Cloudflare (default)',
         ses: 'Amazon SES',
         cloudflare_then_ses: 'Cloudflare with SES failover',
+        round_robin: 'Rotate Cloudflare and Amazon SES',
       },
       controls: {
         title: 'Controls',
@@ -1169,6 +1170,7 @@ const zhHans = {
         cloudflare: 'Cloudflare（默认）',
         ses: 'Amazon SES',
         cloudflare_then_ses: 'Cloudflare 优先，失败切换至 Amazon SES',
+        round_robin: 'Cloudflare 与 Amazon SES 轮流发送',
       },
       controls: {
         title: '管理',

@@ -120,6 +120,7 @@ func (f *fakeMemberships) ListMembershipsByUserIDs(ctx context.Context, organiza
 type fakeRepository struct {
 	organizationCreatedAt map[uint]time.Time
 	sendPolicies          map[uint]domain.OrganizationSendPolicy
+	nextProviderSES       map[uint]bool
 	mailboxes             map[uint]*domain.Mailbox
 	// members is keyed by mailbox id and membership id.
 	members             map[[2]uint]*domain.MailboxMember
@@ -802,6 +803,15 @@ func (r *fakeRepository) OrganizationSendPolicy(_ context.Context, organizationI
 	policy := r.sendPolicies[organizationID]
 	policy.CreatedAt = r.organizationCreatedAt[organizationID]
 	return policy, nil
+}
+
+func (r *fakeRepository) TakeOutboundProviderTurn(_ context.Context, organizationID uint) (bool, error) {
+	if r.nextProviderSES == nil {
+		r.nextProviderSES = make(map[uint]bool)
+	}
+	startWithSES := r.nextProviderSES[organizationID]
+	r.nextProviderSES[organizationID] = !startWithSES
+	return startWithSES, nil
 }
 
 func (r *fakeRepository) LockSendLane(context.Context, uint, domain.SendLane) error {

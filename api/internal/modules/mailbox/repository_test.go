@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/fastagi/zmail/api/internal/domain"
@@ -18,11 +20,12 @@ import (
 // mailboxOwnerPO stands in for the organizations table so the owner rows exist without
 // importing another module.
 type mailboxOwnerPO struct {
-	ID                     uint `gorm:"primaryKey"`
-	CreatedAt              time.Time
-	SuspendedAt            *time.Time
-	DailySendLimit         *int
-	OutboundProviderPolicy string `gorm:"size:32;not null;default:'cloudflare'"`
+	ID                      uint `gorm:"primaryKey"`
+	CreatedAt               time.Time
+	SuspendedAt             *time.Time
+	DailySendLimit          *int
+	OutboundProviderPolicy  string `gorm:"size:32;not null;default:'cloudflare'"`
+	OutboundProviderNextSES bool   `gorm:"not null;default:false"`
 }
 
 func (mailboxOwnerPO) TableName() string { return "organizations" }
@@ -84,6 +87,46 @@ func createOwner(t *testing.T, db *gorm.DB, id uint) {
 	if err := db.Create(&mailboxOwnerPO{ID: id}).Error; err != nil {
 		t.Fatalf("create owner: %v", err)
 	}
+}
+
+func TestTakeOutboundProviderTurnSerializesConcurrentSendsPerOrganization(t *testing.T) {
+	repo, db := openRepository(t)
+	createOwner(t, db, 1)
+	createOwner(t, db, 2)
+	ctx := context.Background()
+
+	first, err := repo.TakeOutboundProviderTurn(ctx, 1)
+	require.NoError(t, err)
+	assert.False(t, first)
+
+	type turn struct {
+		startWithSES bool
+		err          error
+	}
+	const sendCount = 20
+	turns := make(chan turn, sendCount)
+	for range sendCount {
+		go func() {
+			startWithSES, err := repo.TakeOutboundProviderTurn(ctx, 1)
+			turns <- turn{startWithSES, err}
+		}()
+	}
+	var sesCount int
+	for range sendCount {
+		got := <-turns
+		assert.NoError(t, got.err)
+		if got.startWithSES {
+			sesCount++
+		}
+	}
+	assert.Equal(t, sendCount/2, sesCount)
+
+	next, err := repo.TakeOutboundProviderTurn(ctx, 1)
+	require.NoError(t, err)
+	assert.True(t, next)
+	otherFirst, err := repo.TakeOutboundProviderTurn(ctx, 2)
+	require.NoError(t, err)
+	assert.False(t, otherFirst)
 }
 
 func createMailbox(t *testing.T, repo *repository, address string) *domain.Mailbox {

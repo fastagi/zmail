@@ -151,6 +151,8 @@ type service struct {
 	sesTransport   mailtransport.Transport
 	snsVerifier    *mailtransport.SNSVerifier
 	notifier       mailNotifier
+	// cloudflareTransport is available to rotation when the default transport is different.
+	cloudflareTransport mailtransport.Transport
 	// notices tells the broadcast starter how it ended or stopped; nil sends no notices.
 	notices broadcastNoticeSender
 	// notifications publishes mail.received to the notification starter; nil publishes nothing.

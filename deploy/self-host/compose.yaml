@@ -1,11 +1,11 @@
 # Zmail on one Linux server, behind a reverse proxy that terminates TLS.
 #
 #   ./init-env.sh https://zmail.example.com    # once: writes .env and the database TLS pair
-#   # then add MAILBOX_CLOUDFLARE_ACCOUNT_ID and MAILBOX_CLOUDFLARE_API_TOKEN to .env
+#   # then configure the outbound mail provider in .env (see README.md)
 #   docker compose build && docker compose up -d --wait
 #   ./create-user.sh owner@example.com --organization "Acme"
 #
-# Every secret comes from .env; a missing one stops `docker compose` before any container starts.
+# Secrets come from .env. The API validates credentials for the selected mail providers at startup.
 # The API and the console listen on 127.0.0.1 only. See README.md in this directory.
 #
 # Database roles (postgres-init/zmail-roles.psql): `zmail` is the image's bootstrap superuser, for
@@ -51,12 +51,18 @@ x-api-environment: &api-environment
   GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
   GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
   MIDDLEWARE_RATE_LIMIT_MAX: ${ZMAIL_RATE_LIMIT_MAX:-600}
-  # Mail: addresses on MAILBOX_DOMAIN, sent through Cloudflare Email Sending, received from the
-  # Cloudflare Email Worker, which signs with MAILBOX_INBOUND_SECRET.
+  # Cloudflare Email Routing uses MAILBOX_INBOUND_SECRET. Outbound mail uses the configured provider.
   MAILBOX_DOMAIN: ${MAILBOX_DOMAIN:?missing in .env}
-  MAILBOX_PROVIDER: cloudflare
-  MAILBOX_CLOUDFLARE_ACCOUNT_ID: ${MAILBOX_CLOUDFLARE_ACCOUNT_ID:?missing in .env}
-  MAILBOX_CLOUDFLARE_API_TOKEN: ${MAILBOX_CLOUDFLARE_API_TOKEN:?missing in .env}
+  MAILBOX_PROVIDER: ${MAILBOX_PROVIDER:-cloudflare}
+  MAILBOX_CLOUDFLARE_ACCOUNT_ID: ${MAILBOX_CLOUDFLARE_ACCOUNT_ID:-}
+  MAILBOX_CLOUDFLARE_API_TOKEN: ${MAILBOX_CLOUDFLARE_API_TOKEN:-}
+  MAILBOX_SES_REGION: ${MAILBOX_SES_REGION:-}
+  MAILBOX_SES_ACCESS_KEY_ID: ${MAILBOX_SES_ACCESS_KEY_ID:-}
+  MAILBOX_SES_SECRET_ACCESS_KEY: ${MAILBOX_SES_SECRET_ACCESS_KEY:-}
+  MAILBOX_SES_SESSION_TOKEN: ${MAILBOX_SES_SESSION_TOKEN:-}
+  MAILBOX_SES_CONFIGURATION_SET: ${MAILBOX_SES_CONFIGURATION_SET:-}
+  MAILBOX_SES_ENDPOINT: ${MAILBOX_SES_ENDPOINT:-}
+  MAILBOX_SES_SNS_TOPIC_ARN: ${MAILBOX_SES_SNS_TOPIC_ARN:-}
   MAILBOX_INBOUND_SECRET: ${MAILBOX_INBOUND_SECRET:?missing in .env}
   MAILBOX_DAILY_SEND_LIMIT: ${MAILBOX_DAILY_SEND_LIMIT:-200}
   MAILBOX_MAX_PER_ORGANIZATION: ${MAILBOX_MAX_PER_ORGANIZATION:-50}

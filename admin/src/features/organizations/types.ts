@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { pageSchema } from '@/http/pagination';
 
-export const outboundProviderPolicies = ['cloudflare', 'ses', 'cloudflare_then_ses'] as const;
+export const outboundProviderPolicies = ['cloudflare', 'ses', 'cloudflare_then_ses', 'round_robin'] as const;
 export type OutboundProviderPolicy = (typeof outboundProviderPolicies)[number];
 
 export const operatorOrganizationSchema = z.object({

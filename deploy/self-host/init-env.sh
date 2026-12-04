@@ -84,11 +84,18 @@ WEBHOOK_ENCRYPTION_KEY=$webhook_key
 # Public sign-up stays closed: create accounts with ./create-user.sh.
 AUTH_REGISTRATION_ENABLED=false
 
-# Mail. The domain must be set up for Cloudflare Email Routing and Email Sending. Fill in the
-# account id and a token with Email Sending permission before the first docker compose up.
+# Mail. Set the sender domain and fill in the credentials for the selected provider.
 MAILBOX_DOMAIN=mail.example.com
+MAILBOX_PROVIDER=cloudflare
 MAILBOX_CLOUDFLARE_ACCOUNT_ID=
 MAILBOX_CLOUDFLARE_API_TOKEN=
+# Amazon SES outbound. Set MAILBOX_PROVIDER=ses to make it the deployment default.
+#MAILBOX_SES_REGION=
+#MAILBOX_SES_ACCESS_KEY_ID=
+#MAILBOX_SES_SECRET_ACCESS_KEY=
+#MAILBOX_SES_SESSION_TOKEN=
+#MAILBOX_SES_CONFIGURATION_SET=
+#MAILBOX_SES_SNS_TOPIC_ARN=
 # Shared with the Cloudflare Email Worker: set the Worker secret MAILBOX_INBOUND_SECRET to this value.
 MAILBOX_INBOUND_SECRET=$inbound_secret
 MAILBOX_DAILY_SEND_LIMIT=200
@@ -130,5 +137,5 @@ trap - EXIT
 
 echo "wrote $env_file (mode 0600) and $tls_dir/"
 echo "public origin: $origin"
-echo "next: set MAILBOX_DOMAIN and the two MAILBOX_CLOUDFLARE_* values in $env_file,"
+echo "next: set MAILBOX_DOMAIN and your outbound provider credentials in $env_file,"
 echo "      then: docker compose build && docker compose up -d --wait   (run in $dir)"

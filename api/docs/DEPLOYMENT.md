@@ -152,6 +152,9 @@ A downstream production deployment must inject at least:
 - Transactional mail: a strong `MAILBOX_SECRET_ENCRYPTION_KEY` kept apart from database backups,
   and `RATE_LIMIT_STORE=postgres` with more than one API replica; see
   [Transactional Mail](#transactional-mail).
+- Amazon SES outbound: inject the same SES Region and API credentials into serving replicas and
+  mail workers. See the [self-host setup](../../deploy/self-host/README.md#amazon-ses-outbound)
+  for sender verification, provider selection, and the optional SNS callback.
 - Webhook deployments: a strong `WEBHOOK_ENCRYPTION_KEY`, dedicated worker replicas, restricted
   outbound egress, DNS/connection monitoring, and terminal-failure alerting. Never enable insecure
   HTTP or private targets in production.

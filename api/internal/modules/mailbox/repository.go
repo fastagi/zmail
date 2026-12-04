@@ -747,6 +747,18 @@ func (r *repository) OrganizationSendPolicy(ctx context.Context, organizationID 
 	}, nil
 }
 
+func (r *repository) TakeOutboundProviderTurn(ctx context.Context, organizationID uint) (bool, error) {
+	if r.db == nil {
+		return false, domain.ErrServiceUnavailable
+	}
+	// The row update gives API replicas and workers a single rotation without holding a lock during delivery.
+	var startWithSES bool
+	err := r.conn(ctx).Raw(`
+		UPDATE organizations SET outbound_provider_next_ses = NOT outbound_provider_next_ses
+		WHERE id = ? RETURNING NOT outbound_provider_next_ses`, organizationID).Row().Scan(&startWithSES)
+	return startWithSES, err
+}
+
 // laneAttempts selects the organization's outbound attempts in one lane since the given time.
 func laneAttempts(db *gorm.DB, organizationID uint, lane domain.SendLane, since time.Time) *gorm.DB {
 	return db.Model(&MailMessagePO{}).
