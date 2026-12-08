@@ -14,8 +14,10 @@ const frameContentPolicy =
 
 /**
  * The only place sender HTML is rendered. Sender HTML is untrusted: it is sanitized to strip
- * `<meta http-equiv="refresh">`, scripts, and unsafe tags/attributes, and then placed inside an
- * empty sandbox with an opaque origin so it can never act as this application or read its cookies.
+ * `<meta http-equiv="refresh">`, scripts, and unsafe tags/attributes, and then placed inside a
+ * sandbox with an opaque origin and no scripts, so it can never act as this application or read
+ * its cookies. The sandbox only lets a link open a new tab outside it (the sanitizer gives every
+ * link `target="_blank"`), so a click leaves the mail instead of loading the page in the frame.
  * The frame has a fixed height that follows the window (70% of it, at most 40rem) and scrolls
  * inside: fitting it to the content would need the sandbox loosened (decided 2026-11-20).
  */
@@ -23,7 +25,7 @@ export function MailHtmlFrame({ html, title }: { html: string; title: string }) 
   const safeHtml = useMemo(() => sanitizeMailHtml(html), [html]);
   return (
     <iframe
-      sandbox=""
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
       srcDoc={frameContentPolicy + safeHtml}
       title={title}
       referrerPolicy="no-referrer"

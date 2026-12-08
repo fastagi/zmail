@@ -26,7 +26,7 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
     render(<MailHtmlFrame html={hostile} title="Message content" />);
 
     const frame = screen.getByTitle('Message content');
-    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
 
     const srcDoc = frame.getAttribute('srcdoc') ?? '';
@@ -61,6 +61,10 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
     expect(srcDoc).toContain('Hello');
     expect(srcDoc).toContain('<b>world</b>');
     expect(srcDoc).toContain('href="https://safe.example/docs"');
+    // A link opens in a new tab outside the mail, never inside the frame.
+    expect(srcDoc).toContain(
+      '<a href="https://safe.example/docs" target="_blank" rel="noopener noreferrer">Docs</a>'
+    );
     expect(srcDoc).toContain('src="data:image/png;base64,iVBORw0KGgo="');
   });
 

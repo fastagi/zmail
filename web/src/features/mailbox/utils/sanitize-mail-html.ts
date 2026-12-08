@@ -126,7 +126,7 @@ const GLOBAL_ATTRS = new Set([
 ]);
 
 const TAG_ATTRS: Record<string, ReadonlySet<string>> = {
-  a: new Set(['name', 'rel', 'target']),
+  a: new Set(['name']),
   col: new Set(['span']),
   colgroup: new Set(['span']),
   font: new Set(['face', 'size']),
@@ -273,11 +273,6 @@ function sanitizeAttrValue(tag: string, key: string, raw: string): string | null
     const cleaned = sanitizeInlineStyle(raw);
     return cleaned || null;
   }
-  if (key === 'target') {
-    if (tag !== 'a') return null;
-    const lower = raw.trim().toLowerCase();
-    return lower === '_blank' || lower === '_self' ? lower : null;
-  }
   if (GLOBAL_ATTRS.has(key)) return raw;
   if (TAG_ATTRS[tag]?.has(key)) return raw;
   return null;
@@ -318,6 +313,14 @@ function serializeSanitizedNode(node: Node): string {
     if (val === null) continue;
     seen.add(key);
     attrs += ` ${key}="${escapeHtmlAttr(val)}"`;
+  }
+  // A link always leaves the mail: it opens in a new tab, never inside the message frame.
+  // In-page anchors ("#...") stay where they are.
+  if (tag === 'a') {
+    const href = el.getAttribute('href');
+    if (href !== null && seen.has('href') && !href.trim().startsWith('#')) {
+      attrs += ' target="_blank" rel="noopener noreferrer"';
+    }
   }
   if (VOID_TAGS.has(tag)) {
     return `<${tag}${attrs}>`;

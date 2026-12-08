@@ -128,7 +128,7 @@ describe('mail templates console', () => {
     // The preview fills the samples and the sandboxed frame shows the rendered HTML.
     expect(screen.getByText('Welcome to Acme, Ann')).toBeInTheDocument();
     const frame = container.querySelector('iframe');
-    expect(frame?.getAttribute('sandbox')).toBe('');
+    expect(frame?.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame?.getAttribute('srcdoc')).toContain('Welcome, Ann!');
     expect(screen.getByLabelText('action_url')).toHaveValue('https://example.com/start');
 

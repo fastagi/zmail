@@ -474,11 +474,6 @@ const messages = {
     viewLabel: 'Message format',
     viewHtml: 'Formatted',
     viewText: 'Plain text',
-    secretsHidden:
-      "Codes are hidden. Only this mailbox's members can see them; AI and admins can't.",
-    revealSecrets: 'Show codes',
-    secretsRevealed: 'Codes shown',
-    revealFailed: "Couldn't show the codes. Try again.",
     magicLinkTitle: 'Sign-in link',
     magicLinkCopy: 'Copy login link',
     magicLinkCopied: 'Login link copied',

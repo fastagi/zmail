@@ -28,7 +28,6 @@ import {
 } from '@/features/mailbox/components/mail-shared';
 import { useMailDateTimeFormat } from '@/features/mailbox/components/mail-time';
 import { MessageActions } from '@/features/mailbox/components/message-actions';
-import { SecretsPanel } from '@/features/mailbox/components/secrets-panel';
 import { ThreadAssignment } from '@/features/mailbox/components/thread-assignment';
 import { ThreadNotes } from '@/features/mailbox/components/thread-notes';
 import {
@@ -389,18 +388,24 @@ function MessageCard({
   const [plainText, setPlainText] = useState(false);
   const reveal = useRevealMailMessage(useMailOrganizationId(), reader.mailboxId);
   const message = revealed?.id === stored.id ? revealed : stored;
-  const showSecretsPanel = stored.secrets_masked === true;
-  const isMasked = showSecretsPanel && message === stored;
+  const isMasked = stored.secrets_masked === true && message === stored;
   const magicLink = useMemo(
     () => (isMasked ? null : extractMagicLoginLink(message.html_body, message.text_body)),
     [isMasked, message.html_body, message.text_body]
   );
-  const onReveal = () => {
-    reveal
-      .mutateAsync(stored.id)
+  // A reader of this mailbox sees the original right away: the API masks codes and sign-in links
+  // for AI and listings, and the reveal call (logged server-side) returns them to whoever may read
+  // the message. Asked once per message; on failure the masked body stays.
+  const revealRequested = useRef<number | null>(null);
+  const revealMessage = reveal.mutateAsync;
+  useEffect(() => {
+    if (!isMasked || revealRequested.current === stored.id) return;
+    revealRequested.current = stored.id;
+    revealMessage(stored.id)
       .then(onRevealed)
       .catch(() => undefined);
-  };
+  }, [isMasked, stored.id, revealMessage, onRevealed]);
+  const revealing = isMasked && !reveal.isError;
   const hasHtml = message.html_body !== '';
   const hasText = message.text_body !== '';
   const showHtml = hasHtml && !(plainText && hasText);
@@ -436,15 +441,6 @@ function MessageCard({
 
       <MailAttachmentList message={message} />
 
-      {showSecretsPanel ? (
-        <SecretsPanel
-          revealed={message !== stored}
-          pending={reveal.isPending}
-          failed={reveal.isError === true}
-          onReveal={onReveal}
-        />
-      ) : null}
-
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
 
       {hasHtml && hasText ? (
@@ -470,7 +466,9 @@ function MessageCard({
         </div>
       ) : null}
 
-      {showHtml ? (
+      {revealing ? (
+        <Skeleton className="h-40 w-full" />
+      ) : showHtml ? (
         <MailHtmlFrame html={message.html_body} title={t('message.htmlTitle')} />
       ) : hasText ? (
         <pre
@@ -553,7 +551,8 @@ function SenderLine({ message, reader }: { message: MailMessage; reader: ReaderP
       >
         {Array.from(name)[0]?.toUpperCase() ?? ''}
       </span>
-      <div className="min-w-0 flex-1">
+      {/* The min width keeps the sender readable: in a narrow pane the time and actions wrap below. */}
+      <div className="min-w-40 flex-1">
         <p className="flex min-w-0 items-center gap-2">
           <span className="truncate font-semibold">{name}</span>
           {message.direction === 'outbound' ? <SentMark /> : null}
@@ -561,17 +560,19 @@ function SenderLine({ message, reader }: { message: MailMessage; reader: ReaderP
         <p className="truncate text-xs text-text-muted">{message.from.address}</p>
         {message.direction === 'outbound' ? <RecipientLines message={message} /> : null}
       </div>
-      <time dateTime={message.created_at} className="shrink-0 text-xs text-text-faint">
-        {formatter.format(new Date(message.created_at))}
-      </time>
-      <MessageActions
-        message={message}
-        mailboxAddress={reader.mailboxAddress}
-        canSend={false}
-        canOrganize={reader.canOrganize}
-        onReply={reader.onReply}
-        onClose={reader.onClose}
-      />
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <time dateTime={message.created_at} className="text-xs text-text-faint">
+          {formatter.format(new Date(message.created_at))}
+        </time>
+        <MessageActions
+          message={message}
+          mailboxAddress={reader.mailboxAddress}
+          canSend={false}
+          canOrganize={reader.canOrganize}
+          onReply={reader.onReply}
+          onClose={reader.onClose}
+        />
+      </div>
     </div>
   );
 }
