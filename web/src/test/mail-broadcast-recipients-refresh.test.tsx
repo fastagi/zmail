@@ -7,7 +7,9 @@ import { useMailBroadcastRecipients } from '@/features/mailbox/hooks/use-mail-br
 
 const service = vi.hoisted(() => ({ broadcastRecipients: vi.fn() }));
 
-vi.mock('@/features/mailbox/services/mailbox-service', () => ({ mailboxService: service }));
+vi.mock('@/features/mailbox/services/mail-campaign-service', () => ({
+  mailCampaignService: service,
+}));
 
 function recipientsPage(status: 'pending' | 'sent') {
   return {

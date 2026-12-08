@@ -54,6 +54,8 @@ const state = vi.hoisted(() => {
     userSettings: vi.fn(async (): Promise<unknown> => []),
     override: mutation(),
     draft: { ...mutation(), data: undefined as unknown, error: null as unknown },
+    /** The organization's AI setting; reply drafts show only while all three are on. */
+    triageSetting: { data: { available: true, enabled: true, draft_enabled: true } },
   };
 });
 
@@ -127,6 +129,7 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', async importOriginal => ({
 vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
   useOverrideMailTriage: () => state.override,
   useMailReplyDraft: () => state.draft,
+  useMailTriageSetting: () => state.triageSetting,
 }));
 vi.mock('@/features/mailbox/hooks/use-inbox', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/mailbox/hooks/use-inbox')>()),

@@ -616,7 +616,8 @@ describe('mail broadcasts console', () => {
     expect(within(preview).getByText('Ann, use SAVE30')).toBeInTheDocument();
     const frame = within(preview).getByTitle('Preview');
     expect(frame).toHaveAttribute('srcdoc', expect.stringContaining('SAVE30 until Friday'));
-    expect(frame).toHaveAttribute('srcdoc', expect.stringContaining('href="#unsubscribe"'));
+    // The `#unsubscribe` placeholder link is dropped: an in-page anchor would blank the frame.
+    expect(frame).toHaveAttribute('srcdoc', expect.not.stringContaining('#unsubscribe'));
   });
 
   it('displays the local timezone hint and rejects past schedule times', () => {

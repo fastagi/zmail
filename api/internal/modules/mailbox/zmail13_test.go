@@ -18,7 +18,7 @@ import (
 func TestZMAIL13RecipientFanOutCountsAgainstDailyQuotaPostgres(t *testing.T) {
 	repo, _ := openRepository(t)
 	ctx := context.Background()
-	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	now := time.Now().UTC().Truncate(time.Second)
 
 	ownerID := uint(800)
 	viewer := viewerOf(8, ownerID, domain.OrganizationRoleOwner)
