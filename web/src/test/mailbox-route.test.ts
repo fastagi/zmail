@@ -3776,7 +3776,14 @@ describe('mailbox browser route boundary', () => {
       };
       vi.setSystemTime(new Date('2026-11-18T15:30:00Z'));
       expect(await counts()).toEqual({
-        views: { all_unread: 0, today: 0, today_unread: 0, pending: 0, sent_waiting: 0 },
+        views: {
+          all_unread: 0,
+          today: 0,
+          today_unread: 0,
+          pending: 0,
+          snoozed: 0,
+          sent_waiting: 0,
+        },
         roles: [],
         ungrouped_unread: 0,
         mailboxes: [],
@@ -3814,7 +3821,14 @@ describe('mailbox browser route boundary', () => {
 
       const shanghai = await counts('?tz=Asia%2FShanghai');
       expect(shanghai).toEqual({
-        views: { all_unread: 2, today: 2, today_unread: 1, pending: 1, sent_waiting: 0 },
+        views: {
+          all_unread: 2,
+          today: 2,
+          today_unread: 1,
+          pending: 1,
+          snoozed: 0,
+          sent_waiting: 0,
+        },
         roles: [],
         ungrouped_unread: 2,
         mailboxes: [

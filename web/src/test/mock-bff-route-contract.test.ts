@@ -39,8 +39,21 @@ interface PluginRouteModule {
   feature: string;
   pascal: string;
   importPath: string;
+  /** The entry and the sibling modules it re-exports, as route files import them. */
+  importPaths: string[];
   path: string;
   source: string;
+}
+
+/** The sibling modules (`./name`) a plugin route entry re-exports. */
+function reExportTargets(entryPath: string): string[] {
+  if (!existsSync(entryPath)) return [];
+  return Array.from(
+    readFileSync(entryPath, 'utf8').matchAll(
+      /export\s+(?:type\s+)?\{[\s\S]*?\}\s+from\s+'(\.\/[^']+)'/g
+    ),
+    match => match[1]
+  );
 }
 
 function readPluginRouteSource(entryPath: string): string {
@@ -71,6 +84,10 @@ const pluginRouteModules: PluginRouteModule[] = PLUGIN_WEB_FEATURES.map(feature 
     feature,
     pascal: pascalCase(feature),
     importPath: `@/features/${feature}/server/${feature}-route`,
+    importPaths: [
+      `@/features/${feature}/server/${feature}-route`,
+      ...reExportTargets(path).map(target => `@/features/${feature}/server/${target.slice(2)}`),
+    ],
     path,
     source: readPluginRouteSource(path),
   };
@@ -291,9 +308,18 @@ function delegatesDeveloperGuard(path: string, handler: RouteHandlerSource): boo
 
 function pluginRouteModuleFor(path: string): PluginRouteModule | undefined {
   const source = readRoute(path);
+  // A route file may import a handler from a sibling module the entry re-exports.
   return pluginRouteModules.find(routeModule =>
-    source.includes(`from '${routeModule.importPath}'`)
+    routeModule.importPaths.some(importPath => source.includes(`from '${importPath}'`))
   );
+}
+
+/**
+ * User-scoped reads take no organization, so they resolve through the module's
+ * `resolvePublic<Feature>ReadTarget` (availability, then authentication) instead of its read route.
+ */
+function readResolvers(pascal: string): string[] {
+  return [`resolve${pascal}ReadRoute(`, `resolvePublic${pascal}ReadTarget(`];
 }
 
 /** Exported `*Route` handlers of a plugin route module, except its shared resolvers. */
@@ -321,7 +347,7 @@ function delegatesPluginGuard(path: string, handler: RouteHandlerSource): boolea
   );
   const resolvers = unsafeMethods.has(handler.method)
     ? [`resolve${routeModule.pascal}MutationRoute(`]
-    : [`resolve${routeModule.pascal}ReadRoute(`, `resolve${routeModule.pascal}MutationRoute(`];
+    : [...readResolvers(routeModule.pascal), `resolve${routeModule.pascal}MutationRoute(`];
   return (
     delegates.length > 0 &&
     delegates.every(name => {
@@ -531,7 +557,11 @@ describe('mock BFF route contract', () => {
       const routeModule = pluginRouteModuleFor(path);
       if (!routeModule) return [];
       return routeHandlers(path)
-        .filter(handler => !handler.source.includes(`private${routeModule.pascal}Response(`))
+        .filter(
+          handler =>
+            !handler.source.includes(`private${routeModule.pascal}Response(`) &&
+            !handler.source.includes(`privatePublic${routeModule.pascal}Response(`)
+        )
         .map(handler => `${relativeRoute(path)}:${handler.method}`);
     });
 
@@ -558,6 +588,15 @@ describe('mock BFF route contract', () => {
       expect(originGuard).toBeGreaterThan(availabilityGuard);
       expect(authentication).toBeGreaterThan(originGuard);
 
+      // A user-scoped read resolver, where present, checks availability before authenticating.
+      const publicRead = internalFunction(source, `resolvePublic${pascal}ReadTarget`);
+      if (publicRead) {
+        const publicAvailability = publicRead.indexOf(`resolve${pascal}Route(`);
+        expect(publicAvailability).toBeGreaterThanOrEqual(0);
+        expect(publicRead.indexOf('getApiSessionToken(')).toBeGreaterThan(publicAvailability);
+        expect(publicRead.indexOf('getSessionUser(')).toBeGreaterThan(publicAvailability);
+      }
+
       // Every handler resolves first; a handler that reads JSON does so after a write resolver.
       for (const name of pluginRouteHandlers(routeModule)) {
         const handler = exportedFunction(source, name);
@@ -565,8 +604,9 @@ describe('mock BFF route contract', () => {
         const resolver = handler.slice(firstAwait + 'await '.length);
         expect(firstAwait, name).toBeGreaterThanOrEqual(0);
         expect(
-          resolver.startsWith(`resolve${pascal}ReadRoute(`) ||
-            resolver.startsWith(`resolve${pascal}MutationRoute(`),
+          [...readResolvers(pascal), `resolve${pascal}MutationRoute(`].some(prefix =>
+            resolver.startsWith(prefix)
+          ),
           name
         ).toBe(true);
         if (handler.includes('readJsonBody(')) {

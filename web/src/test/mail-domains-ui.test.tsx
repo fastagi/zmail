@@ -646,7 +646,9 @@ describe('organization mail domains', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create a mailbox @example.org' }));
     const dialog = await screen.findByRole('dialog', { name: 'New mailbox @example.org' });
-    expect(within(dialog).getByRole('combobox', { name: 'Domain' })).toHaveValue('example.org');
+    expect(within(dialog).getByRole('combobox', { name: 'Domain' })).toHaveTextContent(
+      'example.org'
+    );
   });
 
   it('reloads the mailbox domains when the verified domain is not among them yet', async () => {
@@ -803,7 +805,7 @@ describe('organization mail domains', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add record' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Type'), { target: { value: 'MX' } });
+    chooseOption(within(dialog).getByLabelText('Type'), 'MX');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '@' } });
     fireEvent.change(within(dialog).getByLabelText('Mail server'), {
       target: { value: 'mx.example.net' },
@@ -1006,6 +1008,12 @@ describe('new mailbox domain', () => {
 });
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/** Opens a shadcn Select from its trigger and picks the option with this name. */
+function chooseOption(trigger: HTMLElement, optionName: string) {
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('option', { name: optionName }));
+}
 
 function pageTree() {
   return (
