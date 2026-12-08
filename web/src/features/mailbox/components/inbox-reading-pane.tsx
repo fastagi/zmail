@@ -316,7 +316,7 @@ export function InboxReadingPane({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="animate-reader-in flex h-full min-h-0 flex-col">
       <div className="@container flex h-[52px] shrink-0 items-center gap-2 border-b border-border-subtle px-3 text-xs text-text-muted sm:gap-3.5 sm:px-7">
         <Button
           type="button"

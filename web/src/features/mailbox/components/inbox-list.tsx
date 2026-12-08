@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -45,6 +46,7 @@ import { LabelDot } from '@/features/mailbox/components/mailbox-sidebar';
 import { AttachmentIndicator } from '@/features/mailbox/components/mail-attachments';
 import { knownTimeZone } from '@/features/mailbox/components/mail-shared';
 import { rowUnread } from '@/features/mailbox/components/message-rows';
+import { useRowMotion } from '@/features/mailbox/hooks/use-row-motion';
 import { INBOX_ASSIGNMENTS, INBOX_DATE_RANGES } from '@/features/mailbox/schemas';
 import type {
   InboxAssignment,
@@ -401,6 +403,10 @@ export function InboxList({
   }, [selectedId]);
 
   const items = pages.flatMap(page => page.items);
+  const motion = useRowMotion(
+    `${label}|${view}`,
+    items.map(item => item.id)
+  );
   // The row last open, and where it stood, so closing it gives the focus back to the list.
   const [lastOpen, setLastOpen] = useState<{ id: number; index: number } | null>(null);
   const selectedIndex = items.findIndex(item => item.id === selectedId);
@@ -447,7 +453,7 @@ export function InboxList({
   return (
     <div className="px-3 pb-3">
       <ul ref={list} role="listbox" aria-label={label} className="flex flex-col gap-0.5">
-        {items.map(item => {
+        {items.map((item, index) => {
           const unread = rowUnread(item);
           const starred = item.thread?.starred ?? item.starred;
           const selected = item.id === selectedId;
@@ -462,8 +468,17 @@ export function InboxList({
           const canDelete = onQuickAction !== undefined && canDeleteInboxItem(item, sendable);
           const canSnooze = onSnooze !== undefined && canSnoozeInboxItem(item, sendable, view);
           const snoozeOpen = snoozeOpenId === item.id;
+          const entering = motion.entering.has(item.id);
           return (
-            <li key={item.id} role="presentation" className="group/row relative min-w-0">
+            <li
+              key={item.id}
+              role="presentation"
+              className={cn(
+                'group/row relative min-w-0',
+                motion.arriving.has(item.id) ? 'animate-row-arrive' : entering && 'animate-row-in'
+              )}
+              style={entering ? ({ '--row-index': index } as CSSProperties) : undefined}
+            >
               <div
                 role="option"
                 data-row-id={item.id}
@@ -619,8 +634,8 @@ export function InboxList({
                   aria-label={t('inbox.quickActions.label', { subject })}
                   onClick={event => event.stopPropagation()}
                   className={cn(
-                    'absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-border-subtle/80 bg-bg-surface/95 px-1 py-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none',
-                    snoozeOpen && 'opacity-100'
+                    'absolute top-2 right-2 z-10 flex translate-x-1 items-center gap-0.5 rounded-lg border border-border-subtle/80 bg-bg-surface/95 px-1 py-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-[opacity,translate] duration-[160ms] ease-out group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 group-hover/row:translate-x-0 group-hover/row:opacity-100 motion-reduce:transition-none',
+                    snoozeOpen && 'translate-x-0 opacity-100'
                   )}
                 >
                   {onQuickAction ? (
@@ -633,7 +648,11 @@ export function InboxList({
                         onClick={() => onQuickAction(item, 'star')}
                       >
                         <Star
-                          className={cn('size-3.5', starred && 'fill-amber-500 text-amber-500')}
+                          key={starred ? 'starred' : 'plain'}
+                          className={cn(
+                            'size-3.5',
+                            starred && 'animate-star-pop fill-amber-500 text-amber-500'
+                          )}
                         />
                       </RowQuickAction>
                       <RowQuickAction
