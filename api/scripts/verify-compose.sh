@@ -1075,14 +1075,15 @@ raise SystemExit(0 if valid else 1)
 import json, sys
 import re
 items = json.load(open(sys.argv[1]))["data"]
-# contracts/WEBHOOKS.md: the starter webhook.test plus the Zmail mail.message.* product events.
+# contracts/WEBHOOKS.md: the starter webhook.test plus the Zmail mail.message.* mailbox events and
+# the email.* transactional events.
 valid = (
     isinstance(items, list)
     and 0 < len(items) <= 64
     and len(set(items)) == len(items)
     and "webhook.test" in items
     and all(isinstance(item, str) and re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+", item) for item in items)
-    and all(item == "webhook.test" or item.startswith("mail.message.") for item in items)
+    and all(item == "webhook.test" or item.startswith(("mail.message.", "email.")) for item in items)
 )
 raise SystemExit(0 if valid else 1)
 ' "${TMP_DIR}/webhook-catalog.json"; then
