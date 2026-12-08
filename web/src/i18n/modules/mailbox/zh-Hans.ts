@@ -2114,7 +2114,7 @@ const messages = {
       },
     },
     errors: {
-      unavailable: '本组织未开启 AI 分流。',
+      unavailable: '本组织未开启 AI 分流或 AI 回复草稿。',
       modelFailed: 'AI 暂时无法生成草稿，请稍后再试。',
     },
   },

@@ -171,6 +171,17 @@ function renderWithProviders(
   };
 }
 
+function aiSetting(on: boolean) {
+  return {
+    available: on,
+    enabled: on,
+    daily_message_cap: 200,
+    draft_enabled: on,
+    instance_daily_cap: 1000,
+    updated_at: null,
+  };
+}
+
 describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
   beforeEach(() => {
     toast.success.mockReset();
@@ -187,6 +198,7 @@ describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
       basis: [{ kind: 'message', id: 88, label: 'Enterprise MSA Contract Review' }],
     });
 
+    vi.spyOn(triageService, 'setting').mockResolvedValue(aiSetting(true));
     const target = makeMessage();
     renderWithProviders(
       <InlineQuickReply
@@ -204,7 +216,7 @@ describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '页内回复' }));
 
-    const instructionInput = screen.getByLabelText('AI 回复草稿补充要求');
+    const instructionInput = await screen.findByLabelText('AI 回复草稿补充要求');
     fireEvent.change(instructionInput, { target: { value: '周二下午 3 点有空' } });
 
     fireEvent.click(screen.getByRole('button', { name: '礼貌确认' }));
@@ -224,6 +236,30 @@ describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
 
     fireEvent.change(replyBox, { target: { value: `${replyBox.value}\n祝好！` } });
     expect(replyBox.value).toContain('祝好！');
+  });
+
+  it('hides the AI draft pills when reply drafts are off for the organization', async () => {
+    const settingSpy = vi.spyOn(triageService, 'setting').mockResolvedValue(aiSetting(false));
+    const target = makeMessage();
+    renderWithProviders(
+      <InlineQuickReply
+        organizationId={10}
+        mailboxId={2}
+        mailboxAddress="sales@zmail.test"
+        replyTarget={target}
+        forwardTarget={target}
+        onPopOutReply={vi.fn()}
+        onPopOutReplyAll={vi.fn()}
+        onForward={vi.fn()}
+      />,
+      { locale: 'zh-Hans' }
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '页内回复' }));
+    await waitFor(() => expect(settingSpy).toHaveBeenCalledWith(10));
+    expect(screen.getByLabelText('输入快捷回复内容…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '礼貌确认' })).toBeNull();
+    expect(screen.queryByLabelText('AI 回复草稿补充要求')).toBeNull();
   });
 
   it('passes tone intent from InboxTriagePanel and hands off draft to composer', async () => {
@@ -353,9 +389,7 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
     expect(await screen.findByText(mockBriefing.headline)).toBeInTheDocument();
     expect(screen.getByText('已自动折叠过滤 6 封推广与低优通知。')).toBeInTheDocument();
     expect(screen.getByText('1 封超 4 小时未回')).toBeInTheDocument();
-    expect(
-      screen.getByText('最早未回（310 分钟）：Enterprise Pricing Quote')
-    ).toBeInTheDocument();
+    expect(screen.getByText('最早未回（310 分钟）：Enterprise Pricing Quote')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '立即推送简报到飞书' }));
     await waitFor(() => {
@@ -412,10 +446,9 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       }));
     const testSpy = vi.spyOn(aiCopilotService, 'testBotSettings').mockResolvedValue();
 
-    renderWithProviders(
-      <MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />,
-      { locale: 'zh-Hans' }
-    );
+    renderWithProviders(<MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />, {
+      locale: 'zh-Hans',
+    });
 
     const enableSwitch = await screen.findByRole('switch', { name: '启用秘书 Bot 自动推送' });
     fireEvent.click(enableSwitch);
@@ -473,10 +506,9 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       whatsapp_webhook_masked: '',
     });
 
-    renderWithProviders(
-      <MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />,
-      { locale: 'zh-Hans' }
-    );
+    renderWithProviders(<MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />, {
+      locale: 'zh-Hans',
+    });
 
     expect(
       await screen.findByText('已配置：https://hooks.example.com/.../****7788')

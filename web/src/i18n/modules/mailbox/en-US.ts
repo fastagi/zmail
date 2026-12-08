@@ -2224,7 +2224,7 @@ const messages = {
       },
     },
     errors: {
-      unavailable: 'AI triage is off for this organization.',
+      unavailable: 'AI triage or AI reply drafts are off for this organization.',
       modelFailed: 'The AI could not draft a reply. Try again later.',
     },
   },

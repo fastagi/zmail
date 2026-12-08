@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import {
   ErrorAlert,
@@ -477,7 +478,7 @@ function MessageCard({
             article ? 'text-[15.5px] leading-[1.8] text-text-subtle' : 'text-sm'
           )}
         >
-          {message.text_body}
+          <LinkifiedText text={message.text_body} />
         </pre>
       ) : (
         <p className="text-sm text-muted-foreground">{t('message.emptyBody')}</p>

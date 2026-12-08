@@ -42,6 +42,7 @@ import { InboxSearchBar } from '@/features/mailbox/components/inbox-search-bar';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { CopyAddressButton } from '@/features/mailbox/components/copy-address-button';
 import { LabelDot } from '@/features/mailbox/components/mailbox-sidebar';
+import { AttachmentIndicator } from '@/features/mailbox/components/mail-attachments';
 import { knownTimeZone } from '@/features/mailbox/components/mail-shared';
 import { rowUnread } from '@/features/mailbox/components/message-rows';
 import { INBOX_ASSIGNMENTS, INBOX_DATE_RANGES } from '@/features/mailbox/schemas';
@@ -456,7 +457,8 @@ export function InboxList({
           const senderLabel = item.from.name || item.from.address;
           const subject = item.subject || t('list.noSubject');
           const avatar = senderAvatarProps(senderLabel);
-          const canArchive = onQuickAction !== undefined && canArchiveInboxItem(item, sendable, view);
+          const canArchive =
+            onQuickAction !== undefined && canArchiveInboxItem(item, sendable, view);
           const canDelete = onQuickAction !== undefined && canDeleteInboxItem(item, sendable);
           const canSnooze = onSnooze !== undefined && canSnoozeInboxItem(item, sendable, view);
           const snoozeOpen = snoozeOpenId === item.id;
@@ -566,6 +568,11 @@ export function InboxList({
                       unread ? 'font-semibold text-text-main' : 'text-text-subtle'
                     )}
                   >
+                    {item.attachment_count > 0 ? (
+                      <>
+                        <AttachmentIndicator count={item.attachment_count} />{' '}
+                      </>
+                    ) : null}
                     {subject}
                   </span>
                   {view === 'snoozed' && item.snoozed_until ? (
@@ -593,7 +600,9 @@ export function InboxList({
                   }}
                   className={cn(
                     'absolute top-3 left-3 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full transition-opacity duration-[120ms] motion-reduce:transition-none',
-                    hasChecked ? 'opacity-100' : 'opacity-0 hover:opacity-100 focus-within:opacity-100'
+                    hasChecked
+                      ? 'opacity-100'
+                      : 'opacity-0 hover:opacity-100 focus-within:opacity-100'
                   )}
                 >
                   <Checkbox
@@ -623,7 +632,9 @@ export function InboxList({
                         className={starred ? 'text-amber-500 hover:text-amber-600' : undefined}
                         onClick={() => onQuickAction(item, 'star')}
                       >
-                        <Star className={cn('size-3.5', starred && 'fill-amber-500 text-amber-500')} />
+                        <Star
+                          className={cn('size-3.5', starred && 'fill-amber-500 text-amber-500')}
+                        />
                       </RowQuickAction>
                       <RowQuickAction
                         label={t(unread ? 'list.markRowRead' : 'list.markRowUnread', { subject })}
@@ -641,7 +652,9 @@ export function InboxList({
                       timeZone={timeZone}
                       isSnoozed={view === 'snoozed' || Boolean(item.snoozed_until)}
                       onOpenChange={open =>
-                        setSnoozeOpenId(current => (open ? item.id : current === item.id ? null : current))
+                        setSnoozeOpenId(current =>
+                          open ? item.id : current === item.id ? null : current
+                        )
                       }
                       onSnooze={iso => onSnooze(item, iso)}
                       onUnsnooze={() => onSnooze(item, null)}
@@ -721,10 +734,7 @@ function RowQuickAction({
       aria-label={label}
       aria-pressed={pressed}
       title={tooltip}
-      className={cn(
-        'size-6 text-text-muted hover:bg-row-hover hover:text-text-main',
-        className
-      )}
+      className={cn('size-6 text-text-muted hover:bg-row-hover hover:text-text-main', className)}
       onClick={event => {
         event.stopPropagation();
         onClick();

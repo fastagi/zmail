@@ -181,7 +181,9 @@ function isSafeHref(raw: string): boolean {
   if (hasControlChar(raw)) return false;
   const trimmed = raw.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('#')) return true;
+  // An in-page anchor would navigate the sandboxed srcdoc frame and blank the message, so it is
+  // dropped; the text stays, without a link.
+  if (trimmed.startsWith('#')) return false;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -315,12 +317,8 @@ function serializeSanitizedNode(node: Node): string {
     attrs += ` ${key}="${escapeHtmlAttr(val)}"`;
   }
   // A link always leaves the mail: it opens in a new tab, never inside the message frame.
-  // In-page anchors ("#...") stay where they are.
-  if (tag === 'a') {
-    const href = el.getAttribute('href');
-    if (href !== null && seen.has('href') && !href.trim().startsWith('#')) {
-      attrs += ' target="_blank" rel="noopener noreferrer"';
-    }
+  if (tag === 'a' && seen.has('href')) {
+    attrs += ' target="_blank" rel="noopener noreferrer"';
   }
   if (VOID_TAGS.has(tag)) {
     return `<${tag}${attrs}>`;

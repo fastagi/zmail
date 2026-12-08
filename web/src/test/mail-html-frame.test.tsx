@@ -95,4 +95,21 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('drops in-page anchors so a click cannot blank the message frame', () => {
+    render(
+      <MailHtmlFrame
+        html={
+          '<a href="#feature3">Jump</a><h2 id="feature3">Feature 3</h2><a href="https://x.example/a">Out</a>'
+        }
+        title="Message content"
+      />
+    );
+    const srcDoc = screen.getByTitle('Message content').getAttribute('srcdoc') ?? '';
+    expect(srcDoc).toContain('<a>Jump</a>');
+    expect(srcDoc).not.toContain('href="#feature3"');
+    expect(srcDoc).toContain('id="feature3"');
+    expect(srcDoc).toContain(
+      '<a href="https://x.example/a" target="_blank" rel="noopener noreferrer">Out</a>'
+    );
+  });
 });

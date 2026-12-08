@@ -14,7 +14,7 @@ import {
   replyDraft,
 } from '@/features/mailbox/components/compose-drafts';
 import { triageErrorKey } from '@/features/mailbox/components/inbox-triage-panel';
-import { useMailReplyDraft } from '@/features/mailbox/hooks/use-mail-triage';
+import { useMailReplyDraft, useMailTriageSetting } from '@/features/mailbox/hooks/use-mail-triage';
 import { invalidateMail, useSendMailMessage } from '@/features/mailbox/hooks/use-mailbox';
 import { splitRecipients } from '@/features/mailbox/schemas';
 import type {
@@ -61,6 +61,10 @@ export function InlineQuickReply({
   const queryClient = useQueryClient();
   const sendMail = useSendMailMessage(organizationId, mailboxId);
   const aiDraft = useMailReplyDraft(organizationId);
+  // AI drafts need a model on the instance, triage on, and drafts on; otherwise nothing AI shows.
+  const triageSetting = useMailTriageSetting(organizationId).data;
+  const canDraft =
+    triageSetting?.available === true && triageSetting.enabled && triageSetting.draft_enabled;
   const [mode, setMode] = useState<QuickReplyMode | null>(null);
   const [body, setBody] = useState('');
   const [activeTone, setActiveTone] = useState<MailReplyDraftTone | null>(null);
@@ -151,9 +155,7 @@ export function InlineQuickReply({
     try {
       const sent = await sendMail.mutateAsync(payload);
       collapse();
-      toast.success(
-        t(sent?.queued_reason === 'send_limit' ? 'messages.queued' : 'messages.sent')
-      );
+      toast.success(t(sent?.queued_reason === 'send_limit' ? 'messages.queued' : 'messages.sent'));
       void invalidateMail(queryClient, organizationId, mailboxId);
     } catch (failure) {
       toast.error(t(resolveMailboxErrorKey(failure)));
@@ -235,25 +237,27 @@ export function InlineQuickReply({
             </div>
           </div>
 
-          <div className="border-b border-border-subtle bg-bg-canvas/50 px-4 py-2.5">
-            <AiReplyIntentBar
-              disabled={aiDraft.isPending || sendMail.isPending}
-              activeTone={activeTone}
-              onGenerate={handleGenerateAiDraft}
-            />
-            {basis.length > 0 ? (
-              <p className="mt-1.5 text-[11px] text-text-muted" data-inline-reply-basis="">
-                {t('triage.draft.basis', {
-                  items: basis.map(item => item.label || `#${item.id}`).join(' · '),
-                })}
-              </p>
-            ) : null}
-            {draftError ? (
-              <p role="alert" className="mt-1.5 text-[11px] text-error">
-                {t(triageErrorKey(draftError))}
-              </p>
-            ) : null}
-          </div>
+          {canDraft ? (
+            <div className="border-b border-border-subtle bg-bg-canvas/50 px-4 py-2.5">
+              <AiReplyIntentBar
+                disabled={aiDraft.isPending || sendMail.isPending}
+                activeTone={activeTone}
+                onGenerate={handleGenerateAiDraft}
+              />
+              {basis.length > 0 ? (
+                <p className="mt-1.5 text-[11px] text-text-muted" data-inline-reply-basis="">
+                  {t('triage.draft.basis', {
+                    items: basis.map(item => item.label || `#${item.id}`).join(' · '),
+                  })}
+                </p>
+              ) : null}
+              {draftError ? (
+                <p role="alert" className="mt-1.5 text-[11px] text-error">
+                  {t(triageErrorKey(draftError))}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="p-3">
             <Textarea
