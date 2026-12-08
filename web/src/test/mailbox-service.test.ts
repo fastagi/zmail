@@ -20,6 +20,7 @@ import {
   splitRecipients,
 } from '@/features/mailbox/schemas';
 import { mailboxAdminService } from '@/features/mailbox/services/mailbox-admin-service';
+import { mailCampaignService } from '@/features/mailbox/services/mail-campaign-service';
 import { mailboxService, parseMailMessage } from '@/features/mailbox/services/mailbox-service';
 import {
   isAccessConflict,
@@ -141,31 +142,29 @@ describe('mailbox service boundary', () => {
       display_name: `Team ${index + 1}`,
       members: 'a@b.co:manage',
     }));
-    const post = vi
-      .spyOn(request, 'post')
-      .mockImplementation(async (_url, body) => {
-        const payload = body as { dry_run: boolean; rows: typeof rows };
-        return {
-          dry_run: payload.dry_run,
-          succeeded: payload.rows.length,
-          failed: 0,
-          rows: payload.rows.map((row, index) => ({
-            row: index + 1,
-            address: row.address,
-            status: 'created',
-            mailbox_id: index + 1,
-            error_code: null,
-            missing_emails: [],
-          })),
-        };
-      });
+    const post = vi.spyOn(request, 'post').mockImplementation(async (_url, body) => {
+      const payload = body as { dry_run: boolean; rows: typeof rows };
+      return {
+        dry_run: payload.dry_run,
+        succeeded: payload.rows.length,
+        failed: 0,
+        rows: payload.rows.map((row, index) => ({
+          row: index + 1,
+          address: row.address,
+          status: 'created',
+          mailbox_id: index + 1,
+          error_code: null,
+          missing_emails: [],
+        })),
+      };
+    });
 
     const result = await mailboxAdminService.importMailboxes(7, rows, false);
 
     expect(post).toHaveBeenCalledTimes(3);
-    expect(
-      post.mock.calls.map(call => (call[1] as { rows: unknown[] }).rows.length)
-    ).toEqual([5, 5, 2]);
+    expect(post.mock.calls.map(call => (call[1] as { rows: unknown[] }).rows.length)).toEqual([
+      5, 5, 2,
+    ]);
     expect(result.succeeded).toBe(12);
     expect(result.failed).toBe(0);
     expect(result.rows.map(row => row.row)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -925,11 +924,11 @@ describe('stopping a broadcast without view on its sender', () => {
 
   it('reports the new status when the API answers 204 with no body', async () => {
     vi.spyOn(request, 'post').mockResolvedValue('');
-    await expect(mailboxService.controlBroadcast(3, 9, 'pauses')).resolves.toEqual({
+    await expect(mailCampaignService.controlBroadcast(3, 9, 'pauses')).resolves.toEqual({
       id: 9,
       status: 'paused',
     });
-    await expect(mailboxService.controlBroadcast(3, 9, 'cancellations')).resolves.toEqual({
+    await expect(mailCampaignService.controlBroadcast(3, 9, 'cancellations')).resolves.toEqual({
       id: 9,
       status: 'canceled',
     });
@@ -937,7 +936,7 @@ describe('stopping a broadcast without view on its sender', () => {
 
   it('still requires a full broadcast when resuming', async () => {
     vi.spyOn(request, 'post').mockResolvedValue('');
-    await expect(mailboxService.controlBroadcast(3, 9, 'resumptions')).rejects.toThrow();
+    await expect(mailCampaignService.controlBroadcast(3, 9, 'resumptions')).rejects.toThrow();
   });
 });
 

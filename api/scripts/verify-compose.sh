@@ -5,6 +5,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE_TAG="${1:-fastbuild-api:compose-check}"
 PROJECT_NAME="fastbuild-compose-check-$$"
 TMP_DIR="$(mktemp -d)"
+# This check proves the container lifecycle, not sign-up: users are created directly. The mailed
+# registration code has its own flow test (tests/kest/register_email_code.flow.md).
+export AUTH_REGISTRATION_EMAIL_CODE_REQUIRED=false
 
 compose() {
   docker compose --project-name "${PROJECT_NAME}" --file "${ROOT_DIR}/docker-compose.yml" "$@"
