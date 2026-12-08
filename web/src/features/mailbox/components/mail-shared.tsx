@@ -20,16 +20,41 @@ const frameContentPolicy =
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">';
 
 /**
- * The only place sender HTML is rendered. Sender HTML is untrusted: the empty sandbox runs no
- * script and gives the content an opaque origin, so it can never act as this application or read
- * its cookies. The frame has a fixed height that follows the window (70% of it, at most 40rem) and
- * scrolls inside: fitting it to the content would need the sandbox loosened (decided 2026-11-20).
+ * Makes every link of server-sanitized sender HTML leave the mail: it opens in a new tab and tells
+ * the site nothing. An in-page anchor ("#...") would navigate the srcdoc frame and blank the
+ * message, so it loses its href and stays text. Only attributes of links change. Without a DOM
+ * parser (server rendering) the HTML is returned as it is.
+ */
+export function prepareMailFrameLinks(html: string): string {
+  if (!html || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const link of Array.from(doc.querySelectorAll('a[href]'))) {
+    const href = link.getAttribute('href')?.trim() ?? '';
+    if (href === '' || href.startsWith('#')) {
+      link.removeAttribute('href');
+      link.removeAttribute('target');
+      continue;
+    }
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+  }
+  return doc.documentElement.outerHTML;
+}
+
+/**
+ * The only place sender HTML is rendered. Sender HTML is untrusted: the sandbox runs no script and
+ * gives the content an opaque origin, so it can never act as this application or read its
+ * cookies. It only lets a link open a new tab outside it, so a click leaves the mail instead of
+ * loading the page inside the frame. The frame has a fixed height that follows the window (70% of
+ * it, at most 40rem) and scrolls inside: fitting it to the content would need the sandbox loosened
+ * (decided 2026-11-20).
  */
 export function MailHtmlFrame({ html, title }: { html: string; title: string }) {
+  const frameHtml = useMemo(() => prepareMailFrameLinks(html), [html]);
   return (
     <iframe
-      sandbox=""
-      srcDoc={frameContentPolicy + html}
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={frameContentPolicy + frameHtml}
       title={title}
       referrerPolicy="no-referrer"
       className="animate-fade h-[min(70vh,40rem)] w-full rounded-md border bg-white"

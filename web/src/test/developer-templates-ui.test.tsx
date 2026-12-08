@@ -159,7 +159,7 @@ describe('developer console', () => {
     expect(screen.getByText('{{app}}')).toBeInTheDocument();
     // The preview renders the sample values in the sandboxed frame.
     const frame = container.querySelector('iframe');
-    expect(frame?.getAttribute('sandbox')).toBe('');
+    expect(frame?.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame?.getAttribute('srcdoc')).toContain('Your Acme code is <b>482913</b>');
 
     expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();

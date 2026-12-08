@@ -1772,7 +1772,7 @@ describe('unified inbox', () => {
     expect(rowButton('Launch plan')).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('revealing the newest message of a thread shows its original subject in the heading', async () => {
+  it('opening a masked newest message reveals it and shows its original subject in the heading', async () => {
     state.thread.data = [
       message({ id: 29, thread_id: 30, subject: 'Your code is ••••••' }),
       message({
@@ -1794,15 +1794,10 @@ describe('unified inbox', () => {
     renderRoute();
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Your code is ••••••' })
+      await screen.findByRole('heading', { level: 2, name: 'Your code is 482913' })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show codes' }));
-
-    expect(await screen.findByText('Codes shown')).toBeInTheDocument();
     expect(reveal).toHaveBeenCalledWith(1, 2, 31);
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Your code is 482913' })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show codes' })).toBeNull();
   });
 
   it('narrow layout shows a back button from the reading pane', async () => {

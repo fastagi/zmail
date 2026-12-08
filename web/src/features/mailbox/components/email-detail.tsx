@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import {
   ErrorAlert,
@@ -223,7 +224,7 @@ export function EmailDetail({
           <TabsContent value="text" className="pt-2">
             {hasText ? (
               <pre className="font-sans text-sm break-words whitespace-pre-wrap">
-                {message.text_body}
+                <LinkifiedText text={message.text_body} />
               </pre>
             ) : (
               <p className="text-sm text-muted-foreground">{t('message.emptyBody')}</p>

@@ -801,7 +801,7 @@ describe('emails console', () => {
     const frame = screen.getByTitle('Message content');
     expect(frame.tagName).toBe('IFRAME');
     expect(frame.hasAttribute('sandbox')).toBe(true);
-    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('srcdoc')).toContain(html);
     expect(frame.getAttribute('srcdoc')).toContain("default-src 'none'");
     expect(frame.hasAttribute('src')).toBe(false);
