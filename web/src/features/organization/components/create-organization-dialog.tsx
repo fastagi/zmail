@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { dialogDismissGuard } from '@/components/common/dialog-dismiss-guard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,6 +39,9 @@ export function CreateOrganizationDialog() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+
+  // Typed input stays when Escape or a click outside lands by accident.
+  const dirty = name.trim() !== '' || slug.trim() !== '';
 
   const resetForm = () => {
     setName('');
@@ -92,7 +96,7 @@ export function CreateOrganizationDialog() {
       <DialogTrigger asChild>
         <Button icon={<Plus className="size-4" />}>{t('create')}</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent {...dialogDismissGuard(dirty || mutation.isPending)}>
         <DialogHeader>
           <DialogTitle>{t('create')}</DialogTitle>
           <DialogDescription>{t('createDescription')}</DialogDescription>
