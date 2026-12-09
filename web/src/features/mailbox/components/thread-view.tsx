@@ -441,8 +441,6 @@ function MessageCard({
         </Alert>
       ) : null}
 
-      <MailAttachmentList message={message} />
-
       {!isMasked &&
       VERIFICATION_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
         <Suspense fallback={null}>
@@ -453,6 +451,8 @@ function MessageCard({
           />
         </Suspense>
       ) : null}
+
+      <MailAttachmentList message={message} />
 
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
 
