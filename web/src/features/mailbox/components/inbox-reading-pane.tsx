@@ -280,7 +280,7 @@ export function InboxReadingPane({
   let body: ReactNode;
   if (unavailable) {
     body = (
-      <div className="mx-auto w-full max-w-[640px] px-5 sm:px-7">
+      <div className="w-full max-w-[760px] px-5 sm:px-7">
         <Alert>
           <Info className="size-4" aria-hidden="true" />
           <AlertDescription>{t('inbox.unavailable')}</AlertDescription>
@@ -335,6 +335,27 @@ export function InboxReadingPane({
             aria-label={t('inbox.actions.label')}
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto @xl:gap-3.5"
           >
+            {/* Like a mail client: what to do with the message first, then the replies, all
+                beside the content instead of at the two ends of a wide pane. */}
+            {canMove ? (
+              <>
+                <ToolbarAction
+                  label={t('inbox.actions.archive')}
+                  icon={<Archive className="size-4" />}
+                  keyCap="E"
+                  onClick={() => void move('archive')}
+                />
+                <ToolbarAction
+                  label={t('inbox.actions.trash')}
+                  icon={<Trash2 className="size-4" />}
+                  keyCap="#"
+                  onClick={() => void move('trash')}
+                />
+              </>
+            ) : null}
+            {canMove && canReply ? (
+              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border-subtle" />
+            ) : null}
             {canReply ? (
               <>
                 <ToolbarAction
@@ -357,23 +378,6 @@ export function InboxReadingPane({
                   keyCap="F"
                   disabled={!newest}
                   onClick={forward}
-                />
-              </>
-            ) : null}
-            <span className="flex-1" />
-            {canMove ? (
-              <>
-                <ToolbarAction
-                  label={t('inbox.actions.archive')}
-                  icon={<Archive className="size-4" />}
-                  keyCap="E"
-                  onClick={() => void move('archive')}
-                />
-                <ToolbarAction
-                  label={t('inbox.actions.trash')}
-                  icon={<Trash2 className="size-4" />}
-                  keyCap="#"
-                  onClick={() => void move('trash')}
                 />
               </>
             ) : null}

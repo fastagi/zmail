@@ -37,10 +37,7 @@ import {
   useRevealMailMessage,
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
-import {
-  extractMagicLoginLink,
-  type MagicLoginLink,
-} from '@/features/mailbox/utils/magic-link';
+import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -97,7 +94,7 @@ function ReaderSubject({ subject, layout }: { subject: string; layout: ReaderLay
   );
 }
 
-const articleClassName = 'mx-auto w-full max-w-[640px] space-y-4 px-5 sm:px-7';
+const articleClassName = 'w-full max-w-[760px] space-y-4 px-5 sm:px-7';
 
 /** The originals of the messages revealed in this reader, by message id. */
 type RevealedMessages = ReadonlyMap<number, MailMessage>;
@@ -446,11 +443,11 @@ function MessageCard({
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
 
       {hasHtml && hasText ? (
-        <div role="group" aria-label={t('message.viewLabel')} className="flex gap-2">
+        <div role="group" aria-label={t('message.viewLabel')} className="flex gap-1">
           <Button
             type="button"
             size="xs"
-            variant={showHtml ? 'default' : 'outline'}
+            variant={showHtml ? 'secondary' : 'ghost'}
             aria-pressed={showHtml}
             onClick={() => setPlainText(false)}
           >
@@ -459,7 +456,7 @@ function MessageCard({
           <Button
             type="button"
             size="xs"
-            variant={showHtml ? 'outline' : 'default'}
+            variant={showHtml ? 'ghost' : 'secondary'}
             aria-pressed={!showHtml}
             onClick={() => setPlainText(true)}
           >

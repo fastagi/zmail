@@ -242,10 +242,7 @@ export function InlineQuickReply({
         : senderLabel;
 
     return (
-      <div
-        data-inline-quick-reply="expanded"
-        className="mx-auto mt-6 w-full max-w-[640px] px-5 sm:px-7"
-      >
+      <div data-inline-quick-reply="expanded" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
         <div className="rounded-2xl border border-border-main bg-bg-surface shadow-sm transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
           <div className="flex items-start justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
             <div className="min-w-0 flex-1 text-xs text-text-muted">
@@ -362,10 +359,7 @@ export function InlineQuickReply({
   }
 
   return (
-    <div
-      data-inline-quick-reply="collapsed"
-      className="mx-auto mt-6 w-full max-w-[640px] px-5 sm:px-7"
-    >
+    <div data-inline-quick-reply="collapsed" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
       <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-5">
         {replyTarget ? (
           <Button
