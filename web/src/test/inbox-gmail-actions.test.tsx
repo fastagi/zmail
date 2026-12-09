@@ -282,6 +282,17 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     vi.restoreAllMocks();
   });
 
+  it('puts the subject and the snippet on one line, with unread rows in bold', async () => {
+    renderWorkspace();
+
+    const subject = await screen.findByText('Launch plan');
+    const line = subject.parentElement!;
+    expect(line).toHaveClass('truncate');
+    expect(within(line).getAllByText('Preview snippet')).toHaveLength(1);
+    expect(subject).toHaveClass('font-semibold');
+    expect(screen.getByText('Quarterly invoice')).not.toHaveClass('font-semibold');
+  });
+
   it('stars and unstars rows via hover quick actions without opening the email', async () => {
     renderWorkspace();
 

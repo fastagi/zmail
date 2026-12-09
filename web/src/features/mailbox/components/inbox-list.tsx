@@ -472,8 +472,8 @@ export function InboxList({
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
-                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2.5 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
-                  showMailbox && 'pb-8',
+                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
+                  showMailbox && 'pb-6',
                   unread &&
                     'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-brand',
                   checked
@@ -513,7 +513,7 @@ export function InboxList({
                     <span
                       className={cn(
                         'min-w-0 truncate text-[13.5px] leading-snug',
-                        unread ? 'font-semibold text-text-main' : 'text-text-subtle'
+                        unread ? 'font-semibold text-text-main' : 'text-text-muted'
                       )}
                     >
                       {senderLabel}
@@ -564,18 +564,25 @@ export function InboxList({
                       {rowTime(item.created_at)}
                     </time>
                   </span>
-                  <span
-                    className={cn(
-                      'mt-0.5 block truncate leading-snug',
-                      unread ? 'font-semibold text-text-main' : 'text-text-subtle'
-                    )}
-                  >
+                  {/* Subject and snippet share one line, as in a mail client's list, so a screen
+                      holds about twice the rows. */}
+                  <span className="mt-0.5 block truncate leading-snug">
                     {item.attachment_count > 0 ? (
                       <>
                         <AttachmentIndicator count={item.attachment_count} />{' '}
                       </>
                     ) : null}
-                    {subject}
+                    <span className={unread ? 'font-semibold text-text-main' : 'text-text-subtle'}>
+                      {subject}
+                    </span>
+                    {item.snippet ? (
+                      <>
+                        <span aria-hidden="true" className="text-text-faint">
+                          {' — '}
+                        </span>
+                        <span className="text-[12.5px] text-text-muted">{item.snippet}</span>
+                      </>
+                    ) : null}
                   </span>
                   {view === 'snoozed' && item.snoozed_until ? (
                     <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -586,11 +593,6 @@ export function InboxList({
                     </span>
                   ) : null}
                   {item.triage ? <TriageReasonLine triage={item.triage} /> : null}
-                  {item.snippet ? (
-                    <span className="mt-0.5 block truncate text-[12.5px] text-text-muted">
-                      {item.snippet}
-                    </span>
-                  ) : null}
                 </span>
               </div>
               {selectable ? (
@@ -688,9 +690,9 @@ export function InboxList({
                   title={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   aria-label={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   onClick={() => onFilterMailbox(item.mailbox_id)}
-                  className="absolute bottom-1.5 left-[44px] inline-flex h-6 max-w-[calc(100%-3.5rem)] items-center gap-1.5 rounded-md px-1.5 text-xs text-text-muted focus-ring hover:bg-blue-50 hover:text-blue-800 focus-visible:text-blue-800 motion-safe:transition-colors dark:hover:bg-blue-950 dark:hover:text-blue-200 dark:focus-visible:text-blue-200"
+                  className="absolute bottom-1 left-[44px] inline-flex h-5 max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-md px-1.5 text-[11px] text-text-muted focus-ring hover:bg-blue-50 hover:text-blue-800 focus-visible:text-blue-800 motion-safe:transition-colors dark:hover:bg-blue-950 dark:hover:text-blue-200 dark:focus-visible:text-blue-200"
                 >
-                  <Inbox className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Inbox className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.mailbox_address}</span>
                 </button>
               )}
@@ -758,13 +760,14 @@ function SkeletonLine({ className }: { className: string }) {
 
 /**
  * The rows of the unified inbox while they load, in the rows' own anatomy and size: the sender
- * line with its time, the subject, the snippet. The list keeps its height when the rows arrive.
+ * line with its time, then the subject and snippet on one line. The list keeps its height when
+ * the rows arrive.
  */
 export function InboxListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div aria-hidden="true" data-list-skeleton="" className="px-3 pb-3">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-start gap-2.5 px-3 py-2.5">
+        <div key={index} className="flex items-start gap-2.5 px-3 py-2">
           <Skeleton className="mt-0.5 size-7 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
@@ -774,9 +777,8 @@ export function InboxListSkeleton({ rows = 6 }: { rows?: number }) {
               <SkeletonLine className="w-9" />
             </span>
             <span className="mt-0.5 block">
-              <SkeletonLine className="w-3/5" />
+              <SkeletonLine className="w-11/12" />
             </span>
-            <SkeletonLine className="w-11/12" />
           </div>
         </div>
       ))}
