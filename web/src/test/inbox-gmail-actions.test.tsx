@@ -280,6 +280,17 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     vi.restoreAllMocks();
   });
 
+  it('puts the subject and the snippet on one line, with unread rows in bold', async () => {
+    renderWorkspace();
+
+    const subject = await screen.findByText('Launch plan');
+    const line = subject.parentElement!;
+    expect(line).toHaveClass('truncate');
+    expect(within(line).getAllByText('Preview snippet')).toHaveLength(1);
+    expect(subject).toHaveClass('font-semibold');
+    expect(screen.getByText('Quarterly invoice')).not.toHaveClass('font-semibold');
+  });
+
   it('stars and unstars rows via hover quick actions without opening the email', async () => {
     renderWorkspace();
 
@@ -455,7 +466,9 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     const bar = screen.getByRole('toolbar', { name: 'Bulk actions for 1 selected' });
     // Select-all selects all 3 loaded rows (2 sendable + 1 read-only).
     fireEvent.click(within(bar).getByRole('checkbox', { name: 'Select all loaded messages' }));
-    expect(screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })
+    ).toBeInTheDocument();
 
     fireEvent.click(
       within(screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })).getByRole(
