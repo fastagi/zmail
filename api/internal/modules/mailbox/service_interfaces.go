@@ -128,6 +128,7 @@ type CoreService interface {
 // DomainService owns custom mail domains, managed DNS zones, DNS records, and Cloudflare setup.
 type DomainService interface {
 	CloudflareConnectionService
+	SESConnectionService
 	CustomDomainsEnabled() bool
 	// MailboxDomains lists the shared domain and the organization's verified domains.
 	MailboxDomains(ctx context.Context, organizationID uint) ([]MailboxDomain, error)

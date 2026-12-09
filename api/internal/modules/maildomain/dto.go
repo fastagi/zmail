@@ -66,6 +66,10 @@ type MailDomainResponse struct {
 	CheckedAt        *time.Time                 `json:"checked_at"`
 	VerifiedAt       *time.Time                 `json:"verified_at"`
 	CreatedAt        time.Time                  `json:"created_at"`
+
+	// SESConnectionBound is true when the domain sends through the organization's own Amazon
+	// SES account instead of the instance providers.
+	SESConnectionBound bool `json:"ses_connection_bound"`
 }
 
 func toMailZoneResponse(zone *domain.MailZone) *MailZoneResponse {
@@ -122,5 +126,7 @@ func toMailDomainResponse(mailDomain *domain.MailDomain) MailDomainResponse {
 		CheckedAt:        mailDomain.CheckedAt,
 		VerifiedAt:       mailDomain.VerifiedAt,
 		CreatedAt:        mailDomain.CreatedAt,
+
+		SESConnectionBound: mailDomain.SESConnectionID != nil,
 	}
 }

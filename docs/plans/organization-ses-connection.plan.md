@@ -106,8 +106,8 @@ limit middleware. Responses are `Cache-Control: private, no-store`. Without
 | Connect or rotate | `PUT /v1/mail-ses-connection` | `200 { connection }` |
 | Check connection | `POST /v1/mail-ses-connection/checks` | `200 { connection }` (refreshed snapshot) |
 | Disconnect | `DELETE /v1/mail-ses-connection` | `204` |
-| Bind a domain | `PUT /v1/mail-domains/:domain_id/ses-connection` | `200 mail domain` |
-| Unbind a domain | `DELETE /v1/mail-domains/:domain_id/ses-connection` | `204` |
+| Bind a domain | `PUT /v1/mail-ses-connection/domains/:domain_id` | `200 mail domain` |
+| Unbind a domain | `DELETE /v1/mail-ses-connection/domains/:domain_id` | `204` |
 
 `SESConnection` is `{ id, region, access_key_id_masked, configuration_set, sending_enabled,
 production_access, enforcement_status, max_24_hour_send, max_send_rate, verified_at, created_at,
@@ -340,3 +340,4 @@ following the Cloudflare connection precedent.
 | D12 | Endpoint | Fixed AWS regional endpoint | No SSRF surface |
 | D13 | Feature gate | Existing encryption key and custom domain gates | Cloudflare precedent; no new configuration |
 | D14 | Event ingestion | Out of scope | The SNS verifier is bound to the instance topic |
+| D15 | Binding route | `/v1/mail-ses-connection/domains/:domain_id` | Keeps every SES route in the mailbox module (the `maildomain` module owns `/v1/mail-domains`), mirroring `/v1/mail-cloudflare-connection/{id}/domains` |

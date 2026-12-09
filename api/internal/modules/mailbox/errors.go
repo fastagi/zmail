@@ -120,6 +120,15 @@ var (
 	ErrMailDNSRecordInvalid   = errors.New("DNS record is invalid")
 	ErrMailDNSRecordLocked    = errors.New("DNS record is used by Zmail mail")
 	ErrMailDNSRecordRejected  = errors.New("the DNS provider rejected the record")
+	// Organization Amazon SES connection errors.
+	ErrMailSESConnectionNotFound       = errors.New("organization SES connection not found")
+	ErrMailSESConnectionInUse          = errors.New("organization SES connection still has bound domains")
+	ErrMailSESCredentialsRejected      = errors.New("Amazon SES rejected the credentials")
+	ErrMailSESConfigurationSetNotFound = errors.New("Amazon SES configuration set not found")
+	ErrMailSESIdentityNotVerified      = errors.New("Amazon SES identity is not verified for sending")
+	ErrMailSESProviderFailed           = errors.New("Amazon SES could not be reached")
+	ErrMailSESConnectionRateLimited    = errors.New("too many Amazon SES connection checks")
+	ErrMailSESConnectionInvalid        = errors.New("Amazon SES connection input is invalid")
 )
 
 // Access errors that answer with an existing public code.

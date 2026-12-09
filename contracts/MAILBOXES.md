@@ -14,7 +14,7 @@ The mailbox contract is organized into six subdomain specifications under [`mail
 | Document | Scope |
 |---|---|
 | [`mail/INBOX.md`](mail/INBOX.md) | Mailboxes, per-mailbox access, read state, handover, sealed history, mail roles, messages, placements, folders/labels, threads, thread notes, search, counts, personal send, attachments, log/stats, unified inbox, signatures, drafts, idempotency, masked secrets, and member feature grants |
-| [`mail/DOMAINS.md`](mail/DOMAINS.md) | Custom domains, managed zones, DNS records, and organization Cloudflare discovery and connection setup |
+| [`mail/DOMAINS.md`](mail/DOMAINS.md) | Custom domains, managed zones, DNS records, organization Cloudflare discovery and connection setup, and the organization Amazon SES connection |
 | [`mail/DELIVERY.md`](mail/DELIVERY.md) | Templates, contacts, contact lists, contact import, broadcasts, unsubscribes, send lane usage, programmatic sending, developer access, transactional mail, suppressions, delivery events, webhooks, and inbound delivery |
 | [`mail/EXTERNAL_MAIL.md`](mail/EXTERNAL_MAIL.md) | External mailbox connections, OAuth and app-password binding, shared connected mailboxes, Outlook/Gmail connectors, sync budgets and runs, revoked-copy retention, push subscriptions, connection directory, and tenant connections |
 | [`mail/TRIAGE_AND_AGENTS.md`](mail/TRIAGE_AND_AGENTS.md) | AI triage settings, manual overrides, reply drafts, agent grants, agent feed, and agent reading/drafting |
@@ -42,7 +42,7 @@ Within the organization, what a caller may do with a mailbox follows from the ma
 | Role | May |
 |---|---|
 | `member` | List domains, managed zones, and their DNS records; preview a domain; list the mailboxes they have access to; read, send, organize, and delete mail as their access allows; read the unified inbox, the log, and statistics of the mailboxes they may read; list the mail roles of the mailboxes they can see; read the platform accounts registered with a mailbox they may read or that they own, with their history |
-| `owner`, `admin` | Everything a member may; see every mailbox's metadata; create, rename, and delete mailboxes; list the mailbox directory, and import and export mailboxes; hand over personal mailboxes and delete sealed history; manage the members and webhook switch of shared mailboxes, including themselves; read every mailbox's access history; connect, set up, check, enable receiving on, make the default, and remove domains; remove managed zones; and create, change, and delete their DNS records; list every mail role, create, change, and delete mail roles, and put mailboxes in them; list, create, change, and delete every platform account and hand over an owner's accounts; read the usage of each send lane; list the suppression list and remove addresses from it |
+| `owner`, `admin` | Everything a member may; see every mailbox's metadata; create, rename, and delete mailboxes; list the mailbox directory, and import and export mailboxes; hand over personal mailboxes and delete sealed history; manage the members and webhook switch of shared mailboxes, including themselves; read every mailbox's access history; connect, set up, check, enable receiving on, make the default, and remove domains; connect the organization's own Amazon SES account and bind domains to it; remove managed zones; and create, change, and delete their DNS records; list every mail role, create, change, and delete mail roles, and put mailboxes in them; list, create, change, and delete every platform account and hand over an owner's accounts; read the usage of each send lane; list the suppression list and remove addresses from it |
 
 The owner and admin roles never grant reading or sending mail by themselves: an admin reads a
 mailbox only as a member of it, and the access history records how they became one. A member who
@@ -61,6 +61,12 @@ recorded but has no special rights to it. A removed member loses access on their
 | Enable receiving on a domain | none yet | `POST /v1/mail-domains/:domain_id/receiving` | `200` envelope |
 | Make a domain the default | `PUT /api/mail-domains/:id/default` | `PUT /v1/mail-domains/:domain_id/default` | `200` envelope |
 | Preview a domain | none yet | `POST /v1/mail-domain-previews` | `200` envelope |
+| Read the organization SES connection | `GET /api/mail-ses-connection` | `GET /v1/mail-ses-connection` | `200` envelope |
+| Connect or rotate the SES connection | `PUT /api/mail-ses-connection` | `PUT /v1/mail-ses-connection` | `200` envelope |
+| Check the SES connection | `POST /api/mail-ses-connection/checks` | `POST /v1/mail-ses-connection/checks` | `200` envelope |
+| Disconnect the SES connection | `DELETE /api/mail-ses-connection` | `DELETE /v1/mail-ses-connection` | `204` |
+| Bind a domain to the SES connection | `PUT /api/mail-ses-connection/domains/:id` | `PUT /v1/mail-ses-connection/domains/:domain_id` | `200` envelope |
+| Unbind a domain from the SES connection | `DELETE /api/mail-ses-connection/domains/:id` | `DELETE /v1/mail-ses-connection/domains/:domain_id` | `204` |
 | List managed zones | none yet | `GET /v1/mail-zones` | `200` envelope, at most 20 items |
 | Get a managed zone | none yet | `GET /v1/mail-zones/:zone_id` | `200` envelope |
 | Remove a managed zone | none yet | `DELETE /v1/mail-zones/:zone_id` | `204` |
@@ -232,6 +238,12 @@ has no browser route: only the mail edge calls it.
 | `MAILBOX.DOMAIN_ZONE_NOT_FOUND` | 422 |
 | `MAILBOX.DOMAIN_NOT_VERIFIED` | 422 |
 | `MAILBOX.DOMAIN_PROVIDER_FAILED` | 502 |
+| `MAILBOX.SES_CONNECTION_NOT_FOUND` | 404 |
+| `MAILBOX.SES_CONNECTION_IN_USE` | 409 |
+| `MAILBOX.SES_CREDENTIALS_REJECTED` | 422 |
+| `MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND` | 422 |
+| `MAILBOX.SES_IDENTITY_NOT_VERIFIED` | 422 |
+| `MAILBOX.SES_PROVIDER_FAILED` | 502 |
 | `MAILBOX.FOLDER_NOT_FOUND` | 404 |
 | `MAILBOX.LABEL_NOT_FOUND` | 404 |
 | `MAILBOX.FOLDER_NAME_TAKEN` | 409 |

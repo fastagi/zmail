@@ -85,11 +85,14 @@ type MailDomainRecord struct {
 // every required record is in place.
 type MailDomain struct {
 	CloudflareConnectionID *string
-	ID                     uint
-	OrganizationID         uint
-	Name                   string
-	ZoneID                 string
-	ZoneName               string
+	// SESConnectionID names the organization's own Amazon SES connection that sends this domain's
+	// outbound mail; nil sends through the instance providers. Setups and checks never write it.
+	SESConnectionID *string
+	ID              uint
+	OrganizationID  uint
+	Name            string
+	ZoneID          string
+	ZoneName        string
 	// MailZoneID is the managed zone the domain lives in; nil for a zone the operator manages.
 	MailZoneID        *uint
 	DNSMode           MailDomainDNSMode

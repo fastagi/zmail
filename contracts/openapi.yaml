@@ -4982,6 +4982,253 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection:
+    get:
+      operationId: getMailSESConnection
+      summary: Get the organization's own Amazon SES connection
+      description: Owners and admins read the masked connection, or null. The secret access key is never
+        returned and the access key ID only masked.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '200':
+          description: The masked connection, or null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Custom domains or the secret encryption key are not configured (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: connectMailSESConnection
+      summary: Connect or rotate the organization's own Amazon SES account
+      description: Verifies the credentials with SESv2 GetAccount (and GetConfigurationSet when a configuration
+        set is given; GetEmailIdentity for every bound domain when rotating) before storing them encrypted.
+        Rotation keeps the connection ID. Shares a limit of 10 Amazon SES calls per organization per minute
+        with checks and domain binding.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectMailSESConnectionRequest'
+      responses:
+        '200':
+          description: The stored, masked connection with the verified account snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Custom domains or the secret encryption key are not configured (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The region changes while domains are bound (`MAILBOX.SES_CONNECTION_IN_USE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid input (`COMMON.VALIDATION_FAILED`), rejected credentials (`MAILBOX.SES_CREDENTIALS_REJECTED`), an unknown configuration set (`MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND`), or a bound domain whose identity the replacement credentials cannot send for (`MAILBOX.SES_IDENTITY_NOT_VERIFIED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached or answered with a server error (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: disconnectMailSESConnection
+      summary: Delete the organization's Amazon SES connection and its stored credentials
+      description: Refused while any domain is bound. Nothing in the AWS account is changed.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '204':
+          description: The connection and its ciphertexts are deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Domains are still bound to the connection (`MAILBOX.SES_CONNECTION_IN_USE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection/checks:
+    post:
+      operationId: checkMailSESConnection
+      summary: Verify the stored Amazon SES credentials again
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '200':
+          description: The connection with the refreshed account snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Amazon SES rejected the stored credentials (`MAILBOX.SES_CREDENTIALS_REJECTED`) or no longer has the configuration set (`MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection/domains/{domain_id}:
+    put:
+      operationId: bindMailDomainSESConnection
+      summary: Send a domain's outbound mail through the organization's Amazon SES account
+      description: Requires an SES identity for the domain that is verified for sending in the organization's
+        account. A bound domain sends only through that account, whatever the organization's outbound provider
+        policy, with no failover to the instance providers.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PositiveID'
+      responses:
+        '200':
+          description: The domain with `ses_connection_bound` true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailDomainResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown domain (`MAILBOX.DOMAIN_NOT_FOUND`), no connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The identity is missing or not verified for sending (`MAILBOX.SES_IDENTITY_NOT_VERIFIED`), or the stored credentials are rejected (`MAILBOX.SES_CREDENTIALS_REJECTED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: unbindMailDomainSESConnection
+      summary: Return a domain to the instance providers
+      description: Idempotent. The domain sends through the instance providers and the organization's
+        outbound provider policy again.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PositiveID'
+      responses:
+        '204':
+          description: The domain is not bound.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown domain (`MAILBOX.DOMAIN_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/cloudflare-connections/{connection_id}/inbound-mail-messages:
     post:
       operationId: receiveOrganizationInboundMessage
@@ -12814,6 +13061,12 @@ components:
         - MAILBOX.DOMAIN_NOT_VERIFIED
         - MAILBOX.DOMAINS_DISABLED
         - MAILBOX.DOMAIN_PROVIDER_FAILED
+        - MAILBOX.SES_CONNECTION_NOT_FOUND
+        - MAILBOX.SES_CONNECTION_IN_USE
+        - MAILBOX.SES_CREDENTIALS_REJECTED
+        - MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND
+        - MAILBOX.SES_IDENTITY_NOT_VERIFIED
+        - MAILBOX.SES_PROVIDER_FAILED
         - MAILBOX.FOLDER_NOT_FOUND
         - MAILBOX.LABEL_NOT_FOUND
         - MAILBOX.FOLDER_NAME_TAKEN
@@ -21946,6 +22199,10 @@ components:
           type: integer
           description: The organization's live mailboxes with an address on the domain.
           minimum: 0
+        ses_connection_bound:
+          type: boolean
+          description: True when the domain's outbound mail goes through the organization's own Amazon SES
+            connection instead of the instance providers.
         last_error:
           type: string
           description: The provider's explanation of the last failed setup step, while the domain is pending.
@@ -22180,6 +22437,106 @@ components:
           type: string
         worker:
           type: string
+    ConnectMailSESConnectionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - access_key_id
+      - secret_access_key
+      - region
+      properties:
+        access_key_id:
+          type: string
+          description: A long-term IAM access key ID (`AKIA` followed by 16 uppercase letters or digits).
+          maxLength: 128
+        secret_access_key:
+          type: string
+          description: The 40-character secret access key. Stored encrypted and never returned.
+          maxLength: 128
+          writeOnly: true
+        region:
+          type: string
+          description: A commercial AWS region such as `eu-west-1`; `cn-*` and `us-gov-*` are refused.
+          maxLength: 32
+        configuration_set:
+          type: string
+          description: Optional SES configuration set every send through the connection uses.
+          maxLength: 64
+    MailSESConnection:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - region
+      - access_key_id_masked
+      - configuration_set
+      - sending_enabled
+      - production_access
+      - enforcement_status
+      - max_24_hour_send
+      - max_send_rate
+      - verified_at
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        region:
+          type: string
+        access_key_id_masked:
+          type: string
+          description: '`AKIA`, twelve asterisks, and the last four characters of the key ID.'
+        configuration_set:
+          type: string
+          description: Empty when sends use no configuration set.
+        sending_enabled:
+          type: boolean
+          description: Whether the account may send, as of the last verification.
+        production_access:
+          type: boolean
+          description: False while the account is in the SES sandbox and may send only to verified recipients.
+        enforcement_status:
+          type: string
+          description: The account's SES enforcement status, such as `HEALTHY` or `PROBATION`.
+        max_24_hour_send:
+          type: number
+          minimum: 0
+        max_send_rate:
+          type: number
+          minimum: 0
+        verified_at:
+          type: string
+          format: date-time
+          description: The last successful verification with Amazon SES.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MailSESConnectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - connection
+          properties:
+            connection:
+              oneOf:
+              - $ref: '#/components/schemas/MailSESConnection'
+              - type: 'null'
     MailCloudflareZonesResponse:
       type: object
       additionalProperties: false
