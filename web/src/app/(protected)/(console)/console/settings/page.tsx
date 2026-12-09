@@ -1,5 +1,13 @@
 import { lazy, Suspense } from 'react';
-import { Bell, KeyRound, Mail, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserRound,
+} from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,6 +19,8 @@ import { LazyMailClientsTab } from '@/features/mailbox/components/mail-clients-t
 import { MemberFeatureGate } from '@/features/mailbox/components/member-feature-gate';
 import { NotificationSettingsTab } from '@/features/notification/components/notification-settings-tab';
 import { getT } from '@/i18n/server';
+
+import { LazyOrganizationDirectory } from '@/features/organization/components/organization-directory-lazy';
 
 import { SettingsTabs } from './settings-tabs';
 
@@ -36,6 +46,7 @@ const UserSettingPanel = lazy(async () => {
 
 const settingsTabs = [
   'profile',
+  'organizations',
   'preferences',
   'notifications',
   'security',
@@ -53,8 +64,10 @@ export default async function SettingsPage() {
   // API keys and mail apps work in an organization only while it grants them to the member.
   const gateApiKeys = isWebFeatureEnabled('organization') && isWebFeatureEnabled('mailbox');
   const mailClientsEnabled = gateApiKeys;
+  const organizationEnabled = isWebFeatureEnabled('organization');
   const tabs = settingsTabs.filter(
     value =>
+      (value !== 'organizations' || organizationEnabled) &&
       (value !== 'preferences' || settingEnabled) &&
       (value !== 'notifications' || notificationEnabled) &&
       (value !== 'mail-clients' || mailClientsEnabled)
@@ -76,6 +89,12 @@ export default async function SettingsPage() {
             <UserRound aria-hidden="true" />
             {t('tabs.profile')}
           </TabsTrigger>
+          {organizationEnabled ? (
+            <TabsTrigger value="organizations">
+              <Building2 aria-hidden="true" />
+              {t('tabs.organizations')}
+            </TabsTrigger>
+          ) : null}
           {settingEnabled ? (
             <TabsTrigger value="preferences">
               <SlidersHorizontal aria-hidden="true" />
@@ -116,6 +135,12 @@ export default async function SettingsPage() {
             <ProfilePanel />
           </Suspense>
         </TabsContent>
+
+        {organizationEnabled ? (
+          <TabsContent value="organizations" className="pt-5">
+            <LazyOrganizationDirectory />
+          </TabsContent>
+        ) : null}
 
         {settingEnabled ? (
           <TabsContent value="preferences" className="pt-5">

@@ -15,6 +15,7 @@ const messages = {
     },
   },
   tabs: {
+    organizations: 'Organizations',
     notifications: 'Notifications',
     profile: 'Profile',
     preferences: 'Preferences',
@@ -54,7 +55,8 @@ const messages = {
       off: 'Off',
       enabledSince: 'On since {date}. {count} recovery codes left.',
       start: 'Set up authenticator app',
-      stepAdd: 'Add this account to your authenticator app. On this device you can open the link; elsewhere, enter the key manually.',
+      stepAdd:
+        'Add this account to your authenticator app. On this device you can open the link; elsewhere, enter the key manually.',
       openApp: 'Open in authenticator app',
       secretLabel: 'Setup key',
       copySecret: 'Copy key',
@@ -86,14 +88,16 @@ const messages = {
   },
   api: {
     title: 'API settings',
-    description: 'Keys let your own code send and read mail as you. Each key only does what you allow.',
+    description:
+      'Keys let your own code send and read mail as you. Each key only does what you allow.',
     create: 'Create key',
     loading: 'Loading API keys...',
     loadErrorTitle: 'Unable to load API keys',
     loadError: 'The API key service is temporarily unavailable.',
     retry: 'Retry',
     emptyTitle: 'No API keys',
-    emptyDescription: 'Create one to send your first email from code. A new key is shown only once.',
+    emptyDescription:
+      'Create one to send your first email from code. A new key is shown only once.',
     columns: {
       name: 'Name',
       scopes: 'Permissions',
@@ -146,11 +150,13 @@ const messages = {
       },
       agent: {
         label: 'AI agent',
-        description: 'Read new mail and draft replies in mailboxes that grant this key agent access.',
+        description:
+          'Read new mail and draft replies in mailboxes that grant this key agent access.',
       },
       templatesCreate: {
         label: 'Create mail templates',
-        description: 'Let an AI tool save organization templates for people to review. It cannot send, edit, or delete.',
+        description:
+          'Let an AI tool save organization templates for people to review. It cannot send, edit, or delete.',
       },
     },
     expiresAt: 'Expiry',
@@ -168,7 +174,8 @@ const messages = {
         'A limited key works only in the organization you pick, and your code no longer has to send the Organization-Id header.',
       anyOrganization: 'Any organization I belong to',
       organizationsLoading: 'Loading your organizations...',
-      organizationsError: 'Your organizations could not be loaded, so this key cannot be limited right now.',
+      organizationsError:
+        'Your organizations could not be loaded, so this key cannot be limited right now.',
       domains: 'Send only from these domains',
       domainsHint:
         'Leave all unchecked to send from any domain of this organization. Email from any other domain is refused.',
@@ -233,7 +240,7 @@ const messages = {
         "Development only: {name} is not set, so the sample uses this site's address. Set it to the public API origin before deploying.",
       noOrganizationTitle: 'Create an organization first',
       noOrganizationDescription:
-        'Mail is sent from an organization\'s mailboxes. Create an organization, add a mailbox, then come back for your key.',
+        "Mail is sent from an organization's mailboxes. Create an organization, add a mailbox, then come back for your key.",
       createOrganization: 'Create organization',
       noMailboxTitle: 'No mailbox to send from',
       noMailboxManager:
@@ -246,7 +253,7 @@ const messages = {
   mailClients: {
     title: 'Mail apps',
     description:
-      'Read and send your Zmail mail in Apple Mail, Outlook, Thunderbird, or your phone\'s mail app. Each device gets its own password, so you can remove one without touching the others.',
+      "Read and send your Zmail mail in Apple Mail, Outlook, Thunderbird, or your phone's mail app. Each device gets its own password, so you can remove one without touching the others.",
     server: {
       title: 'Server settings',
       description: 'Enter these in your mail app when you add the account by hand.',
@@ -267,7 +274,8 @@ const messages = {
       outgoing: 'Outgoing mail (SMTP)',
       starttlsPort: 'Or port (STARTTLS)',
       copyStarttlsPort: 'Copy STARTTLS port',
-      sameSignIn: 'The same username and password as incoming mail. Turn on authentication for the outgoing server.',
+      sameSignIn:
+        'The same username and password as incoming mail. Turn on authentication for the outgoing server.',
     },
     access: {
       unavailable: 'Mail apps are not set up on this Zmail server yet. Ask whoever runs it.',
@@ -332,7 +340,8 @@ const messages = {
     },
     secret: {
       title: 'Password for {name}',
-      description: 'Enter it in the mail app as the password, with your Zmail address as the username.',
+      description:
+        'Enter it in the mail app as the password, with your Zmail address as the username.',
       label: 'Mail client password',
       warning: 'Copy it now. It will not be shown again after you close this dialog.',
       copy: 'Copy password',
@@ -350,10 +359,12 @@ const messages = {
     },
     guides: {
       title: 'Set up your mail app',
-      description: 'Choose your app. Use the server settings above and a password made for this device.',
+      description:
+        'Choose your app. Use the server settings above and a password made for this device.',
       notes: {
         ios: 'On iPhone and iPad, new mail arrives when the app fetches it; real-time push is not available.',
-        outlook: 'The new Outlook syncs through Microsoft\'s cloud, which keeps a copy of your mail.',
+        outlook:
+          "The new Outlook syncs through Microsoft's cloud, which keeps a copy of your mail.",
         shared: 'Shared mailboxes appear under Shared/ and are read only for now.',
         sending:
           'To send, enter the outgoing server above with port 465 and SSL/TLS (or 587 with STARTTLS). Mail goes out from the address in From, which must be a mailbox you may send from.',
@@ -361,9 +372,12 @@ const messages = {
       clients: {
         ios: {
           name: 'iPhone / iPad',
-          step1: 'Open Settings › Apps › Mail › Mail Accounts › Add Account › Other › Add Mail Account.',
-          step2: 'Enter your name, your Zmail address, and the mail client password, then tap Next.',
-          step3: 'Choose IMAP. Under Incoming Mail Server enter the server above; repeat your address as the user name.',
+          step1:
+            'Open Settings › Apps › Mail › Mail Accounts › Add Account › Other › Add Mail Account.',
+          step2:
+            'Enter your name, your Zmail address, and the mail client password, then tap Next.',
+          step3:
+            'Choose IMAP. Under Incoming Mail Server enter the server above; repeat your address as the user name.',
           step4: 'Tap Next and Save. Leave SSL on, with port 993.',
         },
         mac: {
@@ -384,19 +398,22 @@ const messages = {
           name: 'Thunderbird',
           step1: 'Open Account Settings › Account Actions › Add Mail Account.',
           step2: 'Enter your name, your Zmail address, and the mail client password.',
-          step3: 'Choose Configure manually. Incoming: IMAP, the server above, port 993, SSL/TLS, normal password.',
+          step3:
+            'Choose Configure manually. Incoming: IMAP, the server above, port 993, SSL/TLS, normal password.',
           step4: 'Click Done.',
         },
         android: {
           name: 'Android (Gmail, Samsung)',
-          step1: 'In Gmail open Settings › Add account › Other; in Samsung Email choose Add account › Manual setup.',
+          step1:
+            'In Gmail open Settings › Add account › Other; in Samsung Email choose Add account › Manual setup.',
           step2: 'Enter your Zmail address and choose Personal (IMAP).',
           step3: 'Enter the mail client password, then the server above with port 993 and SSL/TLS.',
           step4: 'Finish the setup and choose how often to sync.',
         },
         foxmail: {
           name: 'Foxmail',
-          step1: 'Open Settings › Accounts › New, enter your Zmail address and the mail client password.',
+          step1:
+            'Open Settings › Accounts › New, enter your Zmail address and the mail client password.',
           step2: 'Choose Manual settings and IMAP.',
           step3: 'Enter the server above, port 993, and turn on SSL.',
           step4: 'Click Create.',
