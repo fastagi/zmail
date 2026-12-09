@@ -18,6 +18,7 @@ const messages = {
     },
   },
   tabs: {
+    organizations: '组织',
     notifications: '通知',
     profile: '个人资料',
     preferences: '偏好',
@@ -165,7 +166,8 @@ const messages = {
     restriction: {
       title: '使用范围（可选）',
       organization: '只在一个组织里使用',
-      organizationHint: '限定后，这把密钥只能在你选的组织里使用，你的代码也不用再带 Organization-Id 请求头。',
+      organizationHint:
+        '限定后，这把密钥只能在你选的组织里使用，你的代码也不用再带 Organization-Id 请求头。',
       anyOrganization: '不限，我加入的组织都能用',
       organizationsLoading: '正在加载你的组织...',
       organizationsError: '你的组织没能加载出来，暂时无法限定这把密钥。',
@@ -207,14 +209,17 @@ const messages = {
     revokeError: 'API 密钥撤销失败，请稍后重试。',
     quickStart: {
       title: '发送第一封邮件',
-      description: '用一把可发信的密钥运行下面的代码。把 {placeholder} 换成你的密钥；刚创建密钥时会自动填好。',
+      description:
+        '用一把可发信的密钥运行下面的代码。把 {placeholder} 换成你的密钥；刚创建密钥时会自动填好。',
       secretDescription: '新密钥已经填好。复制运行，邮件就会发到你自己的收件箱。',
       from: '发件邮箱',
       fromHint: '“from” 必须是你有发信权限的邮箱：{from}。',
       organizationHeader:
         '指定密钥以哪个组织的身份操作（{organization}）。密钥属于你本人，同一把密钥可以在你加入的每个组织使用。',
-      boundOrganization: '这把密钥只能在 {organization} 里使用，所以示例不带 Organization-Id 请求头。',
-      noAllowedSender: '这把密钥只能从 {domains} 发信，但你在这些域名下还没有邮箱。运行前请把 "from" 改成这些域名下的地址。',
+      boundOrganization:
+        '这把密钥只能在 {organization} 里使用，所以示例不带 Organization-Id 请求头。',
+      noAllowedSender:
+        '这把密钥只能从 {domains} 发信，但你在这些域名下还没有邮箱。运行前请把 "from" 改成这些域名下的地址。',
       recipientHint: '示例发给你自己。发出的每封邮件都能在这里查看：',
       emailLog: '收发记录',
       language: '语言',
@@ -223,13 +228,16 @@ const messages = {
       copied: '代码已复制',
       copyError: '无法复制，请手动选择代码。',
       samplesUnavailable: '代码示例暂不可用：无法确定本站的 API 地址。',
-      originDevHint: '仅开发环境可见：未设置 {name}，示例使用当前站点地址。部署前请设置为公开的 API 地址。',
+      originDevHint:
+        '仅开发环境可见：未设置 {name}，示例使用当前站点地址。部署前请设置为公开的 API 地址。',
       noOrganizationTitle: '请先创建组织',
       noOrganizationDescription: '邮件从组织的邮箱发出。先创建组织并添加邮箱，再回来创建密钥。',
       createOrganization: '创建组织',
       noMailboxTitle: '还没有可发信的邮箱',
-      noMailboxManager: '你在 {organization} 里还没有可发信的邮箱。创建后回到这里，就能拿到填好的示例代码。',
-      noMailboxMember: '你在 {organization} 里还没有可发信的邮箱。请联系 {organization} 的所有者或管理员为你分配。',
+      noMailboxManager:
+        '你在 {organization} 里还没有可发信的邮箱。创建后回到这里，就能拿到填好的示例代码。',
+      noMailboxMember:
+        '你在 {organization} 里还没有可发信的邮箱。请联系 {organization} 的所有者或管理员为你分配。',
       createMailbox: '创建邮箱',
     },
   },
@@ -329,7 +337,8 @@ const messages = {
     },
     organization: {
       title: '组织设置',
-      description: '关闭后，组织内所有人都无法从邮件 App 登录，成员也不能添加设备。已有密码会保留。',
+      description:
+        '关闭后，组织内所有人都无法从邮件 App 登录，成员也不能添加设备。已有密码会保留。',
       toggle: '允许成员使用邮件客户端',
       saved: '已保存',
       saveError: '设置保存失败，请重试。',

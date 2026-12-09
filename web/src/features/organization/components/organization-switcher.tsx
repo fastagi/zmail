@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown, Settings2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -123,9 +123,9 @@ export function OrganizationSwitcher() {
         })}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href={ROUTES.CONSOLE.ORGANIZATIONS}>
-            <Building2 className="size-4" aria-hidden="true" />
-            {t('nav.organizations')}
+          <Link href={`${ROUTES.CONSOLE.SETTINGS}?tab=organizations`}>
+            <Settings2 className="size-4" aria-hidden="true" />
+            {t('nav.manageOrganizations')}
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>

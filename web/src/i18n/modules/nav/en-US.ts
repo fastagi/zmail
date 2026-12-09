@@ -2,6 +2,7 @@
 const messages = {
   home: 'Home',
   console: 'Console',
+  manageOrganizations: 'Manage organizations',
   organizations: 'Organizations',
   assets: 'Assets',
   usage: 'Usage',
