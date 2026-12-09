@@ -948,6 +948,23 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it("offers a newsletter's unsubscribe link above the body", async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Weekly digest' }),
+        text_body: 'This week in launches.\nUnsubscribe: https://news.example.com/leave?u=1',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Unsubscribe' });
+    expect(link).toHaveAttribute('href', 'https://news.example.com/leave?u=1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;

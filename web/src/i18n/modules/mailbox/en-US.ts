@@ -474,6 +474,8 @@ const messages = {
     viewLabel: 'Message format',
     viewHtml: 'Formatted',
     viewText: 'Plain text',
+    listMail: 'From a mailing list.',
+    unsubscribe: 'Unsubscribe',
     magicLinkTitle: 'Sign-in link',
     magicLinkCopy: 'Copy login link',
     magicLinkCopied: 'Login link copied',
