@@ -76,6 +76,8 @@ func (h *Handler) registerManageRoutes(operator *router.Router) {
 
 	if h.mailProviders != nil {
 		operator.GET("/mail-providers", h.mailProviders.Status).Name("operator.mail-providers.index")
+		operator.GET("/mail-providers/ses-account", h.mailProviders.SESAccount).
+			Name("operator.mail-provider-ses-account.show")
 		operator.POST("/mail-providers/test-sends", h.mailProviders.TestSend).
 			Name("operator.mail-provider-test-sends.store")
 	}

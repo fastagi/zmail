@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { SESAccountPanel } from '@/features/mail-providers/components/ses-account-panel';
 import {
   isMailProvidersCapabilityError,
   testSendErrorKey,
@@ -243,6 +244,7 @@ function ProviderCard({ provider }: { provider: OperatorMailProvider }) {
           </ul>
         </div>
       )}
+      {isSES && provider.configured ? <SESAccountPanel /> : null}
     </SectionCard>
   );
 }

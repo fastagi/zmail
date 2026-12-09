@@ -2928,6 +2928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/mail-providers/ses-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Amazon SES account status for this instance's SES credentials
+         * @description Requires `operator:manage`; mounted when the `mailbox` starter is selected. Calls SESv2 `GetAccount` with the instance SES credentials (10 second limit) and returns a non-secret summary of production access (false means the account is in the SES sandbox), whether sending is enabled, the enforcement status, and the 24-hour sending quota. The provider's answer is the result, so a refusal is a `200` with outcome `rejected` and no answer is outcome `unavailable`, both with `account` null. SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call.
+         */
+        get: operations["getOperatorSESAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/mail-providers/test-sends": {
         parameters: {
             query?: never;
@@ -7567,6 +7587,45 @@ export interface components {
             links: components["schemas"]["PaginationLinks"];
             message: string;
             meta: components["schemas"]["PaginationMeta"];
+        };
+        OperatorSESAccount: {
+            /** @description The account summary when `outcome` is `ok`, otherwise null. */
+            account: components["schemas"]["OperatorSESAccountSummary"] | null;
+            /** Format: date-time */
+            checked_at: string;
+            /**
+             * @description `ok`: SES answered and `account` is set. `rejected`: SES answered with a refusal (for example missing `ses:GetAccount` permission). `unavailable`: no readable answer.
+             * @enum {string}
+             */
+            outcome: "ok" | "rejected" | "unavailable";
+            /** @description The transport's sanitized failure code, such as `ses.access_denied_exception`; empty when ok. */
+            provider_code: string;
+            /** @description The provider's HTTP status for a refusal, otherwise 0. */
+            provider_status: number;
+            region: string;
+        };
+        OperatorSESAccountResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorSESAccount"];
+            message: string;
+        };
+        OperatorSESAccountSummary: {
+            /** @description SES enforcement status such as `HEALTHY`, `PROBATION`, or `SHUTDOWN`; empty when SES sent none. */
+            enforcement_status: string;
+            /** @description False while the account is in the SES sandbox, where mail reaches only verified identities. */
+            production_access_enabled: boolean;
+            send_quota: components["schemas"]["OperatorSESSendQuota"];
+            /** @description False when SES paused sending for the account in this region. */
+            sending_enabled: boolean;
+        };
+        OperatorSESSendQuota: {
+            /** @description Messages the account may send in a rolling 24 hours; -1 means unlimited. */
+            max_24_hour_send: number;
+            /** @description Messages per second the account may send. */
+            max_send_rate: number;
+            /** @description Messages sent in the last 24 hours. */
+            sent_last_24_hours: number;
         };
         OperatorSession: {
             /** @description What the grant allows. `operator:manage` is every operator route except reading bodies; `mail_metrics:read` is the mail metrics, the outbound log, and the read-only organization routes; `mail_content:read` is reading broadcast bodies and their access records. A `full` grant has `operator:manage` and `mail_metrics:read`; a `mail_metrics` grant has only `mail_metrics:read`. Either gains `mail_content:read` only with the explicit content add-on. */
@@ -16997,6 +17056,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
+        };
+    };
+    getOperatorSESAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SES account summary or the provider's refusal. */
+            200: {
+                headers: {
+                    /** @description Operator responses are never cached. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSESAccountResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     sendOperatorMailProviderTest: {

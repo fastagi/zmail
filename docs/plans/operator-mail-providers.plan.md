@@ -40,6 +40,7 @@ surface only when the mailbox starter is selected, like mail metrics. Admin owns
 |---|---|---|
 | Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
 | Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
+| SES account status | `GET /v1/operator/mail-providers/ses-account` | `200 ses account status` |
 
 - Status is `{ default_provider, sending_domain, providers: [cloudflare, ses] }`. Each provider is
   `{ provider, configured, default }`; SES adds `region`, `endpoint_host`, `configuration_set`, and
@@ -56,6 +57,11 @@ surface only when the mailbox starter is selected, like mail metrics. Admin owns
   unreadable answer, so delivery is unknown). The result is data for the operator, not an API error.
 - Test sends are limited to 5 per operator per minute (`429 COMMON.RATE_LIMITED`, `Retry-After`).
 - Unsafe requests keep the existing exact `Origin` and `X-CSRF-Token` checks.
+- SES account status calls SESv2 `GetAccount` (10 second limit) only when SES is configured
+  (otherwise `409 MAILBOX.PROVIDER_NOT_CONFIGURED`) and answers `200 { region, outcome, provider_code,
+  provider_status, account, checked_at }`: `outcome` `ok` with `account` `{ production_access_enabled,
+  sending_enabled, enforcement_status, send_quota }`, or `rejected` / `unavailable` with `account`
+  null, matching the test-send design. Contact details and other account fields are dropped.
 
 ## Flow and State
 

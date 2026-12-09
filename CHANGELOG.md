@@ -8,6 +8,11 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **Amazon SES account status.** The SES card on the Admin Console's Mail providers page shows
+  whether the instance's SES account is still in the sandbox (with a hint to request production
+  access), whether SES paused sending, the enforcement status, and the 24-hour quota usage and
+  send rate, read live from SESv2 `GetAccount`. `GET /v1/operator/mail-providers/ses-account`
+  (`operator:manage`, 10 second limit, provider refusals reported as `outcome`). No migration.
 - **Mail provider status and test sends.** The Admin Console's Mail providers page shows which
   outbound providers the instance configured (Cloudflare, Amazon SES), the default transport, and
   the non-secret SES settings, and sends one test message through a chosen provider, showing the

@@ -42,8 +42,10 @@ var operatorTestableProviders = []string{config.MailboxProviderCloudflare, confi
 type OperatorProvidersHandler struct {
 	mailbox      config.MailboxConfig
 	newTransport func(provider string, cfg config.MailboxConfig) mailtransport.Transport
-	limit        ratelimit.Store
-	now          func() time.Time
+	// newSESAccount builds the SES account reader; nil uses mailtransport.NewSESAccount.
+	newSESAccount func(cfg config.MailboxConfig) mailtransport.SESAccountReader
+	limit         ratelimit.Store
+	now           func() time.Time
 }
 
 // NewOperatorProvidersHandler creates the operator mail provider handler from typed configuration.

@@ -240,13 +240,14 @@ the before and after values.
 
 ## Mail Providers
 
-Registered only when the `mailbox` starter is selected; both routes need `operator:manage`, and the
+Registered only when the `mailbox` starter is selected; every route needs `operator:manage`, and the
 test send also requires `Origin` and `X-CSRF-Token`. Provider credentials stay environment
 configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never return or change them.
 
 | Operation | Method and path | Success |
 |---|---|---|
 | Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
+| SES account status | `GET /v1/operator/mail-providers/ses-account` | `200 ses account status` |
 | Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
 
 Mail provider status is `{ default_provider, sending_domain, providers }`. `default_provider` is the
@@ -276,6 +277,26 @@ are each one bare address of at most 254 characters, and `from` defaults to
   the provider) with metadata `{ provider, outcome, provider_code }`; addresses are not recorded.
 - Test sends belong to no organization: they do not enter the outbound log, send quotas, or the
   suppression list.
+
+### Amazon SES Account Status
+
+`GET /v1/operator/mail-providers/ses-account` calls SESv2 `GetAccount` (`GET /v2/email/account`,
+SigV4 for service `ses`) with the instance SES credentials, region, and `MAILBOX_SES_ENDPOINT`
+override, within 10 seconds. It answers `{ region, outcome, provider_code, provider_status,
+account, checked_at }`, where `account` is `{ production_access_enabled, sending_enabled,
+enforcement_status, send_quota: { max_24_hour_send, max_send_rate, sent_last_24_hours } }`:
+
+- `ok`: SES answered; `account` is set. `production_access_enabled` false means the account is in
+  the SES sandbox (mail reaches only verified identities); `sending_enabled` false means SES paused
+  sending for the account in this region; `max_24_hour_send` `-1` means unlimited.
+- `rejected`: SES answered with a refusal, such as missing `ses:GetAccount` permission;
+  `provider_code` is the sanitized transport code (for example `ses.access_denied_exception`),
+  `provider_status` its HTTP status, and `account` null.
+- `unavailable`: no readable answer (timeout, network failure); `account` is null.
+
+- SES without credentials returns `409 MAILBOX.PROVIDER_NOT_CONFIGURED` without a network call.
+- Contact details, suppression attributes, and other account details SES returns are dropped. The
+  read is not rate limited or audited and is never cached (`Cache-Control: private, no-store`).
 
 ## Mail Metrics
 

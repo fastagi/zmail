@@ -4207,6 +4207,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/OperatorForbidden'
+  /v1/operator/mail-providers/ses-account:
+    get:
+      operationId: getOperatorSESAccount
+      summary: Get the Amazon SES account status for this instance's SES credentials
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Calls SESv2 `GetAccount` with the instance SES credentials (10 second limit) and returns a non-secret summary of production access (false means the account is in the SES sandbox), whether sending is enabled, the enforcement status, and the 24-hour sending quota. The provider's answer is the result, so a refusal is a `200` with outcome `rejected` and no answer is outcome `unavailable`, both with `account` null. SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: The SES account summary or the provider's refusal.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSESAccountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /v1/operator/mail-providers/test-sends:
     post:
       operationId: sendOperatorMailProviderTest
@@ -15956,6 +15985,91 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorMailProviders'
+    OperatorSESSendQuota:
+      type: object
+      additionalProperties: false
+      required:
+        - max_24_hour_send
+        - max_send_rate
+        - sent_last_24_hours
+      properties:
+        max_24_hour_send:
+          type: number
+          description: Messages the account may send in a rolling 24 hours; -1 means unlimited.
+        max_send_rate:
+          type: number
+          description: Messages per second the account may send.
+        sent_last_24_hours:
+          type: number
+          description: Messages sent in the last 24 hours.
+    OperatorSESAccountSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - production_access_enabled
+        - sending_enabled
+        - enforcement_status
+        - send_quota
+      properties:
+        production_access_enabled:
+          type: boolean
+          description: False while the account is in the SES sandbox, where mail reaches only verified identities.
+        sending_enabled:
+          type: boolean
+          description: False when SES paused sending for the account in this region.
+        enforcement_status:
+          type: string
+          description: SES enforcement status such as `HEALTHY`, `PROBATION`, or `SHUTDOWN`; empty when SES sent none.
+        send_quota:
+          $ref: '#/components/schemas/OperatorSESSendQuota'
+    OperatorSESAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - region
+        - outcome
+        - provider_code
+        - provider_status
+        - account
+        - checked_at
+      properties:
+        region:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - ok
+            - rejected
+            - unavailable
+          description: '`ok`: SES answered and `account` is set. `rejected`: SES answered with a refusal (for example missing `ses:GetAccount` permission). `unavailable`: no readable answer.'
+        provider_code:
+          type: string
+          description: The transport's sanitized failure code, such as `ses.access_denied_exception`; empty when ok.
+        provider_status:
+          type: integer
+          description: The provider's HTTP status for a refusal, otherwise 0.
+        account:
+          description: The account summary when `outcome` is `ok`, otherwise null.
+          oneOf:
+            - $ref: '#/components/schemas/OperatorSESAccountSummary'
+            - type: 'null'
+        checked_at:
+          type: string
+          format: date-time
+    OperatorSESAccountResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorSESAccount'
     OperatorMailProviderTestSendRequest:
       type: object
       additionalProperties: false
