@@ -370,6 +370,7 @@ const messages = {
     count: '{count, plural, one {# note} other {# notes}}',
   },
   thread: {
+    more: '{count} more messages',
     label: 'Conversation',
     expand: 'Show the message from {sender}',
     sent: 'Sent',
