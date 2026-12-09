@@ -267,6 +267,7 @@ const messages = {
       clear: 'Clear selection',
       markedRead: 'Marked {count} as read',
       markedUnread: 'Marked {count} as unread',
+      partlyFailed: '{count} couldn’t be updated. {reason}',
     },
     noSendPermission: 'You don’t have permission to send from this mailbox.',
     noSendableMailbox: 'You don’t have a mailbox you can send from.',
