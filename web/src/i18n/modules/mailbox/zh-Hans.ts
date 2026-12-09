@@ -501,6 +501,7 @@ const messages = {
     description: '发件地址：{address}。',
     to: '收件人',
     toPlaceholder: 'bob@example.com, carol@example.com',
+    recipientSuggestions: '往来过的联系人',
     recipientsHint: '用逗号或换行分隔多个地址。',
     cc: '抄送（可选）',
     subject: '主题',
