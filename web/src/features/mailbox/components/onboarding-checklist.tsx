@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Clock, Loader2, Rocket } from 'lucide-react';
+import { ArrowRight, Check, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -20,10 +20,7 @@ import {
   useOrganizationInvitations,
   useOrganizationMembers,
 } from '@/features/organization/hooks/use-organizations';
-import type {
-  OrganizationInvitation,
-  OrganizationMember,
-} from '@/features/organization/types';
+import type { OrganizationInvitation, OrganizationMember } from '@/features/organization/types';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
@@ -149,7 +146,9 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
         );
       }
       if (state === 'done') {
-        return <StepNote>{t('home.setup.domain.verified', { domain: verifiedName ?? '' })}</StepNote>;
+        return (
+          <StepNote>{t('home.setup.domain.verified', { domain: verifiedName ?? '' })}</StepNote>
+        );
       }
       const name = progress.domain?.name ?? '';
       const zone = progress.domain?.zone?.name ?? name;
@@ -222,7 +221,9 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
             <StepHint>{t('home.setup.invite.hint')}</StepHint>
           )}
           {people.withoutMailbox > 0 ? (
-            <StepNote>{t('home.setup.invite.noMailbox', { count: people.withoutMailbox })}</StepNote>
+            <StepNote>
+              {t('home.setup.invite.noMailbox', { count: people.withoutMailbox })}
+            </StepNote>
           ) : null}
           {state === 'current' || state === 'waiting' ? (
             <StepActions>
@@ -284,24 +285,20 @@ function GuideFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="animate-enter mb-8 rounded-xl border bg-bg-surface p-5 sm:p-6"
+      className="animate-enter mb-10 rounded-xl border border-border-subtle bg-bg-surface p-5"
     >
-      <div className="flex items-start gap-4">
-        <div className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex">
-          <Rocket className="size-5" aria-hidden="true" />
-        </div>
-        <div className="min-w-0 flex-1">
+      <div>
+        <div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id={titleId} className="text-lg font-semibold">
+            <h2 id={titleId} className="text-base font-semibold">
               {title}
             </h2>
-            <p className="text-sm text-text-muted">
+            <p className="text-sm text-text-muted tabular-nums">
               {t('home.setup.progress', { done, total })}
             </p>
           </div>
-          <p className="mt-1 text-sm text-text-muted">{t('home.setup.description')}</p>
           <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+            className="mt-3 h-0.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-labelledby={titleId}
             aria-valuemin={0}
@@ -309,11 +306,15 @@ function GuideFrame({
             aria-valuenow={done}
           >
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-500"
+              className="h-full rounded-full bg-brand transition-[width] duration-500"
               style={{ width: `${(done / total) * 100}%` }}
             />
           </div>
-          <ol aria-labelledby={titleId} className="mt-5 space-y-1">
+          {/* Finished steps are a row of ticks; only the step to do now opens up. */}
+          <ol
+            aria-labelledby={titleId}
+            className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"
+          >
             {children}
           </ol>
         </div>
@@ -343,31 +344,32 @@ function GuideStep({
       data-step={step}
       data-state={state}
       className={cn(
-        'flex gap-3 rounded-lg px-3 py-3 text-sm',
-        state === 'current' && 'bg-primary/5 ring-1 ring-primary/20',
+        'flex gap-2 text-sm',
+        open ? 'basis-full rounded-lg bg-brand-subtle/50 p-3' : 'items-center',
         state === 'waiting' && 'bg-muted/50'
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs',
-          state === 'done' && 'border-transparent bg-primary text-primary-foreground',
+          'flex shrink-0 items-center justify-center rounded-full border text-xs',
+          open ? 'mt-px size-5' : 'size-4.5 text-[10px]',
+          state === 'done' && 'border-transparent bg-success-subtle text-success',
           state === 'skipped' && 'border-dashed text-text-muted',
-          state === 'current' && 'border-primary text-primary',
+          state === 'current' && 'border-brand bg-brand text-white',
           state === 'waiting' && 'border-warning text-warning',
           state === 'upcoming' && 'text-text-muted'
         )}
       >
         {state === 'done' ? (
-          <Check className="size-3.5" />
+          <Check className={open ? 'size-3.5' : 'size-3'} />
         ) : state === 'waiting' ? (
           <Clock className="size-3.5" />
         ) : (
           index + 1
         )}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className={cn('min-w-0', open && 'flex-1')}>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span
             className={cn(
@@ -379,20 +381,15 @@ function GuideStep({
             {label}
           </span>
           {state === 'done' || state === 'skipped' || state === 'waiting' ? (
-            <span className="text-xs text-text-muted">{t(`home.setup.state.${state}`)}</span>
+            <span className={cn('text-xs text-text-muted', state === 'done' && 'sr-only')}>
+              {t(`home.setup.state.${state}`)}
+            </span>
           ) : null}
         </p>
-        {open || state === 'done' || state === 'skipped' ? children : null}
-        {state === 'upcoming' ? <UpcomingHint step={step} /> : null}
+        {open || state === 'skipped' ? children : null}
       </div>
     </li>
   );
-}
-
-/** A short line under a step that is not up yet, so the whole way ahead reads at a glance. */
-function UpcomingHint({ step }: { step: StepKey }) {
-  const t = useT('console');
-  return <p className="mt-0.5 text-text-muted">{t(`home.setup.${step}.short`)}</p>;
 }
 
 function StepHint({ children }: { children: ReactNode }) {

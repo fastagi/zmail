@@ -40,7 +40,9 @@ export function GreetingClock() {
       {time ? (
         <>
           {' '}
-          <span className="ml-3 align-middle text-base font-normal text-text-muted">{time}</span>
+          <span className="ml-2 align-middle text-sm font-normal text-text-faint tabular-nums">
+            {time}
+          </span>
         </>
       ) : null}
     </h1>
