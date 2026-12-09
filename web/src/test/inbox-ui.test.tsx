@@ -1039,6 +1039,23 @@ describe('unified inbox', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('offers a one-click tracking link for a shipping notice', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Your order has shipped' }),
+        text_body: 'Good news.\nTracking number: 1Z999AA10123456784',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Track package' });
+    expect(link).toHaveAttribute('href', 'https://www.ups.com/track?tracknum=1Z999AA10123456784');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('1Z999AA10123456784')).toBeInTheDocument();
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;

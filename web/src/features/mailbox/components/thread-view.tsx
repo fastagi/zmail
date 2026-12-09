@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
+import { TRACKING_HINT_RE } from '@/features/mailbox/utils/tracking-hint';
 import { VERIFICATION_HINT_RE } from '@/features/mailbox/utils/verification-hint';
 import { KEY_FACTS_HINT_RE } from '@/features/mailbox/utils/key-facts-hint';
 import { UNSUBSCRIBE_HINT_RE } from '@/features/mailbox/utils/unsubscribe-hint';
@@ -43,6 +44,10 @@ import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/u
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
+
+const PackageTrackingChip = lazy(
+  () => import('@/features/mailbox/components/package-tracking-chip')
+);
 
 const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
 const VerificationCodeCard = lazy(
@@ -503,6 +508,16 @@ function MessageCard({
       {KEY_FACTS_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
         <Suspense fallback={null}>
           <KeyFactsStrip
+            subject={message.subject}
+            text={message.text_body}
+            html={message.html_body}
+          />
+        </Suspense>
+      ) : null}
+
+      {TRACKING_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <PackageTrackingChip
             subject={message.subject}
             text={message.text_body}
             html={message.html_body}
