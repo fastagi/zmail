@@ -972,6 +972,30 @@ describe('unified inbox', () => {
     expect(heading.nextElementSibling).toHaveTextContent(/^To /u);
   });
 
+  it('lifts the one-time code of a sign-in mail into a card above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Your sign-in code' }),
+        text_body: 'Your verification code is 482913. It expires in 10 minutes.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const card = await screen.findByRole('region', { name: 'Verification code' });
+    expect(within(card).getByRole('button', { name: '482913' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+  });
+
+  it('shows no code card on ordinary mail', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+    expect((await screen.findAllByText('Are we ready for Monday?')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: 'Verification code' })).toBeNull();
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;

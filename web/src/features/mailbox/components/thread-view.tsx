@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
+import { VERIFICATION_HINT_RE } from '@/features/mailbox/utils/verification-hint';
 import {
   ErrorAlert,
   ReaderArticleSkeleton,
@@ -42,6 +43,9 @@ import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
 const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
+const VerificationCodeCard = lazy(
+  () => import('@/features/mailbox/components/verification-code-card')
+);
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -484,6 +488,17 @@ function MessageCard({
       {message.attachments.length > 0 ? (
         <Suspense fallback={null}>
           <MailAttachmentList message={message} />
+        </Suspense>
+      ) : null}
+
+      {!isMasked &&
+      VERIFICATION_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <VerificationCodeCard
+            subject={message.subject}
+            text={message.text_body}
+            html={message.html_body}
+          />
         </Suspense>
       ) : null}
 
