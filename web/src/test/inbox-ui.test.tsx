@@ -1915,12 +1915,20 @@ describe('inbox keyboard shortcuts', () => {
       message_ids: [12],
       placement: 'archive',
     });
-    // k moves back up; the arrow keys do the same as j and k.
+    // k moves back up. The arrow keys outside the list stay the browser's, to scroll the reader.
     window.history.replaceState(null, '', '/console/mailboxes?open=12');
     press('k');
     expect(openParam()).toBe('31');
-    press('ArrowDown');
-    expect(openParam()).toBe('12');
+    const arrow = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      document.body.dispatchEvent(arrow);
+    });
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(openParam()).toBe('31');
   });
 
   it('e e archives two rows in a row without waiting for the first answer', async () => {
