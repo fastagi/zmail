@@ -2,9 +2,11 @@ import type { z } from 'zod';
 import {
   operatorMailProviderTestSendSchema,
   operatorMailProvidersSchema,
+  operatorSESDeliveryEventsSchema,
   type MailProviderTestSendInput,
   type OperatorMailProviderTestSend,
   type OperatorMailProviders,
+  type OperatorSESDeliveryEvents,
 } from '@/features/mail-providers/types';
 import { http } from '@/http/client';
 import {
@@ -19,6 +21,13 @@ export const mailProvidersService = {
   status(signal?: AbortSignal): Promise<OperatorMailProviders> {
     return http.get('/v1/operator/mail-providers', {
       schema: operatorMailProvidersSchema,
+      ...(signal ? { signal } : {}),
+    });
+  },
+
+  sesEvents(signal?: AbortSignal): Promise<OperatorSESDeliveryEvents> {
+    return http.get('/v1/operator/mail-providers/ses-events', {
+      schema: operatorSESDeliveryEventsSchema,
       ...(signal ? { signal } : {}),
     });
   },
@@ -50,5 +59,11 @@ assertContract<
   Accepts<
     z.input<typeof operatorMailProviderTestSendSchema>,
     ContractData<'sendOperatorMailProviderTest', 200>
+  >
+>();
+assertContract<
+  Accepts<
+    z.input<typeof operatorSESDeliveryEventsSchema>,
+    ContractData<'listOperatorSESDeliveryEvents', 200>
   >
 >();

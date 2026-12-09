@@ -81,6 +81,10 @@ func (h *Handler) registerManageRoutes(operator *router.Router) {
 		operator.POST("/mail-providers/test-sends", h.mailProviders.TestSend).
 			Name("operator.mail-provider-test-sends.store")
 	}
+	if h.mailSESEvents != nil {
+		operator.GET("/mail-providers/ses-events", h.mailSESEvents.Recent).
+			Name("operator.mail-provider-ses-events.index")
+	}
 
 	if h.settings != nil {
 		operator.GET("/settings", h.settings.AppList).Name("operator.settings.index")

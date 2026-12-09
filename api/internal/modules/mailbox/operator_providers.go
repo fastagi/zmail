@@ -40,7 +40,9 @@ var operatorTestableProviders = []string{config.MailboxProviderCloudflare, confi
 // which are configured, their non-secret settings, and a one-message test send through one of
 // them. Credentials stay environment configuration and are never returned.
 type OperatorProvidersHandler struct {
-	mailbox      config.MailboxConfig
+	mailbox config.MailboxConfig
+	// appURL is the API's public origin (APP_URL); the SNS callback URL is derived from it.
+	appURL       string
 	newTransport func(provider string, cfg config.MailboxConfig) mailtransport.Transport
 	// newSESAccount builds the SES account reader; nil uses mailtransport.NewSESAccount.
 	newSESAccount func(cfg config.MailboxConfig) mailtransport.SESAccountReader
@@ -51,14 +53,17 @@ type OperatorProvidersHandler struct {
 // NewOperatorProvidersHandler creates the operator mail provider handler from typed configuration.
 func NewOperatorProvidersHandler(cfg *config.Config, limits *ratelimit.Stores) *OperatorProvidersHandler {
 	var mailboxConfig config.MailboxConfig
+	var appURL string
 	if cfg != nil {
 		mailboxConfig = cfg.Mailbox.Resolved(cfg.IsProduction())
+		appURL = cfg.App.URL
 	}
 	if limits == nil {
 		limits = ratelimit.NewMemoryStores()
 	}
 	return &OperatorProvidersHandler{
 		mailbox:      mailboxConfig,
+		appURL:       appURL,
 		newTransport: newOperatorTestTransport,
 		limit: limits.New(ratelimit.Rule{
 			Name: ruleOperatorProviderTestSend, Max: operatorProviderTestSendsPerMinute, Window: time.Minute,
@@ -87,6 +92,10 @@ type operatorMailProviderResponse struct {
 	EndpointHost        string `json:"endpoint_host,omitempty"`
 	ConfigurationSet    string `json:"configuration_set,omitempty"`
 	SNSEventsConfigured *bool  `json:"sns_events_configured,omitempty"`
+	// SNSCallbackPath is the API path SNS posts SES events to; SNSCallbackURL prefixes APP_URL
+	// and is empty when APP_URL is not an absolute http(s) origin.
+	SNSCallbackPath string `json:"sns_callback_path,omitempty"`
+	SNSCallbackURL  string `json:"sns_callback_url,omitempty"`
 }
 
 type operatorMailProvidersResponse struct {
@@ -124,6 +133,8 @@ func (h *OperatorProvidersHandler) Status(c *gin.Context) {
 			item.ConfigurationSet = h.mailbox.SESConfigurationSet
 			sns := strings.TrimSpace(h.mailbox.SESSNSTopicARN) != ""
 			item.SNSEventsConfigured = &sns
+			item.SNSCallbackPath = sesDeliveryEventsPath
+			item.SNSCallbackURL = sesCallbackURL(h.appURL)
 		}
 		providers = append(providers, item)
 	}

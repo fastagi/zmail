@@ -83,3 +83,21 @@ API handler tests with transport doubles cover status masking, the default flag 
 mapping, unknown failure mapping, rate limiting, and the audit change. Route catalog, OpenAPI
 clients, and operator contract checks are regenerated. Admin Vitest covers the page states and the
 form, plus the policy warning. A local run with SES credentials proves delivery end to end.
+
+## Follow-up: SES Delivery Events (SNS)
+
+The SES card guides wiring SES events through Amazon SNS and shows the events the instance stored.
+
+- `GET /v1/operator/mail-providers` adds `sns_callback_path` (`/v1/mail-delivery-events/ses`) and
+  `sns_callback_url` (`APP_URL`, the API's public origin, joined with the path; omitted when
+  `APP_URL` is not an absolute http(s) URL). Configuration only; no new secret is returned.
+- `GET /v1/operator/mail-providers/ses-events` (`operator:manage`, `private, no-store`) returns
+  `{ limit: 20, last_received_at, events }`. It reads the existing `mail_message_events` and
+  `transactional_message_events` rows whose `provider_event_id` has the `ses:` prefix the SNS
+  ingestion writes, joined to their message for the SES message ID. Each table is walked newest
+  first by primary key and cut at 20. Recipients and content are never selected.
+- Not shown, because nothing stores them without a migration: notifications that matched no
+  message, subscription confirmations, and refused (bad signature or topic) calls. So
+  `last_received_at` is the newest stored event, not the newest SNS call.
+- Admin: `ses-events-panel.tsx` renders the setup checklist (copyable callback URL and variables)
+  while `sns_events_configured` is false and the recent-events table once it is true.

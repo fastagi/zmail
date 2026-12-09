@@ -11,6 +11,8 @@ export const operatorMailProviderSchema = z.object({
   endpoint_host: z.string().optional(),
   configuration_set: z.string().optional(),
   sns_events_configured: z.boolean().optional(),
+  sns_callback_path: z.string().optional(),
+  sns_callback_url: z.string().optional(),
 });
 
 export const operatorMailProvidersSchema = z.object({
@@ -30,11 +32,39 @@ export const operatorMailProviderTestSendSchema = z.object({
   sent_at: z.string(),
 });
 
+export const sesDeliveryEventTypes = [
+  'accepted',
+  'delivered',
+  'deferred',
+  'bounced',
+  'failed',
+  'rejected',
+  'complained',
+] as const;
+
+export const operatorSESDeliveryEventSchema = z.object({
+  message_kind: z.enum(['mailbox', 'transactional']),
+  type: z.enum(sesDeliveryEventTypes),
+  detail: z.string(),
+  provider_message_id: z.string(),
+  occurred_at: z.string(),
+  received_at: z.string(),
+});
+
+export const operatorSESDeliveryEventsSchema = z.object({
+  limit: z.literal(20),
+  last_received_at: z.string().nullable(),
+  events: z.array(operatorSESDeliveryEventSchema),
+});
+
 export type TestableMailProvider = (typeof testableMailProviders)[number];
 export type MailProviderTestOutcome = (typeof mailProviderTestOutcomes)[number];
 export type OperatorMailProvider = z.infer<typeof operatorMailProviderSchema>;
 export type OperatorMailProviders = z.infer<typeof operatorMailProvidersSchema>;
 export type OperatorMailProviderTestSend = z.infer<typeof operatorMailProviderTestSendSchema>;
+export type SESDeliveryEventType = (typeof sesDeliveryEventTypes)[number];
+export type OperatorSESDeliveryEvent = z.infer<typeof operatorSESDeliveryEventSchema>;
+export type OperatorSESDeliveryEvents = z.infer<typeof operatorSESDeliveryEventsSchema>;
 
 export interface MailProviderTestSendInput {
   provider: TestableMailProvider;
