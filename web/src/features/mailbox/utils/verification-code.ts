@@ -1,7 +1,7 @@
 /**
  * Finds the one-time code in a sign-in or verification email, so the reader can copy it without
  * hunting through the body. Text only, no AI call: a code needs a nearby word that names it
- * ("code", "OTP", "验证码", …) and must look like one (4–8 digits, or 6–8 capitals mixed with
+ * ("code", "OTP", …) and must look like one (4–8 digits, or 6–8 capitals mixed with
  * digits), and anything that looks like a year, an amount, or a phone number is skipped.
  */
 
@@ -12,11 +12,11 @@ const KEYWORD_RE = new RegExp(VERIFICATION_HINT_RE.source, 'giu');
 // 4–8 digits, optionally split in two by a space or dash ("123 456", "123-456"), or 6–8 capitals
 // and digits with at least one of each ("G7K2QX").
 const CANDIDATE_RE =
-  /(?<![\w$€£¥.,:/-])(\d{3,4}[ -]\d{3,4}|\d{4,8}|(?=[A-Z0-9]{6,8}\b)(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w%:/-]|[.,]\d|\s?(?:usd|eur|rmb|cny|元|美元|%))/gu;
+  /(?<![\w$€£¥.,:/-])(\d{3,4}[ -]\d{3,4}|\d{4,8}|(?=[A-Z0-9]{6,8}\b)(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w%:/-]|[.,]\d|\s?(?:usd|eur|rmb|cny|\u5143|\u7f8e\u5143|%))/gu;
 
 // "Zip code 94107" or "promo code SAVE20" name a code that isn't for signing in.
 const OTHER_CODE_RE =
-  /(?:zip|postal|post|area|country|promo|promotion|discount|coupon|voucher|referral|gift|error|status|source|tracking|邮政|优惠|折扣|兑换)\s*$/iu;
+  /(?:zip|postal|post|area|country|promo|promotion|discount|coupon|voucher|referral|gift|error|status|source|tracking|\u90ae\u653f|\u4f18\u60e0|\u6298\u6263|\u5151\u6362)\s*$/iu;
 
 /** How far from the keyword, in characters, a code may sit. */
 const WINDOW = 90;

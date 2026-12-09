@@ -3,4 +3,4 @@
  * loads the extractor and its card when it matches, so other mail pays nothing for the feature.
  */
 export const VERIFICATION_HINT_RE =
-  /\b(?:code|otp|passcode|pin|one[- ]time|verification)\b|验证码|校验码|动态码|安全码|确认码/iu;
+  /\b(?:code|otp|passcode|pin|one[- ]time|verification)\b|\u9a8c\u8bc1\u7801|\u6821\u9a8c\u7801|\u52a8\u6001\u7801|\u5b89\u5168\u7801|\u786e\u8ba4\u7801/iu;
