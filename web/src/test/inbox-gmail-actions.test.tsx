@@ -293,6 +293,26 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     expect(screen.getByText('Quarterly invoice')).not.toHaveClass('font-semibold');
   });
 
+  it('marks the open and the checked rows with a background, not a border', async () => {
+    renderWorkspace();
+
+    fireEvent.click(await screen.findByText('Quarterly invoice'));
+    const open = await waitFor(() => {
+      const row = screen
+        .getAllByRole('option')
+        .find(option => option.getAttribute('aria-selected') === 'true');
+      expect(row).toBeDefined();
+      return row!;
+    });
+    expect(open).toHaveClass('bg-row-selected');
+    expect(open.className).not.toMatch(/ring-1/u);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Launch plan' }));
+    const checked = screen.getByText('Launch plan').closest('[role="option"]');
+    expect(checked).toHaveAttribute('data-checked', 'true');
+    expect(checked).toHaveClass('bg-brand-subtle');
+  });
+
   it('stars and unstars rows via hover quick actions without opening the email', async () => {
     renderWorkspace();
 
