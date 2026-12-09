@@ -156,6 +156,11 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
             {t('domain.capabilitySendReceive')}
           </Badge>
         ) : null}
+        {domain.ses_connection_bound ? (
+          <Badge variant="outline" className="font-normal text-muted-foreground">
+            {t('domain.sesBoundBadge')}
+          </Badge>
+        ) : null}
         {domain.mailbox_count !== undefined ? (
           <span className="text-xs text-muted-foreground">
             {t('domain.mailboxCount', { count: domain.mailbox_count })}

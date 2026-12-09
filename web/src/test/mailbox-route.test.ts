@@ -953,6 +953,85 @@ describe('mailbox browser route boundary', () => {
     );
   });
 
+  it('forwards the organization SES connection routes to fixed API paths', async () => {
+    process.env.API_ADAPTER_ENABLED = 'true';
+    process.env.API_UPSTREAM_URL = 'https://api.example.com/v1';
+    cookieStore.get.mockReturnValue({ value: 'A'.repeat(43) });
+    const route = await loadRoute();
+    const ok = () => Response.json({ code: 0, message: 'success', data: { connection: null } });
+    const credentials = {
+      access_key_id: 'AKIAABCDEFGHIJKLMNOP',
+      secret_access_key: 'a'.repeat(40),
+      region: 'eu-west-1',
+    };
+
+    fetchMock.mockResolvedValueOnce(ok());
+    expect((await route.getSESConnectionRoute(request('/api/mail-ses-connection'))).status).toBe(
+      200
+    );
+    fetchMock.mockResolvedValueOnce(ok());
+    await route.changeSESConnectionRoute(
+      request('/api/mail-ses-connection', { method: 'PUT', body: JSON.stringify(credentials) }),
+      'connect'
+    );
+    fetchMock.mockResolvedValueOnce(ok());
+    await route.changeSESConnectionRoute(
+      request('/api/mail-ses-connection/checks', { method: 'POST' }),
+      'check'
+    );
+    fetchMock.mockResolvedValueOnce(ok());
+    await route.changeSESConnectionRoute(
+      request('/api/mail-ses-connection/domains/7', { method: 'PUT' }),
+      'bind',
+      '7'
+    );
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await route.changeSESConnectionRoute(
+      request('/api/mail-ses-connection/domains/7', { method: 'DELETE' }),
+      'unbind',
+      '7'
+    );
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await route.changeSESConnectionRoute(
+      request('/api/mail-ses-connection', { method: 'DELETE' }),
+      'disconnect'
+    );
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init?.method, String(url)]);
+    expect(calls).toEqual([
+      ['GET', 'https://api.example.com/v1/mail-ses-connection'],
+      ['PUT', 'https://api.example.com/v1/mail-ses-connection'],
+      ['POST', 'https://api.example.com/v1/mail-ses-connection/checks'],
+      ['PUT', 'https://api.example.com/v1/mail-ses-connection/domains/7'],
+      ['DELETE', 'https://api.example.com/v1/mail-ses-connection/domains/7'],
+      ['DELETE', 'https://api.example.com/v1/mail-ses-connection'],
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual(credentials);
+
+    // A domain id that is not a number never reaches the API.
+    await expectError(
+      await route.changeSESConnectionRoute(
+        request('/api/mail-ses-connection/domains/x', { method: 'PUT' }),
+        'bind',
+        '../mail-domains'
+      ),
+      400,
+      'COMMON.INVALID_INPUT'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it('answers the SES connection routes as unavailable in the mock', async () => {
+    process.env.MOCK_BFF_ENABLED = 'true';
+    getSessionUser.mockResolvedValue(mockUser('demo-admin'));
+    const route = await loadRoute();
+    await expectError(
+      await route.getSESConnectionRoute(request('/api/mail-ses-connection')),
+      503,
+      'COMMON.SERVICE_UNAVAILABLE'
+    );
+  });
+
   it('stores transactional template fields in the mock and keeps the kind fixed', async () => {
     process.env.MOCK_BFF_ENABLED = 'true';
     getSessionUser.mockResolvedValue(mockUser('demo-admin'));

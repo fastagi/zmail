@@ -41,6 +41,16 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 		auth.POST("/mail-cloudflare-connection/:connection_id/domains", h.ConnectCloudflareDomain).Name("mail_cloudflare_connection.domains.store")
 		auth.POST("/mail-cloudflare-previews", h.PreviewCloudflare).Name("mail_cloudflare_previews.store").Middleware(middleware.BodyLimit(2048))
 
+		auth.GET("/mail-ses-connection", h.GetSESConnection).Name("mail_ses_connection.show")
+		auth.PUT("/mail-ses-connection", h.ConnectSESConnection).Name("mail_ses_connection.update").
+			Middleware(middleware.BodyLimit(sesConnectionBodyLimit))
+		auth.DELETE("/mail-ses-connection", h.DisconnectSESConnection).Name("mail_ses_connection.destroy")
+		auth.POST("/mail-ses-connection/checks", h.CheckSESConnection).Name("mail_ses_connection.checks.store")
+		auth.PUT("/mail-ses-connection/domains/:domain_id", h.BindMailDomainSESConnection).
+			Name("mail_ses_connection.domains.update").WhereNumber("domain_id")
+		auth.DELETE("/mail-ses-connection/domains/:domain_id", h.UnbindMailDomainSESConnection).
+			Name("mail_ses_connection.domains.destroy").WhereNumber("domain_id")
+
 		auth.GET("/mail-zones/:zone_id/dns-records", h.ListMailDNSRecords).
 			Name("mail_zones.dns_records.index").WhereNumber("zone_id")
 		auth.POST("/mail-zones/:zone_id/dns-records", h.CreateMailDNSRecord).

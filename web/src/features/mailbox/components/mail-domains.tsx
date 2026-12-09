@@ -9,13 +9,18 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ROUTES } from '@/constants/routes';
 import { CloudflareConnectionForm, useCloudflareConnection } from './cloudflare-connection';
+import { SESConnectionPanel } from './ses-connection';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import { useDomainReadyNotices } from '@/features/mailbox/hooks/use-domain-ready-notices';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import { useListMailZones, useMailDomains } from '@/features/mailbox/hooks/use-mailbox';
+import { useSESConnection } from '@/features/mailbox/hooks/use-ses-connection';
 import { MAIL_DOMAIN_MAX_PER_ORGANIZATION } from '@/features/mailbox/schemas';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
+import type { MailDomain } from '@/features/mailbox/types';
+import { ApiErrorCode } from '@/http/codes';
+import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
 
 import { ConnectDomainForm } from './domains/connect-domain-form';
@@ -135,6 +140,11 @@ export function ConnectedDomains({ enabled, canManage }: { enabled: boolean; can
                 inputRef={connectInput}
               />
               <OwnCloudflareAccount key={organizationId} organizationId={organizationId} />
+              <OwnSESAccount
+                key={`ses-${organizationId}`}
+                organizationId={organizationId}
+                domains={domains.data}
+              />
             </>
           ) : (
             <p className="text-xs text-muted-foreground">{t('domain.connectReadOnly')}</p>
@@ -169,6 +179,47 @@ function OwnCloudflareAccount({ organizationId }: { organizationId: number }) {
       </summary>
       <div className="border-t p-3">
         <CloudflareConnectionForm organizationId={organizationId} />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * The way to send a domain's mail through the organization's own Amazon SES account. Folded unless
+ * the organization already connected one; hidden when the API does not offer it.
+ */
+function OwnSESAccount({
+  organizationId,
+  domains,
+}: {
+  organizationId: number;
+  domains: MailDomain[];
+}) {
+  const t = useT('mailbox');
+  const connection = useSESConnection(organizationId);
+  const [open, setOpen] = useState<boolean | null>(null);
+  if (
+    connection.error instanceof ApiError &&
+    connection.error.errorCode === ApiErrorCode.MAILBOX_DOMAINS_DISABLED
+  ) {
+    return null;
+  }
+  const connected = Boolean(connection.data);
+  return (
+    <details
+      open={open ?? connected}
+      onToggle={event => setOpen(event.currentTarget.open)}
+      className="group rounded-md border"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+        {t('domain.sesSummary')}
+      </summary>
+      <div className="border-t p-3">
+        <SESConnectionPanel organizationId={organizationId} domains={domains} />
       </div>
     </details>
   );

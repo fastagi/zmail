@@ -216,13 +216,25 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 	}
 	primary := s.transport
 	primaryIsDefault := true
-	if policy != domain.OutboundProviderPolicySES && s.domains != nil {
+	if s.domains != nil {
 		_, name, _ := strings.Cut(message.FromAddress, "@")
 		d, err := s.domains.FindDomainByName(ctx, name)
 		if err != nil && !errors.Is(err, ErrMailDomainNotFound) {
 			return mailtransport.Result{}, err
 		}
-		if d != nil && d.CloudflareConnectionID != nil {
+		// A domain bound to its organization's own Amazon SES account sends through it alone,
+		// whatever the outbound policy: no failover, no rotation, never platform credentials.
+		if d != nil && d.SESConnectionID != nil {
+			if org != d.OrganizationID {
+				return mailtransport.Result{}, ErrMailDomainsDisabled
+			}
+			transport, err := s.organizationSESTransport(ctx, d)
+			if err != nil {
+				return mailtransport.Result{}, err
+			}
+			return transport.Send(ctx, message)
+		}
+		if policy != domain.OutboundProviderPolicySES && d != nil && d.CloudflareConnectionID != nil {
 			if org != d.OrganizationID {
 				return mailtransport.Result{}, ErrMailDomainsDisabled
 			}

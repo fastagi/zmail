@@ -13,6 +13,15 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   access), whether SES paused sending, the enforcement status, and the 24-hour quota usage and
   send rate, read live from SESv2 `GetAccount`. `GET /v1/operator/mail-providers/ses-account`
   (`operator:manage`, 10 second limit, provider refusals reported as `outcome`). No migration.
+- **Organization-owned Amazon SES connection.** An organization owner or admin can connect the
+  organization's own Amazon SES account (long-term access key, region, optional configuration set)
+  on the Domains page. Zmail verifies the keys with SESv2 before storing them encrypted, shows
+  only the masked key and the account's sending, sandbox, and quota status, and lets them bind
+  domains whose SES identity is verified for sending. A bound domain sends only through that
+  account, ignoring the outbound provider policy, with no fallback. New routes are under
+  `/v1/mail-ses-connection` (contract: `contracts/mail/DOMAINS.md`), and mail domains gain
+  `ses_connection_bound`. Migration `2027_01_08_090000_add_mail_ses_connections` adds the
+  `mail_ses_connections` table and `mail_domains.ses_connection_id`.
 - **Mail provider status and test sends.** The Admin Console's Mail providers page shows which
   outbound providers the instance configured (Cloudflare, Amazon SES), the default transport, and
   the non-secret SES settings, and sends one test message through a chosen provider, showing the
