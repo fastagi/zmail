@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Forward, Maximize2, Reply, ReplyAll, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { AuthStoreContext } from '@/features/auth/store/auth-store';
 import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
 import {
   replyAllDraft,
@@ -14,6 +15,12 @@ import {
   replyDraft,
 } from '@/features/mailbox/components/compose-drafts';
 import { triageErrorKey } from '@/features/mailbox/components/inbox-triage-panel';
+import {
+  quickReplyDraftKey,
+  readQuickReplyDraft,
+  writeQuickReplyDraft,
+  type QuickReplyDraft,
+} from '@/features/mailbox/components/quick-reply-drafts';
 import { useMailReplyDraft, useMailTriageSetting } from '@/features/mailbox/hooks/use-mail-triage';
 import { invalidateMail, useSendMailMessage } from '@/features/mailbox/hooks/use-mailbox';
 import { splitRecipients } from '@/features/mailbox/schemas';
@@ -26,7 +33,7 @@ import type { MailMessage, SendMailMessageInput } from '@/features/mailbox/types
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
-type QuickReplyMode = 'reply' | 'replyAll';
+type QuickReplyMode = QuickReplyDraft['mode'];
 
 function formatSender(from: MailMessage['from']): string {
   return from.name ? `${from.name} <${from.address}>` : from.address;
@@ -37,6 +44,10 @@ function formatSender(from: MailMessage['from']): string {
  * Collapsed, it offers pill buttons for Reply, Reply all (only when there are multiple recipients),
  * and Forward. Clicking Reply or Reply all expands an inline reply composer right below the thread
  * with 1-click AI quick-intent pills, basis citations, and a Pop out button.
+ *
+ * What the member types is never dropped without a way back: it is kept per message while they
+ * move through the list, Pop out carries it into the full composer, and discarding it or letting
+ * an AI draft replace it offers Undo.
  */
 export function InlineQuickReply({
   organizationId,
@@ -53,8 +64,8 @@ export function InlineQuickReply({
   mailboxAddress: string;
   replyTarget: MailMessage | undefined;
   forwardTarget: MailMessage | undefined;
-  onPopOutReply: (message: MailMessage) => void;
-  onPopOutReplyAll: (message: MailMessage) => void;
+  onPopOutReply: (message: MailMessage, typed?: string) => void;
+  onPopOutReplyAll: (message: MailMessage, typed?: string) => void;
   onForward: (message: MailMessage) => void;
 }) {
   const t = useT('mailbox');
@@ -65,12 +76,21 @@ export function InlineQuickReply({
   const triageSetting = useMailTriageSetting(organizationId).data;
   const canDraft =
     triageSetting?.available === true && triageSetting.enabled && triageSetting.draft_enabled;
-  const [mode, setMode] = useState<QuickReplyMode | null>(null);
-  const [body, setBody] = useState('');
+  const userId = useContext(AuthStoreContext)?.getState().user?.id;
+  const draftKey = replyTarget
+    ? quickReplyDraftKey(userId, organizationId, mailboxId, replyTarget.id)
+    : null;
+  // The pane remounts this box for each message, so the kept draft is read once, on mount.
+  const [kept] = useState(() => (draftKey ? readQuickReplyDraft(draftKey) : null));
+  const [mode, setMode] = useState<QuickReplyMode | null>(kept?.mode ?? null);
+  const [body, setBody] = useState(kept?.body ?? '');
   const [activeTone, setActiveTone] = useState<MailReplyDraftTone | null>(null);
   const [basis, setBasis] = useState<readonly MailReplyDraftBasis[]>([]);
   const [draftError, setDraftError] = useState<unknown>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // Only a box the member opens takes focus. A restored draft does not: they arrived with j/k or a
+  // click on the list, and focus in the box would swallow the next shortcut.
+  const focusOnOpen = useRef(false);
 
   const allRecipients = replyTarget
     ? replyAllRecipients(replyTarget, mailboxAddress)
@@ -79,10 +99,20 @@ export function InlineQuickReply({
     replyTarget !== undefined && allRecipients.to.length + allRecipients.cc.length > 1;
 
   useEffect(() => {
-    if (mode !== null) {
+    if (mode !== null && focusOnOpen.current) {
+      focusOnOpen.current = false;
       textareaRef.current?.focus();
     }
   }, [mode]);
+
+  const open = (next: QuickReplyMode) => {
+    focusOnOpen.current = true;
+    setMode(next);
+  };
+
+  useEffect(() => {
+    if (draftKey) writeQuickReplyDraft(draftKey, mode === null ? null : { mode, body });
+  }, [draftKey, mode, body]);
 
   if (!replyTarget && !forwardTarget) return null;
 
@@ -94,10 +124,30 @@ export function InlineQuickReply({
     setDraftError(null);
   };
 
+  /** Closes the box; text that was typed can come back from the toast. */
+  const discard = () => {
+    const typed = body;
+    const typedMode = mode;
+    collapse();
+    if (typed.trim() === '' || typedMode === null) return;
+    toast(t('quickReply.discarded'), {
+      action: {
+        label: t('compose.undo'),
+        onClick: () => {
+          // The member may have moved on; the kept copy brings it back when they return.
+          if (draftKey) writeQuickReplyDraft(draftKey, { mode: typedMode, body: typed });
+          setBody(typed);
+          open(typedMode);
+        },
+      },
+    });
+  };
+
   const handleGenerateAiDraft = (input: MailReplyDraftInput) => {
     if (!replyTarget || aiDraft.isPending) return;
     setActiveTone(input.tone ?? null);
     setDraftError(null);
+    const typed = body;
     aiDraft.mutate(
       {
         mailboxId,
@@ -110,6 +160,11 @@ export function InlineQuickReply({
           setBody(generated.body);
           setBasis(generated.basis);
           textareaRef.current?.focus();
+          if (typed.trim() !== '' && typed !== generated.body) {
+            toast(t('quickReply.replacedByAi'), {
+              action: { label: t('compose.undo'), onClick: () => setBody(typed) },
+            });
+          }
         },
         onError: failure => {
           setDraftError(failure);
@@ -121,9 +176,10 @@ export function InlineQuickReply({
   const handlePopOut = () => {
     if (!replyTarget || mode === null) return;
     const currentMode = mode;
+    const typed = body;
     collapse();
-    if (currentMode === 'replyAll') onPopOutReplyAll(replyTarget);
-    else onPopOutReply(replyTarget);
+    if (currentMode === 'replyAll') onPopOutReplyAll(replyTarget, typed);
+    else onPopOutReply(replyTarget, typed);
   };
 
   const handleSend = async () => {
@@ -186,10 +242,7 @@ export function InlineQuickReply({
         : senderLabel;
 
     return (
-      <div
-        data-inline-quick-reply="expanded"
-        className="mx-auto mt-6 w-full max-w-[640px] px-5 sm:px-7"
-      >
+      <div data-inline-quick-reply="expanded" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
         <div className="rounded-2xl border border-border-main bg-bg-surface shadow-sm transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
           <div className="flex items-start justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
             <div className="min-w-0 flex-1 text-xs text-text-muted">
@@ -230,7 +283,7 @@ export function InlineQuickReply({
                 aria-label={t('quickReply.discard')}
                 title={t('quickReply.discard')}
                 className="text-text-muted hover:text-text-main"
-                onClick={collapse}
+                onClick={discard}
               >
                 <X className="size-3.5" aria-hidden="true" />
               </Button>
@@ -295,7 +348,7 @@ export function InlineQuickReply({
               size="sm"
               variant="ghost"
               disabled={sendMail.isPending}
-              onClick={collapse}
+              onClick={discard}
             >
               {t('actions.cancel')}
             </Button>
@@ -306,19 +359,17 @@ export function InlineQuickReply({
   }
 
   return (
-    <div
-      data-inline-quick-reply="collapsed"
-      className="mx-auto mt-6 w-full max-w-[640px] px-5 sm:px-7"
-    >
+    <div data-inline-quick-reply="collapsed" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
       <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-5">
         {replyTarget ? (
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            // Reply is what most messages call for, so it leads; the alternatives stay outlined.
+            variant="default"
             aria-label={t('quickReply.replyAria')}
             className="gap-1.5 rounded-full px-4"
-            onClick={() => setMode('reply')}
+            onClick={() => open('reply')}
           >
             <Reply className="size-3.5" aria-hidden="true" />
             <span>{t('quickReply.reply')}</span>
@@ -331,7 +382,7 @@ export function InlineQuickReply({
             variant="outline"
             aria-label={t('quickReply.replyAllAria')}
             className="gap-1.5 rounded-full px-4"
-            onClick={() => setMode('replyAll')}
+            onClick={() => open('replyAll')}
           >
             <ReplyAll className="size-3.5" aria-hidden="true" />
             <span>{t('quickReply.replyAll')}</span>

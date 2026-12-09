@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
@@ -13,6 +13,7 @@ import {
   withDesign,
   type Draft,
 } from '@/features/mailbox/components/templates/template-draft';
+import { useLeaveGuard } from '@/features/mailbox/hooks/use-leave-guard';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import { useSaveMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
 import type { MailTemplate } from '@/features/mailbox/types';
@@ -65,15 +66,7 @@ export function useTemplateEditor({
   );
   const dirty = !sameDraft(draft, saved);
 
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [dirty]);
+  const leaveGuard = useLeaveGuard(dirty, () => setDiscarding(true));
 
   const requestBack = () => {
     if (dirty) setDiscarding(true);
@@ -165,6 +158,8 @@ export function useTemplateEditor({
   };
 
   return {
+    leave: leaveGuard.leave,
+    stay: leaveGuard.stay,
     draft,
     saved,
     savedId,

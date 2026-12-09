@@ -644,7 +644,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     expect(state.deleteMailbox.mutateAsync).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(/sales@mail\.example\.com and every message in it/u);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -661,7 +661,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' })
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' })
     );
 
     await waitFor(() =>
@@ -1170,6 +1170,25 @@ describe('mailbox workspace', () => {
     expect(state.send.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('shows each file as a chip with its kind, and the total for several', async () => {
+    const files = [
+      { id: 5, filename: 'report.pdf', content_type: 'application/pdf', size: 2_048 },
+      { id: 6, filename: 'numbers.xlsx', content_type: 'application/vnd.ms-excel', size: 1_024 },
+    ];
+    state.inbox.data = page([summary({ id: 11, subject: 'Unread question', attachment_count: 2 })]);
+    state.detail.data = message({ attachment_count: 2, attachments: files });
+    renderWorkspace();
+
+    fireEvent.click(rowButton('Unread question'));
+    const section = await screen.findByRole('region', { name: 'Attachments' });
+    expect(section).toHaveTextContent('2 · 3.0 KB');
+    const pdf = within(section).getByRole('button', { name: 'Download report.pdf' });
+    expect(pdf).toHaveTextContent('PDF');
+    expect(
+      within(section).getByRole('button', { name: 'Download numbers.xlsx' })
+    ).toHaveTextContent('XLSX');
+  });
+
   it('lists the files of a message and downloads one on request', async () => {
     const attachment = {
       id: 5,
@@ -1184,7 +1203,7 @@ describe('mailbox workspace', () => {
 
     expect(screen.getByRole('img', { name: 'Attachments: 1' })).toBeInTheDocument();
     fireEvent.click(rowButton('Unread question'));
-    expect(screen.getByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
     expect(screen.getByText('report.pdf')).toBeInTheDocument();
     expect(screen.getByText('2.0 KB')).toBeInTheDocument();
 
@@ -1567,6 +1586,32 @@ describe('mailbox workspace', () => {
       // An older message opens on request.
       fireEvent.click(within(items[0]).getByRole('button', { name: /Show the message from Bob/u }));
       expect(within(items[0]).getByText('Bob <bob@example.com>')).toBeInTheDocument();
+    });
+
+    it('folds the middle of a long thread into one line until asked', async () => {
+      state.inbox.data = page([summary({ id: 11, subject: 'Quote request', read: true })]);
+      state.thread.data = [11, 12, 13, 14, 15, 16].map(id =>
+        message({
+          id,
+          thread_id: 11,
+          subject: 'Quote request',
+          text_body: `Message number ${id}`,
+          html_body: '',
+          read: true,
+        })
+      );
+      renderWorkspace();
+
+      fireEvent.click(rowButton('Quote request'));
+      const conversation = screen.getByRole('list', { name: 'Conversation' });
+      // The first, the fold, the one before the newest, and the newest.
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(4);
+      expect(conversation).toHaveTextContent('Message number 11');
+      expect(conversation).not.toHaveTextContent('Message number 13');
+
+      fireEvent.click(within(conversation).getByRole('button', { name: '3 more messages' }));
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(6);
+      expect(conversation).toHaveTextContent('Message number 13');
     });
 
     it('trash shows restore and, for organize, delete forever', async () => {

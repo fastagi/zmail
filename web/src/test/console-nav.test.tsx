@@ -12,8 +12,7 @@ import { messages } from '@/i18n/modules';
 const state = vi.hoisted(() => ({
   pathname: '/console/mailboxes',
   features: undefined as
-    | { broadcasts: boolean; contacts: boolean; templates: boolean; api_keys: boolean }
-    | undefined,
+    { broadcasts: boolean; contacts: boolean; templates: boolean; api_keys: boolean } | undefined,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -89,6 +88,18 @@ describe('console navigation', () => {
     expect(mailboxes).toHaveAttribute('title', 'Mailboxes');
     expect(mailboxes).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('complementary')).toHaveAttribute('data-compact', 'true');
+  });
+
+  it('manages organizations under Settings instead of the sidebar', () => {
+    state.pathname = '/console/organizations/1';
+    renderLayout();
+
+    const sidebar = screen.getByRole('complementary');
+    expect(within(sidebar).queryByRole('link', { name: 'Organizations' })).toBeNull();
+    expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 
   it('keeps the labelled sidebar on the other console pages', () => {

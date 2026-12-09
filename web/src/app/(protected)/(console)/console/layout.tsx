@@ -10,7 +10,6 @@ import {
   Bell,
   LogOut,
   ArrowUpLeft,
-  Building2,
   FolderOpen,
   Gauge,
   Mail,
@@ -42,10 +41,7 @@ import { useAuthStore } from '@/features/auth/store/auth-store';
 import { isWebFeatureEnabled } from '@/config/features';
 import { useChosenMemberFeatures } from '@/features/mailbox/hooks/use-mail-organization';
 import { WorkspaceModeToggle } from '@/features/mailbox/components/workspace-mode-toggle';
-import {
-  useIsPersonalMode,
-  type WorkspaceMode,
-} from '@/features/mailbox/stores/workspace-mode';
+import { useIsPersonalMode, type WorkspaceMode } from '@/features/mailbox/stores/workspace-mode';
 import type { MemberFeature } from '@/features/organization/types';
 
 import type { ConsoleNavItem } from './_components/console-mobile-nav';
@@ -117,15 +113,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       href: ROUTES.CONSOLE.HOME,
       icon: Home,
     },
-    ...(organizationEnabled
-      ? [
-          {
-            titleKey: 'nav.organizations' as const,
-            href: ROUTES.CONSOLE.ORGANIZATIONS,
-            icon: Building2,
-          },
-        ]
-      : []),
+    // Organizations are managed under Settings and switched from the header, not listed here.
     ...(assetEnabled
       ? [
           {
@@ -437,5 +425,9 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
 }
 
 function isNavigationItemActive(pathname: string, href: string): boolean {
+  // An organization's pages are part of Settings, where organizations are managed.
+  if (href === ROUTES.CONSOLE.SETTINGS && pathname.startsWith(`${ROUTES.CONSOLE.ORGANIZATIONS}`)) {
+    return true;
+  }
   return pathname === href || (href !== ROUTES.CONSOLE.HOME && pathname.startsWith(`${href}/`));
 }

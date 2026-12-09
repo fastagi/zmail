@@ -8,6 +8,7 @@ import { AiMailChatPanel } from '@/features/mailbox/components/ai-mail-chat-pane
 import { InboxBriefingDialog } from '@/features/mailbox/components/inbox-briefing-dialog';
 import { InboxTriagePanel } from '@/features/mailbox/components/inbox-triage-panel';
 import { InlineQuickReply } from '@/features/mailbox/components/inline-quick-reply';
+import { forgetQuickReplyDrafts } from '@/features/mailbox/components/quick-reply-drafts';
 import { MailBotSettingsDialog } from '@/features/mailbox/components/mail-bot-settings-dialog';
 import { MailOrganizationBoundary } from '@/features/mailbox/components/mail-organization';
 import { useMailShortcuts } from '@/features/mailbox/hooks/use-mail-shortcuts';
@@ -184,6 +185,8 @@ function aiSetting(on: boolean) {
 
 describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
   beforeEach(() => {
+    // A reply typed in one test is kept for its message; each test starts with none.
+    forgetQuickReplyDrafts();
     toast.success.mockReset();
     toast.error.mockReset();
   });
@@ -479,6 +482,44 @@ describe('Stage 2: Chief-of-Staff Daily Briefing & Feishu Bot Settings', () => {
       expect(testSpy).toHaveBeenCalledWith(10, { kind: 'test' });
       expect(toast.success).toHaveBeenCalledWith('测试卡片已发送到飞书！');
     });
+  });
+
+  it('prefills the viewer timezone until bot settings are first saved', async () => {
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ timeZone: 'Europe/Berlin' } as Intl.ResolvedDateTimeFormatOptions);
+    const base: MailBotSettings = {
+      enabled: false,
+      feishu_webhook_configured: false,
+      feishu_webhook_masked: '',
+      feishu_secret_configured: false,
+      has_whatsapp_webhook: false,
+      whatsapp_webhook_masked: '',
+      filter_mode: 'important_only',
+      dnd_enabled: true,
+      dnd_start: '23:00',
+      dnd_end: '08:00',
+      timezone: 'Asia/Shanghai',
+      morning_brief_time: '09:30',
+      evening_brief_time: '18:00',
+      updated_at: null,
+    };
+    const settings = vi.spyOn(aiCopilotService, 'botSettings').mockResolvedValue(base);
+
+    const first = renderWithProviders(
+      <MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />,
+      { locale: 'en-US' }
+    );
+    await waitFor(() => expect(screen.getByLabelText('Timezone')).toHaveValue('Europe/Berlin'));
+    first.unmount();
+
+    // A saved choice is the user's, even when it differs from where they are now.
+    settings.mockResolvedValue({ ...base, updated_at: '2026-11-27T10:00:00Z' });
+    renderWithProviders(<MailBotSettingsDialog organizationId={10} open onOpenChange={vi.fn()} />, {
+      locale: 'en-US',
+    });
+    await waitFor(() => expect(screen.getByLabelText('Timezone')).toHaveValue('Asia/Shanghai'));
+    zone.mockRestore();
   });
 
   it('displays masked WhatsApp webhook without hydrating plaintext and clears via clear_whatsapp_webhook', async () => {

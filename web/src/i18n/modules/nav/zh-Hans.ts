@@ -5,6 +5,7 @@ import type { NavMessages } from './en-US';
 const messages = {
   home: '首页',
   console: '控制台',
+  manageOrganizations: '管理组织',
   organizations: '组织',
   assets: '资产',
   usage: '用量',

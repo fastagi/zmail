@@ -1,62 +1,22 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { lazy, Suspense, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import type { ConfirmDialogProps } from '@/features/mailbox/components/confirm-dialog-body';
 
-// Kept apart from mail-shared so pages that never confirm do not load the dialog primitive.
+// The dialog primitive loads the first time a confirmation opens, so pages that show a
+// "delete forever" button but are never asked to confirm do not ship it up front.
+const ConfirmDialogBody = lazy(() => import('@/features/mailbox/components/confirm-dialog-body'));
+
 /** Confirms an action that cannot be undone; stays open while it runs. */
-export function ConfirmDialog({
-  open,
-  title,
-  description,
-  confirmLabel,
-  cancelLabel,
-  pending,
-  icon,
-  onConfirm,
-  onCancel,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  confirmLabel: string;
-  cancelLabel: string;
-  pending: boolean;
-  icon?: ReactNode;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const [opened, setOpened] = useState(props.open);
+  // Once mounted it stays mounted, so the dialog can animate closed.
+  if (props.open && !opened) setOpened(true);
+  if (!opened) return null;
   return (
-    <Dialog open={open} onOpenChange={next => !next && !pending && onCancel()}>
-      <DialogContent size="sm" role="alertdialog">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
-            {cancelLabel}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            loading={pending}
-            icon={icon}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Suspense fallback={null}>
+      <ConfirmDialogBody {...props} />
+    </Suspense>
   );
 }

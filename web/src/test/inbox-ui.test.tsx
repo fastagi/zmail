@@ -101,14 +101,23 @@ const state = vi.hoisted(() => {
   };
 });
 
-/** A router whose `replace` changes the URL the page reads, as the real one does. */
+/**
+ * A router whose `replace` changes the URL the page reads, as the real one does. With `deferred`,
+ * the URL changes after the current task, as in Next.js, where history updates once React commits.
+ */
 const navigation = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+  const state = { deferred: false };
+  const apply = (url: string) => {
+    window.history.replaceState(null, '', url);
+    for (const listener of listeners) listener();
+  };
   return {
     listeners,
+    state,
     replace: vi.fn((url: string) => {
-      window.history.replaceState(null, '', url);
-      for (const listener of listeners) listener();
+      if (state.deferred) setTimeout(() => apply(url), 0);
+      else apply(url);
     }),
   };
 });
@@ -263,6 +272,7 @@ describe('unified inbox', () => {
     toast.success.mockReset();
     toast.error.mockReset();
     navigation.replace.mockClear();
+    navigation.state.deferred = false;
     window.localStorage.clear();
     window.history.replaceState(null, '', '/console/mailboxes');
     // Every test runs in UTC unless it names another zone, whatever the machine's zone.
@@ -948,6 +958,87 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('groups the reader toolbar: Archive and Delete first, then the replies', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Conversation actions' });
+    const names = within(toolbar)
+      .getAllByRole('button')
+      .map(button => button.getAttribute('aria-label') ?? button.textContent?.trim());
+    const at = (label: RegExp) => names.findIndex(name => label.test(name ?? ''));
+    expect(at(/^Archive/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Delete|^Move to trash/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Reply all/u)).toBeLessThan(at(/^Forward/u));
+  });
+
+  it('labels the subject with its mailbox after it, like a thread label', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Launch plan' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^To /u);
+  });
+
+  it('lifts the one-time code of a sign-in mail into a card above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Your sign-in code' }),
+        text_body: 'Your verification code is 482913. It expires in 10 minutes.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const card = await screen.findByRole('region', { name: 'Verification code' });
+    expect(within(card).getByRole('button', { name: '482913' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+  });
+
+  it('shows no code card on ordinary mail', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+    expect((await screen.findAllByText('Are we ready for Monday?')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: 'Verification code' })).toBeNull();
+  });
+
+  it('puts the amount and the due date of a mail in chips above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Invoice #2041' }),
+        text_body: 'Your total is $4,821.00, due Friday, Dec 12.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const facts = await screen.findByRole('list', { name: 'Key facts' });
+    expect(facts).toHaveTextContent('DueFriday, Dec 12');
+    expect(facts).toHaveTextContent('Amount$4,821.00');
+  });
+
+  it("offers a newsletter's unsubscribe link above the body", async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Weekly digest' }),
+        text_body: 'This week in launches.\nUnsubscribe: https://news.example.com/leave?u=1',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Unsubscribe' });
+    expect(link).toHaveAttribute('href', 'https://news.example.com/leave?u=1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;
@@ -957,7 +1048,7 @@ describe('unified inbox', () => {
 
     const skeleton = container.querySelector('[data-reader-skeleton]');
     expect(skeleton).not.toBeNull();
-    expect(skeleton).toHaveClass('max-w-[640px]');
+    expect(skeleton).toHaveClass('max-w-[760px]');
     expect(screen.queryByRole('heading', { level: 2, name: 'Launch plan' })).toBeNull();
   });
 
@@ -1218,7 +1309,7 @@ describe('unified inbox', () => {
     }
   });
 
-  it('search requests view=all with q and shows the too-broad notice on 422', () => {
+  it('search requests view=all with q and shows the too-broad notice on 422', async () => {
     window.history.replaceState(null, '', '/console/mailboxes?view=today');
     state.reject = filters =>
       filters.q === 'x' ? new ApiError('broad', ApiErrorCode.MAILBOX_SEARCH_TOO_BROAD, 422) : null;
@@ -1228,8 +1319,8 @@ describe('unified inbox', () => {
     fireEvent.change(search, { target: { value: '  x ' } });
     fireEvent.submit(search);
 
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('x'));
     const params = new URLSearchParams(window.location.search);
-    expect(params.get('q')).toBe('x');
     expect(params.get('view')).toBeNull();
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', q: 'x', tz: 'UTC' });
     expect(
@@ -1242,6 +1333,22 @@ describe('unified inbox', () => {
     // Clearing the field lists the view again.
     fireEvent.change(search, { target: { value: '' } });
     expect(new URLSearchParams(window.location.search).get('q')).toBeNull();
+  });
+
+  it('a search that sets filters keeps them all when the router commits later', async () => {
+    navigation.state.deferred = true;
+    renderRoute();
+
+    const search = screen.getByRole('searchbox', { name: 'Search all mail' });
+    fireEvent.change(search, { target: { value: 'unread from northwind this month' } });
+    fireEvent.submit(search);
+
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get('q')).toBe('northwind')
+    );
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('tab')).toBe('unread');
+    expect(params.get('date')).toBe('month');
   });
 
   it('box narrowing links to the mailbox workspace', () => {
@@ -1915,12 +2022,20 @@ describe('inbox keyboard shortcuts', () => {
       message_ids: [12],
       placement: 'archive',
     });
-    // k moves back up; the arrow keys do the same as j and k.
+    // k moves back up. The arrow keys outside the list stay the browser's, to scroll the reader.
     window.history.replaceState(null, '', '/console/mailboxes?open=12');
     press('k');
     expect(openParam()).toBe('31');
-    press('ArrowDown');
-    expect(openParam()).toBe('12');
+    const arrow = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      document.body.dispatchEvent(arrow);
+    });
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(openParam()).toBe('31');
   });
 
   it('e e archives two rows in a row without waiting for the first answer', async () => {
@@ -2150,6 +2265,16 @@ describe('inbox keyboard shortcuts', () => {
     } finally {
       signatures.clear();
     }
+  });
+
+  it('a new message opens docked beside the inbox, like a reply', async () => {
+    renderRoute();
+
+    press('c');
+    const subject = await screen.findByLabelText('Subject');
+    expect(subject.closest('[data-compose-mode]')).toHaveAttribute('data-compose-mode', 'docked');
+    // The list stays on the page while the member writes.
+    expect(screen.getByRole('searchbox', { name: 'Search all mail' })).toBeInTheDocument();
   });
 
   it('closing the compose dialog keeps what was written as a draft, without asking', async () => {
