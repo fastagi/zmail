@@ -7,6 +7,8 @@ import { InboxBulkBar } from '@/features/mailbox/components/inbox/inbox-bulk-bar
 import { InboxList } from '@/features/mailbox/components/inbox-list';
 import { InboxWorkspace } from '@/features/mailbox/components/inbox-workspace';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
+import { ApiErrorCode } from '@/http/codes';
+import { ApiError } from '@/http/request';
 import type { InboxCounts, InboxItem, Mailbox } from '@/features/mailbox/types';
 import { messages } from '@/i18n/modules';
 import zhHansMailbox from '@/i18n/modules/mailbox/zh-Hans';
@@ -455,7 +457,9 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     const bar = screen.getByRole('toolbar', { name: 'Bulk actions for 1 selected' });
     // Select-all selects all 3 loaded rows (2 sendable + 1 read-only).
     fireEvent.click(within(bar).getByRole('checkbox', { name: 'Select all loaded messages' }));
-    expect(screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })
+    ).toBeInTheDocument();
 
     fireEvent.click(
       within(screen.getByRole('toolbar', { name: 'Bulk actions for 3 selected' })).getByRole(
@@ -501,6 +505,91 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
         placement: 'default',
       });
     });
+  });
+
+  it('keeps the mailboxes that changed when another mailbox refuses a bulk Archive', async () => {
+    type UpdateMessages = typeof mailboxService.updateMessages;
+    const succeed = updateMessagesSpy.getMockImplementation() as UpdateMessages;
+    updateMessagesSpy.mockImplementation((async (orgId, mailboxId, input) => {
+      if (mailboxId === 1) {
+        throw new ApiError('backend text', ApiErrorCode.PERMISSION_DENIED, 403);
+      }
+      return succeed(orgId, mailboxId, input);
+    }) as UpdateMessages);
+    renderWorkspace();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Launch plan' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Quarterly invoice' }));
+    fireEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Bulk actions for 2 selected' })).getByRole(
+        'button',
+        { name: 'Archive' }
+      )
+    );
+
+    // The refusal from mailbox 1 does not stop mailbox 2's request.
+    await waitFor(() =>
+      expect(updateMessagesSpy).toHaveBeenCalledWith(10, 2, {
+        message_ids: [202],
+        placement: 'archive',
+      })
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "1 couldn’t be updated. You don't have permission for this mailbox. Refresh to see your current access."
+      )
+    );
+    // Only the refused row comes back, still checked for a retry.
+    expect(screen.getByText('Launch plan')).toBeInTheDocument();
+    expect(screen.queryByText('Quarterly invoice')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('toolbar', { name: 'Bulk actions for 1 selected' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Launch plan' })).toHaveAttribute(
+      'data-state',
+      'checked'
+    );
+
+    // Undo restores only what moved.
+    expect(toast.success).toHaveBeenCalledWith('Archived', expect.anything());
+    const [, options] = toast.success.mock.calls[0] as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    updateMessagesSpy.mockClear();
+    await act(async () => options.action.onClick());
+    await waitFor(() =>
+      expect(updateMessagesSpy).toHaveBeenCalledWith(10, 2, {
+        message_ids: [202],
+        placement: 'default',
+      })
+    );
+    expect(updateMessagesSpy).not.toHaveBeenCalledWith(10, 1, expect.anything());
+  });
+
+  it('puts every row back when every mailbox refuses a bulk mark read', async () => {
+    updateMessagesSpy.mockRejectedValue(
+      new ApiError('backend text', ApiErrorCode.PERMISSION_DENIED, 403)
+    );
+    renderWorkspace();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Launch plan' }));
+    fireEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Bulk actions for 1 selected' })).getByRole(
+        'button',
+        { name: 'Mark read' }
+      )
+    );
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "You don't have permission for this mailbox. Refresh to see your current access."
+      )
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('toolbar', { name: 'Bulk actions for 1 selected' })
+    ).toBeInTheDocument();
   });
 
   it('clears selection via the bulk bar Cancel button and stays backwards compatible standalone', async () => {

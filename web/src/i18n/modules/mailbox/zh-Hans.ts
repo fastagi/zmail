@@ -259,6 +259,7 @@ const messages = {
       clear: '取消选择',
       markedRead: '已将 {count} 封标为已读',
       markedUnread: '已将 {count} 封标为未读',
+      partlyFailed: '有 {count} 封没有更新成功。{reason}',
     },
     noSendPermission: '你在这个邮箱没有发送权限。',
     noSendableMailbox: '你没有可以发信的邮箱。',
