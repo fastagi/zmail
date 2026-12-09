@@ -58,9 +58,10 @@ export function ThreadAssignment({
     <div
       role="group"
       aria-label={t('assignment.label')}
-      className="flex flex-wrap items-center gap-2 rounded-[8px] border border-border bg-muted/40 px-3 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-subtle"
     >
-      <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {/* One quiet line under the subject, not a card that outweighs the sender. */}
+      <UserRound className="-mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <Select
         value={current === null ? unassigned : String(current)}
         disabled={!canSend || busy}
@@ -71,7 +72,11 @@ export function ThreadAssignment({
           })
         }
       >
-        <SelectTrigger size="sm" aria-label={t('assignment.assignee')} className="min-w-40">
+        <SelectTrigger
+          size="sm"
+          aria-label={t('assignment.assignee')}
+          className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 shadow-none hover:bg-muted data-[size=sm]:h-7"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,7 +91,7 @@ export function ThreadAssignment({
           ))}
         </SelectContent>
       </Select>
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         {closed ? (
           <CircleCheck className="size-4" aria-hidden="true" />
         ) : (
@@ -97,9 +102,9 @@ export function ThreadAssignment({
       {canSend ? (
         <Button
           type="button"
-          size="sm"
-          variant="outline"
-          className="ml-auto"
+          size="xs"
+          variant="ghost"
+          icon={closed ? undefined : <CircleCheck className="size-3.5" />}
           disabled={busy}
           onClick={() =>
             save.mutate({ assignee_user_id: current, status: closed ? 'open' : 'closed' })

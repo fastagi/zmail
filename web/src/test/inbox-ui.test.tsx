@@ -963,6 +963,15 @@ describe('unified inbox', () => {
     expect(at(/^Reply all/u)).toBeLessThan(at(/^Forward/u));
   });
 
+  it('labels the subject with its mailbox after it, like a thread label', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Launch plan' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^To /u);
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;
