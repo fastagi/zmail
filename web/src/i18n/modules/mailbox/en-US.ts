@@ -526,6 +526,7 @@ const messages = {
     description: 'Sent from {address}.',
     to: 'To',
     toPlaceholder: 'bob@example.com, carol@example.com',
+    recipientSuggestions: 'People you have written with',
     recipientsHint: 'Separate addresses with commas or new lines.',
     cc: 'Cc (optional)',
     subject: 'Subject',
