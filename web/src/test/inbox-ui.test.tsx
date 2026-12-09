@@ -1039,23 +1039,6 @@ describe('unified inbox', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('lifts a meeting link into a join button above the body', async () => {
-    state.thread.data = [
-      {
-        ...message({ id: 31, thread_id: 30, subject: 'Weekly sync' }),
-        text_body: 'Agenda below.\nJoin: https://meet.google.com/abc-defg-hij\nThanks',
-      },
-    ];
-    window.history.replaceState(null, '', '/console/mailboxes?open=31');
-    renderRoute();
-    await readingPaneLoaded();
-
-    const link = await screen.findByRole('link', { name: 'Join Google Meet meeting' });
-    expect(link).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  });
-
   it('offers a one-click tracking link for a shipping notice', async () => {
     state.thread.data = [
       {
@@ -1071,6 +1054,23 @@ describe('unified inbox', () => {
     expect(link).toHaveAttribute('href', 'https://www.ups.com/track?tracknum=1Z999AA10123456784');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByText('1Z999AA10123456784')).toBeInTheDocument();
+  });
+
+  it('lifts a meeting link into a join button above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Weekly sync' }),
+        text_body: 'Agenda below.\nJoin: https://meet.google.com/abc-defg-hij\nThanks',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Join Google Meet meeting' });
+    expect(link).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
