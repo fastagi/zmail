@@ -644,7 +644,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     expect(state.deleteMailbox.mutateAsync).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(/sales@mail\.example\.com and every message in it/u);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -661,7 +661,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' })
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' })
     );
 
     await waitFor(() =>
