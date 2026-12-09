@@ -948,6 +948,21 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('groups the reader toolbar: Archive and Delete first, then the replies', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Conversation actions' });
+    const names = within(toolbar)
+      .getAllByRole('button')
+      .map(button => button.getAttribute('aria-label') ?? button.textContent?.trim());
+    const at = (label: RegExp) => names.findIndex(name => label.test(name ?? ''));
+    expect(at(/^Archive/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Delete|^Move to trash/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Reply all/u)).toBeLessThan(at(/^Forward/u));
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;
@@ -957,7 +972,7 @@ describe('unified inbox', () => {
 
     const skeleton = container.querySelector('[data-reader-skeleton]');
     expect(skeleton).not.toBeNull();
-    expect(skeleton).toHaveClass('max-w-[640px]');
+    expect(skeleton).toHaveClass('max-w-[760px]');
     expect(screen.queryByRole('heading', { level: 2, name: 'Launch plan' })).toBeNull();
   });
 

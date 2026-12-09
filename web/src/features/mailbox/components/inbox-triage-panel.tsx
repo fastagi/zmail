@@ -99,7 +99,7 @@ export function InboxTriagePanel({
   return (
     <section
       aria-label={t('triage.label')}
-      className="mx-auto mb-6 w-full max-w-[640px] space-y-3 px-5 sm:px-7"
+      className="mb-6 w-full max-w-[760px] space-y-3 px-5 sm:px-7"
       data-triage-panel=""
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
