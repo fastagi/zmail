@@ -240,7 +240,7 @@ the before and after values.
 
 ## Mail Providers
 
-Registered only when the `mailbox` starter is selected; both routes need `operator:manage`, and the
+Registered only when the `mailbox` starter is selected; every route needs `operator:manage`, and the
 test send also requires `Origin` and `X-CSRF-Token`. Provider credentials stay environment
 configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never return or change them.
 
@@ -248,6 +248,7 @@ configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never retu
 |---|---|---|
 | Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
 | Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
+| Recent SES delivery events | `GET /v1/operator/mail-providers/ses-events` | `200 SES delivery events` |
 
 Mail provider status is `{ default_provider, sending_domain, providers }`. `default_provider` is the
 resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or `""`), `sending_domain` the resolved
@@ -255,7 +256,22 @@ resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or `""`), `sending_doma
 `configured` is true when the provider's credentials are set. The `ses` entry adds `region`,
 `endpoint_host` (host and port only), `configuration_set`, and `sns_events_configured`. Access keys,
 secrets, session tokens, API tokens, and the SNS topic ARN are never returned. The read calls no
-provider.
+provider. The `ses` entry also carries `sns_callback_path` (`/v1/mail-delivery-events/ses`, the
+route Amazon SNS posts SES events to) and `sns_callback_url`, which is `APP_URL` joined with that
+path and is omitted when `APP_URL` is not an absolute http(s) URL without credentials, query, or
+fragment; the operator then prepends the API's public origin to the path.
+
+SES delivery events are `{ limit, last_received_at, events }`: at most `limit` (20) SES events that
+arrived through SNS and matched a stored mailbox or transactional message, newest stored first.
+Each event is `{ message_kind, type, detail, provider_message_id, occurred_at, received_at }`:
+`message_kind` is `mailbox` or `transactional`; `type` is the stored delivery event (`bounced` a
+permanent bounce, `deferred` a transient bounce or delivery delay, `failed` an undetermined bounce,
+`complained`, `delivered`, `rejected`, or `accepted`); `detail` holds only the provider's
+machine-readable tokens; `provider_message_id` is the SES message ID; `occurred_at` is SES's event
+time and `received_at` when the instance stored it. `last_received_at` is the newest `received_at`,
+or `null` when none is stored. Recipient addresses and message content are never returned.
+Notifications that matched no message, subscription confirmations, and rejected (unsigned or
+foreign-topic) calls are not stored, so they are not listed.
 
 The test send takes `{ provider, to, from? }`: `provider` is `cloudflare` or `ses`; `to` and `from`
 are each one bare address of at most 254 characters, and `from` defaults to

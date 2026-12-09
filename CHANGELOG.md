@@ -15,6 +15,13 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   control warns when the chosen policy cannot send. `GET /v1/operator/mail-providers` and
   `POST /v1/operator/mail-providers/test-sends` (`operator:manage`, 5 test sends per operator per
   minute, audited without addresses). No migration.
+- **SES delivery event setup and recent events.** The Amazon SES card on the Mail providers page
+  lists the steps to wire SES events through Amazon SNS (topic, HTTPS subscription to the callback
+  URL derived from `APP_URL` with copy buttons, configuration-set event destination,
+  `MAILBOX_SES_CONFIGURATION_SET` and `MAILBOX_SES_SNS_TOPIC_ARN`) while they are not wired, and the
+  last 20 stored SES delivery events (time, type, detail tokens, SES message ID, no recipients) once
+  they are. `GET /v1/operator/mail-providers` adds `sns_callback_path` and `sns_callback_url`; new
+  `GET /v1/operator/mail-providers/ses-events` (`operator:manage`). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is

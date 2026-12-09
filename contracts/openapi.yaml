@@ -4207,6 +4207,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/OperatorForbidden'
+  /v1/operator/mail-providers/ses-events:
+    get:
+      operationId: listOperatorSESDeliveryEvents
+      summary: List the most recent Amazon SES delivery events this instance stored
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Returns at most 20 SES delivery events received through Amazon SNS (`POST /v1/mail-delivery-events/ses`) and matched to a stored mailbox or transactional message, newest first. Recipient addresses and message content are never returned. Notifications that matched no message and subscription confirmations are not stored, so they are not listed.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Recent SES delivery events.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSESDeliveryEventsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/operator/mail-providers/test-sends:
     post:
       operationId: sendOperatorMailProviderTest
@@ -15923,6 +15952,13 @@ components:
         sns_events_configured:
           type: boolean
           description: Amazon SES only; whether SES delivery events arrive through an allowed SNS topic.
+        sns_callback_path:
+          type: string
+          description: Amazon SES only; the API path Amazon SNS posts SES delivery events to (`/v1/mail-delivery-events/ses`).
+        sns_callback_url:
+          type: string
+          format: uri
+          description: Amazon SES only; `APP_URL` joined with `sns_callback_path`. Omitted when `APP_URL` is not an absolute http(s) URL without credentials, query, or fragment; the operator then prepends the API's public origin to `sns_callback_path`.
     OperatorMailProviders:
       type: object
       additionalProperties: false
@@ -16033,6 +16069,85 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorMailProviderTestSend'
+    OperatorSESDeliveryEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - message_kind
+        - type
+        - detail
+        - provider_message_id
+        - occurred_at
+        - received_at
+      properties:
+        message_kind:
+          type: string
+          enum:
+            - mailbox
+            - transactional
+          description: Which kind of stored message the event matched.
+        type:
+          type: string
+          enum:
+            - accepted
+            - delivered
+            - deferred
+            - bounced
+            - failed
+            - rejected
+            - complained
+          description: The stored delivery event. `bounced` is a permanent SES bounce, `deferred` a transient bounce or delivery delay, `failed` an undetermined bounce, `complained` a complaint, `rejected` an SES reject, and `accepted` an SES send.
+        detail:
+          type: string
+          maxLength: 255
+          description: Space-separated machine tokens the provider reported (for example the SMTP status and bounce subtype); never free text or addresses.
+        provider_message_id:
+          type: string
+          description: The SES message ID of the matched message.
+        occurred_at:
+          type: string
+          format: date-time
+          description: When SES says the event happened.
+        received_at:
+          type: string
+          format: date-time
+          description: When this instance stored the SNS notification.
+    OperatorSESDeliveryEvents:
+      type: object
+      additionalProperties: false
+      required:
+        - limit
+        - last_received_at
+        - events
+      properties:
+        limit:
+          type: integer
+          const: 20
+        last_received_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the newest listed event was stored; null when none is stored.
+        events:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/OperatorSESDeliveryEvent'
+    OperatorSESDeliveryEventsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorSESDeliveryEvents'
     OperatorOrganization:
       type: object
       additionalProperties: false

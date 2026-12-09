@@ -36,6 +36,7 @@ type Surfaces struct {
 	Notifications *notification.OperatorHandler
 	MailMetrics   *mailbox.OperatorMetricsHandler
 	MailProviders *mailbox.OperatorProvidersHandler
+	MailSESEvents *mailbox.OperatorSESEventsHandler
 	Backups       BackupRunReader
 }
 
@@ -50,6 +51,7 @@ type Handler struct {
 	notifications *notification.OperatorHandler
 	mailMetrics   *mailbox.OperatorMetricsHandler
 	mailProviders *mailbox.OperatorProvidersHandler
+	mailSESEvents *mailbox.OperatorSESEventsHandler
 	backups       BackupRunReader
 	now           func() time.Time
 	cfg           *config.Config
@@ -86,6 +88,7 @@ func NewHandler(
 	// Provider status and test sends read only the mailbox starter's transport configuration.
 	if cfg.Starters.Selected(config.StarterMailbox) {
 		handler.mailProviders = surfaces.MailProviders
+		handler.mailSESEvents = surfaces.MailSESEvents
 	}
 	return handler
 }

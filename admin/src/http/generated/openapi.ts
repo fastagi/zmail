@@ -2928,6 +2928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/mail-providers/ses-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the most recent Amazon SES delivery events this instance stored
+         * @description Requires `operator:manage`; mounted when the `mailbox` starter is selected. Returns at most 20 SES delivery events received through Amazon SNS (`POST /v1/mail-delivery-events/ses`) and matched to a stored mailbox or transactional message, newest first. Recipient addresses and message content are never returned. Notifications that matched no message and subscription confirmations are not stored, so they are not listed.
+         */
+        get: operations["listOperatorSESDeliveryEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/mail-providers/test-sends": {
         parameters: {
             query?: never;
@@ -7359,6 +7379,13 @@ export interface components {
             provider: "cloudflare" | "ses";
             /** @description Amazon SES only. */
             region?: string;
+            /** @description Amazon SES only; the API path Amazon SNS posts SES delivery events to (`/v1/mail-delivery-events/ses`). */
+            sns_callback_path?: string;
+            /**
+             * Format: uri
+             * @description Amazon SES only; `APP_URL` joined with `sns_callback_path`. Omitted when `APP_URL` is not an absolute http(s) URL without credentials, query, or fragment; the operator then prepends the API's public origin to `sns_callback_path`.
+             */
+            sns_callback_url?: string;
             /** @description Amazon SES only; whether SES delivery events arrive through an allowed SNS topic. */
             sns_events_configured?: boolean;
         };
@@ -7567,6 +7594,48 @@ export interface components {
             links: components["schemas"]["PaginationLinks"];
             message: string;
             meta: components["schemas"]["PaginationMeta"];
+        };
+        OperatorSESDeliveryEvent: {
+            /** @description Space-separated machine tokens the provider reported (for example the SMTP status and bounce subtype); never free text or addresses. */
+            detail: string;
+            /**
+             * @description Which kind of stored message the event matched.
+             * @enum {string}
+             */
+            message_kind: "mailbox" | "transactional";
+            /**
+             * Format: date-time
+             * @description When SES says the event happened.
+             */
+            occurred_at: string;
+            /** @description The SES message ID of the matched message. */
+            provider_message_id: string;
+            /**
+             * Format: date-time
+             * @description When this instance stored the SNS notification.
+             */
+            received_at: string;
+            /**
+             * @description The stored delivery event. `bounced` is a permanent SES bounce, `deferred` a transient bounce or delivery delay, `failed` an undetermined bounce, `complained` a complaint, `rejected` an SES reject, and `accepted` an SES send.
+             * @enum {string}
+             */
+            type: "accepted" | "delivered" | "deferred" | "bounced" | "failed" | "rejected" | "complained";
+        };
+        OperatorSESDeliveryEvents: {
+            events: components["schemas"]["OperatorSESDeliveryEvent"][];
+            /**
+             * Format: date-time
+             * @description When the newest listed event was stored; null when none is stored.
+             */
+            last_received_at: string | null;
+            /** @constant */
+            limit: 20;
+        };
+        OperatorSESDeliveryEventsResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorSESDeliveryEvents"];
+            message: string;
         };
         OperatorSession: {
             /** @description What the grant allows. `operator:manage` is every operator route except reading bodies; `mail_metrics:read` is the mail metrics, the outbound log, and the read-only organization routes; `mail_content:read` is reading broadcast bodies and their access records. A `full` grant has `operator:manage` and `mail_metrics:read`; a `mail_metrics` grant has only `mail_metrics:read`. Either gains `mail_content:read` only with the explicit content add-on. */
@@ -16997,6 +17066,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
+        };
+    };
+    listOperatorSESDeliveryEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent SES delivery events. */
+            200: {
+                headers: {
+                    /** @description Operator responses are never cached. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSESDeliveryEventsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     sendOperatorMailProviderTest: {

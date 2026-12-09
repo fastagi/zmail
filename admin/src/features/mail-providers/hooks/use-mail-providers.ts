@@ -14,6 +14,16 @@ export function useOperatorMailProviders(options: { enabled?: boolean } = {}) {
   });
 }
 
+export const sesEventsQueryKey = ['operator', 'mail-providers', 'ses-events'] as const;
+
+export function useOperatorSESEvents(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: sesEventsQueryKey,
+    queryFn: ({ signal }) => mailProvidersService.sesEvents(signal),
+    enabled: options.enabled ?? true,
+  });
+}
+
 export function useMailProviderTestSend() {
   return useMutation({
     mutationFn: (input: MailProviderTestSendInput) => mailProvidersService.testSend(input),

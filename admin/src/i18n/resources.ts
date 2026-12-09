@@ -790,6 +790,58 @@ const enUS = {
         snsOn: 'SNS topic allowed',
         snsOff: 'Not wired',
       },
+      sesEvents: {
+        setupTitle: 'Wire SES delivery events',
+        setupDescription:
+          'Without SNS events, bounces and complaints never reach the suppression list and messages stay "sent". Wire them before organizations send through SES.',
+        steps: {
+          topic: 'Create a Standard Amazon SNS topic in {{region}}.',
+          subscribe:
+            'Add an HTTPS subscription to the topic with this endpoint. The API confirms the subscription by itself once the topic is allowed (step 4).',
+          destination:
+            'In Amazon SES, open the configuration set {{configurationSet}} (create one if needed) and add an SNS event destination for Bounce, Complaint, and Delivery that publishes to the topic.',
+          variables:
+            'Set these variables on the API, with the configuration set name and the topic ARN:',
+          restart:
+            'Restart the API. If SNS sent its confirmation before the restart, request it again from the SNS console.',
+        },
+        yourRegion: 'the SES region',
+        configurationSetPlaceholder: '(your configuration set)',
+        callbackLabel: 'SNS callback URL',
+        callbackPathOnly:
+          'APP_URL is not an absolute URL, so prepend the public HTTPS origin of the API to this path.',
+        callbackNotPublic:
+          'APP_URL is not a public HTTPS origin. Amazon SNS must reach this endpoint from the internet.',
+        copyCallback: 'Copy callback URL',
+        copyVariable: 'Copy {{name}}',
+        copied: 'Copied',
+        copyFailed: 'Copy failed. Select the text and copy it manually.',
+        recentTitle: 'Recent SES delivery events',
+        refresh: 'Refresh events',
+        recentDescription: 'The last 20 SES events this instance received through SNS.',
+        lastReceived: 'Last event received {{time}}. Showing up to the last 20.',
+        noConfigurationSet:
+          'No configuration set is in use (MAILBOX_SES_CONFIGURATION_SET), so SES publishes no events for messages sent from this instance.',
+        loading: 'Loading delivery events…',
+        unavailable: 'Recent delivery events are unavailable right now.',
+        empty:
+          'No SES delivery event has been stored yet. Events appear after mail is sent through SES and SNS delivers its notifications; notifications for unknown messages are not stored.',
+        columns: {
+          received: 'Received',
+          type: 'Event',
+          detail: 'Detail',
+          messageId: 'SES message ID',
+        },
+        types: {
+          accepted: 'Send',
+          delivered: 'Delivery',
+          deferred: 'Transient bounce / delay',
+          bounced: 'Permanent bounce',
+          failed: 'Undetermined bounce',
+          rejected: 'Reject',
+          complained: 'Complaint',
+        },
+      },
       banners: {
         logTitle: 'Outbound mail is not delivered',
         logDescription:
@@ -1716,6 +1768,54 @@ const zhHans = {
         snsEvents: '投递事件',
         snsOn: '已允许 SNS 主题',
         snsOff: '未接入',
+      },
+      sesEvents: {
+        setupTitle: '接入 SES 投递事件',
+        setupDescription:
+          '未接入 SNS 事件时，退信与投诉不会进入抑制列表，消息会一直停留在“已发送”。请在组织通过 SES 发信之前完成接入。',
+        steps: {
+          topic: '在 {{region}} 创建一个标准（Standard）Amazon SNS 主题。',
+          subscribe:
+            '为该主题添加 HTTPS 订阅，端点填写下面的地址。主题被允许后（第 4 步），API 会自动确认订阅。',
+          destination:
+            '在 Amazon SES 中打开配置集 {{configurationSet}}（没有就新建），添加一个 SNS 事件目标，勾选 Bounce、Complaint 和 Delivery，并发布到该主题。',
+          variables: '在 API 上设置以下变量，填入配置集名称和主题 ARN：',
+          restart: '重启 API。如果 SNS 在重启前已发送确认请求，请在 SNS 控制台重新请求确认。',
+        },
+        yourRegion: 'SES 所在区域',
+        configurationSetPlaceholder: '（你的配置集）',
+        callbackLabel: 'SNS 回调地址',
+        callbackPathOnly: 'APP_URL 不是完整的 URL，请在此路径前加上 API 的公网 HTTPS 地址。',
+        callbackNotPublic: 'APP_URL 不是公网 HTTPS 地址。Amazon SNS 必须能从互联网访问此端点。',
+        copyCallback: '复制回调地址',
+        copyVariable: '复制 {{name}}',
+        copied: '已复制',
+        copyFailed: '复制失败，请手动选中文本复制。',
+        recentTitle: '最近的 SES 投递事件',
+        refresh: '刷新事件',
+        recentDescription: '本实例通过 SNS 收到的最近 20 条 SES 事件。',
+        lastReceived: '最近一次收到事件：{{time}}。最多显示最近 20 条。',
+        noConfigurationSet:
+          '未使用配置集（MAILBOX_SES_CONFIGURATION_SET），因此本实例发出的邮件不会产生 SES 事件。',
+        loading: '正在加载投递事件…',
+        unavailable: '暂时无法获取最近的投递事件。',
+        empty:
+          '尚未保存任何 SES 投递事件。通过 SES 发信且 SNS 推送通知后才会出现；无法匹配到消息的通知不会保存。',
+        columns: {
+          received: '收到时间',
+          type: '事件',
+          detail: '详情',
+          messageId: 'SES 消息 ID',
+        },
+        types: {
+          accepted: '已发送',
+          delivered: '已投递',
+          deferred: '临时退信 / 延迟',
+          bounced: '永久退信',
+          failed: '未确定退信',
+          rejected: '已拒绝',
+          complained: '投诉',
+        },
       },
       banners: {
         logTitle: '外发邮件不会真正投递',
