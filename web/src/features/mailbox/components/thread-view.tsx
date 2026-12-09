@@ -58,8 +58,9 @@ export interface ReaderProps {
   onClose: () => void;
   /** Opens the next message once the open one was moved out of the view; `onClose` without it. */
   onLeave?: () => void;
-  onReply: (message: MailMessage) => void;
-  onReplyAll: (message: MailMessage) => void;
+  /** `typed` is text the member already wrote for this reply; it goes above the quote. */
+  onReply: (message: MailMessage, typed?: string) => void;
+  onReplyAll: (message: MailMessage, typed?: string) => void;
   onForward: (message: MailMessage) => void;
 }
 

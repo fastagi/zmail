@@ -2498,6 +2498,8 @@ const messages = {
     sending: 'Sending…',
     shortcutHint: '⌘↵ to send',
     discard: 'Close quick reply',
+    discarded: 'Reply discarded',
+    replacedByAi: 'The AI draft replaced what you wrote',
   },
   searchChips: {
     label: 'Quick search filters',

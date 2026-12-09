@@ -13,6 +13,7 @@ import {
   replyAllDraft,
   type ComposeDraft,
 } from '@/features/mailbox/components/compose-drafts';
+import { withTypedBody } from '@/features/mailbox/components/quick-reply-drafts';
 import { useComposeFocusReturn } from '@/features/mailbox/components/compose-focus';
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
 import type {
@@ -354,9 +355,12 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
         ? () => setOpenParam(rows[openIndex + 1].id)
         : null,
     onClose: () => setOpenParam(null),
-    onReply: (message: MailMessage) => withSender(() => quotedReplyDraft(message, replyCopy)),
-    onReplyAll: (message: MailMessage) =>
-      withSender(mailbox => replyAllDraft(message, mailbox.address, replyCopy)),
+    onReply: (message: MailMessage, typed?: string) =>
+      withSender(() => withTypedBody(quotedReplyDraft(message, replyCopy), typed)),
+    onReplyAll: (message: MailMessage, typed?: string) =>
+      withSender(mailbox =>
+        withTypedBody(replyAllDraft(message, mailbox.address, replyCopy), typed)
+      ),
     onForward: (message: MailMessage) =>
       withSender(() =>
         forwardDraft(message, {
@@ -621,10 +625,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   };
 
   const useTriageDraft = (message: MailMessage, body: string) =>
-    withSender(() => {
-      const reply = quotedReplyDraft(message, replyCopy);
-      return { ...reply, body: `${body}\n\n${reply.body ?? ''}` };
-    });
+    withSender(() => withTypedBody(quotedReplyDraft(message, replyCopy), body));
 
   return {
     organizationId,

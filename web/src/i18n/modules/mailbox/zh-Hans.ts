@@ -2372,6 +2372,8 @@ const messages = {
     sending: '正在发送…',
     shortcutHint: '⌘↵ 发送',
     discard: '收起快捷回复',
+    discarded: '已丢弃这条回复',
+    replacedByAi: 'AI 草稿替换了你写的内容',
   },
   searchChips: {
     label: '快捷搜索筛选',
