@@ -3,6 +3,6 @@
 # the equivalent reason and effectiveUntil fields. Root governance enforces it.
 
 [[IgnoredVulns]]
-id = "GHSA-vfj7-8cjw-p6xm"
-ignoreUntil = 2026-12-31
-reason = "braces 3.0.3 has no fixed release. Web reaches it only through micromatch in @parcel/watcher (next-intl message extraction) and fast-glob in eslint-config-next. Both expand glob patterns from repository configuration, never from request input, so the nested-pattern stack exhaustion is not attacker-reachable. Remove when a patched braces ships."
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-31
+reason = "glob 7.2.3 exists only in apps/desktop build tooling: electron-builder 26.18.0 pins @electron/asar 3.4.1 (glob ^7) and electron-winstaller reaches it through temp -> rimraf 2.6.3. The only fix is glob 14.0.6, whose promise-only API breaks both callers (asar promisifies glob.glob, rimraf 2 passes a callback), and no 7.x fix exists. The advisory needs the glob ignore option plus a brace-containing root; neither caller passes ignore, and both glob over local packaging paths, never request input. Remove when electron-builder ships a glob 14 compatible @electron/asar."
