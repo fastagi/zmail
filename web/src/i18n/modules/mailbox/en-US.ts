@@ -486,6 +486,7 @@ const messages = {
     factsAmount: 'Amount',
     listMail: 'From a mailing list.',
     unsubscribe: 'Unsubscribe',
+    joinMeeting: 'Join {provider} meeting',
     magicLinkTitle: 'Sign-in link',
     magicLinkCopy: 'Copy login link',
     magicLinkCopied: 'Login link copied',
