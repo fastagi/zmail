@@ -105,6 +105,39 @@ function useRowTime(zone: string): (iso: string) => string {
  * this listing. `onShowSidebar` opens the mailboxes below 1024px, where the sidebar is a rail or
  * hidden.
  */
+/**
+ * The refresh button spins only for a refresh the member asked for: the list also refetches in
+ * the background every few seconds, and a spinner on each poll reads as constant loading. The
+ * spin lasts until the fetch it started ends, or briefly when nothing needed fetching.
+ */
+function useAskedRefresh(refreshing: boolean, onRefresh: () => void) {
+  const [asked, setAsked] = useState(false);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!asked) return undefined;
+    if (refreshing) {
+      started.current = true;
+      return undefined;
+    }
+    const done = window.setTimeout(
+      () => {
+        started.current = false;
+        setAsked(false);
+      },
+      started.current ? 0 : 600
+    );
+    return () => window.clearTimeout(done);
+  }, [asked, refreshing]);
+  return {
+    spinning: asked,
+    refresh: () => {
+      started.current = false;
+      setAsked(true);
+      onRefresh();
+    },
+  };
+}
+
 export function InboxListHeader({
   title,
   mailboxSelected,
@@ -159,6 +192,7 @@ export function InboxListHeader({
   searchRef?: Ref<HTMLInputElement>;
 }) {
   const t = useT('mailbox');
+  const manual = useAskedRefresh(refreshing, onRefresh);
   const selectTab = (value: ListTab) => {
     if (value === 'attachments') onAttachmentsChange?.(true);
     else if (value === 'unread') onUnreadChange(true);
@@ -256,11 +290,11 @@ export function InboxListHeader({
           variant="ghost"
           aria-label={t('actions.refresh')}
           title={t('actions.refresh')}
-          aria-busy={refreshing}
-          disabled={refreshing}
-          onClick={onRefresh}
+          aria-busy={manual.spinning}
+          disabled={manual.spinning}
+          onClick={manual.refresh}
         >
-          <RefreshCw className={cn('size-4', refreshing && 'motion-safe:animate-spin')} />
+          <RefreshCw className={cn('size-4', manual.spinning && 'motion-safe:animate-spin')} />
         </Button>
         {mailboxHref ? (
           <Button asChild size="sm" isIcon variant="ghost">
