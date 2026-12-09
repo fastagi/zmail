@@ -2160,6 +2160,16 @@ describe('inbox keyboard shortcuts', () => {
     }
   });
 
+  it('a new message opens docked beside the inbox, like a reply', async () => {
+    renderRoute();
+
+    press('c');
+    const subject = await screen.findByLabelText('Subject');
+    expect(subject.closest('[data-compose-mode]')).toHaveAttribute('data-compose-mode', 'docked');
+    // The list stays on the page while the member writes.
+    expect(screen.getByRole('searchbox', { name: 'Search all mail' })).toBeInTheDocument();
+  });
+
   it('closing the compose dialog keeps what was written as a draft, without asking', async () => {
     renderRoute();
 
