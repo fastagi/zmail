@@ -489,12 +489,6 @@ function MessageCard({
         </Alert>
       ) : null}
 
-      {message.attachments.length > 0 ? (
-        <Suspense fallback={null}>
-          <MailAttachmentList message={message} />
-        </Suspense>
-      ) : null}
-
       {!isMasked &&
       VERIFICATION_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
         <Suspense fallback={null}>
@@ -513,6 +507,12 @@ function MessageCard({
             text={message.text_body}
             html={message.html_body}
           />
+        </Suspense>
+      ) : null}
+
+      {message.attachments.length > 0 ? (
+        <Suspense fallback={null}>
+          <MailAttachmentList message={message} />
         </Suspense>
       ) : null}
 
