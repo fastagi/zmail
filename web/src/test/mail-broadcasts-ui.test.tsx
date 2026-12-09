@@ -30,6 +30,7 @@ const state = vi.hoisted(() => {
     recipientCalls: [] as { status: unknown; live: boolean }[],
     searchParams: new URLSearchParams(),
     save: mutation(),
+    saveTemplate: mutation(),
     send: mutation(),
     cancel: mutation(),
     pause: mutation(),
@@ -54,6 +55,7 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
 vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
   useMailTemplates: () => state.templates,
   useMailTemplate: () => state.template,
+  useSaveMailTemplate: () => state.saveTemplate,
 }));
 vi.mock('@/features/mailbox/hooks/use-mail-contacts', () => ({
   useMailContactLists: () => state.lists,
@@ -168,7 +170,13 @@ describe('mail broadcasts console', () => {
     ]);
     state.recipientCalls = [];
     state.searchParams = new URLSearchParams();
-    for (const mutation of [state.save, state.send, state.cancel, state.remove]) {
+    for (const mutation of [
+      state.save,
+      state.saveTemplate,
+      state.send,
+      state.cancel,
+      state.remove,
+    ]) {
       mutation.isPending = false;
       mutation.mutateAsync.mockReset();
     }
@@ -196,6 +204,7 @@ describe('mail broadcasts console', () => {
     state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'November' } });
     chooseOption(screen.getByLabelText('From'), 'news@mail.example.com');
     chooseOption(screen.getByLabelText('Template'), 'Newsletter');
@@ -236,10 +245,107 @@ describe('mail broadcasts console', () => {
     expect(toast.success).toHaveBeenCalledWith('Draft created');
   });
 
+  it('writes a new broadcast in place and saves the content as a template behind the scenes', async () => {
+    state.saveTemplate.mutateAsync.mockResolvedValue({ id: 21 });
+    state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+
+    // Writing is the default, with sender and list already picked; no template to choose.
+    expect(screen.getByRole('radio', { name: 'Write it here' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.queryByLabelText('Template')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Launch day' } });
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Hi {{first_name}},\n\nWe launched <today>.' },
+    });
+    // The name is optional and follows the subject.
+    expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'Launch day');
+    expect(screen.getByRole('region', { name: 'Preview' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() =>
+      expect(state.save.mutateAsync).toHaveBeenCalledWith({
+        input: {
+          name: 'Launch day',
+          mailbox_id: 2,
+          template_id: 21,
+          list_id: 4,
+          unsubscribe_label: '',
+          test_percent: 0,
+          test_wait_minutes: 30,
+          variables: {},
+        },
+      })
+    );
+    expect(state.saveTemplate.mutateAsync).toHaveBeenCalledWith({
+      input: {
+        name: expect.stringMatching(/^Launch day \u00b7 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/u),
+        subject: 'Launch day',
+        text: 'Hi {{first_name}},\n\nWe launched <today>.',
+        html: '<p>Hi {{first_name}},</p>\n<p>We launched &lt;today&gt;.</p>',
+      },
+    });
+  });
+
+  it('reuses the template it created when saving the broadcast failed', async () => {
+    state.saveTemplate.mutateAsync.mockResolvedValue({ id: 21 });
+    state.save.mutateAsync
+      .mockRejectedValueOnce(new ApiError('down', ApiErrorCode.MAILBOX_BROADCAST_INVALID, 422))
+      .mockResolvedValueOnce(broadcast({ id: 11 }));
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Hello' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Body' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(state.save.mutateAsync).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(state.save.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(state.saveTemplate.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ templateId: 21 })
+    );
+  });
+
+  it('retries a taken template name once with a suffix', async () => {
+    state.saveTemplate.mutateAsync
+      .mockRejectedValueOnce(new ApiError('taken', ApiErrorCode.MAILBOX_TEMPLATE_NAME_TAKEN, 409))
+      .mockResolvedValueOnce({ id: 22 });
+    state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Hello' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Body' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() =>
+      expect(state.save.mutateAsync).toHaveBeenCalledWith({
+        input: expect.objectContaining({ template_id: 22 }),
+      })
+    );
+    expect(state.saveTemplate.mutateAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it('links to what a broadcast still needs', () => {
+    state.lists.data = [];
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+
+    expect(screen.getByText('Almost ready. A broadcast still needs:')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'A contact list' })).toHaveAttribute(
+      'href',
+      '/console/mail-contacts'
+    );
+    expect(screen.queryByRole('link', { name: 'A mailbox to send from' })).toBeNull();
+  });
+
   it('picks the sender, template, and list for a new broadcast when each has one choice', async () => {
     state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }));
 
     expect(screen.getByLabelText('From')).toHaveTextContent('news@mail.example.com');
     expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
@@ -261,6 +367,7 @@ describe('mail broadcasts console', () => {
     ];
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }));
 
     expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
     expect(screen.getByLabelText('Contact list')).not.toHaveTextContent(/Customers|Partners/u);
@@ -588,6 +695,7 @@ describe('mail broadcasts console', () => {
 
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Flash sale' } });
     chooseOption(screen.getByLabelText('From'), 'news@mail.example.com');
     chooseOption(screen.getByLabelText('Template'), 'Newsletter');
@@ -629,6 +737,7 @@ describe('mail broadcasts console', () => {
 
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }));
 
     // The only template is already picked, so its preview shows at once.
     const preview = screen.getByRole('region', { name: 'Preview' });
