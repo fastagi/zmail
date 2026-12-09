@@ -3,4 +3,4 @@
  * this, and loads the extractor and its chips when it matches, so other mail pays nothing.
  */
 export const KEY_FACTS_HINT_RE =
-  /[$€£¥￥]|\b(?:usd|eur|gbp|rmb|cny|due|deadline|by|before|until|expires?)\b|元|截止|到期|最晚|请于|请在|须于/iu;
+  /[$€£¥\uffe5]|\b(?:usd|eur|gbp|rmb|cny|due|deadline|by|before|until|expires?)\b|\u5143|\u622a\u6b62|\u5230\u671f|\u6700\u665a|\u8bf7\u4e8e|\u8bf7\u5728|\u987b\u4e8e/iu;
