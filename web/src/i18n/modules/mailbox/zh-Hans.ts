@@ -471,6 +471,8 @@ const messages = {
     factsLabel: '要点',
     factsDue: '截止',
     factsAmount: '金额',
+    listMail: '这是一封订阅邮件。',
+    unsubscribe: '退订',
     magicLinkTitle: '登录链接',
     magicLinkCopy: '复制登录链接',
     magicLinkCopied: '已复制登录链接',

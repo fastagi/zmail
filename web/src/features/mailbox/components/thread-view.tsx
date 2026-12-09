@@ -23,6 +23,7 @@ import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import { VERIFICATION_HINT_RE } from '@/features/mailbox/utils/verification-hint';
 import { KEY_FACTS_HINT_RE } from '@/features/mailbox/utils/key-facts-hint';
+import { UNSUBSCRIBE_HINT_RE } from '@/features/mailbox/utils/unsubscribe-hint';
 import {
   ErrorAlert,
   ReaderArticleSkeleton,
@@ -48,6 +49,7 @@ const VerificationCodeCard = lazy(
   () => import('@/features/mailbox/components/verification-code-card')
 );
 const KeyFactsStrip = lazy(() => import('@/features/mailbox/components/key-facts-strip'));
+const UnsubscribeChip = lazy(() => import('@/features/mailbox/components/unsubscribe-chip'));
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -511,6 +513,12 @@ function MessageCard({
             text={message.text_body}
             html={message.html_body}
           />
+        </Suspense>
+      ) : null}
+
+      {UNSUBSCRIBE_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <UnsubscribeChip text={message.text_body} html={message.html_body} />
         </Suspense>
       ) : null}
 

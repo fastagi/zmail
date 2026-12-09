@@ -484,6 +484,8 @@ const messages = {
     factsLabel: 'Key facts',
     factsDue: 'Due',
     factsAmount: 'Amount',
+    listMail: 'From a mailing list.',
+    unsubscribe: 'Unsubscribe',
     magicLinkTitle: 'Sign-in link',
     magicLinkCopy: 'Copy login link',
     magicLinkCopied: 'Login link copied',
