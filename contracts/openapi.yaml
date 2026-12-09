@@ -4308,6 +4308,49 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /v1/operator/mail-providers/ses-identity-checks:
+    post:
+      operationId: checkOperatorMailProviderSESIdentity
+      summary: Check whether Amazon SES can send from one address
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Reads the SES email identity for the address, then its domain and parent domains up to the registrable domain, in the configured region, and answers whether SES will send from the address with identity, verification, DKIM, and MAIL FROM checks and the DNS records to publish. A missing identity is a `200` result; SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. A POST keeps the address out of URLs and access logs. Limited to 5 per operator per minute.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckRequest'
+      responses:
+        '200':
+          description: The SES identity checks for the address.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/operator/system:
     get:
       operationId: getOperatorSystemStatus
@@ -16262,6 +16305,160 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorSESDeliveryEvents'
+    OperatorMailProviderSESIdentityCheckRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address to send from; defaults to `noreply@<sending_domain>`.
+    OperatorMailProviderSESDNSRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - name
+        - value
+      properties:
+        type:
+          type: string
+          enum:
+            - CNAME
+            - MX
+            - TXT
+        name:
+          type: string
+        value:
+          type: string
+    OperatorMailProviderSESIdentityCheckItem:
+      type: object
+      additionalProperties: false
+      required:
+        - check
+        - status
+        - code
+        - identity
+        - records
+      properties:
+        check:
+          type: string
+          enum:
+            - identity
+            - verification
+            - dkim
+            - mail_from
+        status:
+          type: string
+          enum:
+            - pass
+            - info
+            - warn
+            - fail
+        code:
+          type: string
+          enum:
+            - identity_missing
+            - email_identity_found
+            - domain_identity_found
+            - parent_domain_identity_found
+            - verified
+            - email_verification_pending
+            - domain_verification_pending
+            - verification_temporary_failure
+            - verification_failed
+            - verification_not_started
+            - dkim_signing
+            - dkim_signing_disabled
+            - dkim_pending
+            - dkim_failed
+            - dkim_not_started
+            - dkim_no_domain_identity
+            - mail_from_default
+            - mail_from_verified
+            - mail_from_pending
+            - mail_from_failed
+          description: The finding; clients map it to the fix to show.
+        identity:
+          type: string
+          description: The identity or domain the check is about; for `identity_missing` the domain to verify, for MAIL FROM checks the MAIL FROM domain.
+        records:
+          type: array
+          maxItems: 5
+          description: Public DNS records to publish for a pending or failed DKIM or MAIL FROM check (Easy DKIM CNAMEs, MAIL FROM MX and SPF); empty otherwise.
+          items:
+            $ref: '#/components/schemas/OperatorMailProviderSESDNSRecord'
+    OperatorMailProviderSESIdentityCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+        - domain
+        - region
+        - outcome
+        - provider_code
+        - provider_status
+        - sendable
+        - identity
+        - identity_type
+        - checks
+        - checked_at
+      properties:
+        address:
+          type: string
+        domain:
+          type: string
+        region:
+          type: string
+          description: The configured SES region the identities were read in.
+        outcome:
+          type: string
+          enum:
+            - checked
+            - rejected
+            - unavailable
+          description: '`checked`: SES answered every lookup. `rejected`: SES refused a lookup (for example without `ses:GetEmailIdentity` permission). `unavailable`: no readable answer.'
+        provider_code:
+          type: string
+          description: The sanitized SES failure code when not `checked`, such as `ses.access_denied_exception`.
+        provider_status:
+          type: integer
+          description: The SES HTTP status for a rejection, otherwise 0.
+        sendable:
+          type: boolean
+          description: Whether a verified email or domain identity covers the address.
+        identity:
+          type: string
+          description: The identity the verification check describes; empty when none exists.
+        identity_type:
+          type: string
+          enum:
+            - email_address
+            - domain
+            - ''
+        checks:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckItem'
+        checked_at:
+          type: string
+          format: date-time
+    OperatorMailProviderSESIdentityCheckResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheck'
     OperatorOrganization:
       type: object
       additionalProperties: false

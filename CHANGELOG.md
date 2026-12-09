@@ -27,6 +27,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   last 20 stored SES delivery events (time, type, detail tokens, SES message ID, no recipients) once
   they are. `GET /v1/operator/mail-providers` adds `sns_callback_path` and `sns_callback_url`; new
   `GET /v1/operator/mail-providers/ses-events` (`operator:manage`). No migration.
+- **SES sender identity check.** Before a test send, the Mail providers page checks whether Amazon
+  SES can send from the From address (default `noreply@<sending domain>`): the email or domain
+  identity (parent domains included) in the configured region, its verification, DKIM signing, and
+  MAIL FROM status, each with the fix and the DNS records to publish.
+  `POST /v1/operator/mail-providers/ses-identity-checks` (`operator:manage`, 5 checks per operator
+  per minute, read-only SESv2 `GetEmailIdentity`, audited without addresses). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is

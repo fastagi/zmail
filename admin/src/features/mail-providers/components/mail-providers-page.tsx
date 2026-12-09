@@ -26,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { SESAccountPanel } from '@/features/mail-providers/components/ses-account-panel';
 import { SESEventsPanel } from '@/features/mail-providers/components/ses-events-panel';
+import { SESIdentityCheck } from '@/features/mail-providers/components/ses-identity-check';
 import {
   isMailProvidersCapabilityError,
   testSendErrorKey,
@@ -378,6 +379,9 @@ function TestSendCard({ data }: { data: OperatorMailProviders }) {
         </form>
       )}
       {testSend.data ? <TestSendResult result={testSend.data} /> : null}
+      {provider === 'ses' ? (
+        <SESIdentityCheck address={from.trim() || defaultFrom} invalid={fromInvalid} />
+      ) : null}
     </SectionCard>
   );
 }

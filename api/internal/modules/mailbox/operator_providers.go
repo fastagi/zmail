@@ -48,6 +48,9 @@ type OperatorProvidersHandler struct {
 	newSESAccount func(cfg config.MailboxConfig) mailtransport.SESAccountReader
 	limit         ratelimit.Store
 	now           func() time.Time
+	// newSESIdentityReader and identityLimit serve the SES sender identity check.
+	newSESIdentityReader func(cfg config.MailboxConfig) mailtransport.SESIdentityReader
+	identityLimit        ratelimit.Store
 }
 
 // NewOperatorProvidersHandler creates the operator mail provider handler from typed configuration.
@@ -68,7 +71,9 @@ func NewOperatorProvidersHandler(cfg *config.Config, limits *ratelimit.Stores) *
 		limit: limits.New(ratelimit.Rule{
 			Name: ruleOperatorProviderTestSend, Max: operatorProviderTestSendsPerMinute, Window: time.Minute,
 		}),
-		now: time.Now,
+		now:                  time.Now,
+		newSESIdentityReader: mailtransport.NewSESIdentityReader,
+		identityLimit:        newOperatorSESIdentityCheckLimit(limits),
 	}
 }
 

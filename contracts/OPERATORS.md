@@ -241,15 +241,16 @@ the before and after values.
 ## Mail Providers
 
 Registered only when the `mailbox` starter is selected; every route needs `operator:manage`, and the
-test send also requires `Origin` and `X-CSRF-Token`. Provider credentials stay environment
+`POST` routes also require `Origin` and `X-CSRF-Token`. Provider credentials stay environment
 configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never return or change them.
 
 | Operation | Method and path | Success |
 |---|---|---|
 | Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
 | SES account status | `GET /v1/operator/mail-providers/ses-account` | `200 ses account status` |
-| Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
 | Recent SES delivery events | `GET /v1/operator/mail-providers/ses-events` | `200 SES delivery events` |
+| SES identity check | `POST /v1/operator/mail-providers/ses-identity-checks` | `200 SES identity check` |
+| Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
 
 Mail provider status is `{ default_provider, sending_domain, providers }`. `default_provider` is the
 resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or `""`), `sending_domain` the resolved
@@ -313,6 +314,46 @@ enforcement_status, send_quota: { max_24_hour_send, max_send_rate, sent_last_24_
 - SES without credentials returns `409 MAILBOX.PROVIDER_NOT_CONFIGURED` without a network call.
 - Contact details, suppression attributes, and other account details SES returns are dropped. The
   read is not rate limited or audited and is never cached (`Cache-Control: private, no-store`).
+### SES Identity Check
+
+The SES identity check tells the operator, before a test send, whether Amazon SES will send from one
+address and what to fix. It takes `{ address? }`, one bare address of at most 254 characters that
+defaults to `noreply@<sending_domain>`; it is a `POST` so the address stays out of URLs and access
+logs. In the configured `MAILBOX_SES_REGION` it reads the SESv2 email identity for the address, then
+the domain identity for its domain and, when that is missing, each parent domain up to the
+registrable domain (SES sends from a subdomain of a verified domain). It answers
+`{ address, domain, region, outcome, provider_code, provider_status, sendable, identity,
+identity_type, checks, checked_at }`:
+
+- `outcome` is `checked` when SES answered every lookup, `rejected` when SES refused one
+  (`provider_code` such as `ses.access_denied_exception` when the credentials lack
+  `ses:GetEmailIdentity`, `provider_status` its HTTP status), or `unavailable` without a readable
+  answer. Only `checked` carries checks.
+- `sendable` is true when a verified email identity or a verified domain identity covers the address.
+  `identity` and `identity_type` (`email_address`, `domain`, or `""`) name the identity the
+  verification check describes. A missing identity is a result, never `404`.
+- `checks` holds at most four `{ check, status, code, identity, records }` items in the order
+  `identity`, `verification`, `dkim`, `mail_from`; `status` is `pass`, `info`, `warn`, or `fail`.
+  - `identity`: `email_identity_found`, `domain_identity_found`, `parent_domain_identity_found`, or
+    `identity_missing` (then `identity` is the domain to verify and no other check follows).
+  - `verification`: `verified`, `email_verification_pending`, `domain_verification_pending`,
+    `verification_temporary_failure`, `verification_failed`, or `verification_not_started`.
+  - `dkim` describes the domain identity: `dkim_signing`, `dkim_signing_disabled`, `dkim_pending`,
+    `dkim_failed`, `dkim_not_started`, or `dkim_no_domain_identity` when only the address is
+    verified (then no `mail_from` check follows).
+  - `mail_from`: `mail_from_verified`, `mail_from_pending`, `mail_from_failed` (`fail` when the
+    identity rejects mail on an MX failure, otherwise `warn`), or `mail_from_default` (`info`: SES
+    uses its own MAIL FROM domain).
+- `records` lists public DNS records to publish for a pending, failed, or unstarted DKIM check (the
+  Easy DKIM `CNAME` records `<token>._domainkey.<domain>` → `<token>.dkim.amazonses.com`) and for a
+  pending or failed MAIL FROM check (`MX` `10 feedback-smtp.<region>.amazonses.com` and `TXT`
+  `v=spf1 include:amazonses.com ~all`); otherwise it is empty. Bring-your-own DKIM keys get no
+  records. No credential, policy, or tag is returned.
+- Validation, `409 MAILBOX.PROVIDER_NOT_CONFIGURED` (SES without credentials, no network call), and
+  `429 COMMON.RATE_LIMITED` (5 checks per operator per minute, separate from test sends) behave as
+  for the test send. Each check records one audit entry (`action` `identity_check`, `resource`
+  `mail_providers`, target `ses`) with metadata `{ provider, outcome, sendable, identity_type,
+  provider_code }`; the address is not recorded. The check changes nothing in SES.
 
 ## Mail Metrics
 
