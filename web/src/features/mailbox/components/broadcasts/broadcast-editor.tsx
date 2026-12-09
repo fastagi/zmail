@@ -377,10 +377,13 @@ export function BroadcastEditor({
           cancelLabel={t('broadcasts.keep')}
           destructive
           pending={false}
-          onCancel={() => editor.setConfirm(null)}
+          onCancel={() => {
+            editor.setConfirm(null);
+            editor.stay();
+          }}
           onConfirm={() => {
             editor.setConfirm(null);
-            onBack();
+            editor.leave(onBack);
           }}
         />
       ) : null}
