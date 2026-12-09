@@ -23,6 +23,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { dialogDismissGuard } from '@/components/common/dialog-dismiss-guard';
 import {
   Dialog,
   DialogBody,
@@ -432,6 +433,12 @@ function EndpointDialog({
   const update = useUpdateWebhookEndpoint(organizationId);
   const mutationError = create.error ?? update.error;
   const pending = create.isPending || update.isPending;
+  const initialTypes = endpoint?.event_types ?? eventTypes;
+  const dirty =
+    name !== (endpoint?.name ?? '') ||
+    url !== (endpoint?.url ?? '') ||
+    selected.length !== initialTypes.length ||
+    selected.some(eventType => !initialTypes.includes(eventType));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -463,7 +470,7 @@ function EndpointDialog({
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent {...dialogDismissGuard(dirty || pending)}>
         <DialogHeader>
           <DialogTitle>{t(endpoint ? 'form.editTitle' : 'form.createTitle')}</DialogTitle>
           <DialogDescription>{t('form.description')}</DialogDescription>
