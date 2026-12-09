@@ -467,6 +467,7 @@ export function InboxList({
               <div
                 role="option"
                 data-row-id={item.id}
+                data-checked={checked || undefined}
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
@@ -475,9 +476,9 @@ export function InboxList({
                   unread &&
                     'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-brand',
                   checked
-                    ? 'bg-blue-50/80 ring-1 ring-inset ring-blue-200/80 dark:bg-blue-950/50 dark:ring-blue-800/80'
+                    ? 'bg-brand-subtle'
                     : selected
-                      ? 'bg-blue-50 ring-1 ring-inset ring-blue-200 dark:bg-blue-950/65 dark:ring-blue-800'
+                      ? 'bg-row-selected'
                       : unread
                         ? 'bg-bg-surface/70 hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
                         : 'hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
@@ -621,7 +622,7 @@ export function InboxList({
                   aria-label={t('inbox.quickActions.label', { subject })}
                   onClick={event => event.stopPropagation()}
                   className={cn(
-                    'absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-border-subtle/80 bg-bg-surface/95 px-1 py-0.5 opacity-0 shadow-sm backdrop-blur-xs transition-opacity duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none',
+                    'absolute top-1 right-2 z-10 flex items-center gap-0.5 rounded-md bg-row-hover px-0.5 opacity-0 group-has-[[aria-selected=true]]/row:bg-row-selected group-has-[[data-checked]]/row:bg-brand-subtle transition-opacity duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none',
                     snoozeOpen && 'opacity-100'
                   )}
                 >
