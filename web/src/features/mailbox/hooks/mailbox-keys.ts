@@ -119,6 +119,16 @@ export const mailboxKeys = {
       filters.until ?? '',
       filters.tz,
     ] as const,
+  /**
+   * The first page of an inbox listing, polled alone while more pages are loaded. Outside
+   * `inboxes`, so writes that patch every listing never meet a plain page.
+   */
+  inboxHead: (organizationId: number, filters: InboxFilters) =>
+    [
+      ...mailboxKeys.organization(organizationId),
+      'inbox-head',
+      ...mailboxKeys.inbox(organizationId, filters).slice(3),
+    ] as const,
   /** Every unified inbox count of the organization, whatever the zone. */
   allInboxCounts: (organizationId: number) =>
     [...mailboxKeys.organization(organizationId), 'inbox-counts'] as const,
