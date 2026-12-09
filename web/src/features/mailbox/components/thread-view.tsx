@@ -25,6 +25,7 @@ import { TRACKING_HINT_RE } from '@/features/mailbox/utils/tracking-hint';
 import { VERIFICATION_HINT_RE } from '@/features/mailbox/utils/verification-hint';
 import { KEY_FACTS_HINT_RE } from '@/features/mailbox/utils/key-facts-hint';
 import { UNSUBSCRIBE_HINT_RE } from '@/features/mailbox/utils/unsubscribe-hint';
+import { MEETING_HINT_RE } from '@/features/mailbox/utils/meeting-hint';
 import {
   ErrorAlert,
   ReaderArticleSkeleton,
@@ -55,6 +56,7 @@ const VerificationCodeCard = lazy(
 );
 const KeyFactsStrip = lazy(() => import('@/features/mailbox/components/key-facts-strip'));
 const UnsubscribeChip = lazy(() => import('@/features/mailbox/components/unsubscribe-chip'));
+const MeetingJoinButton = lazy(() => import('@/features/mailbox/components/meeting-join-button'));
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -522,6 +524,12 @@ function MessageCard({
             text={message.text_body}
             html={message.html_body}
           />
+        </Suspense>
+      ) : null}
+
+      {MEETING_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <MeetingJoinButton text={message.text_body} html={message.html_body} />
         </Suspense>
       ) : null}
 

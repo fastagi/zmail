@@ -117,6 +117,14 @@ const demo = [
     }),
   ],
   [
+    'meeting invite',
+    message({
+      from: 'Maya Chen <maya@demo.example>',
+      subject: 'Design review, Thursday 3pm',
+      text: 'Hi team,\n\nDesign review on Thursday at 3pm.\nJoin: https://meet.google.com/abc-defg-hij\n\nMaya',
+    }),
+  ],
+  [
     'newsletter',
     message({
       from: 'Product Weekly <news@productweekly.example>',

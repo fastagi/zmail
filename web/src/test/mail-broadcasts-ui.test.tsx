@@ -236,6 +236,36 @@ describe('mail broadcasts console', () => {
     expect(toast.success).toHaveBeenCalledWith('Draft created');
   });
 
+  it('picks the sender, template, and list for a new broadcast when each has one choice', async () => {
+    state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+
+    expect(screen.getByLabelText('From')).toHaveTextContent('news@mail.example.com');
+    expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
+    expect(screen.getByLabelText('Contact list')).toHaveTextContent('Customers (12 contacts)');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'November' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() =>
+      expect(state.save.mutateAsync).toHaveBeenCalledWith({
+        input: expect.objectContaining({ mailbox_id: 2, template_id: 3, list_id: 4 }),
+      })
+    );
+  });
+
+  it('leaves a choice open when there is more than one option', () => {
+    state.lists.data = [
+      { id: 4, name: 'Customers', contact_count: 12, created_at: now() },
+      { id: 5, name: 'Partners', contact_count: 3, created_at: now() },
+    ];
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+
+    expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
+    expect(screen.getByLabelText('Contact list')).not.toHaveTextContent(/Customers|Partners/u);
+  });
+
   it('sends a saved draft after confirmation', async () => {
     state.send.mutateAsync.mockResolvedValue(broadcast({ id: 8, status: 'sending' }));
     renderBroadcasts();
@@ -599,9 +629,8 @@ describe('mail broadcasts console', () => {
 
     renderBroadcasts();
     fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
-    expect(screen.queryByRole('region', { name: 'Preview' })).toBeNull();
 
-    chooseOption(screen.getByLabelText('Template'), 'Newsletter');
+    // The only template is already picked, so its preview shows at once.
     const preview = screen.getByRole('region', { name: 'Preview' });
     expect(
       within(preview).getByText(

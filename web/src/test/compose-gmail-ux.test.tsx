@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ComposeDialog, emptyDraft } from '@/features/mailbox/components/compose-dialog';
 import { RecipientChipsInput } from '@/features/mailbox/components/recipient-chips-input';
+import { mailboxKeys } from '@/features/mailbox/hooks/mailbox-keys';
 import { setUndoSendDelayMs } from '@/features/mailbox/components/undo-send';
+import {
+  collectCorrespondents,
+  matchCorrespondents,
+} from '@/features/mailbox/utils/recipient-suggestions';
 import { messages } from '@/i18n/modules';
 
 const state = vi.hoisted(() => ({
@@ -49,8 +54,10 @@ vi.mock('@/features/mailbox/hooks/use-mail-drafts', () => ({
   useDeleteMailDraft: () => state.deleteDraft,
 }));
 
-function renderWithProviders(ui: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderWithProviders(
+  ui: React.ReactNode,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale="en-US" messages={messages as unknown as AbstractIntlMessages}>
@@ -300,5 +307,103 @@ describe('Gmail docked floating composer & recipient chips UX', () => {
         text: 'Body',
       })
     );
+  });
+});
+
+function cachedMessage(
+  direction: 'inbound' | 'outbound',
+  from: string,
+  to: string[],
+  name = ''
+): Record<string, unknown> {
+  return {
+    direction,
+    from: { address: from, name },
+    to,
+    cc: [],
+    mailbox_address: 'hello@mail.example.com',
+  };
+}
+
+function seededClient() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData([...mailboxKeys.organization(1), 'inbox', 'all'], {
+    pages: [
+      {
+        items: [
+          cachedMessage('inbound', 'maya.chen@acme.test', ['hello@mail.example.com'], 'Maya Chen'),
+          cachedMessage('inbound', 'noreply@github.com', ['hello@mail.example.com'], 'GitHub'),
+          cachedMessage('outbound', 'hello@mail.example.com', ['Leo Park <leo@northwind.test>']),
+          cachedMessage('inbound', 'leo@northwind.test', ['hello@mail.example.com'], 'Leo Park'),
+          cachedMessage('outbound', 'hello@mail.example.com', ['mark@acme.test']),
+        ],
+        meta: {},
+      },
+    ],
+    pageParams: [undefined],
+  });
+  // Another organization's mail never leaks into suggestions.
+  queryClient.setQueryData([...mailboxKeys.organization(2), 'inbox'], {
+    pages: [{ items: [cachedMessage('inbound', 'other@org.test', [])] }],
+  });
+  return queryClient;
+}
+
+describe('recipient suggestions from loaded mail', () => {
+  it('ranks people written to above senders and skips own and automated addresses', () => {
+    expect(collectCorrespondents(seededClient(), 1)).toEqual([
+      { address: 'leo@northwind.test', name: 'Leo Park' },
+      { address: 'mark@acme.test', name: '' },
+      { address: 'maya.chen@acme.test', name: 'Maya Chen' },
+    ]);
+  });
+
+  it('matches the start of an address, an address part, or a name word', () => {
+    const people = collectCorrespondents(seededClient(), 1);
+    expect(matchCorrespondents(people, 'ma').map(person => person.address)).toEqual([
+      'mark@acme.test',
+      'maya.chen@acme.test',
+    ]);
+    expect(matchCorrespondents(people, 'chen').map(person => person.address)).toEqual([
+      'maya.chen@acme.test',
+    ]);
+    expect(matchCorrespondents(people, 'park').map(person => person.address)).toEqual([
+      'leo@northwind.test',
+    ]);
+    expect(matchCorrespondents(people, 'ma', ['Mark <mark@acme.test>'])).toEqual([
+      { address: 'maya.chen@acme.test', name: 'Maya Chen' },
+    ]);
+    expect(matchCorrespondents(people, '  ')).toEqual([]);
+  });
+
+  it('offers matching people while typing a recipient and takes one with Enter', async () => {
+    renderWithProviders(
+      <ComposeDialog
+        mailbox={{ id: 1, address: 'hello@mail.example.com' }}
+        draft={emptyDraft}
+        onClose={vi.fn()}
+      />,
+      seededClient()
+    );
+
+    const to = screen.getByRole('combobox', { name: 'To' });
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: 'ma' } });
+    const list = screen.getByRole('listbox', { name: 'People you have written with' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['mark@acme.test', 'Maya Chenmaya.chen@acme.test']);
+
+    fireEvent.keyDown(to, { key: 'ArrowDown' });
+    expect(to).toHaveAttribute('aria-activedescendant', 'mail-compose-to-suggestions-1');
+    fireEvent.keyDown(to, { key: 'Enter' });
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(
+      [...document.querySelectorAll('[data-recipient-chip="true"]')].map(chip => chip.textContent)
+    ).toEqual(['maya.chen@acme.test']);
+    expect(to).toHaveValue('');
   });
 });
