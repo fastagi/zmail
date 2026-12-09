@@ -56,6 +56,7 @@ import type {
 import { displayExternalProviderLabel } from '@/features/mailbox/utils/external-mail';
 import { senderAvatarProps } from '@/features/mailbox/utils/sender-avatar';
 
+import { useAskedRefresh } from '@/features/mailbox/hooks/use-asked-refresh';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
@@ -159,6 +160,7 @@ export function InboxListHeader({
   searchRef?: Ref<HTMLInputElement>;
 }) {
   const t = useT('mailbox');
+  const manual = useAskedRefresh(refreshing, onRefresh);
   const selectTab = (value: ListTab) => {
     if (value === 'attachments') onAttachmentsChange?.(true);
     else if (value === 'unread') onUnreadChange(true);
@@ -256,11 +258,11 @@ export function InboxListHeader({
           variant="ghost"
           aria-label={t('actions.refresh')}
           title={t('actions.refresh')}
-          aria-busy={refreshing}
-          disabled={refreshing}
-          onClick={onRefresh}
+          aria-busy={manual.spinning}
+          disabled={manual.spinning}
+          onClick={manual.refresh}
         >
-          <RefreshCw className={cn('size-4', refreshing && 'motion-safe:animate-spin')} />
+          <RefreshCw className={cn('size-4', manual.spinning && 'motion-safe:animate-spin')} />
         </Button>
         {mailboxHref ? (
           <Button asChild size="sm" isIcon variant="ghost">
