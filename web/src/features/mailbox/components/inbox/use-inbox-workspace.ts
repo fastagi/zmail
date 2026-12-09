@@ -69,7 +69,13 @@ import type { MailShortcut } from '@/features/mailbox/hooks/use-mail-shortcuts';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
 import { useIsPersonalMode } from '@/features/mailbox/stores/workspace-mode';
-import type { InboxItem, InboxView, MailMessage, MailRole, Mailbox } from '@/features/mailbox/types';
+import type {
+  InboxItem,
+  InboxView,
+  MailMessage,
+  MailRole,
+  Mailbox,
+} from '@/features/mailbox/types';
 import { canComposeFrom, isConnectedMailbox } from '@/features/mailbox/utils/connected-mailbox';
 import { useT } from '@/i18n';
 
@@ -205,9 +211,18 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   const [advanceAfter, setAdvanceAfter] = useState<number | null>(null);
 
   /** Changes the URL state in place; every change of what is listed closes the open row. */
+  // The router updates `window.location` only after it commits, so changes made in one task (a
+  // search that also sets filters) build on each other here instead of on the stale URL.
+  const pendingParams = useRef<URLSearchParams | null>(null);
   const replaceParams = useCallback(
     (change: (next: URLSearchParams) => void) => {
-      const next = new URLSearchParams(window.location.search);
+      const next = pendingParams.current ?? new URLSearchParams(window.location.search);
+      if (pendingParams.current === null) {
+        pendingParams.current = next;
+        setTimeout(() => {
+          pendingParams.current = null;
+        }, 0);
+      }
       change(next);
       const query = next.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
