@@ -92,10 +92,19 @@ import type {
   mailThreadSummarySchema,
   mailTrashPurgeSchema,
   updateMailMessagesSchema,
+  sesConnectionSchema,
 } from './schemas';
 
 export type MailboxDomain = Infer<typeof mailboxDomainSchema>;
 export type MailDomain = Infer<typeof mailDomainSchema>;
+export type SESConnection = Infer<typeof sesConnectionSchema>;
+/** What an owner or admin submits to connect or rotate the organization's SES account. */
+export type SESConnectionInput = {
+  access_key_id: string;
+  secret_access_key: string;
+  region: string;
+  configuration_set?: string;
+};
 export type MailDomainRecord = Infer<typeof mailDomainRecordSchema>;
 export type MailDomainInput = Infer<typeof mailDomainInputSchema>;
 export type MailDomainCapability = Infer<typeof mailDomainCapabilitySchema>;

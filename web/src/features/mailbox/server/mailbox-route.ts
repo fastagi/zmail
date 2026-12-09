@@ -28,6 +28,8 @@ export {
   deleteMailDnsRecordRoute,
   getCloudflareConnectionRoute,
   changeCloudflareConnectionRoute,
+  getSESConnectionRoute,
+  changeSESConnectionRoute,
 } from './domain-route';
 export {
   listMailboxesRoute,
