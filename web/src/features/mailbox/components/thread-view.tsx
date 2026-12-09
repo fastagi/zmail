@@ -517,12 +517,6 @@ function MessageCard({
         </Suspense>
       ) : null}
 
-      {MEETING_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
-        <Suspense fallback={null}>
-          <MeetingJoinButton text={message.text_body} html={message.html_body} />
-        </Suspense>
-      ) : null}
-
       {TRACKING_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
         <Suspense fallback={null}>
           <PackageTrackingChip
@@ -530,6 +524,12 @@ function MessageCard({
             text={message.text_body}
             html={message.html_body}
           />
+        </Suspense>
+      ) : null}
+
+      {MEETING_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <MeetingJoinButton text={message.text_body} html={message.html_body} />
         </Suspense>
       ) : null}
 
