@@ -88,7 +88,11 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-6">
-      <ConnectedDomains enabled={domain.custom_domains_enabled} canManage={canManage} />
+      <ConnectedDomains
+        enabled={domain.custom_domains_enabled}
+        ownDNS={domain.custom_domain_mode === 'own_dns'}
+        canManage={canManage}
+      />
 
       <section aria-labelledby="mail-domain-name" className="rounded-md border">
         <div className="space-y-1 border-b p-4">

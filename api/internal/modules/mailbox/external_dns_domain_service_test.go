@@ -1028,3 +1028,26 @@ func TestExternalDNSPendingCapIgnoresPreviouslyVerifiedPendingDomains(t *testing
 		t.Fatalf("fourth = %+v", fourth)
 	}
 }
+
+func TestConnectMailDomainPortUsesOwnDNSOnAnSESOnlyInstance(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	ctx := context.Background()
+	f.service.settings.CustomDomainsEnabled = false
+	f.service.zones = nil
+	f.service.domainProvider = nil
+
+	created, err := f.service.ConnectMailDomainPort(ctx, 1, 1, "acme.example.com", domain.MailDomainSendOnly)
+	if err != nil {
+		t.Fatalf("ConnectMailDomainPort: %v", err)
+	}
+	if created.DNSMode != domain.MailDomainDNSModeExternalDNSSES || created.Capability != domain.MailDomainSendOnly {
+		t.Fatalf("created = %+v; want an own-DNS send-only domain", created)
+	}
+}
+
+func TestConnectMailDomainPortKeepsCloudflareWhenTheInstanceHasZones(t *testing.T) {
+	f := newExternalDNSFixture(t)
+	if mode := f.service.defaultDNSMode(); mode != "" {
+		t.Fatalf("defaultDNSMode = %q; want the Cloudflare flow while Cloudflare domains are on", mode)
+	}
+}

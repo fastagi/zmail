@@ -45,6 +45,8 @@ export const mailboxDomainSchema = strictObject({
   broadcasts_enabled: boolean(),
   // Instance-wide: whether owners and admins may connect their own domains.
   custom_domains_enabled: boolean(),
+  // Optional so an API from before own-DNS onboarding still parses; absent means cloudflare.
+  custom_domain_mode: optional(union([literal('cloudflare'), literal('own_dns'), literal('none')])),
   // Instance-wide transactional mail settings: the switch, the two rate limits, and the domain whose
   // addresses are simulated instead of sent.
   transactional_enabled: boolean(),
@@ -86,6 +88,15 @@ export const mailDomainSchema = strictObject({
   name: string(),
   zone_name: string(),
   capability: mailDomainCapabilitySchema,
+  // Optional so an API from before own-DNS onboarding still parses; absent means a Cloudflare mode.
+  dns_mode: optional(
+    union([
+      literal('cloudflare_operator'),
+      literal('cloudflare_managed'),
+      literal('cloudflare_byo'),
+      literal('external_dns_ses'),
+    ])
+  ),
   // Null in a zone the operator manages.
   zone: nullable(mailZoneSchema),
   status: union([literal('pending'), literal('verified')]),

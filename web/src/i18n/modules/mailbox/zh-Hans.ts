@@ -715,6 +715,8 @@ const messages = {
     connectedTitle: '自有域名',
     connectedDescription:
       '用 @你的公司.com 收发邮件。Zmail 会自动配置收信、发信和防冒充（DMARC）记录，并逐条检查。',
+    connectedDescriptionOwnDNS:
+      '用 @你的公司.com 收发邮件。Zmail 会列出需要在你的 DNS 服务商处添加的收信、发信和防伪造（DMARC）记录，并通过 Amazon SES 逐条检查。',
     connectedDisabled: '此服务暂未开放自有域名，团队邮箱地址使用下方的共享域名。',
     connectedEmpty: '还没有连接域名。',
     connectTitle: '连接你的域名',
@@ -732,15 +734,20 @@ const messages = {
     defaultSet: '新邮箱将默认使用 @{domain}',
     connectWhen:
       '适合大多数域名，无需任何 Token。如果域名的 DNS 还不在 Cloudflare，Zmail 会给出两条 DNS 服务器地址，你到域名注册商处改一次即可。',
+    connectWhenOwnDNS: '适用于任何 DNS 服务商。DNS 仍留在原处：Zmail 列出要添加的记录并负责检查。',
     connectProviderFailed:
       'Cloudflare 拒绝了 Zmail 为此域名发出的请求（未使用你的 Token）。请确认域名拼写正确且已注册；.example、.test 等保留域名无法使用。如果持续失败，请稍后重试或联系客服。',
     connectLabel: '域名',
     connectPlaceholder: 'example.com',
     connectHint:
       '填写主域名或子域名，例如 mail.example.com。如果它的 DNS 还不在 Cloudflare，Zmail 会把它加进来，并给出需要在域名注册商处填写的两条 DNS 服务器地址。已有的 DNS 记录不会被改动。',
+    connectHintOwnDNS:
+      '可以用主域名，也可以用 mail.example.com 这样的子域名。连接后，把列出的记录添加到你的 DNS 服务商；Zmail 会通过 Amazon SES 检查。Zmail 不会替你修改任何 DNS。',
     capabilityLabel: '此域名用于',
     capabilitySendReceive: '收发邮件',
     capabilitySendReceiveHint: '由 Zmail 接收发往该名称的邮件，它的 MX 记录将指向 Cloudflare。',
+    capabilitySendReceiveHintOwnDNS:
+      '由 Zmail 接收发往该名称的邮件，你需要把它的 MX 记录指向 Amazon SES。',
     capabilitySendOnly: '仅发信',
     capabilitySendOnlyHint: '发往该名称的邮件继续由你现在的邮箱服务接收。',
     capabilityConfirm: '请核对上面的选择，然后再次点击“连接”。',
@@ -803,6 +810,7 @@ const messages = {
     stepsLabel: '设置进度',
     stepConnect: '连接域名',
     stepNameservers: '把域名服务器改到 Cloudflare',
+    stepPublishRecords: '在 DNS 服务商处添加记录',
     stepRecords: '验证 DNS 记录',
     stepMailbox: '创建邮箱',
     setupStepDone: '（已完成）',

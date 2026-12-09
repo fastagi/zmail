@@ -82,10 +82,21 @@ func (s *service) connection(ctx context.Context, org uint, id string) (*Cloudfl
 	}
 	return store.findConnection(ctx, org, id)
 }
+
+// GetCloudflareConnection, CloudflareZones, BindCloudflare, and CheckCloudflareAccess serve the
+// organization's own Cloudflare account, which only an instance with Cloudflare domains offers. An
+// SES-only instance answers ErrMailDomainsDisabled so the Web hides the option. Sending through an
+// already bound domain does not go through these.
 func (s *service) GetCloudflareConnection(ctx context.Context, org uint) (*CloudflareConnection, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
+	}
 	return s.connection(ctx, org, "")
 }
 func (s *service) CloudflareZones(ctx context.Context, token string) ([]mailtransport.AccessibleZone, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
+	}
 	return mailtransport.NewCloudflareDomains(config.MailboxConfig{CloudflareAPIToken: token}).AccessibleZones(ctx)
 }
 func (s *service) BindCloudflare(ctx context.Context, org uint, token, zoneID string) (*CloudflareConnection, string, error) {
@@ -302,6 +313,9 @@ func prepareReceiving(ctx context.Context, provider mailtransport.DomainProvider
 }
 
 func (s *service) CheckCloudflareAccess(ctx context.Context, org uint, id string) (mailtransport.CloudflareAccessChecks, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return mailtransport.CloudflareAccessChecks{}, err
+	}
 	row, err := s.connection(ctx, org, id)
 	if err != nil {
 		return mailtransport.CloudflareAccessChecks{}, err

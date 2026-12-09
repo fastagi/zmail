@@ -5755,6 +5755,11 @@ export interface components {
         MailboxDomain: {
             /** @description Whether broadcasts can be sent. Unsubscribe links need `MAILBOX_INBOUND_SECRET` and `MAILBOX_PUBLIC_URL`. */
             broadcasts_enabled: boolean;
+            /**
+             * @description How a newly connected domain is onboarded. `cloudflare` manages its DNS in Cloudflare; `own_dns` has the organization publish the records at its own DNS host, verified through Amazon SES (an instance without Cloudflare); `none` when custom domains are off. Instance-wide, repeated on every item.
+             * @enum {string}
+             */
+            custom_domain_mode: "cloudflare" | "own_dns" | "none";
             /** @description Whether owners and admins may connect their own domains. Instance-wide, repeated on every item. */
             custom_domains_enabled: boolean;
             /** @description The broadcast lane limit. Broadcast recipients one organization may attempt per rolling 24 hours. */
@@ -6308,6 +6313,11 @@ export interface components {
             created_at: string;
             /** @description The organization's default domain, which forms preselect for new mailboxes. The verified domain an owner or admin chose, else the verified domain connected first; at most one domain is the default, and none while no domain is verified. */
             default: boolean;
+            /**
+             * @description How the domain's DNS is managed. `external_dns_ses` means the organization publishes the records at its own DNS host and Amazon SES verifies them; the other values are Cloudflare modes.
+             * @enum {string}
+             */
+            dns_mode: "cloudflare_operator" | "cloudflare_managed" | "cloudflare_byo" | "external_dns_ses";
             id: components["schemas"]["PositiveID"];
             /** @description The provider's explanation of the last failed setup step, while the domain is pending. */
             last_error?: string;

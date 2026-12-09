@@ -8,6 +8,13 @@ With `MAILBOX_CUSTOM_DOMAINS_ENABLED=true`, an organization may use its own doma
 shared one. Without it every `/v1/mail-domains`, `/v1/mail-domain-previews`, and `/v1/mail-zones`
 route is `404 MAILBOX.DOMAINS_DISABLED`.
 
+An instance without Cloudflare can instead set `MAILBOX_SES_OWN_DNS_ENABLED=true`. There,
+`POST /v1/mail-domains` connects the domain in `external_dns_ses` mode: the organization publishes
+the listed records at its own DNS host and Amazon SES verifies them. The rules below about zones and
+name servers apply only to the Cloudflare modes. Each item of `GET /v1/mailbox-domains` reports
+`custom_domain_mode` (`cloudflare`, `own_dns`, or `none`) and each domain reports its `dns_mode`, so
+clients can show the matching steps.
+
 - `POST /v1/mail-domains` takes `name` and an optional `capability`: `send_receive` (the default)
   receives and sends through Zmail; `send_only` only sends and leaves the domain's MX with another
   mail service, so Email Routing is never enabled for it and its mailboxes get no routing rule. Any
@@ -231,6 +238,10 @@ admins may create, change, and delete them. A zone of another organization is
 ```
 
 ### Organization Cloudflare discovery
+
+The routes in this section serve only an instance with Cloudflare domains
+(`MAILBOX_CUSTOM_DOMAINS_ENABLED`). Elsewhere they answer `404 MAILBOX.DOMAINS_DISABLED`; mail from
+a domain already bound to a connection still sends through it.
 
 `POST /v1/mail-cloudflare-previews` accepts an organization manager's candidate `api_token` and returns the active zones visible to that token, with each zone's `id`, `name`, `account_id`, and `account_name`. The operation is read-only and the credential is never stored or returned. An empty list is valid. A successful response verifies visibility only; email routing, DNS writes and sending require their own checks.
 

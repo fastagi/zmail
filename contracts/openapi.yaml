@@ -17421,6 +17421,7 @@ components:
         - simulator_domain
         - broadcasts_enabled
         - custom_domains_enabled
+        - custom_domain_mode
         - default
       properties:
         domain:
@@ -17492,6 +17493,10 @@ components:
         custom_domains_enabled:
           type: boolean
           description: Whether owners and admins may connect their own domains. Instance-wide, repeated on every item.
+        custom_domain_mode:
+          type: string
+          enum: [cloudflare, own_dns, none]
+          description: How a newly connected domain is onboarded. `cloudflare` manages its DNS in Cloudflare; `own_dns` has the organization publish the records at its own DNS host, verified through Amazon SES (an instance without Cloudflare); `none` when custom domains are off. Instance-wide, repeated on every item.
     MailboxDomainListResponse:
       type: object
       additionalProperties: false
@@ -22570,6 +22575,7 @@ components:
         - name
         - zone_name
         - capability
+        - dns_mode
         - zone
         - status
         - records
@@ -22592,6 +22598,10 @@ components:
           maxLength: 253
         capability:
           $ref: '#/components/schemas/MailDomainCapability'
+        dns_mode:
+          type: string
+          enum: [cloudflare_operator, cloudflare_managed, cloudflare_byo, external_dns_ses]
+          description: How the domain's DNS is managed. `external_dns_ses` means the organization publishes the records at its own DNS host and Amazon SES verifies them; the other values are Cloudflare modes.
         zone:
           description: The managed zone the domain lives in; null in a zone the operator manages.
           oneOf:

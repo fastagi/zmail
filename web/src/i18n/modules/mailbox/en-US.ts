@@ -735,6 +735,8 @@ const messages = {
     connectedTitle: 'Your domains',
     connectedDescription:
       'Send and receive as @your-company.com. Zmail sets up the records for receiving, sending and anti-spoofing (DMARC) and checks each one.',
+    connectedDescriptionOwnDNS:
+      'Send and receive as @your-company.com. Zmail lists the records to add at your DNS host for receiving, sending and anti-spoofing (DMARC), and checks each one through Amazon SES.',
     connectedDisabled:
       "Own domains are not available on this service yet. Your team's addresses use the shared domain below.",
     connectedEmpty: 'No domains connected yet.',
@@ -755,16 +757,22 @@ const messages = {
     defaultSet: 'New mailboxes now use @{domain} by default',
     connectWhen:
       "Works for most domains and needs no token. If the domain's DNS is not on Cloudflare yet, Zmail gives you two name servers to set once at your registrar.",
+    connectWhenOwnDNS:
+      'Works with any DNS host. Your DNS stays where it is: Zmail lists the records to add there and checks them.',
     connectProviderFailed:
       'Cloudflare refused the request Zmail made for this domain (no token of yours was used). Check that the domain is spelled correctly and registered; reserved names such as .example or .test cannot be used. If it keeps failing, try again later or contact support.',
     connectLabel: 'Domain',
     connectPlaceholder: 'example.com',
     connectHint:
       'Use your domain or a subdomain such as mail.example.com. If its DNS is not in Cloudflare yet, Zmail adds it and shows the two name servers to set at your registrar. Existing DNS records are never changed.',
+    connectHintOwnDNS:
+      'Use your domain or a subdomain such as mail.example.com. After you connect it, add the listed records at your DNS host; Zmail checks them through Amazon SES. Nothing in your DNS is changed for you.',
     capabilityLabel: 'Use this domain to',
     capabilitySendReceive: 'Send and receive',
     capabilitySendReceiveHint:
       'Zmail receives the mail for this name; its MX records point at Cloudflare.',
+    capabilitySendReceiveHintOwnDNS:
+      'Zmail receives the mail for this name; you point its MX record at Amazon SES.',
     capabilitySendOnly: 'Send only',
     capabilitySendOnlyHint: 'Mail to this name keeps going to your current mail service.',
     capabilityConfirm: 'Review the choice above, then press Connect again.',
@@ -831,6 +839,7 @@ const messages = {
     stepsLabel: 'Setup progress',
     stepConnect: 'Connect the domain',
     stepNameservers: 'Point nameservers to Cloudflare',
+    stepPublishRecords: 'Add the records at your DNS host',
     stepRecords: 'Verify DNS records',
     stepMailbox: 'Create a mailbox',
     setupStepDone: '(done)',

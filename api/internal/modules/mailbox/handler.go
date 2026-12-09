@@ -145,6 +145,7 @@ func (h *Handler) ListDomains(c *gin.Context) {
 			DailyTransactionalLimit: limits.Transactional,
 			BroadcastsEnabled:       h.service.BroadcastsEnabled(),
 			CustomDomainsEnabled:    h.service.CustomDomainsEnabled(),
+			CustomDomainMode:        h.service.CustomDomainMode(),
 
 			TransactionalEnabled:                 transactional.Enabled,
 			TransactionalRecipientLimitPerMinute: transactional.RecipientPerMinute,

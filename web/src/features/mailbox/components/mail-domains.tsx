@@ -34,7 +34,16 @@ export { connectDomainErrorKey } from './domains/connect-domain-form';
  * run the setup or the check again, and remove a domain no mailbox uses. Members see the same
  * list without the actions.
  */
-export function ConnectedDomains({ enabled, canManage }: { enabled: boolean; canManage: boolean }) {
+export function ConnectedDomains({
+  enabled,
+  canManage,
+  ownDNS = false,
+}: {
+  enabled: boolean;
+  canManage: boolean;
+  /** The instance has no Cloudflare: new domains keep their DNS at the organization's own host. */
+  ownDNS?: boolean;
+}) {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   const router = useRouter();
@@ -75,7 +84,13 @@ export function ConnectedDomains({ enabled, canManage }: { enabled: boolean; can
             {t('domain.connectedTitle')}
           </h2>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            {t(enabled ? 'domain.connectedDescription' : 'domain.connectedDisabled')}
+            {t(
+              !enabled
+                ? 'domain.connectedDisabled'
+                : ownDNS
+                  ? 'domain.connectedDescriptionOwnDNS'
+                  : 'domain.connectedDescription'
+            )}
           </p>
         </div>
         {enabled && domains.data ? (
@@ -136,10 +151,13 @@ export function ConnectedDomains({ enabled, canManage }: { enabled: boolean; can
             <>
               <ConnectDomainForm
                 another={connectedCount > 0}
+                ownDNS={ownDNS}
                 formRef={connectForm}
                 inputRef={connectInput}
               />
-              <OwnCloudflareAccount key={organizationId} organizationId={organizationId} />
+              {ownDNS ? null : (
+                <OwnCloudflareAccount key={organizationId} organizationId={organizationId} />
+              )}
               <OwnSESAccount
                 key={`ses-${organizationId}`}
                 organizationId={organizationId}

@@ -13,6 +13,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   access), whether SES paused sending, the enforcement status, and the 24-hour quota usage and
   send rate, read live from SESv2 `GetAccount`. `GET /v1/operator/mail-providers/ses-account`
   (`operator:manage`, 10 second limit, provider refusals reported as `outcome`). No migration.
+- **Own domains on an instance without Cloudflare.** With `MAILBOX_SES_OWN_DNS_ENABLED`, connecting a
+  domain from the Web now uses own-DNS mode: the organization adds the listed records at its own DNS
+  host and Amazon SES verifies them. The domain page drops the Cloudflare name-server steps and the
+  "connect your own Cloudflare account" option there, and the Cloudflare connection routes answer
+  `404 MAILBOX.DOMAINS_DISABLED`. `GET /v1/mailbox-domains` items gain `custom_domain_mode` and mail
+  domains gain `dns_mode`.
 - **Organization-owned Amazon SES connection.** An organization owner or admin can connect the
   organization's own Amazon SES account (long-term access key, region, optional configuration set)
   on the Domains page. Zmail verifies the keys with SESv2 before storing them encrypted, shows

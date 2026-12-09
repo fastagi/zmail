@@ -130,6 +130,8 @@ type DomainService interface {
 	CloudflareConnectionService
 	SESConnectionService
 	CustomDomainsEnabled() bool
+	// CustomDomainMode is cloudflare, own_dns, or none: how a newly connected domain is onboarded.
+	CustomDomainMode() string
 	// MailboxDomains lists the shared domain and the organization's verified domains.
 	MailboxDomains(ctx context.Context, organizationID uint) ([]MailboxDomain, error)
 	ListMailDomains(ctx context.Context, organizationID uint) ([]*domain.MailDomain, error)
