@@ -835,6 +835,76 @@ const enUS = {
           generic: 'See the provider code for the reason.',
         },
       },
+      sesIdentity: {
+        title: 'Check the sender in SES',
+        description:
+          'Reads the SES identities that cover {{address}} (the address, then its domain) without sending anything.',
+        check: 'Check sender',
+        checking: 'Checking…',
+        invalid: 'Enter one email address in From, or leave it empty to check the default.',
+        sendable: 'SES can send from {{address}}',
+        notSendable: 'SES will refuse mail from {{address}}',
+        checkedIn: 'Checked in SES region {{region}}.',
+        rejectedTitle: 'SES refused the identity lookup',
+        rejectedDescription:
+          'Check that the credentials allow ses:GetEmailIdentity in region {{region}}.',
+        unavailableTitle: 'SES did not answer',
+        unavailableDescription:
+          'The lookup timed out or the answer was unreadable. Try again shortly.',
+        records: 'DNS records to publish',
+        recordType: 'Type',
+        recordName: 'Name',
+        recordValue: 'Value',
+        checks: {
+          identity: 'Identity',
+          verification: 'Verification',
+          dkim: 'DKIM',
+          mail_from: 'MAIL FROM',
+        },
+        statuses: { pass: 'OK', info: 'Note', warn: 'Needs attention', fail: 'Blocking' },
+        codes: {
+          identity_missing:
+            'No SES identity covers this address. Verify the domain {{identity}} (or the address itself) in SES region {{region}}.',
+          email_identity_found: 'The address {{identity}} is an SES email identity.',
+          domain_identity_found: 'The domain {{identity}} is an SES domain identity.',
+          parent_domain_identity_found:
+            'The parent domain {{identity}} is an SES domain identity, which also covers its subdomains.',
+          verified: '{{identity}} is verified for sending.',
+          email_verification_pending:
+            'SES is waiting for someone to open the verification link it emailed to {{identity}}. Open it, or verify the domain instead.',
+          domain_verification_pending:
+            'SES has not verified {{identity}} yet. Publish the DKIM CNAME records shown below; verification can take up to 72 hours.',
+          verification_temporary_failure:
+            'SES could not check {{identity}} for now and will retry. Make sure its DNS records are still published.',
+          verification_failed:
+            'Verification of {{identity}} failed. Republish its DNS records (or resend the verification email) and verify it again in region {{region}}.',
+          verification_not_started:
+            'Verification of {{identity}} has not started. Start it in the SES console for region {{region}}.',
+          dkim_signing: 'Easy DKIM signs mail for {{identity}}.',
+          dkim_signing_disabled:
+            'DKIM is verified for {{identity}} but signing is off. Turn on DKIM signing for the identity.',
+          dkim_pending: 'DKIM is pending for {{identity}}. Add the CNAME records below to its DNS.',
+          dkim_failed:
+            'SES could not find the DKIM records for {{identity}}. Publish the CNAME records below again.',
+          dkim_not_started:
+            'DKIM is not set up for {{identity}}. Turn on Easy DKIM and publish its CNAME records.',
+          dkim_no_domain_identity:
+            'Only the address is verified, so mail is not DKIM-signed for your domain. Verify the domain {{identity}} for DKIM and DMARC alignment.',
+          mail_from_default:
+            'SES uses its own MAIL FROM domain. A custom MAIL FROM subdomain of {{identity}} aligns SPF for DMARC.',
+          mail_from_verified: 'The MAIL FROM domain {{identity}} is verified.',
+          mail_from_pending:
+            'SES is still checking the MAIL FROM domain {{identity}}. Publish the MX and SPF records below.',
+          mail_from_failed:
+            'SES cannot find the MX record of the MAIL FROM domain {{identity}}. Publish the MX and SPF records below.',
+        },
+        errors: {
+          notConfigured: 'Amazon SES is not configured on the instance.',
+          rateLimited: 'Too many identity checks. Wait a minute and try again.',
+          invalid: 'The address was refused. Check the From field.',
+          unavailable: 'The identity check could not be completed. Try again shortly.',
+        },
+      },
       forbidden: {
         title: 'Mail provider status is not available',
         description: 'Your operator grant does not include permission to manage mail providers.',
@@ -1757,6 +1827,70 @@ const zhHans = {
           sesPaused: '该 SES 账号或配置集的发信已暂停或被停用。',
           credentials: '通道拒绝了凭证。请检查访问密钥、私有密钥、区域以及发信权限。',
           generic: '原因见通道错误码。',
+        },
+      },
+      sesIdentity: {
+        title: '在 SES 中检查发件人',
+        description: '读取覆盖 {{address}} 的 SES 身份（先查地址，再查其域名），不会发送任何邮件。',
+        check: '检查发件人',
+        checking: '检查中…',
+        invalid: '请在发件人中填写一个邮箱地址，或留空以检查默认地址。',
+        sendable: 'SES 可以从 {{address}} 发信',
+        notSendable: 'SES 会拒绝从 {{address}} 发出的邮件',
+        checkedIn: '已在 SES 区域 {{region}} 中检查。',
+        rejectedTitle: 'SES 拒绝了身份查询',
+        rejectedDescription: '请确认凭证在区域 {{region}} 中拥有 ses:GetEmailIdentity 权限。',
+        unavailableTitle: 'SES 没有响应',
+        unavailableDescription: '查询超时或响应无法解析，请稍后重试。',
+        records: '需要发布的 DNS 记录',
+        recordType: '类型',
+        recordName: '名称',
+        recordValue: '值',
+        checks: {
+          identity: '身份',
+          verification: '验证',
+          dkim: 'DKIM',
+          mail_from: 'MAIL FROM',
+        },
+        statuses: { pass: '正常', info: '提示', warn: '需要处理', fail: '阻断' },
+        codes: {
+          identity_missing:
+            '没有覆盖该地址的 SES 身份。请在 SES 区域 {{region}} 中验证域名 {{identity}}（或验证该地址本身）。',
+          email_identity_found: '地址 {{identity}} 是 SES 邮箱身份。',
+          domain_identity_found: '域名 {{identity}} 是 SES 域名身份。',
+          parent_domain_identity_found: '上级域名 {{identity}} 是 SES 域名身份，同样覆盖其子域名。',
+          verified: '{{identity}} 已验证，可以发信。',
+          email_verification_pending:
+            'SES 正在等待有人打开发往 {{identity}} 的验证链接。请打开该链接，或改为验证域名。',
+          domain_verification_pending:
+            'SES 尚未验证 {{identity}}。请发布下方的 DKIM CNAME 记录；验证最长可能需要 72 小时。',
+          verification_temporary_failure:
+            'SES 暂时无法检查 {{identity}}，会自动重试。请确认其 DNS 记录仍然存在。',
+          verification_failed:
+            '{{identity}} 验证失败。请重新发布其 DNS 记录（或重新发送验证邮件），并在区域 {{region}} 中再次验证。',
+          verification_not_started:
+            '{{identity}} 尚未开始验证。请在区域 {{region}} 的 SES 控制台中开始验证。',
+          dkim_signing: 'Easy DKIM 正在为 {{identity}} 签名邮件。',
+          dkim_signing_disabled:
+            '{{identity}} 的 DKIM 已验证，但签名已关闭。请为该身份开启 DKIM 签名。',
+          dkim_pending: '{{identity}} 的 DKIM 待验证。请将下方的 CNAME 记录添加到其 DNS。',
+          dkim_failed: 'SES 找不到 {{identity}} 的 DKIM 记录。请重新发布下方的 CNAME 记录。',
+          dkim_not_started: '{{identity}} 尚未配置 DKIM。请开启 Easy DKIM 并发布其 CNAME 记录。',
+          dkim_no_domain_identity:
+            '只验证了地址，邮件不会以你的域名进行 DKIM 签名。请验证域名 {{identity}}，以实现 DKIM 与 DMARC 对齐。',
+          mail_from_default:
+            'SES 使用其自身的 MAIL FROM 域名。为 {{identity}} 设置自定义 MAIL FROM 子域名可让 SPF 满足 DMARC 对齐。',
+          mail_from_verified: 'MAIL FROM 域名 {{identity}} 已验证。',
+          mail_from_pending:
+            'SES 仍在检查 MAIL FROM 域名 {{identity}}。请发布下方的 MX 与 SPF 记录。',
+          mail_from_failed:
+            'SES 找不到 MAIL FROM 域名 {{identity}} 的 MX 记录。请发布下方的 MX 与 SPF 记录。',
+        },
+        errors: {
+          notConfigured: '该实例未配置 Amazon SES。',
+          rateLimited: '身份检查过于频繁，请一分钟后重试。',
+          invalid: '地址被拒绝，请检查发件人字段。',
+          unavailable: '无法完成身份检查，请稍后重试。',
         },
       },
       forbidden: {

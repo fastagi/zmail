@@ -15,6 +15,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   control warns when the chosen policy cannot send. `GET /v1/operator/mail-providers` and
   `POST /v1/operator/mail-providers/test-sends` (`operator:manage`, 5 test sends per operator per
   minute, audited without addresses). No migration.
+- **SES sender identity check.** Before a test send, the Mail providers page checks whether Amazon
+  SES can send from the From address (default `noreply@<sending domain>`): the email or domain
+  identity (parent domains included) in the configured region, its verification, DKIM signing, and
+  MAIL FROM status, each with the fix and the DNS records to publish.
+  `POST /v1/operator/mail-providers/ses-identity-checks` (`operator:manage`, 5 checks per operator
+  per minute, read-only SESv2 `GetEmailIdentity`, audited without addresses). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is

@@ -2928,6 +2928,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/mail-providers/ses-identity-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check whether Amazon SES can send from one address
+         * @description Requires `operator:manage`; mounted when the `mailbox` starter is selected. Reads the SES email identity for the address, then its domain and parent domains up to the registrable domain, in the configured region, and answers whether SES will send from the address with identity, verification, DKIM, and MAIL FROM checks and the DNS records to publish. A missing identity is a `200` result; SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. A POST keeps the address out of URLs and access logs. Limited to 5 per operator per minute.
+         */
+        post: operations["checkOperatorMailProviderSESIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/mail-providers/test-sends": {
         parameters: {
             query?: never;
@@ -7368,6 +7388,64 @@ export interface components {
             providers: components["schemas"]["OperatorMailProvider"][];
             /** @description The resolved `MAILBOX_DOMAIN`; test sends default to `noreply@` this domain. */
             sending_domain: string;
+        };
+        OperatorMailProviderSESDNSRecord: {
+            name: string;
+            /** @enum {string} */
+            type: "CNAME" | "MX" | "TXT";
+            value: string;
+        };
+        OperatorMailProviderSESIdentityCheck: {
+            address: string;
+            /** Format: date-time */
+            checked_at: string;
+            checks: components["schemas"]["OperatorMailProviderSESIdentityCheckItem"][];
+            domain: string;
+            /** @description The identity the verification check describes; empty when none exists. */
+            identity: string;
+            /** @enum {string} */
+            identity_type: "email_address" | "domain" | "";
+            /**
+             * @description `checked`: SES answered every lookup. `rejected`: SES refused a lookup (for example without `ses:GetEmailIdentity` permission). `unavailable`: no readable answer.
+             * @enum {string}
+             */
+            outcome: "checked" | "rejected" | "unavailable";
+            /** @description The sanitized SES failure code when not `checked`, such as `ses.access_denied_exception`. */
+            provider_code: string;
+            /** @description The SES HTTP status for a rejection, otherwise 0. */
+            provider_status: number;
+            /** @description The configured SES region the identities were read in. */
+            region: string;
+            /** @description Whether a verified email or domain identity covers the address. */
+            sendable: boolean;
+        };
+        OperatorMailProviderSESIdentityCheckItem: {
+            /** @enum {string} */
+            check: "identity" | "verification" | "dkim" | "mail_from";
+            /**
+             * @description The finding; clients map it to the fix to show.
+             * @enum {string}
+             */
+            code: "identity_missing" | "email_identity_found" | "domain_identity_found" | "parent_domain_identity_found" | "verified" | "email_verification_pending" | "domain_verification_pending" | "verification_temporary_failure" | "verification_failed" | "verification_not_started" | "dkim_signing" | "dkim_signing_disabled" | "dkim_pending" | "dkim_failed" | "dkim_not_started" | "dkim_no_domain_identity" | "mail_from_default" | "mail_from_verified" | "mail_from_pending" | "mail_from_failed";
+            /** @description The identity or domain the check is about; for `identity_missing` the domain to verify, for MAIL FROM checks the MAIL FROM domain. */
+            identity: string;
+            /** @description Public DNS records to publish for a pending or failed DKIM or MAIL FROM check (Easy DKIM CNAMEs, MAIL FROM MX and SPF); empty otherwise. */
+            records: components["schemas"]["OperatorMailProviderSESDNSRecord"][];
+            /** @enum {string} */
+            status: "pass" | "info" | "warn" | "fail";
+        };
+        OperatorMailProviderSESIdentityCheckRequest: {
+            /**
+             * Format: email
+             * @description One bare address to send from; defaults to `noreply@<sending_domain>`.
+             */
+            address?: string;
+        };
+        OperatorMailProviderSESIdentityCheckResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorMailProviderSESIdentityCheck"];
+            message: string;
         };
         OperatorMailProvidersResponse: {
             /** @constant */
@@ -16997,6 +17075,43 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
+        };
+    };
+    checkOperatorMailProviderSESIdentity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal one of `OPERATOR_ALLOWED_ORIGINS`; otherwise 403 OPERATOR.ORIGIN_REJECTED. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Session-bound CSRF token returned by the operator session endpoints. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorMailProviderSESIdentityCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description The SES identity checks for the address. */
+            200: {
+                headers: {
+                    /** @description Operator responses are never cached. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorMailProviderSESIdentityCheckResponse"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
         };
     };
     sendOperatorMailProviderTest: {

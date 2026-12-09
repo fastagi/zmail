@@ -77,3 +77,21 @@ API handler tests with transport doubles cover status masking, the default flag 
 mapping, unknown failure mapping, rate limiting, and the audit change. Route catalog, OpenAPI
 clients, and operator contract checks are regenerated. Admin Vitest covers the page states and the
 form, plus the policy warning. A local run with SES credentials proves delivery end to end.
+
+## Follow-up: SES Sender Identity Check
+
+A test send through SES fails with `ses.message_rejected` when the From address has no verified
+identity, which wastes a send and leaves the fix unclear. `POST
+/v1/operator/mail-providers/ses-identity-checks` (`operator:manage`, `Origin` and CSRF, 5 per
+operator per minute, separate from test sends) takes `{ address? }` (default
+`noreply@<sending domain>`) and reads, with SESv2 `GetEmailIdentity` in the configured region, the
+address identity, then the domain and its parents up to the registrable domain. It is a `POST`
+because it calls the provider and is rate limited, and so the address stays out of URLs and access
+logs. It answers whether SES can send plus identity, verification, DKIM, and MAIL FROM checks with
+stable codes and the public DNS records to publish (Easy DKIM CNAMEs, MAIL FROM MX and SPF). A
+missing identity is a result; a refused lookup is outcome `rejected` with the sanitized code; SES
+without credentials is `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. It changes
+nothing in SES, adds no table, and is audited as `identity_check` without the address. The Admin
+test send card shows a "Check sender" control for the SES provider that renders each check with its
+fix. Verification: transport tests against `httptest`, handler tests with an identity reader double,
+and Admin Vitest.
