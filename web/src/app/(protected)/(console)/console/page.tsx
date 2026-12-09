@@ -1,5 +1,14 @@
 import Link from 'next/link';
-import { ArrowUpRight, FileText, Inbox, KeyRound, Mail, Megaphone, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  FileText,
+  Inbox,
+  KeyRound,
+  Mail,
+  Megaphone,
+  Users,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -77,32 +86,38 @@ export default async function ConsoleHomePage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {quickLinks.map(({ title, description, href, icon: Icon }, index) => (
-          <Card
+          // The whole card is one link, so the hover lift matches what a click does and the focus
+          // ring frames the card a keyboard user lands on.
+          <Link
             key={href}
-            className="animate-enter group transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-            style={{ animationDelay: `${index * 40}ms` }}
+            href={href}
+            aria-label={`${t('home.open')} ${title}`}
+            className="group block rounded-xl focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-              <div>
-                <CardTitle className="text-base">{title}</CardTitle>
-                <CardDescription className="mt-1">{description}</CardDescription>
-              </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
-                <Icon className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-105" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Button asChild variant="ghost" size="sm" className="-ml-2">
-                <Link href={href} aria-label={`${t('home.open')} ${title}`}>
+            <Card
+              className="animate-enter h-full transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md group-focus-visible:border-primary/60 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+              style={{ animationDelay: `${index * 40}ms` }}
+            >
+              <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+                <div>
+                  <CardTitle className="text-base">{title}</CardTitle>
+                  <CardDescription className="mt-1">{description}</CardDescription>
+                </div>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+                  <Icon className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-105" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <span className="inline-flex items-center text-xs font-medium text-text-muted transition-colors duration-200 group-hover:text-primary">
                   {t('home.open')}
-                  <ArrowUpRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
+                  {/* An in-app destination: a plain arrow; the diagonal one marks leaving the console. */}
+                  <ArrowRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                </span>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </section>
-
     </div>
   );
 }

@@ -355,6 +355,7 @@ const messages = {
     empty: '还没有备注。',
     placeholder: '给团队留一条备注…',
     add: '添加备注',
+    open: '添加内部备注',
     delete: '删除备注',
     deletedAuthor: '已离开的成员',
     count: '{count} 条备注',

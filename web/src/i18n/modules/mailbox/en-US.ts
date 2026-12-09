@@ -363,6 +363,7 @@ const messages = {
     empty: 'No notes yet.',
     placeholder: 'Add a note for your team…',
     add: 'Add note',
+    open: 'Add an internal note',
     delete: 'Delete note',
     deletedAuthor: 'Former member',
     count: '{count, plural, one {# note} other {# notes}}',

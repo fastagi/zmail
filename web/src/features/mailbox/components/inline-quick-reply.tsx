@@ -315,7 +315,8 @@ export function InlineQuickReply({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            // Reply is what most messages call for, so it leads; the alternatives stay outlined.
+            variant="default"
             aria-label={t('quickReply.replyAria')}
             className="gap-1.5 rounded-full px-4"
             onClick={() => setMode('reply')}
