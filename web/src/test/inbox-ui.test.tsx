@@ -1218,7 +1218,7 @@ describe('unified inbox', () => {
     }
   });
 
-  it('search requests view=all with q and shows the too-broad notice on 422', () => {
+  it('search requests view=all with q and shows the too-broad notice on 422', async () => {
     window.history.replaceState(null, '', '/console/mailboxes?view=today');
     state.reject = filters =>
       filters.q === 'x' ? new ApiError('broad', ApiErrorCode.MAILBOX_SEARCH_TOO_BROAD, 422) : null;
@@ -1228,8 +1228,8 @@ describe('unified inbox', () => {
     fireEvent.change(search, { target: { value: '  x ' } });
     fireEvent.submit(search);
 
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('x'));
     const params = new URLSearchParams(window.location.search);
-    expect(params.get('q')).toBe('x');
     expect(params.get('view')).toBeNull();
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', q: 'x', tz: 'UTC' });
     expect(

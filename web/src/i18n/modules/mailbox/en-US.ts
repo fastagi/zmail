@@ -203,7 +203,7 @@ const messages = {
     },
     search: {
       label: 'Search all mail',
-      placeholder: 'Search all mail…',
+      placeholder: 'Search, or try “unread from stripe this week”',
       results: 'Results for “{q}”',
     },
     empty: {

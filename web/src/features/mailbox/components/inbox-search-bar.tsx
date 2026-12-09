@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useRef,
   useState,
   type FocusEvent,
   type FormEvent,
@@ -19,18 +20,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { INBOX_DATE_RANGES, MAIL_SEARCH_MAX_LENGTH } from '@/features/mailbox/schemas';
-import {
-  parseSearchOperators,
-  type SearchDateRange,
-} from '@/features/mailbox/utils/search-query-parser';
+import type { SearchDateRange } from '@/features/mailbox/utils/search-query-parser';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
 const ANY_DATE_RANGE = '__all__';
 
+// The phrase parser is its own chunk: it loads when the field gains focus, before any submit.
+const loadParser = () => import('@/features/mailbox/utils/search-query-parser');
+
 /**
- * Search form for the unified inbox header: parses Gmail-style operators (`is:unread`,
- * `has:attachment`, `after:7d`, `after:30d`) on submit and reveals a compact strip of clickable
+ * Search form for the unified inbox header: turns Gmail-style operators (`is:unread`,
+ * `has:attachment`, `after:7d`, `after:30d`) and plain phrases ("unread from stripe this week")
+ * into filters on submit, and reveals a compact strip of clickable
  * quick-filter chips while focused or toggled open.
  */
 export function InboxSearchBar({
@@ -69,17 +71,23 @@ export function InboxSearchBar({
   const showChips = focused || chipsPinned;
   const hasActiveChip = unread || attachments || dateRange === 'week' || dateRange === 'month';
 
-  const submit = (event: FormEvent) => {
+  const submits = useRef(0);
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parseSearchOperators(search);
-    const hasOperators =
-      parsed.unread !== undefined ||
-      parsed.attachments !== undefined ||
-      parsed.dateRange !== undefined;
+    const raw = search;
+    if (raw.trim() === '') {
+      onSearch('');
+      return;
+    }
+    const attempt = ++submits.current;
+    const { parseSearchOperators } = await loadParser();
+    // A later submit wins over one still waiting for the parser.
+    if (attempt !== submits.current) return;
+    const parsed = parseSearchOperators(raw);
     if (parsed.unread) onUnreadChange(true);
     if (parsed.attachments) onAttachmentsChange?.(true);
     if (parsed.dateRange) onDateRangeChange?.(parsed.dateRange);
-    if (hasOperators) setSearch(parsed.cleanQuery);
+    if (parsed.cleanQuery !== raw) setSearch(parsed.cleanQuery);
     onSearch(parsed.cleanQuery);
   };
 
@@ -106,11 +114,18 @@ export function InboxSearchBar({
   };
 
   return (
-    <div className="mt-3" onFocus={() => setFocused(true)} onBlur={handleContainerBlur}>
+    <div
+      className="mt-3"
+      onFocus={() => {
+        setFocused(true);
+        void loadParser();
+      }}
+      onBlur={handleContainerBlur}
+    >
       <form
         role="search"
         aria-label={t('inbox.search.label')}
-        onSubmit={submit}
+        onSubmit={event => void submit(event)}
         className="flex gap-2"
       >
         <div className="relative min-w-0 flex-1">
