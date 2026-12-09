@@ -461,6 +461,7 @@ const messages = {
     viewLabel: '邮件格式',
     viewHtml: '带格式',
     viewText: '纯文本',
+    joinMeeting: '加入 {provider} 会议',
     magicLinkTitle: '登录链接',
     magicLinkCopy: '复制登录链接',
     magicLinkCopied: '已复制登录链接',

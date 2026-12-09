@@ -474,6 +474,7 @@ const messages = {
     viewLabel: 'Message format',
     viewHtml: 'Formatted',
     viewText: 'Plain text',
+    joinMeeting: 'Join {provider} meeting',
     magicLinkTitle: 'Sign-in link',
     magicLinkCopy: 'Copy login link',
     magicLinkCopied: 'Login link copied',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -22,6 +22,7 @@ import { MailAttachmentList } from '@/features/mailbox/components/mail-attachmen
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
+import { MEETING_HINT_RE } from '@/features/mailbox/utils/meeting-hint';
 import {
   ErrorAlert,
   ReaderArticleSkeleton,
@@ -37,13 +38,12 @@ import {
   useRevealMailMessage,
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
-import {
-  extractMagicLoginLink,
-  type MagicLoginLink,
-} from '@/features/mailbox/utils/magic-link';
+import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
+
+const MeetingJoinButton = lazy(() => import('@/features/mailbox/components/meeting-join-button'));
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -438,6 +438,12 @@ function MessageCard({
               : t('message.failedUnknown')}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {MEETING_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <MeetingJoinButton text={message.text_body} html={message.html_body} />
+        </Suspense>
       ) : null}
 
       <MailAttachmentList message={message} />
