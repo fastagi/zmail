@@ -104,4 +104,67 @@ describe('useLeaveGuard', () => {
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
   });
+
+  describe('browser Back', () => {
+    const guarded = () =>
+      typeof window.history.state === 'object' &&
+      window.history.state !== null &&
+      '__zmailLeaveGuard' in (window.history.state as object);
+
+    /** The browser left the guard entry: the page is back on the entry under it. */
+    function pressBack() {
+      act(() => {
+        window.history.replaceState(null, '', window.location.href);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      });
+    }
+
+    beforeEach(() => window.history.replaceState(null, '', '/console/mail-broadcasts?org=1'));
+
+    it('asks before Back leaves unsaved work, then goes back past the page on Discard', () => {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+      const onBack = vi.fn();
+      render(<Editor dirty onBack={onBack} />);
+      expect(guarded()).toBe(true);
+
+      pressBack();
+      expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
+      // The guard entry is up again while the member decides.
+      expect(guarded()).toBe(true);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(go).toHaveBeenCalledWith(-2);
+      expect(onBack).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      go.mockRestore();
+    });
+
+    it('keeps editing after Back and Keep editing', () => {
+      const go = vi.spyOn(window.history, 'go');
+      render(<Editor dirty onBack={vi.fn()} />);
+      pressBack();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(go).not.toHaveBeenCalled();
+      expect(guarded()).toBe(true);
+      go.mockRestore();
+    });
+
+    it('adds no history entry and holds nothing without unsaved work', () => {
+      render(<Editor dirty={false} onBack={vi.fn()} />);
+      expect(guarded()).toBe(false);
+      pressBack();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('drops the guard entry when the page leaves through its own Back', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+      const onBack = vi.fn();
+      render(<Editor dirty onBack={onBack} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      back.mockRestore();
+    });
+  });
 });
