@@ -1,5 +1,6 @@
 'use client';
 
+import { QueryClientContext } from '@tanstack/react-query';
 import {
   useContext,
   useEffect,
@@ -80,11 +81,27 @@ import {
   type ReopenedCompose,
 } from '@/features/mailbox/components/undo-send';
 import { mailSignatureBlock } from '@/features/mailbox/signature-schemas';
+import {
+  collectCorrespondents,
+  matchCorrespondents,
+} from '@/features/mailbox/utils/recipient-suggestions';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
-export type { ComposeMode, ComposeDraft, QuotedReplyCopy, ForwardDraftCopy } from '@/features/mailbox/components/compose-drafts';
-export { emptyDraft, replyDraft, quotedReplyDraft, replyAllRecipients, replyAllDraft, forwardDraft } from '@/features/mailbox/components/compose-drafts';
+export type {
+  ComposeMode,
+  ComposeDraft,
+  QuotedReplyCopy,
+  ForwardDraftCopy,
+} from '@/features/mailbox/components/compose-drafts';
+export {
+  emptyDraft,
+  replyDraft,
+  quotedReplyDraft,
+  replyAllRecipients,
+  replyAllDraft,
+  forwardDraft,
+} from '@/features/mailbox/components/compose-drafts';
 
 type Sender = Pick<Mailbox, 'id' | 'address'>;
 
@@ -115,6 +132,18 @@ export function ComposeDialog({
   const t = useT('mailbox');
   const formatDateTime = useDateTimeFormat();
   const organizationId = useMailOrganizationId();
+  const queryClient = useContext(QueryClientContext);
+  // Who to suggest as recipients: people in mail this tab already loaded, read once on open.
+  const [correspondents] = useState(() =>
+    queryClient
+      ? collectCorrespondents(queryClient, organizationId, [
+          mailbox.address,
+          ...(fromOptions ?? []).map(option => option.address),
+        ])
+      : []
+  );
+  const suggest = (query: string, taken: readonly string[]) =>
+    matchCorrespondents(correspondents, query, taken);
   // A draft kept when the dialog last closed takes the place of the starting text.
   // Drafts belong to the signed-in user; the composer reads them once as it opens.
   const userId = useContext(AuthStoreContext)?.getState().user?.id ?? 'anonymous';
@@ -253,7 +282,18 @@ export function ComposeDialog({
     );
     // Files still being read back are not forgotten in the meantime.
     if (!restoringFiles || files.length > 0) writeComposeDraftFiles(draftKey, files);
-  }, [draftKey, startingDraft, to, cc, subject, body, files, lostFiles, knownSavedId, restoringFiles]);
+  }, [
+    draftKey,
+    startingDraft,
+    to,
+    cc,
+    subject,
+    body,
+    files,
+    lostFiles,
+    knownSavedId,
+    restoringFiles,
+  ]);
   // The forwarded message's files, carried along unless removed; read only when sending.
   const [carried, setCarried] = useState<readonly MailAttachment[]>(
     () => draft.forwarded?.attachments ?? []
@@ -654,6 +694,8 @@ export function ComposeDialog({
             placeholder={t('compose.toPlaceholder')}
             ariaDescribedBy="mail-compose-recipients-hint"
             className={inline ? 'min-h-10' : undefined}
+            suggest={suggest}
+            suggestionsLabel={t('compose.recipientSuggestions')}
             removeLabel={address => t('compose.removeRecipient', { address })}
             invalidChipLabel={address => t('compose.invalidRecipientChip', { address })}
             errorText={
@@ -679,6 +721,8 @@ export function ComposeDialog({
             value={cc}
             disabled={send.isPending}
             className={inline ? 'min-h-10' : undefined}
+            suggest={suggest}
+            suggestionsLabel={t('compose.recipientSuggestions')}
             removeLabel={address => t('compose.removeRecipient', { address })}
             invalidChipLabel={address => t('compose.invalidRecipientChip', { address })}
             errorText={
@@ -740,7 +784,12 @@ export function ComposeDialog({
           {t('actions.cancel')}
         </Button>
         <div className="inline-flex items-center">
-          <Button type="submit" loading={send.isPending} icon={<Send className="size-4" />} className="rounded-r-none">
+          <Button
+            type="submit"
+            loading={send.isPending}
+            icon={<Send className="size-4" />}
+            className="rounded-r-none"
+          >
             {t('actions.send')}
           </Button>
           <ScheduleSendMenu disabled={send.isPending} onSchedule={iso => void submitForm(iso)} />

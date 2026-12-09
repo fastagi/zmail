@@ -23,7 +23,7 @@ delivers nothing, so no Cloudflare account is needed. Sign in to the Web applica
 **Mailboxes**.
 
 To see the reader with real mail, create a mailbox (for example `hello@mail.localhost`) and deliver
-a demo set to it: a sign-in code, an invoice with attachments, a newsletter, and a long thread.
+a demo set to it: a sign-in code, an invoice with attachments, a meeting invite, a newsletter, and a long thread.
 
 ```bash
 node scripts/dev-demo-mail.mjs hello@mail.localhost
