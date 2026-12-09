@@ -45,10 +45,9 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const remove = useDeleteMailBroadcast(organizationId);
 
   const [name, setName] = useState(broadcast?.name ?? '');
-  const [mailboxId, setMailboxId] = useState<number | null>(broadcast?.mailbox_id ?? null);
-  const [templateId, setTemplateId] = useState<number | null>(broadcast?.template_id ?? null);
-  const selectedTemplate = useMailTemplate(organizationId, templateId);
-  const [listId, setListId] = useState<number | null>(broadcast?.list_id ?? null);
+  const [chosenMailboxId, setMailboxId] = useState<number | null>(broadcast?.mailbox_id ?? null);
+  const [chosenTemplateId, setTemplateId] = useState<number | null>(broadcast?.template_id ?? null);
+  const [chosenListId, setListId] = useState<number | null>(broadcast?.list_id ?? null);
   const [label, setLabel] = useState(broadcast?.unsubscribe_label ?? '');
   const [variables, setVariables] = useState<Record<string, string>>(broadcast?.variables ?? {});
   const [testPercent, setTestPercent] = useState(broadcast?.test_percent ?? 0);
@@ -68,6 +67,13 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   // Senders are picked by domain first: the shared domain and every domain the organization uses.
   // A broadcast needs `send` on its sender mailbox.
   const senderMailboxes = (mailboxes.data ?? []).filter(mailbox => mailbox.access.send);
+  // A new broadcast starts on the only sender, template, or list when there is just one to pick.
+  const sole = (items: readonly { id: number }[] | undefined) =>
+    broadcast === null && items?.length === 1 ? items[0]!.id : null;
+  const mailboxId = chosenMailboxId ?? sole(senderMailboxes);
+  const templateId = chosenTemplateId ?? sole(templates.data);
+  const listId = chosenListId ?? sole(lists.data);
+  const selectedTemplate = useMailTemplate(organizationId, templateId);
   const senderDomains = [...new Set(senderMailboxes.map(mailbox => domainOf(mailbox.address)))];
   const currentDomain =
     fromDomain ??
@@ -83,7 +89,7 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const activeTemplate = templateId !== null ? (selectedTemplate.data ?? null) : null;
 
   const change =
-    <T,>(setter: (value: T) => void) =>
+    <T>(setter: (value: T) => void) =>
     (value: T) => {
       setErrorKey(null);
       setDirty(true);
