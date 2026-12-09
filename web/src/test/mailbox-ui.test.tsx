@@ -1569,6 +1569,32 @@ describe('mailbox workspace', () => {
       expect(within(items[0]).getByText('Bob <bob@example.com>')).toBeInTheDocument();
     });
 
+    it('folds the middle of a long thread into one line until asked', async () => {
+      state.inbox.data = page([summary({ id: 11, subject: 'Quote request', read: true })]);
+      state.thread.data = [11, 12, 13, 14, 15, 16].map(id =>
+        message({
+          id,
+          thread_id: 11,
+          subject: 'Quote request',
+          text_body: `Message number ${id}`,
+          html_body: '',
+          read: true,
+        })
+      );
+      renderWorkspace();
+
+      fireEvent.click(rowButton('Quote request'));
+      const conversation = screen.getByRole('list', { name: 'Conversation' });
+      // The first, the fold, the one before the newest, and the newest.
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(4);
+      expect(conversation).toHaveTextContent('Message number 11');
+      expect(conversation).not.toHaveTextContent('Message number 13');
+
+      fireEvent.click(within(conversation).getByRole('button', { name: '3 more messages' }));
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(6);
+      expect(conversation).toHaveTextContent('Message number 13');
+    });
+
     it('trash shows restore and, for organize, delete forever', async () => {
       state.trash.data = page([
         summary({

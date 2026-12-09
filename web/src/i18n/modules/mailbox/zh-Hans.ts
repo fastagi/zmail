@@ -360,6 +360,7 @@ const messages = {
     count: '{count} 条备注',
   },
   thread: {
+    more: '还有 {count} 封邮件',
     label: '会话',
     expand: '展开 {sender} 的邮件',
     sent: '已发送',

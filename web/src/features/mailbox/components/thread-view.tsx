@@ -37,10 +37,7 @@ import {
   useRevealMailMessage,
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
-import {
-  extractMagicLoginLink,
-  type MagicLoginLink,
-} from '@/features/mailbox/utils/magic-link';
+import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -139,6 +136,7 @@ export function ThreadView({
   const t = useT('mailbox');
   const query = useMailThread(useMailOrganizationId(), reader.mailboxId, threadId);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  const [unfolded, setUnfolded] = useState(false);
   const { revealed, remember } = useRevealedMessages(threadId);
   const layout = { variant, kicker };
 
@@ -158,25 +156,41 @@ export function ThreadView({
                 canSend={reader.canSend}
               />
             ) : null}
-            <ol aria-label={t('thread.label')} className="space-y-3">
-              {messages.map(message => (
-                <li key={message.id}>
-                  {message.id === newest.id || expanded.has(message.id) ? (
-                    <MessageCard
-                      message={message}
-                      revealed={revealed.get(message.id) ?? null}
-                      onRevealed={remember}
-                      reader={reader}
-                      variant={variant}
-                    />
-                  ) : (
-                    <CollapsedMessage
-                      message={message}
-                      onExpand={() => setExpanded(current => new Set(current).add(message.id))}
-                    />
-                  )}
-                </li>
-              ))}
+            <ol aria-label={t('thread.label')} className="space-y-2">
+              {messages.map((message, index) => {
+                // A long thread keeps its first message and the one before the newest; the ones
+                // between fold into a single "N more" line until the reader asks for them.
+                const folded = foldedRange(messages.length, unfolded);
+                if (folded && index >= folded.from && index <= folded.to) {
+                  if (expanded.has(message.id)) return null;
+                  return index === folded.from ? (
+                    <li key="folded">
+                      <FoldedMessages
+                        count={folded.to - folded.from + 1}
+                        onUnfold={() => setUnfolded(true)}
+                      />
+                    </li>
+                  ) : null;
+                }
+                return (
+                  <li key={message.id}>
+                    {message.id === newest.id || expanded.has(message.id) ? (
+                      <MessageCard
+                        message={message}
+                        revealed={revealed.get(message.id) ?? null}
+                        onRevealed={remember}
+                        reader={reader}
+                        variant={variant}
+                      />
+                    ) : (
+                      <CollapsedMessage
+                        message={message}
+                        onExpand={() => setExpanded(current => new Set(current).add(message.id))}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ol>
             {reader.shared ? (
               <ThreadNotes
@@ -338,6 +352,31 @@ function senderName(message: MailMessage): string {
   return message.from.name || message.from.address;
 }
 
+/** The messages of a long thread that fold into one line: all but the first and the last two. */
+function foldedRange(count: number, unfolded: boolean): { from: number; to: number } | null {
+  if (unfolded || count < 5) return null;
+  return { from: 1, to: count - 3 };
+}
+
+/** The folded middle of a long thread, as a line with the count across it. */
+function FoldedMessages({ count, onUnfold }: { count: number; onUnfold: () => void }) {
+  const t = useT('mailbox');
+  return (
+    <button
+      type="button"
+      aria-expanded={false}
+      className="group flex w-full items-center gap-3 py-1 text-xs text-text-muted focus-ring"
+      onClick={onUnfold}
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+      <span className="rounded-full border border-border-subtle bg-bg-surface px-3 py-1 font-medium transition-colors group-hover:border-border group-hover:text-text-main">
+        {t('thread.more', { count })}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+    </button>
+  );
+}
+
 /** A message of a thread that is not open: who, when, and the start of its text. */
 function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpand: () => void }) {
   const t = useT('mailbox');
@@ -349,19 +388,18 @@ function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpan
       aria-expanded={false}
       aria-label={t('thread.expand', { sender: senderName(message) })}
       className={cn(
-        'flex w-full items-start gap-3 rounded-md border px-4 py-3 text-left transition-colors focus-ring hover:bg-accent/70',
+        'flex w-full items-center gap-3 rounded-md border border-border-subtle px-4 py-2.5 text-left text-sm transition-colors focus-ring hover:bg-row-hover',
         message.direction === 'outbound' && 'border-l-2 border-l-primary/60'
       )}
       onClick={onExpand}
     >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{senderName(message)}</span>
-          {message.direction === 'outbound' ? <SentMark /> : null}
-        </span>
-        <span className="block truncate text-sm text-muted-foreground">{snippet}</span>
+      {/* Who and the start of what they said on one line, as a mail client lists a thread. */}
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="max-w-[12rem] truncate font-medium">{senderName(message)}</span>
+        {message.direction === 'outbound' ? <SentMark /> : null}
       </span>
-      <time dateTime={message.created_at} className="shrink-0 text-xs text-muted-foreground">
+      <span className="min-w-0 flex-1 truncate text-text-muted">{snippet}</span>
+      <time dateTime={message.created_at} className="shrink-0 text-xs text-text-muted">
         {formatter.format(new Date(message.created_at))}
       </time>
     </button>
