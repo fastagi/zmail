@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/features/mailbox/hooks/use-mail-broadcasts';
 import { useMailContactLists } from '@/features/mailbox/hooks/use-mail-contacts';
 import { useMailTemplate, useMailTemplates } from '@/features/mailbox/hooks/use-mail-templates';
+import { useLeaveGuard } from '@/features/mailbox/hooks/use-leave-guard';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import { MAIL_BROADCAST_TEST_WAIT_DEFAULT_MINUTES } from '@/features/mailbox/schemas';
 import type { MailBroadcast } from '@/features/mailbox/types';
@@ -62,15 +63,7 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const [scheduleAt, setScheduleAt] = useState(defaultScheduleValue);
   const zone = useMemo(() => viewerTimeZone(), []);
 
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [dirty]);
+  const leaveGuard = useLeaveGuard(dirty, () => setConfirm('discard'));
 
   // Senders are picked by domain first: the shared domain and every domain the organization uses.
   // A broadcast needs `send` on its sender mailbox.
@@ -254,6 +247,8 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   };
 
   return {
+    leave: leaveGuard.leave,
+    stay: leaveGuard.stay,
     name,
     setName: change(setName),
     mailboxId,
