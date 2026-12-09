@@ -8,6 +8,7 @@ import { AiMailChatPanel } from '@/features/mailbox/components/ai-mail-chat-pane
 import { InboxBriefingDialog } from '@/features/mailbox/components/inbox-briefing-dialog';
 import { InboxTriagePanel } from '@/features/mailbox/components/inbox-triage-panel';
 import { InlineQuickReply } from '@/features/mailbox/components/inline-quick-reply';
+import { forgetQuickReplyDrafts } from '@/features/mailbox/components/quick-reply-drafts';
 import { MailBotSettingsDialog } from '@/features/mailbox/components/mail-bot-settings-dialog';
 import { MailOrganizationBoundary } from '@/features/mailbox/components/mail-organization';
 import { useMailShortcuts } from '@/features/mailbox/hooks/use-mail-shortcuts';
@@ -184,6 +185,8 @@ function aiSetting(on: boolean) {
 
 describe('Stage 1: Enhanced AI Draft with Quick Intent Chips', () => {
   beforeEach(() => {
+    // A reply typed in one test is kept for its message; each test starts with none.
+    forgetQuickReplyDrafts();
     toast.success.mockReset();
     toast.error.mockReset();
   });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxListHeader } from '@/features/mailbox/components/inbox-list';
 import { InboxReadingPane } from '@/features/mailbox/components/inbox-reading-pane';
 import { InlineQuickReply } from '@/features/mailbox/components/inline-quick-reply';
+import { forgetQuickReplyDrafts } from '@/features/mailbox/components/quick-reply-drafts';
 import { MailOrganizationBoundary } from '@/features/mailbox/components/mail-organization';
 import { mailboxKeys } from '@/features/mailbox/hooks/use-mailbox';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
@@ -326,6 +327,7 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
 
 describe('InlineQuickReply', () => {
   beforeEach(() => {
+    forgetQuickReplyDrafts();
     toast.mockReset();
     toast.success.mockReset();
     toast.error.mockReset();
@@ -440,9 +442,9 @@ describe('InlineQuickReply', () => {
     expect(screen.getByText('Reply all to Alice <alice@example.com>')).toBeInTheDocument();
     expect(screen.getByText('Cc: bob@example.com, carol@example.com')).toBeInTheDocument();
 
-    // Pop out collapses inline and delegates to navigation.onReplyAll.
+    // Pop out collapses inline and delegates to navigation.onReplyAll with what was typed (none).
     fireEvent.click(screen.getByRole('button', { name: 'Pop out' }));
-    expect(onPopOutReplyAll).toHaveBeenCalledWith(multiRecipientMessage);
+    expect(onPopOutReplyAll).toHaveBeenCalledWith(multiRecipientMessage, '');
     expect(screen.queryByRole('textbox', { name: 'Write a quick reply…' })).not.toBeInTheDocument();
 
     // Re-expand Reply all and send via button click.
