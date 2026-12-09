@@ -477,6 +477,7 @@ const messages = {
     viewLabel: 'Message format',
     viewHtml: 'Formatted',
     viewText: 'Plain text',
+    trackPackage: 'Track package',
     codeTitle: 'Verification code',
     codeCopy: 'Copy code',
     codeCopied: 'Code copied',

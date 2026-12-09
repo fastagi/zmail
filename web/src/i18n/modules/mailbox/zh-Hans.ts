@@ -464,6 +464,7 @@ const messages = {
     viewLabel: '邮件格式',
     viewHtml: '带格式',
     viewText: '纯文本',
+    trackPackage: '查看物流',
     codeTitle: '验证码',
     codeCopy: '复制验证码',
     codeCopied: '验证码已复制',
