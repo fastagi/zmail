@@ -996,6 +996,22 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('region', { name: 'Verification code' })).toBeNull();
   });
 
+  it('puts the amount and the due date of a mail in chips above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Invoice #2041' }),
+        text_body: 'Your total is $4,821.00, due Friday, Dec 12.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const facts = await screen.findByRole('list', { name: 'Key facts' });
+    expect(facts).toHaveTextContent('DueFriday, Dec 12');
+    expect(facts).toHaveTextContent('Amount$4,821.00');
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;
