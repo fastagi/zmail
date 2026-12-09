@@ -58,6 +58,7 @@ import {
   useWebhookEndpoints,
   useWebhookEventTypes,
 } from '@/features/webhook/hooks/use-webhooks';
+import { useEventTypeSelection } from '@/features/webhook/hooks/use-event-type-selection';
 import { webhookEndpointInputSchema } from '@/features/webhook/schemas';
 import type {
   WebhookAttempt,
@@ -416,29 +417,13 @@ function EndpointDialog({
   const t = useT('webhook');
   const [name, setName] = useState(endpoint?.name ?? '');
   const [url, setUrl] = useState(endpoint?.url ?? '');
-  // null means the user has not chosen yet: a new endpoint then subscribes to every event type,
-  // and an existing endpoint keeps exactly the subscriptions it has.
-  const [chosen, setChosen] = useState<readonly string[] | null>(endpoint?.event_types ?? null);
-  const selected = chosen ?? eventTypes;
-  // A subscription the catalog no longer lists stays visible so saving cannot drop it silently.
-  const listed = [...eventTypes, ...selected.filter(eventType => !eventTypes.includes(eventType))];
-  const toggle = (eventType: string, checked: boolean) =>
-    setChosen(
-      checked
-        ? listed.filter(candidate => candidate === eventType || selected.includes(candidate))
-        : selected.filter(candidate => candidate !== eventType)
-    );
+  const { selected, listed, toggle, changed } = useEventTypeSelection(endpoint, eventTypes);
   const [formError, setFormError] = useState<string>();
   const create = useCreateWebhookEndpoint(organizationId);
   const update = useUpdateWebhookEndpoint(organizationId);
   const mutationError = create.error ?? update.error;
   const pending = create.isPending || update.isPending;
-  const initialTypes = endpoint?.event_types ?? eventTypes;
-  const dirty =
-    name !== (endpoint?.name ?? '') ||
-    url !== (endpoint?.url ?? '') ||
-    selected.length !== initialTypes.length ||
-    selected.some(eventType => !initialTypes.includes(eventType));
+  const dirty = changed || name !== (endpoint?.name ?? '') || url !== (endpoint?.url ?? '');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
