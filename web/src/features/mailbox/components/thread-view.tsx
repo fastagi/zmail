@@ -37,10 +37,7 @@ import {
   useRevealMailMessage,
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
-import {
-  extractMagicLoginLink,
-  type MagicLoginLink,
-} from '@/features/mailbox/utils/magic-link';
+import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -81,17 +78,18 @@ function ReaderSubject({ subject, layout }: { subject: string; layout: ReaderLay
   if (layout.variant !== 'article') {
     return <h3 className="text-lg font-semibold break-words">{subject || t('list.noSubject')}</h3>;
   }
+  // The mailbox is a label after the subject, as a mail client tags a thread.
   return (
-    <header>
+    <header className="mb-[14px] flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <h2 className="min-w-0 font-serif text-[30px] leading-[1.25] font-semibold tracking-[-0.01em] break-words">
+        {subject || t('list.noSubject')}
+      </h2>
       {layout.kicker ? (
         <p className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] bg-row-selected px-2 py-0.5 text-xs text-text-subtle">
           <Inbox className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 truncate">{layout.kicker}</span>
         </p>
       ) : null}
-      <h2 className="mt-2 mb-[18px] font-serif text-[30px] leading-[1.25] font-semibold tracking-[-0.01em] break-words">
-        {subject || t('list.noSubject')}
-      </h2>
     </header>
   );
 }
