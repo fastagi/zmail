@@ -1170,6 +1170,25 @@ describe('mailbox workspace', () => {
     expect(state.send.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('shows each file as a chip with its kind, and the total for several', async () => {
+    const files = [
+      { id: 5, filename: 'report.pdf', content_type: 'application/pdf', size: 2_048 },
+      { id: 6, filename: 'numbers.xlsx', content_type: 'application/vnd.ms-excel', size: 1_024 },
+    ];
+    state.inbox.data = page([summary({ id: 11, subject: 'Unread question', attachment_count: 2 })]);
+    state.detail.data = message({ attachment_count: 2, attachments: files });
+    renderWorkspace();
+
+    fireEvent.click(rowButton('Unread question'));
+    const section = await screen.findByRole('region', { name: 'Attachments' });
+    expect(section).toHaveTextContent('2 · 3.0 KB');
+    const pdf = within(section).getByRole('button', { name: 'Download report.pdf' });
+    expect(pdf).toHaveTextContent('PDF');
+    expect(
+      within(section).getByRole('button', { name: 'Download numbers.xlsx' })
+    ).toHaveTextContent('XLSX');
+  });
+
   it('lists the files of a message and downloads one on request', async () => {
     const attachment = {
       id: 5,
@@ -1184,7 +1203,7 @@ describe('mailbox workspace', () => {
 
     expect(screen.getByRole('img', { name: 'Attachments: 1' })).toBeInTheDocument();
     fireEvent.click(rowButton('Unread question'));
-    expect(screen.getByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
     expect(screen.getByText('report.pdf')).toBeInTheDocument();
     expect(screen.getByText('2.0 KB')).toBeInTheDocument();
 
