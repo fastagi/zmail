@@ -23,6 +23,7 @@ const messages = {
     backToConsole: '返回控制台',
   },
   home: {
+    shortcuts: '快速前往',
     defaultUser: '朋友',
     welcomeDescription: '在这里收发组织邮件、管理联系人和模板，并向联系人群发产品更新。',
     open: '打开',
