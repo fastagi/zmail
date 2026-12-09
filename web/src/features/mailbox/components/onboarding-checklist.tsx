@@ -297,9 +297,8 @@ function GuideFrame({
               {t('home.setup.progress', { done, total })}
             </p>
           </div>
-          <p className="mt-1 text-sm text-text-muted">{t('home.setup.description')}</p>
           <div
-            className="mt-3 h-1 overflow-hidden rounded-full bg-muted"
+            className="mt-3 h-0.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-labelledby={titleId}
             aria-valuemin={0}
@@ -311,7 +310,11 @@ function GuideFrame({
               style={{ width: `${(done / total) * 100}%` }}
             />
           </div>
-          <ol aria-labelledby={titleId} className="mt-4 space-y-0.5">
+          {/* Finished steps are a row of ticks; only the step to do now opens up. */}
+          <ol
+            aria-labelledby={titleId}
+            className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"
+          >
             {children}
           </ol>
         </div>
@@ -341,17 +344,16 @@ function GuideStep({
       data-step={step}
       data-state={state}
       className={cn(
-        'flex gap-3 rounded-lg px-3 text-sm',
-        // Finished steps shrink to a line; the step to do now is the one that stands out.
-        state === 'done' || state === 'skipped' ? 'py-1.5' : 'py-3',
-        state === 'current' && 'bg-brand-subtle/60',
+        'flex gap-2 text-sm',
+        open ? 'basis-full rounded-lg bg-brand-subtle/50 p-3' : 'items-center',
         state === 'waiting' && 'bg-muted/50'
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs',
+          'flex shrink-0 items-center justify-center rounded-full border text-xs',
+          open ? 'mt-px size-5' : 'size-4.5 text-[10px]',
           state === 'done' && 'border-transparent bg-success-subtle text-success',
           state === 'skipped' && 'border-dashed text-text-muted',
           state === 'current' && 'border-brand bg-brand text-white',
@@ -360,14 +362,14 @@ function GuideStep({
         )}
       >
         {state === 'done' ? (
-          <Check className="size-3.5" />
+          <Check className={open ? 'size-3.5' : 'size-3'} />
         ) : state === 'waiting' ? (
           <Clock className="size-3.5" />
         ) : (
           index + 1
         )}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className={cn('min-w-0', open && 'flex-1')}>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span
             className={cn(
@@ -379,20 +381,15 @@ function GuideStep({
             {label}
           </span>
           {state === 'done' || state === 'skipped' || state === 'waiting' ? (
-            <span className="text-xs text-text-muted">{t(`home.setup.state.${state}`)}</span>
+            <span className={cn('text-xs text-text-muted', state === 'done' && 'sr-only')}>
+              {t(`home.setup.state.${state}`)}
+            </span>
           ) : null}
         </p>
-        {open || state === 'done' || state === 'skipped' ? children : null}
-        {state === 'upcoming' ? <UpcomingHint step={step} /> : null}
+        {open || state === 'skipped' ? children : null}
       </div>
     </li>
   );
-}
-
-/** A short line under a step that is not up yet, so the whole way ahead reads at a glance. */
-function UpcomingHint({ step }: { step: StepKey }) {
-  const t = useT('console');
-  return <p className="mt-0.5 text-text-muted">{t(`home.setup.${step}.short`)}</p>;
 }
 
 function StepHint({ children }: { children: ReactNode }) {
