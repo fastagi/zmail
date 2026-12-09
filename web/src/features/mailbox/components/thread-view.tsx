@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,7 +18,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
@@ -41,6 +40,8 @@ import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/u
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
+
+const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -479,7 +480,11 @@ function MessageCard({
         </Alert>
       ) : null}
 
-      <MailAttachmentList message={message} />
+      {message.attachments.length > 0 ? (
+        <Suspense fallback={null}>
+          <MailAttachmentList message={message} />
+        </Suspense>
+      ) : null}
 
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -19,12 +19,13 @@ import {
   useRelativeTimeFormat,
 } from '@/features/mailbox/components/mail-shared';
 import { useMailDateTimeFormat } from '@/features/mailbox/components/mail-time';
-import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { MessageActions } from '@/features/mailbox/components/message-actions';
 import { useMailMessage } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
+
+const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
 
 type ContentTab = 'preview' | 'text' | 'html';
 
@@ -202,7 +203,11 @@ export function EmailDetail({
           </section>
         ) : null}
 
-        <MailAttachmentList message={message} />
+        {message.attachments.length > 0 ? (
+          <Suspense fallback={null}>
+            <MailAttachmentList message={message} />
+          </Suspense>
+        ) : null}
 
         <Tabs value={tab} onValueChange={value => setChosenTab(value as ContentTab)}>
           <TabsList aria-label={t('emails.tabs')}>
