@@ -101,14 +101,23 @@ const state = vi.hoisted(() => {
   };
 });
 
-/** A router whose `replace` changes the URL the page reads, as the real one does. */
+/**
+ * A router whose `replace` changes the URL the page reads, as the real one does. With `deferred`,
+ * the URL changes after the current task, as in Next.js, where history updates once React commits.
+ */
 const navigation = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+  const state = { deferred: false };
+  const apply = (url: string) => {
+    window.history.replaceState(null, '', url);
+    for (const listener of listeners) listener();
+  };
   return {
     listeners,
+    state,
     replace: vi.fn((url: string) => {
-      window.history.replaceState(null, '', url);
-      for (const listener of listeners) listener();
+      if (state.deferred) setTimeout(() => apply(url), 0);
+      else apply(url);
     }),
   };
 });
@@ -263,6 +272,7 @@ describe('unified inbox', () => {
     toast.success.mockReset();
     toast.error.mockReset();
     navigation.replace.mockClear();
+    navigation.state.deferred = false;
     window.localStorage.clear();
     window.history.replaceState(null, '', '/console/mailboxes');
     // Every test runs in UTC unless it names another zone, whatever the machine's zone.
@@ -1299,7 +1309,7 @@ describe('unified inbox', () => {
     }
   });
 
-  it('search requests view=all with q and shows the too-broad notice on 422', () => {
+  it('search requests view=all with q and shows the too-broad notice on 422', async () => {
     window.history.replaceState(null, '', '/console/mailboxes?view=today');
     state.reject = filters =>
       filters.q === 'x' ? new ApiError('broad', ApiErrorCode.MAILBOX_SEARCH_TOO_BROAD, 422) : null;
@@ -1309,8 +1319,8 @@ describe('unified inbox', () => {
     fireEvent.change(search, { target: { value: '  x ' } });
     fireEvent.submit(search);
 
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('x'));
     const params = new URLSearchParams(window.location.search);
-    expect(params.get('q')).toBe('x');
     expect(params.get('view')).toBeNull();
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', q: 'x', tz: 'UTC' });
     expect(
@@ -1323,6 +1333,22 @@ describe('unified inbox', () => {
     // Clearing the field lists the view again.
     fireEvent.change(search, { target: { value: '' } });
     expect(new URLSearchParams(window.location.search).get('q')).toBeNull();
+  });
+
+  it('a search that sets filters keeps them all when the router commits later', async () => {
+    navigation.state.deferred = true;
+    renderRoute();
+
+    const search = screen.getByRole('searchbox', { name: 'Search all mail' });
+    fireEvent.change(search, { target: { value: 'unread from northwind this month' } });
+    fireEvent.submit(search);
+
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get('q')).toBe('northwind')
+    );
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('tab')).toBe('unread');
+    expect(params.get('date')).toBe('month');
   });
 
   it('box narrowing links to the mailbox workspace', () => {

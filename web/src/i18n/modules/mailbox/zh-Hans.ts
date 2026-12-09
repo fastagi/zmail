@@ -196,7 +196,7 @@ const messages = {
     },
     search: {
       label: '搜索全部邮件',
-      placeholder: '搜索全部邮件…',
+      placeholder: '搜索，或试试“本周 未读 来自 stripe”',
       results: '“{q}”的搜索结果',
     },
     empty: {

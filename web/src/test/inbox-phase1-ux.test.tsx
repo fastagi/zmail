@@ -290,7 +290,7 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
     expect(onDateRangeChange).toHaveBeenCalledWith(null);
   });
 
-  it('parses Gmail-style operators on search submit and applies filters + clean query', () => {
+  it('parses Gmail-style operators on search submit and applies filters + clean query', async () => {
     const onSearch = vi.fn();
     const onUnreadChange = vi.fn();
     const onAttachmentsChange = vi.fn();
@@ -317,6 +317,7 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
     fireEvent.change(input, { target: { value: 'is:unread has:attachment after:30d invoice' } });
     fireEvent.submit(input);
 
+    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('invoice'));
     expect(onUnreadChange).toHaveBeenCalledWith(true);
     expect(onAttachmentsChange).toHaveBeenCalledWith(true);
     expect(onDateRangeChange).toHaveBeenCalledWith('month');
