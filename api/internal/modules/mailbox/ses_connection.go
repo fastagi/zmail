@@ -229,9 +229,12 @@ func newSESConnectionLimit(stores *ratelimit.Stores) ratelimit.Store {
 	return stores.New(ratelimit.Rule{Name: ruleSESConnectionCheck, Max: sesConnectionChecksPerMinute, Window: time.Minute})
 }
 
+// sesConnections returns the connection store when the instance lets organizations bring their own
+// domains in either mode: Cloudflare zones (MAILBOX_CUSTOM_DOMAINS_ENABLED) or their own DNS
+// verified through SES (MAILBOX_SES_OWN_DNS_ENABLED). An SES-only instance needs no Cloudflare.
 func (s *service) sesConnections() (sesConnectionStore, error) {
 	store, ok := s.repo.(sesConnectionStore)
-	if !ok || s.encryptor == nil || !s.settings.CustomDomainsEnabled || s.domains == nil {
+	if !ok || s.encryptor == nil || !s.CustomDomainsEnabled() || s.domains == nil {
 		return nil, ErrMailDomainsDisabled
 	}
 	return store, nil

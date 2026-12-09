@@ -391,7 +391,16 @@ func TestSESConnectionNeedsTheEncryptionKeyAndCustomDomains(t *testing.T) {
 	require.ErrorIs(t, err, ErrMailDomainsDisabled)
 	f = newSESConnectionFixture(t)
 	f.service.settings.CustomDomainsEnabled = false
+	f.service.settings.SESOwnDNSEnabled = false
 	require.ErrorIs(t, f.service.DisconnectSESConnection(context.Background(), testSESDomainOrg), ErrMailDomainsDisabled)
+}
+
+func TestSESConnectionWorksWithOwnDNSDomainsAlone(t *testing.T) {
+	f := newSESConnectionFixture(t)
+	f.service.settings.CustomDomainsEnabled = false
+	f.service.settings.SESOwnDNSEnabled = true
+	_, err := f.service.GetSESConnection(context.Background(), testSESDomainOrg)
+	require.NotErrorIs(t, err, ErrMailDomainsDisabled, "an SES-only instance with own-DNS domains needs no Cloudflare")
 }
 
 // recordingSESFactory builds organization SES transports that record their configuration.

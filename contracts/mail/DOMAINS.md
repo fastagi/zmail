@@ -242,8 +242,10 @@ Organization owners and administrators can read the masked state with `GET /v1/m
 
 An organization owner or admin can send a domain's outbound mail through the organization's own
 Amazon SES account instead of the instance providers. Members get `403 PERMISSION.DENIED` on every
-route below. Without `MAILBOX_CUSTOM_DOMAINS_ENABLED` or `MAILBOX_SECRET_ENCRYPTION_KEY`, every route
-answers `404 MAILBOX.DOMAINS_DISABLED`. Answers are `Cache-Control: private, no-store`.
+route below. The connection needs `MAILBOX_SECRET_ENCRYPTION_KEY` and either domain mode:
+`MAILBOX_CUSTOM_DOMAINS_ENABLED` (Cloudflare zones) or `MAILBOX_SES_OWN_DNS_ENABLED` (own DNS verified
+through SES), so an SES-only instance needs no Cloudflare. Without them, every route answers
+`404 MAILBOX.DOMAINS_DISABLED`. Answers are `Cache-Control: private, no-store`.
 
 - `GET /v1/mail-ses-connection` answers `{ "connection": … }`, or `null` when the organization has no
   connection. A connection is `{ id, region, access_key_id_masked, configuration_set,

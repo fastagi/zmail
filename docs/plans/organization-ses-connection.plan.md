@@ -97,8 +97,9 @@ Invariants:
 
 All routes need an owner or admin. Unsafe routes go through the existing CSRF, Origin, and body
 limit middleware. Responses are `Cache-Control: private, no-store`. Without
-`MAILBOX_SECRET_ENCRYPTION_KEY` or `MAILBOX_CUSTOM_DOMAINS_ENABLED`, every route returns
-`404 MAILBOX.DOMAINS_DISABLED`, as the Cloudflare connection does.
+`MAILBOX_SECRET_ENCRYPTION_KEY`, or without either domain mode (`MAILBOX_CUSTOM_DOMAINS_ENABLED` for
+Cloudflare zones, `MAILBOX_SES_OWN_DNS_ENABLED` for own DNS verified through SES), every route returns
+`404 MAILBOX.DOMAINS_DISABLED`. An SES-only instance therefore needs no Cloudflare.
 
 | Operation | Method and path | Success |
 |---|---|---|
@@ -296,8 +297,8 @@ existing outbound log and send-lane metrics. An unusable connection appears as f
 
 Rollback: deploy the previous Web, then the previous API. The new column is ignored, and bound domains
 return to instance routing immediately. Running the down migration also discards credentials. No
-feature flag is added beyond the existing `MAILBOX_CUSTOM_DOMAINS_ENABLED` and encryption-key gates,
-following the Cloudflare connection precedent.
+feature flag is added beyond the existing domain-mode (`MAILBOX_CUSTOM_DOMAINS_ENABLED` or
+`MAILBOX_SES_OWN_DNS_ENABLED`) and encryption-key gates.
 
 ## 12. Test and Verification Strategy
 
@@ -338,6 +339,6 @@ following the Cloudflare connection precedent.
 | D10 | Provider attribution | `ses` | Existing enum; outbound log and Admin unchanged |
 | D11 | Rate limit | 10 AWS-calling requests per organization per minute | Bounds the outbound calls an organization can trigger through Zmail |
 | D12 | Endpoint | Fixed AWS regional endpoint | No SSRF surface |
-| D13 | Feature gate | Existing encryption key and custom domain gates | Cloudflare precedent; no new configuration |
+| D13 | Feature gate | Encryption key plus either domain mode (Cloudflare zones or own DNS through SES) | No new configuration; an SES-only instance needs no Cloudflare |
 | D14 | Event ingestion | Out of scope | The SNS verifier is bound to the instance topic |
 | D15 | Binding route | `/v1/mail-ses-connection/domains/:domain_id` | Keeps every SES route in the mailbox module (the `maildomain` module owns `/v1/mail-domains`), mirroring `/v1/mail-cloudflare-connection/{id}/domains` |
