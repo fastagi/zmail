@@ -35,6 +35,7 @@ type Surfaces struct {
 	Webhooks      *webhook.OperatorHandler
 	Notifications *notification.OperatorHandler
 	MailMetrics   *mailbox.OperatorMetricsHandler
+	MailProviders *mailbox.OperatorProvidersHandler
 	Backups       BackupRunReader
 }
 
@@ -48,6 +49,7 @@ type Handler struct {
 	webhooks      *webhook.OperatorHandler
 	notifications *notification.OperatorHandler
 	mailMetrics   *mailbox.OperatorMetricsHandler
+	mailProviders *mailbox.OperatorProvidersHandler
 	backups       BackupRunReader
 	now           func() time.Time
 	cfg           *config.Config
@@ -80,6 +82,10 @@ func NewHandler(
 	// Mail metrics join mailbox aggregates with organization aggregates, so they need both starters.
 	if cfg.Starters.Selected(config.StarterMailbox) && handler.organizations != nil {
 		handler.mailMetrics = surfaces.MailMetrics
+	}
+	// Provider status and test sends read only the mailbox starter's transport configuration.
+	if cfg.Starters.Selected(config.StarterMailbox) {
+		handler.mailProviders = surfaces.MailProviders
 	}
 	return handler
 }

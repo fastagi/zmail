@@ -74,6 +74,12 @@ func (h *Handler) registerManageRoutes(operator *router.Router) {
 	operator.GET("/system", h.System).Name("operator.system.show")
 	operator.GET("/backups", h.Backups).Name("operator.backups.index")
 
+	if h.mailProviders != nil {
+		operator.GET("/mail-providers", h.mailProviders.Status).Name("operator.mail-providers.index")
+		operator.POST("/mail-providers/test-sends", h.mailProviders.TestSend).
+			Name("operator.mail-provider-test-sends.store")
+	}
+
 	if h.settings != nil {
 		operator.GET("/settings", h.settings.AppList).Name("operator.settings.index")
 		operator.PATCH("/settings/:key", h.settings.AppSet).Name("operator.settings.update")

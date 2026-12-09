@@ -56,6 +56,7 @@ var ProviderSet = wire.NewSet(
 	wire.Bind(new(Service), new(*service)),
 	NewHandler,
 	NewOperatorMetricsHandler,
+	NewOperatorProvidersHandler,
 )
 
 // ProvideService builds the service with the organization starter's roster inviter, which sends

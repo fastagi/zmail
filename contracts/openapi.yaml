@@ -4180,6 +4180,76 @@ paths:
           $ref: '#/components/responses/OperatorForbidden'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/mail-providers:
+    get:
+      operationId: getOperatorMailProviders
+      summary: Get the outbound mail providers this instance configured
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Reports which outbound providers have credentials, the default transport (`MAILBOX_PROVIDER`), the sending domain, and non-secret Amazon SES settings. Reads configuration only and never returns access keys, secrets, session tokens, API tokens, or the SNS topic ARN.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Outbound provider status.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProvidersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+  /v1/operator/mail-providers/test-sends:
+    post:
+      operationId: sendOperatorMailProviderTest
+      summary: Send one test message through an outbound provider
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Sends one plain-text message through the chosen provider and answers with the provider's outcome. A provider refusal is a `200` with outcome `rejected`; a provider without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. Limited to 5 per operator per minute. Test sends belong to no organization, so they do not enter the outbound log, quotas, or suppression list.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorMailProviderTestSendRequest'
+      responses:
+        '200':
+          description: The provider's answer to the test message.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProviderTestSendResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/operator/system:
     get:
       operationId: getOperatorSystemStatus
@@ -12720,6 +12790,7 @@ components:
         - MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND
         - MAILBOX.RECIPIENT_RATE_LIMITED
         - MAILBOX.TRANSACTIONAL_DISABLED
+        - MAILBOX.PROVIDER_NOT_CONFIGURED
         - MAILBOX.CONTACT_NOT_FOUND
         - MAILBOX.CONTACT_EXISTS
         - MAILBOX.CONTACT_INVALID
@@ -15821,6 +15892,147 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorBackupsStatus'
+    OperatorMailProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - configured
+        - default
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        configured:
+          type: boolean
+          description: Whether the provider's credentials are set on this instance.
+        default:
+          type: boolean
+          description: Whether `MAILBOX_PROVIDER` names this provider.
+        region:
+          type: string
+          description: Amazon SES only.
+        endpoint_host:
+          type: string
+          description: Amazon SES only; the API host (and port) without scheme, path, or credentials.
+        configuration_set:
+          type: string
+          description: Amazon SES only; empty when no configuration set is used.
+        sns_events_configured:
+          type: boolean
+          description: Amazon SES only; whether SES delivery events arrive through an allowed SNS topic.
+    OperatorMailProviders:
+      type: object
+      additionalProperties: false
+      required:
+        - default_provider
+        - sending_domain
+        - providers
+      properties:
+        default_provider:
+          type: string
+          description: The resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or empty when unset).
+        sending_domain:
+          type: string
+          description: The resolved `MAILBOX_DOMAIN`; test sends default to `noreply@` this domain.
+        providers:
+          type: array
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/OperatorMailProvider'
+    OperatorMailProvidersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviders'
+    OperatorMailProviderTestSendRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - to
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        to:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address, without a display name.
+        from:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address the provider may send from; defaults to `noreply@<sending_domain>`.
+    OperatorMailProviderTestSend:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - from
+        - to
+        - outcome
+        - message_id
+        - provider_code
+        - provider_status
+        - sent_at
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        from:
+          type: string
+        to:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - accepted
+            - rejected
+            - unavailable
+          description: '`accepted`: the provider took the message. `rejected`: the provider answered with a refusal. `unavailable`: no readable answer, so delivery is unknown.'
+        message_id:
+          type: string
+          description: The provider's message ID when accepted, otherwise empty.
+        provider_code:
+          type: string
+          description: The transport's sanitized failure code, such as `ses.message_rejected`; empty when accepted.
+        provider_status:
+          type: integer
+          description: The provider's HTTP status for a rejection, otherwise 0.
+        sent_at:
+          type: string
+          format: date-time
+    OperatorMailProviderTestSendResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviderTestSend'
     OperatorOrganization:
       type: object
       additionalProperties: false

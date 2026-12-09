@@ -238,6 +238,45 @@ the before and after values.
   outbound log records the provider that handled the send.
 - An unknown organization returns `404 ORGANIZATION.NOT_FOUND`.
 
+## Mail Providers
+
+Registered only when the `mailbox` starter is selected; both routes need `operator:manage`, and the
+test send also requires `Origin` and `X-CSRF-Token`. Provider credentials stay environment
+configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never return or change them.
+
+| Operation | Method and path | Success |
+|---|---|---|
+| Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
+| Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
+
+Mail provider status is `{ default_provider, sending_domain, providers }`. `default_provider` is the
+resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or `""`), `sending_domain` the resolved
+`MAILBOX_DOMAIN`. `providers` lists `cloudflare` then `ses`, each `{ provider, configured, default }`;
+`configured` is true when the provider's credentials are set. The `ses` entry adds `region`,
+`endpoint_host` (host and port only), `configuration_set`, and `sns_events_configured`. Access keys,
+secrets, session tokens, API tokens, and the SNS topic ARN are never returned. The read calls no
+provider.
+
+The test send takes `{ provider, to, from? }`: `provider` is `cloudflare` or `ses`; `to` and `from`
+are each one bare address of at most 254 characters, and `from` defaults to
+`noreply@<sending_domain>`. It sends one plain-text message and answers
+`{ provider, from, to, outcome, message_id, provider_code, provider_status, sent_at }`:
+
+- `accepted`: the provider took the message; `message_id` is its ID.
+- `rejected`: the provider answered with a refusal; `provider_code` is the sanitized transport code
+  (for example `ses.message_rejected`) and `provider_status` its HTTP status.
+- `unavailable`: no readable answer (timeout, network failure), so delivery is unknown.
+
+- A body that is not a JSON object returns `400 COMMON.INVALID_INPUT`; a missing or invalid field
+  returns `422 COMMON.VALIDATION_FAILED`.
+- A provider without credentials returns `409 MAILBOX.PROVIDER_NOT_CONFIGURED` without a network call.
+- Each operator may send 5 test messages per minute; more return `429 COMMON.RATE_LIMITED` with
+  `Retry-After`.
+- Each test send records one audit entry (`action` `test_send`, `resource` `mail_providers`, target
+  the provider) with metadata `{ provider, outcome, provider_code }`; addresses are not recorded.
+- Test sends belong to no organization: they do not enter the outbound log, send quotas, or the
+  suppression list.
+
 ## Mail Metrics
 
 Registered only when the `mailbox` and `organization` starters are also selected; every route needs

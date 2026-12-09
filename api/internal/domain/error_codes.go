@@ -159,6 +159,7 @@ const (
 	CodeMailTransactionalMessageNotFound  = "MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND"
 	CodeMailRecipientRateLimited          = "MAILBOX.RECIPIENT_RATE_LIMITED"
 	CodeMailTransactionalDisabled         = "MAILBOX.TRANSACTIONAL_DISABLED"
+	CodeMailProviderNotConfigured         = "MAILBOX.PROVIDER_NOT_CONFIGURED"
 	CodeMailContactNotFound               = "MAILBOX.CONTACT_NOT_FOUND"
 	CodeMailContactExists                 = "MAILBOX.CONTACT_EXISTS"
 	CodeMailContactInvalid                = "MAILBOX.CONTACT_INVALID"

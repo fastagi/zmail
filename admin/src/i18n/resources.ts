@@ -14,6 +14,7 @@ const enUS = {
       users: 'Users',
       audit: 'Audit log',
       backups: 'Backups',
+      mailProviders: 'Mail providers',
       settings: 'App settings',
       organizations: 'Organizations',
       notifications: 'Notification deliveries',
@@ -327,6 +328,8 @@ const enUS = {
         providerLabel: 'Outbound provider policy',
         providerHint:
           'Controls whether outbound mail uses Cloudflare, Amazon SES, or Cloudflare with failover to Amazon SES on 429 or 5xx responses.',
+        providerNotConfigured:
+          'This policy sends through {{providers}}, which is not configured on this instance, so its sends will fail. Domains bound to their own Cloudflare account are not affected.',
         saveProvider: 'Save provider policy',
         reasonLabel: 'Reason',
         reasonPlaceholder: 'Spam complaints from recipients',
@@ -762,6 +765,86 @@ const enUS = {
         unavailable: 'Sign-in is unavailable right now. Try again shortly.',
       },
     },
+    mailProviders: {
+      eyebrow: 'Operations',
+      title: 'Mail providers',
+      description:
+        'Outbound providers configured on this instance. Send a test message to prove one delivers before organizations depend on it.',
+      refresh: 'Refresh',
+      default: 'Default',
+      configured: 'Configured',
+      notConfigured: 'Not configured',
+      providers: { cloudflare: 'Cloudflare Email Sending', ses: 'Amazon SES' },
+      providerDescriptions: {
+        cloudflare: 'Default transport for hosted mailboxes and bound Cloudflare domains.',
+        ses: 'Amazon SESv2 transport, used by the ses, failover, and rotation policies.',
+      },
+      cloudflareReady: 'Account ID and API token are set.',
+      setupHint: 'Set these environment variables on the API and workers, then restart them:',
+      ses: {
+        region: 'Region',
+        endpointHost: 'API endpoint',
+        configurationSet: 'Configuration set',
+        none: 'None',
+        snsEvents: 'Delivery events',
+        snsOn: 'SNS topic allowed',
+        snsOff: 'Not wired',
+      },
+      banners: {
+        logTitle: 'Outbound mail is not delivered',
+        logDescription:
+          'MAILBOX_PROVIDER is log (or unset), so member mail is written to the API log. Configured providers below are still used by organizations whose policy selects them.',
+      },
+      test: {
+        title: 'Send a test message',
+        description:
+          'Sends one plain-text message through the chosen provider. It belongs to no organization and is not counted in send limits.',
+        noneConfigured: 'No provider is configured, so there is nothing to test yet.',
+        provider: 'Provider',
+        to: 'Recipient',
+        toHint: 'One address. In the SES sandbox it must be a verified identity.',
+        toInvalid: 'Enter one email address.',
+        from: 'From',
+        fromHint: 'Defaults to {{from}}. The provider must be allowed to send from it.',
+        fromInvalid: 'Enter one email address, or leave it empty.',
+        send: 'Send test',
+        sending: 'Sending…',
+        errors: {
+          notConfigured: 'This provider is not configured on the instance.',
+          rateLimited: 'Too many test sends. Wait a minute and try again.',
+          invalid: 'The provider or an address was refused. Check the fields.',
+          unavailable: 'The test send could not be completed. Try again shortly.',
+        },
+      },
+      result: {
+        acceptedTitle: '{{provider}} accepted the message for {{to}}',
+        from: 'Sent from {{from}}.',
+        messageId: 'Message ID: {{messageId}}',
+        rejectedTitle: '{{provider}} refused the message',
+        unavailableTitle: '{{provider}} did not answer',
+        unavailableDescription:
+          'The request timed out or the answer was unreadable, so delivery is unknown. Check the recipient before trying again.',
+        code: 'Provider code: {{code}}',
+        codeWithStatus: 'Provider code: {{code}} (HTTP {{status}})',
+        hints: {
+          sesIdentity:
+            'The From address or its domain is not a verified SES identity in this region, or the account is in the sandbox and the recipient is not verified.',
+          sesPaused: 'Sending is paused or suspended for this SES account or configuration set.',
+          credentials:
+            'The provider refused the credentials. Check the access key, secret, region, and the sending permission.',
+          generic: 'See the provider code for the reason.',
+        },
+      },
+      forbidden: {
+        title: 'Mail provider status is not available',
+        description: 'Your operator grant does not include permission to manage mail providers.',
+      },
+      errors: {
+        unavailable: 'Mail provider status is unavailable right now.',
+        requestId: 'Request ID: {{requestId}}',
+        retry: 'Retry',
+      },
+    },
     backups: {
       eyebrow: 'Operations',
       title: 'Offsite backups',
@@ -886,6 +969,7 @@ const zhHans = {
       users: '用户',
       audit: '审计日志',
       backups: '异地备份',
+      mailProviders: '发信通道',
       settings: '应用设置',
       organizations: '组织',
       notifications: '通知投递',
@@ -1188,6 +1272,8 @@ const zhHans = {
         providerLabel: '发信通道策略',
         providerHint:
           '控制外发邮件使用 Cloudflare、Amazon SES，或在 Cloudflare 返回 429 或 5xx 时自动切换至 Amazon SES。',
+        providerNotConfigured:
+          '该策略会通过 {{providers}} 发信，但本实例尚未配置，这些发送会失败。绑定了自有 Cloudflare 账号的域名不受影响。',
         saveProvider: '保存发信策略',
         reasonLabel: '原因',
         reasonPlaceholder: '收件人大量投诉垃圾邮件',
@@ -1604,6 +1690,83 @@ const zhHans = {
         rateLimited: '登录尝试过于频繁，请稍后再试。',
         originRejected: '当前控制台地址不允许登录，请检查 OPERATOR_ALLOWED_ORIGINS。',
         unavailable: '登录服务暂时不可用，请稍后重试。',
+      },
+    },
+    mailProviders: {
+      eyebrow: '运维',
+      title: '发信通道',
+      description:
+        '本实例已配置的外发邮件通道。在组织依赖某个通道前，先发一封测试邮件确认它能送达。',
+      refresh: '刷新',
+      default: '默认',
+      configured: '已配置',
+      notConfigured: '未配置',
+      providers: { cloudflare: 'Cloudflare Email Sending', ses: 'Amazon SES' },
+      providerDescriptions: {
+        cloudflare: '托管邮箱和已绑定 Cloudflare 域名的默认发信通道。',
+        ses: 'Amazon SESv2 发信通道，供 SES、失败切换和轮流发送策略使用。',
+      },
+      cloudflareReady: '账号 ID 和 API 令牌均已设置。',
+      setupHint: '在 API 和 worker 上设置以下环境变量，然后重启：',
+      ses: {
+        region: '区域',
+        endpointHost: 'API 地址',
+        configurationSet: '配置集',
+        none: '无',
+        snsEvents: '投递事件',
+        snsOn: '已允许 SNS 主题',
+        snsOff: '未接入',
+      },
+      banners: {
+        logTitle: '外发邮件不会真正投递',
+        logDescription:
+          'MAILBOX_PROVIDER 为 log（或未设置），成员发出的邮件只写入 API 日志。策略选中下方已配置通道的组织仍会通过该通道发信。',
+      },
+      test: {
+        title: '发送测试邮件',
+        description: '通过所选通道发送一封纯文本邮件。它不属于任何组织，也不计入发信额度。',
+        noneConfigured: '尚未配置任何通道，暂时无法测试。',
+        provider: '通道',
+        to: '收件人',
+        toHint: '一个地址。SES 沙箱中收件人也必须是已验证身份。',
+        toInvalid: '请输入一个邮箱地址。',
+        from: '发件人',
+        fromHint: '默认为 {{from}}，通道必须允许从该地址发信。',
+        fromInvalid: '请输入一个邮箱地址，或留空。',
+        send: '发送测试',
+        sending: '发送中…',
+        errors: {
+          notConfigured: '本实例未配置该通道。',
+          rateLimited: '测试发送过于频繁，请一分钟后再试。',
+          invalid: '通道或地址被拒绝，请检查填写内容。',
+          unavailable: '测试发送未能完成，请稍后重试。',
+        },
+      },
+      result: {
+        acceptedTitle: '{{provider}} 已接收发往 {{to}} 的邮件',
+        from: '发件人：{{from}}。',
+        messageId: '消息 ID：{{messageId}}',
+        rejectedTitle: '{{provider}} 拒绝了这封邮件',
+        unavailableTitle: '{{provider}} 没有响应',
+        unavailableDescription: '请求超时或响应无法解析，投递结果未知。重试前请先检查收件箱。',
+        code: '通道错误码：{{code}}',
+        codeWithStatus: '通道错误码：{{code}}（HTTP {{status}}）',
+        hints: {
+          sesIdentity:
+            '发件地址或其域名不是该区域内已验证的 SES 身份；或账号仍在沙箱中，且收件人未验证。',
+          sesPaused: '该 SES 账号或配置集的发信已暂停或被停用。',
+          credentials: '通道拒绝了凭证。请检查访问密钥、私有密钥、区域以及发信权限。',
+          generic: '原因见通道错误码。',
+        },
+      },
+      forbidden: {
+        title: '无法查看发信通道状态',
+        description: '你的运营者授权不包含管理发信通道的权限。',
+      },
+      errors: {
+        unavailable: '暂时无法获取发信通道状态。',
+        requestId: '请求 ID：{{requestId}}',
+        retry: '重试',
       },
     },
     backups: {

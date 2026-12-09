@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ConsoleIndexRouteImport } from './routes/console.index'
 import { Route as ConsoleAuditRouteImport } from './routes/console.audit'
 import { Route as ConsoleBackupsRouteImport } from './routes/console.backups'
+import { Route as ConsoleMailProvidersRouteImport } from './routes/console.mail-providers'
 import { Route as ConsoleNotificationsRouteImport } from './routes/console.notifications'
 import { Route as ConsolePreferencesRouteImport } from './routes/console.preferences'
 import { Route as ConsoleSettingsRouteImport } from './routes/console.settings'
@@ -56,6 +57,11 @@ const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
 const ConsoleBackupsRoute = ConsoleBackupsRouteImport.update({
   id: '/backups',
   path: '/backups',
+  getParentRoute: () => ConsoleRoute,
+} as any)
+const ConsoleMailProvidersRoute = ConsoleMailProvidersRouteImport.update({
+  id: '/mail-providers',
+  path: '/mail-providers',
   getParentRoute: () => ConsoleRoute,
 } as any)
 const ConsoleNotificationsRoute = ConsoleNotificationsRouteImport.update({
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/backups': typeof ConsoleBackupsRoute
+  '/console/mail-providers': typeof ConsoleMailProvidersRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/backups': typeof ConsoleBackupsRoute
+  '/console/mail-providers': typeof ConsoleMailProvidersRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/backups': typeof ConsoleBackupsRoute
+  '/console/mail-providers': typeof ConsoleMailProvidersRoute
   '/console/notifications': typeof ConsoleNotificationsRoute
   '/console/preferences': typeof ConsolePreferencesRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/console/audit'
     | '/console/backups'
+    | '/console/mail-providers'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/console/audit'
     | '/console/backups'
+    | '/console/mail-providers'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/console/audit'
     | '/console/backups'
+    | '/console/mail-providers'
     | '/console/notifications'
     | '/console/preferences'
     | '/console/settings'
@@ -296,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/backups'
       fullPath: '/console/backups'
       preLoaderRoute: typeof ConsoleBackupsRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/console/mail-providers': {
+      id: '/console/mail-providers'
+      path: '/mail-providers'
+      fullPath: '/console/mail-providers'
+      preLoaderRoute: typeof ConsoleMailProvidersRouteImport
       parentRoute: typeof ConsoleRoute
     }
     '/console/notifications': {
@@ -388,6 +407,7 @@ declare module '@tanstack/react-router' {
 interface ConsoleRouteChildren {
   ConsoleAuditRoute: typeof ConsoleAuditRoute
   ConsoleBackupsRoute: typeof ConsoleBackupsRoute
+  ConsoleMailProvidersRoute: typeof ConsoleMailProvidersRoute
   ConsoleNotificationsRoute: typeof ConsoleNotificationsRoute
   ConsolePreferencesRoute: typeof ConsolePreferencesRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
@@ -406,6 +426,7 @@ interface ConsoleRouteChildren {
 const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsoleAuditRoute: ConsoleAuditRoute,
   ConsoleBackupsRoute: ConsoleBackupsRoute,
+  ConsoleMailProvidersRoute: ConsoleMailProvidersRoute,
   ConsoleNotificationsRoute: ConsoleNotificationsRoute,
   ConsolePreferencesRoute: ConsolePreferencesRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,

@@ -8,6 +8,13 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **Mail provider status and test sends.** The Admin Console's Mail providers page shows which
+  outbound providers the instance configured (Cloudflare, Amazon SES), the default transport, and
+  the non-secret SES settings, and sends one test message through a chosen provider, showing the
+  provider message ID or its rejection code with a setup hint. The organization outbound-provider
+  control warns when the chosen policy cannot send. `GET /v1/operator/mail-providers` and
+  `POST /v1/operator/mail-providers/test-sends` (`operator:manage`, 5 test sends per operator per
+  minute, audited without addresses). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is
