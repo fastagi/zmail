@@ -2,7 +2,7 @@ import type { DeltaSyncCursor, DeltaSyncPage } from './delta-sync.ts';
 
 /**
  * Platform-agnostic mail domain models and `MailTransport` contract.
- * Web BFF, Electron Desktop (local SQLite + direct API), and Mobile (React Native)
+ * Web BFF, Electron Desktop (native embedded storage + direct API), and Mobile (React Native)
  * each implement `MailTransport` for their runtime environment.
  */
 
@@ -171,7 +171,7 @@ export interface DeltaSyncRequestOptions extends MailTransportRequestOptions {
 }
 
 /**
- * Transport seam implemented per platform (Web BFF, Electron SQLite+Direct, Mobile RN).
+ * Transport seam implemented per platform (Web BFF, Electron native embedded storage + direct API, Mobile RN).
  */
 export interface MailTransport {
   listInbox(query: InboxListQuery, options?: MailTransportRequestOptions): Promise<InboxListPage>;

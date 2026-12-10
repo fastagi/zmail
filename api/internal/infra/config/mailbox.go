@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"github.com/fastagi/zmail/api/pkg/env"
 )
 
 // Mailbox transport providers.
@@ -183,62 +181,6 @@ type MailboxConfig struct {
 	ClientSubmissionPort int
 }
 
-// loadMailboxConfig reads the mailbox starter settings from the environment.
-func loadMailboxConfig() MailboxConfig {
-	return MailboxConfig{
-		Domain:                  env.Get("MAILBOX_DOMAIN", ""),
-		PublicDomains:           env.GetSlice("MAILBOX_PUBLIC_DOMAINS", []string{}),
-		PublicLimitPerUser:      env.GetInt("MAILBOX_PUBLIC_LIMIT_PER_USER", DefaultMailboxPublicLimitPerUser),
-		PublicMinLocalLen:       env.GetInt("MAILBOX_PUBLIC_MIN_LOCAL_LEN", DefaultMailboxPublicMinLocalLen),
-		PublicDailySendLimitNew: env.GetInt("MAILBOX_PUBLIC_DAILY_SEND_NEW", DefaultMailboxPublicDailySendLimitNew),
-		PublicDailySendLimit:    env.GetInt("MAILBOX_PUBLIC_DAILY_SEND", DefaultMailboxPublicDailySendLimit),
-		PublicMaxRecipientsNew:  env.GetInt("MAILBOX_PUBLIC_MAX_RECIPIENTS_NEW", DefaultMailboxPublicMaxRecipientsNew),
-		PublicMaxRecipients:     env.GetInt("MAILBOX_PUBLIC_MAX_RECIPIENTS", DefaultMailboxPublicMaxRecipients),
-		Provider:                env.Get("MAILBOX_PROVIDER", ""),
-		CloudflareAccountID:     env.Get("MAILBOX_CLOUDFLARE_ACCOUNT_ID", ""),
-		CloudflareAPIToken:      env.Get("MAILBOX_CLOUDFLARE_API_TOKEN", ""),
-		SESRegion:               env.Get("MAILBOX_SES_REGION", ""),
-		SESAccessKeyID:          env.Get("MAILBOX_SES_ACCESS_KEY_ID", ""),
-		SESSecretAccessKey:      env.Get("MAILBOX_SES_SECRET_ACCESS_KEY", ""),
-		SESSessionToken:         env.Get("MAILBOX_SES_SESSION_TOKEN", ""),
-		SESConfigurationSet:     env.Get("MAILBOX_SES_CONFIGURATION_SET", ""),
-		SESEndpoint:             env.Get("MAILBOX_SES_ENDPOINT", ""),
-		SESSNSTopicARN:          env.Get("MAILBOX_SES_SNS_TOPIC_ARN", ""),
-		RequestTimeout:          env.GetDuration("MAILBOX_REQUEST_TIMEOUT", DefaultMailboxRequestTimeout),
-		InboundSecret:           env.Get("MAILBOX_INBOUND_SECRET", ""),
-		DailySendLimit:          env.GetInt("MAILBOX_DAILY_SEND_LIMIT", DefaultMailboxDailySendLimit),
-
-		DailyBroadcastLimit:           env.GetInt("MAILBOX_DAILY_BROADCAST_LIMIT", 0),
-		DailyTransactionalLimit:       env.GetInt("MAILBOX_DAILY_TRANSACTIONAL_LIMIT", 0),
-		NewOrganizationDailySendLimit: env.GetInt("MAILBOX_NEW_ORGANIZATION_DAILY_SEND_LIMIT", 0),
-		NewOrganizationPeriod:         env.GetDuration("MAILBOX_NEW_ORGANIZATION_PERIOD", DefaultMailboxNewOrganizationPeriod),
-		PublicURL:                     env.Get("MAILBOX_PUBLIC_URL", ""),
-		CustomDomainsEnabled:          env.GetBool("MAILBOX_CUSTOM_DOMAINS_ENABLED", false),
-		CloudflareEmailWorker:         env.Get("MAILBOX_CLOUDFLARE_EMAIL_WORKER", ""),
-
-		MaxZonesPerOrganization: env.GetInt("MAILBOX_MAX_ZONES_PER_ORGANIZATION", DefaultMailboxMaxZonesPerOrganization),
-		SESOwnDNSEnabled:        env.GetBool("MAILBOX_SES_OWN_DNS_ENABLED", false),
-		SESInboundBucket:        env.Get("MAILBOX_SES_INBOUND_BUCKET", ""),
-		SESInboundPrefix:        env.Get("MAILBOX_SES_INBOUND_PREFIX", ""),
-		SESInboundQueueURL:      env.Get("MAILBOX_SES_INBOUND_QUEUE_URL", ""),
-		DNSResolvers:            env.GetSlice("MAILBOX_DNS_RESOLVERS", []string{}),
-		MaxPerOrganization:      env.GetInt("MAILBOX_MAX_PER_ORGANIZATION", DefaultMailboxMaxPerOrganization),
-
-		TransactionalEnabled:            env.GetBool("MAILBOX_TRANSACTIONAL_ENABLED", false),
-		SecretEncryptionKey:             env.Get("MAILBOX_SECRET_ENCRYPTION_KEY", ""),
-		SimulatorDomain:                 env.Get("MAILBOX_SIMULATOR_DOMAIN", DefaultMailboxSimulatorDomain),
-		TransactionalRecipientPerMinute: env.GetInt("MAILBOX_TRANSACTIONAL_RECIPIENT_PER_MINUTE", DefaultMailboxTransactionalRecipientPerMinute),
-		TransactionalKeyPerSecond:       env.GetInt("MAILBOX_TRANSACTIONAL_KEY_PER_SECOND", DefaultMailboxTransactionalKeyPerSecond),
-
-		AppPasswordPepper:    env.Get("MAIL_APP_PASSWORD_PEPPER", ""),
-		ClientIMAPHost:       env.Get("MAIL_GATEWAY_PUBLIC_IMAP_HOST", DefaultMailClientIMAPHost),
-		ClientIMAPPort:       env.GetInt("MAIL_GATEWAY_PUBLIC_IMAP_PORT", DefaultMailClientIMAPPort),
-		ClientSMTPHost:       env.Get("MAIL_GATEWAY_PUBLIC_SMTP_HOST", DefaultMailClientSMTPHost),
-		ClientSMTPPort:       env.GetInt("MAIL_GATEWAY_PUBLIC_SMTP_PORT", DefaultMailClientSMTPPort),
-		ClientSubmissionPort: env.GetInt("MAIL_GATEWAY_PUBLIC_SUBMISSION_PORT", DefaultMailClientSubmissionPort),
-	}
-}
-
 // Resolved fills the development defaults: outside production an unset domain is
 // "mail.localhost" and an unset provider is "log". Production keeps both explicit.
 func (m MailboxConfig) Resolved(production bool) MailboxConfig {
@@ -343,10 +285,10 @@ func (m MailboxConfig) SESConfigured() bool {
 }
 
 var (
-	mailboxWorkerPattern   = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
-	sesRegionPattern       = regexp.MustCompile(`^[a-z]{2}(?:-[a-z]+)+-\d+$`)
-	sesConfigSetPattern    = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	sesSNSTopicARNPattern  = regexp.MustCompile(`^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+$`)
+	mailboxWorkerPattern  = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+	sesRegionPattern      = regexp.MustCompile(`^[a-z]{2}(?:-[a-z]+)+-\d+$`)
+	sesConfigSetPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	sesSNSTopicARNPattern = regexp.MustCompile(`^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+$`)
 )
 
 // ValidMailboxDomain reports whether name is an accepted lowercase mailbox domain.
