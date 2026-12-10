@@ -357,6 +357,12 @@ identity_type, checks, checked_at }`:
 
 ## Mail Metrics
 
+Operators with `mail_metrics:read` or `operator:manage` can list HTTP anomalies at
+`GET /v1/operator/http-anomalies` and public mailbox delivery and abuse counts at
+`GET /v1/operator/public-mailboxes`. Freezing or unfreezing a public mailbox requires
+`operator:manage`, an allowed origin, and the session CSRF token. Use `POST` to the
+corresponding `/v1/operator/public-mailboxes/{mailbox_id}/freeze` or `/unfreeze` path.
+
 Registered only when the `mailbox` and `organization` starters are also selected; every route needs
 `mail_metrics:read`. They read only and return no message body, HTML, recipient, or attachment.
 
