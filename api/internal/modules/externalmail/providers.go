@@ -196,10 +196,11 @@ func NewProviderRegistry() *ProviderRegistry {
 		byDomain: make(map[string]string, 32),
 		fallback: fallback,
 	}
-	for _, s := range builtinStrategies() {
-		_ = reg.Register(s)
+	for _, strategy := range append(builtinStrategies(), fallback) {
+		if err := reg.Register(strategy); err != nil {
+			panic(err)
+		}
 	}
-	_ = reg.Register(fallback)
 	return reg
 }
 
@@ -337,7 +338,7 @@ func isValidDomain(domain string) bool {
 		}
 		for i := 0; i < len(label); i++ {
 			ch := label[i]
-			if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-') {
+			if (ch < 'a' || ch > 'z') && (ch < '0' || ch > '9') && ch != '-' {
 				return false
 			}
 		}

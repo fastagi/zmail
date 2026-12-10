@@ -16,9 +16,6 @@ import (
 	"github.com/fastagi/zmail/api/pkg/response"
 )
 
-// maxAgentDraftBodyBytes bounds an agent draft request: two bodies of 100 KB and the envelope.
-const maxAgentDraftBodyBytes = 2*domain.MaxMailAgentDraftBytes + 4096
-
 // CreateAgentGrantRequest issues an agent grant.
 type CreateAgentGrantRequest struct {
 	APIKeyID      uint                      `json:"api_key_id" binding:"required"`

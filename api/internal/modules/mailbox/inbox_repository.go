@@ -243,7 +243,7 @@ func inboxDirection(view domain.InboxView) domain.MailDirection {
 		return domain.MailDirectionInbound
 	case domain.InboxViewSent:
 		return domain.MailDirectionOutbound
-	case domain.InboxViewPending:
+	case domain.InboxViewPending, domain.InboxViewSnoozed:
 	}
 	return ""
 }

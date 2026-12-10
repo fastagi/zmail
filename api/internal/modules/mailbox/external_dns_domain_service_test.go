@@ -201,7 +201,8 @@ func (f *fakePublicDNS) LookupNS(ctx context.Context, name string) ([]*net.NS, e
 	return append([]*net.NS(nil), records...), nil
 }
 
-func (f *fakePublicDNS) publishFullOwnDNS(domainName, region, token string, dkimTokens []string, includeMX bool) {
+func (f *fakePublicDNS) publishFullOwnDNS(domainName, token string, dkimTokens []string, includeMX bool) {
+	const region = "ap-northeast-1"
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.txt["_zmail-verify."+domainName] = []string{"zmail-verify=" + token}
@@ -292,7 +293,7 @@ func TestExternalDNSSingleScreenHappyPathAndMailboxCreation(t *testing.T) {
 	}
 
 	// Publish all DNS records, but SES is still PENDING -> domain stays pending with propagating error code.
-	f.dns.publishFullOwnDNS("acme.example.com", "ap-northeast-1", created.VerificationToken, created.SESDKIMTokens, true)
+	f.dns.publishFullOwnDNS("acme.example.com", created.VerificationToken, created.SESDKIMTokens, true)
 	propagating, err := f.service.CheckMailDomain(ctx, 1, created.ID)
 	if err != nil {
 		t.Fatalf("CheckMailDomain (propagating): %v", err)
@@ -359,7 +360,7 @@ func TestExternalDNSSquattingRaceAndStageOneGate(t *testing.T) {
 
 	// Even if SES is already verified, squatter cannot verify without matching _zmail-verify token.
 	f.ses.markVerified("victim.com")
-	f.dns.publishFullOwnDNS("victim.com", "ap-northeast-1", owner.VerificationToken, stage2.SESDKIMTokens, true)
+	f.dns.publishFullOwnDNS("victim.com", owner.VerificationToken, stage2.SESDKIMTokens, true)
 	squatterCheck, err := f.service.CheckMailDomain(ctx, 1, squatter.ID)
 	if err != nil {
 		t.Fatalf("squatter check: %v", err)
@@ -395,17 +396,17 @@ func TestExternalDNSCrossOrgAncestorDescendantBlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect apex: %v", err)
 	}
-	f.dns.publishFullOwnDNS("example.com", "ap-northeast-1", apexDom.VerificationToken, apexDom.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("example.com", apexDom.VerificationToken, apexDom.SESDKIMTokens, false)
 	f.ses.markVerified("example.com")
-	if _, err := f.service.CheckMailDomain(ctx, 1, apexDom.ID); err != nil {
-		t.Fatalf("verify apex: %v", err)
+	if _, checkMailDomainErr := f.service.CheckMailDomain(ctx, 1, apexDom.ID); checkMailDomainErr != nil {
+		t.Fatalf("verify apex: %v", checkMailDomainErr)
 	}
 
 	// Org 2 is blocked from claiming descendant sub.example.com.
-	if _, err := f.service.ConnectMailDomainWithMode(
+	if _, connectMailDomainWithModeErr := f.service.ConnectMailDomainWithMode(
 		ctx, 2, 2, "sub.example.com", domain.MailDomainSendOnly, domain.MailDomainDNSModeExternalDNSSES,
-	); !errors.Is(err, ErrMailDomainTaken) {
-		t.Fatalf("cross-org descendant err = %v; want ErrMailDomainTaken", err)
+	); !errors.Is(connectMailDomainWithModeErr, ErrMailDomainTaken) {
+		t.Fatalf("cross-org descendant err = %v; want ErrMailDomainTaken", connectMailDomainWithModeErr)
 	}
 
 	// Same org (Org 1) IS allowed to connect its own subdomain with a distinct token.
@@ -426,7 +427,7 @@ func TestExternalDNSCrossOrgAncestorDescendantBlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect sub: %v", err)
 	}
-	f.dns.publishFullOwnDNS("mail.other.test", "ap-northeast-1", subDom.VerificationToken, subDom.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("mail.other.test", subDom.VerificationToken, subDom.SESDKIMTokens, false)
 	f.ses.markVerified("mail.other.test")
 	if _, err := f.service.CheckMailDomain(ctx, 1, subDom.ID); err != nil {
 		t.Fatalf("verify sub: %v", err)
@@ -466,14 +467,14 @@ func TestExternalDNSDeleteCleansUpSESIdentityAndPreventsDanglingHijack(t *testin
 	if err != nil {
 		t.Fatalf("connect first: %v", err)
 	}
-	f.dns.publishFullOwnDNS("former.test", "ap-northeast-1", first.VerificationToken, first.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("former.test", first.VerificationToken, first.SESDKIMTokens, false)
 	f.ses.markVerified("former.test")
-	if _, err := f.service.CheckMailDomain(ctx, 1, first.ID); err != nil {
-		t.Fatalf("verify first: %v", err)
+	if _, checkMailDomainErr2 := f.service.CheckMailDomain(ctx, 1, first.ID); checkMailDomainErr2 != nil {
+		t.Fatalf("verify first: %v", checkMailDomainErr2)
 	}
 
-	if err := f.service.DeleteMailDomain(ctx, 1, first.ID); err != nil {
-		t.Fatalf("DeleteMailDomain: %v", err)
+	if deleteMailDomainErr := f.service.DeleteMailDomain(ctx, 1, first.ID); deleteMailDomainErr != nil {
+		t.Fatalf("DeleteMailDomain: %v", deleteMailDomainErr)
 	}
 	if len(f.ses.deleteCalls) != 1 || f.ses.deleteCalls[0] != "former.test" {
 		t.Fatalf("SES deleteCalls = %v; want [former.test]", f.ses.deleteCalls)
@@ -510,7 +511,7 @@ func TestExternalDNSEnableReceivingUpgradesWithoutCloudflare(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect send_only: %v", err)
 	}
-	f.dns.publishFullOwnDNS("upgrade.test", "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("upgrade.test", dom.VerificationToken, dom.SESDKIMTokens, false)
 	f.ses.markVerified("upgrade.test")
 	verified, err := f.service.CheckMailDomain(ctx, 1, dom.ID)
 	if err != nil || verified.Status != domain.MailDomainStatusVerified {
@@ -585,7 +586,7 @@ func TestExternalDNSPollingExpiryAndDailyDriftAudit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect ready: %v", err)
 	}
-	f.dns.publishFullOwnDNS("ready.test", "ap-northeast-1", ready.VerificationToken, ready.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("ready.test", ready.VerificationToken, ready.SESDKIMTokens, false)
 	f.ses.markVerified("ready.test")
 
 	// 3. Verified domain last checked 25 hours ago whose _zmail-verify token was removed regresses to pending.
@@ -595,10 +596,10 @@ func TestExternalDNSPollingExpiryAndDailyDriftAudit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect drifted: %v", err)
 	}
-	f.dns.publishFullOwnDNS("drifted.test", "ap-northeast-1", drifted.VerificationToken, drifted.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("drifted.test", drifted.VerificationToken, drifted.SESDKIMTokens, false)
 	f.ses.markVerified("drifted.test")
-	if _, err := f.service.CheckMailDomain(ctx, 1, drifted.ID); err != nil {
-		t.Fatalf("verify drifted: %v", err)
+	if _, checkMailDomainErr3 := f.service.CheckMailDomain(ctx, 1, drifted.ID); checkMailDomainErr3 != nil {
+		t.Fatalf("verify drifted: %v", checkMailDomainErr3)
 	}
 	oldCheck := f.now.Add(-25 * time.Hour)
 	f.domains.domains[drifted.ID].CheckedAt = &oldCheck
@@ -613,8 +614,8 @@ func TestExternalDNSPollingExpiryAndDailyDriftAudit(t *testing.T) {
 	}
 
 	// Stale claim deleted + SES identity removed.
-	if _, err := f.domains.FindDomain(ctx, 1, stale.ID); !errors.Is(err, ErrMailDomainNotFound) {
-		t.Fatalf("expired domain still exists: err = %v", err)
+	if _, findDomainErr := f.domains.FindDomain(ctx, 1, stale.ID); !errors.Is(findDomainErr, ErrMailDomainNotFound) {
+		t.Fatalf("expired domain still exists: err = %v", findDomainErr)
 	}
 	if len(f.ses.deleteCalls) != 1 || f.ses.deleteCalls[0] != "stale.test" {
 		t.Fatalf("SES deleteCalls after expiry = %v; want [stale.test]", f.ses.deleteCalls)
@@ -643,17 +644,17 @@ func TestExternalDNSDriftAuditKeepsVerifiedOnTransientTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	f.dns.publishFullOwnDNS("transient.test", "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("transient.test", dom.VerificationToken, dom.SESDKIMTokens, false)
 	f.ses.markVerified("transient.test")
-	if _, err := f.service.CheckMailDomain(ctx, 1, dom.ID); err != nil {
-		t.Fatalf("verify: %v", err)
+	if _, checkMailDomainErr4 := f.service.CheckMailDomain(ctx, 1, dom.ID); checkMailDomainErr4 != nil {
+		t.Fatalf("verify: %v", checkMailDomainErr4)
 	}
 	oldCheck := f.now.Add(-25 * time.Hour)
 	f.domains.domains[dom.ID].CheckedAt = &oldCheck
 	f.dns.txtErr = context.DeadlineExceeded
 
-	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
-		t.Fatalf("CheckPendingZones: %v", err)
+	if _, checkPendingZonesErr := f.service.CheckPendingZones(ctx, 20); checkPendingZonesErr != nil {
+		t.Fatalf("CheckPendingZones: %v", checkPendingZonesErr)
 	}
 	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
 	if err != nil || got.Status != domain.MailDomainStatusVerified {
@@ -693,8 +694,8 @@ func TestExternalDNSCompetingDeletePreservesVictimSESIdentityAndReprovisions(t *
 	if err != nil {
 		t.Fatalf("attacker connect: %v", err)
 	}
-	if err := f.service.DeleteMailDomain(ctx, 2, attacker.ID); err != nil {
-		t.Fatalf("attacker delete: %v", err)
+	if deleteMailDomainErr2 := f.service.DeleteMailDomain(ctx, 2, attacker.ID); deleteMailDomainErr2 != nil {
+		t.Fatalf("attacker delete: %v", deleteMailDomainErr2)
 	}
 	if len(f.ses.deleteCalls) != 0 {
 		t.Fatalf("attacker delete must not remove victim's SES identity: deleteCalls=%v", f.ses.deleteCalls)
@@ -702,7 +703,7 @@ func TestExternalDNSCompetingDeletePreservesVictimSESIdentityAndReprovisions(t *
 
 	// Simulate SES identity disappearing out-of-band; Org 1 publishing _zmail-verify must re-provision it.
 	delete(f.ses.identities, "victim.com")
-	f.dns.publishFullOwnDNS("victim.com", "ap-northeast-1", victim.VerificationToken, victim.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("victim.com", victim.VerificationToken, victim.SESDKIMTokens, false)
 	checked, err := f.service.CheckMailDomain(ctx, 1, victim.ID)
 	if err != nil {
 		t.Fatalf("victim check after out-of-band SES deletion: %v", err)
@@ -722,20 +723,20 @@ func TestExternalDNSPreviouslyVerifiedDomainDoesNotExpireAfter14Days(t *testing.
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	f.dns.publishFullOwnDNS("prod.test", "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+	f.dns.publishFullOwnDNS("prod.test", dom.VerificationToken, dom.SESDKIMTokens, false)
 	f.ses.markVerified("prod.test")
-	if _, err := f.service.CheckMailDomain(ctx, 1, dom.ID); err != nil {
-		t.Fatalf("verify: %v", err)
+	if _, checkMailDomainErr5 := f.service.CheckMailDomain(ctx, 1, dom.ID); checkMailDomainErr5 != nil {
+		t.Fatalf("verify: %v", checkMailDomainErr5)
 	}
 
 	// Day 15: owner calls EnableMailDomainReceiving (status regresses to pending until MX is added).
 	f.domains.domains[dom.ID].CreatedAt = f.now.Add(-15 * 24 * time.Hour)
-	if _, err := f.service.EnableMailDomainReceiving(ctx, 1, dom.ID); err != nil {
-		t.Fatalf("EnableMailDomainReceiving: %v", err)
+	if _, enableMailDomainReceivingErr := f.service.EnableMailDomainReceiving(ctx, 1, dom.ID); enableMailDomainReceivingErr != nil {
+		t.Fatalf("EnableMailDomainReceiving: %v", enableMailDomainReceivingErr)
 	}
 
-	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
-		t.Fatalf("CheckPendingZones: %v", err)
+	if _, checkPendingZonesErr2 := f.service.CheckPendingZones(ctx, 20); checkPendingZonesErr2 != nil {
+		t.Fatalf("CheckPendingZones: %v", checkPendingZonesErr2)
 	}
 	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
 	if err != nil {
@@ -939,8 +940,8 @@ func TestExternalDNSConcurrentVerifySurvivesStalePollAndExpiry(t *testing.T) {
 		})
 	}
 
-	if _, err := f.service.CheckPendingZones(ctx, 20); err != nil {
-		t.Fatalf("CheckPendingZones: %v", err)
+	if _, checkPendingZonesErr3 := f.service.CheckPendingZones(ctx, 20); checkPendingZonesErr3 != nil {
+		t.Fatalf("CheckPendingZones: %v", checkPendingZonesErr3)
 	}
 
 	got, err := f.domains.FindDomain(ctx, 1, dom.ID)
@@ -1006,10 +1007,10 @@ func TestExternalDNSPendingCapIgnoresPreviouslyVerifiedPendingDomains(t *testing
 		if err != nil {
 			t.Fatalf("connect %s: %v", name, err)
 		}
-		f.dns.publishFullOwnDNS(name, "ap-northeast-1", dom.VerificationToken, dom.SESDKIMTokens, false)
+		f.dns.publishFullOwnDNS(name, dom.VerificationToken, dom.SESDKIMTokens, false)
 		f.ses.markVerified(name)
-		if _, err := f.service.CheckMailDomain(ctx, 1, dom.ID); err != nil {
-			t.Fatalf("verify %s: %v", name, err)
+		if _, checkMailDomainErr6 := f.service.CheckMailDomain(ctx, 1, dom.ID); checkMailDomainErr6 != nil {
+			t.Fatalf("verify %s: %v", name, checkMailDomainErr6)
 		}
 		upgraded, err := f.service.EnableMailDomainReceiving(ctx, 1, dom.ID)
 		if err != nil || upgraded.Status != domain.MailDomainStatusPending || upgraded.VerifiedAt == nil {

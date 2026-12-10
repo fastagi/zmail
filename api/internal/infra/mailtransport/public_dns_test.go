@@ -498,7 +498,7 @@ func TestResolverSelectionNormalizationAndFallbackDialer(t *testing.T) {
 		}
 	})
 
-	t.Run("fallback dialer stops when context is cancelled", func(t *testing.T) {
+	t.Run("fallback dialer stops when context is canceled", func(t *testing.T) {
 		addrs := normalizeResolverAddrs([]string{"1.1.1.1", "8.8.8.8"})
 		attempts := 0
 		ctx, cancel := context.WithCancel(context.Background())

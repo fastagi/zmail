@@ -143,10 +143,10 @@ func TestBroadcastHandlerFunctionalFlow(t *testing.T) {
 		if tc.body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, rec.Code, rec.Body.String())
+		actionRecorder := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder, req)
+		if actionRecorder.Code != http.StatusOK {
+			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, actionRecorder.Code, actionRecorder.Body.String())
 		}
 	}
 
@@ -156,10 +156,10 @@ func TestBroadcastHandlerFunctionalFlow(t *testing.T) {
 		{http.MethodDelete, "/v1/mail-broadcasts/1"},
 		{http.MethodPost, "/v1/mail-unsubscribes/tok-123"},
 	} {
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("%s %s: expected 204, got %d", tc.method, tc.path, rec.Code)
+		actionRecorder2 := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder2, httptest.NewRequest(tc.method, tc.path, nil))
+		if actionRecorder2.Code != http.StatusNoContent {
+			t.Fatalf("%s %s: expected 204, got %d", tc.method, tc.path, actionRecorder2.Code)
 		}
 	}
 

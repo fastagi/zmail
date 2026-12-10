@@ -8,8 +8,6 @@ import (
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/roster"
 )
 
-var mailboxCSVHeader = roster.MailboxCSVHeader
-
 func writeMailboxCSV(w io.Writer, rows []MailboxExportRow) error {
 	converted := make([]roster.ExportRow, len(rows))
 	for i, row := range rows {

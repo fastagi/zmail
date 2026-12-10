@@ -29,17 +29,17 @@ func TestRouteSendFailoverTable(t *testing.T) {
 	msg := Message{FromAddress: "a@example.com", To: []string{"b@example.com"}, Subject: "hi", TextBody: "body"}
 
 	cases := []struct {
-		name           string
-		policy         string
-		primaryErr     error
-		sesPresent     bool
-		sesErr         error
-		wantPrimary    int
-		wantSES        int
-		wantProvider   string
-		wantErr        bool
-		wantErrCode    string
-		wantErrIs      error
+		name         string
+		policy       string
+		primaryErr   error
+		sesPresent   bool
+		sesErr       error
+		wantPrimary  int
+		wantSES      int
+		wantProvider string
+		wantErr      bool
+		wantErrCode  string
+		wantErrIs    error
 	}{
 		{
 			name:         "default empty policy uses primary only on success",

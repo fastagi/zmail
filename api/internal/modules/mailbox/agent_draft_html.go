@@ -145,6 +145,8 @@ func appendSanitizedDraftNode(parent, src *html.Node, depth int) {
 			appendSanitizedDraftNode(clean, c, depth+1)
 		}
 		parent.AppendChild(clean)
+	default:
+		// Only text and allowlisted elements are copied into the draft.
 	}
 }
 

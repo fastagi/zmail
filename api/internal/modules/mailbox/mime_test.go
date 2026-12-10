@@ -221,4 +221,3 @@ func TestParseMailRejectsMultipleFromHeaders(t *testing.T) {
 		t.Fatalf("gmail external with duplicate From = (%q, %q); want empty", ext.FromAddress, ext.FromName)
 	}
 }
-

@@ -160,7 +160,7 @@ type service struct {
 	// mailEvents publishes domain mail events to downstream subscribers; nil publishes nothing.
 	mailEvents domain.MailEventPublisher
 	settings   Settings
-	now           func() time.Time
+	now        func() time.Time
 	// recordAudit enriches the request's audit entry; tests capture it.
 	recordAudit func(context.Context, auditstarter.Change)
 	// transactional stores transactional messages and suppressions; nil when a test does not
@@ -374,18 +374,18 @@ func NewService(
 		pushLimits:   newExternalMailPushLimit(limits, settings.ExternalMail.Push.RequestsPerMinute()),
 		pushRefusals: newExternalMailPushRefusals(), pushHandshakes: newExternalMailPushHandshakes(),
 		pushRefusalLog: &pushRefusalLog{}, releases: releases,
-		roster:          roster,
-		appPasswords:    appPasswords, appPasswordAttempts: newAppPasswordAttempts(limits),
+		roster:       roster,
+		appPasswords: appPasswords, appPasswordAttempts: newAppPasswordAttempts(limits),
 		welcome:         welcome,
 		publicMailboxes: publicMailboxes,
 		publicLimits:    newPublicMailboxLimits(limits),
 		botSettings:     botSettings,
 		botTestLimits:   newMailBotTestLimit(limits), sesConnectionDeps: sesConnectionDeps{sesConnectionLimits: newSESConnectionLimit(limits)},
-		feishuSender:    newHTTPFeishuBotSender(),
-		aiGenerator:     aiGen,
-		aiProvider:      aiProv,
-		aiModelName:     aiMod,
-		aiLimits:        newMailAILimits(limits),
+		feishuSender: newHTTPFeishuBotSender(),
+		aiGenerator:  aiGen,
+		aiProvider:   aiProv,
+		aiModelName:  aiMod,
+		aiLimits:     newMailAILimits(limits),
 	}
 }
 

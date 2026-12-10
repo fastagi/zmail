@@ -389,7 +389,7 @@ func TestSESSNSWebhookPostgresSuppressionAndDeliveryIngestion(t *testing.T) {
 		"SigningCertURL":   snsServer.URL + "/cert.pem",
 		"Message":          `{"notificationType":"Complaint","mail":{"messageId":"ses-provider-comp-1"},"complaint":{"complaintFeedbackType":"abuse","feedbackId":"fb-comp-1","timestamp":"` + f.clock.Format(time.RFC3339) + `","complainedRecipients":[{"emailAddress":"complained@example.com"}]}}`,
 	})
-	rec, body = postSNS(complaintNotif)
+	rec, _ = postSNS(complaintNotif)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	storedComp := f.row(t, complainedMsg.ID)
 	require.NotNil(t, storedComp.LastEvent)
