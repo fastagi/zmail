@@ -17,8 +17,8 @@ import { cn } from '@/utils';
 const QUICK_INTENT_TONES: readonly MailReplyDraftTone[] = MAIL_REPLY_DRAFT_TONES;
 
 /**
- * Compact AI reply intent pills (`礼貌确认` / `委婉拒绝` / `追问细节` / `英文回复` / `精炼回复`) plus an
- * optional 1-line custom instruction field, shared by `InboxTriagePanel` and `InlineQuickReply`.
+ * Compact AI reply intent pills (polite confirm / polite decline / ask for details / reply in English /
+ * concise reply) plus an optional 1-line custom instruction field, shared by `InboxTriagePanel` and `InlineQuickReply`.
  */
 export function AiReplyIntentBar({
   disabled = false,

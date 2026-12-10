@@ -208,7 +208,7 @@ func formatScopedID(mailboxID, id uint) string {
 func replySubjectLine(subject string) string {
 	trimmed := strings.TrimSpace(subject)
 	if trimmed == "" {
-		return "Re: (无主题)"
+		return "Re: (\u65e0\u4e3b\u9898)"
 	}
 	if strings.HasPrefix(strings.ToLower(trimmed), "re:") {
 		return trimmed
@@ -219,19 +219,19 @@ func replySubjectLine(subject string) string {
 func deterministicCopilotDraft(subject, instructions, tone string) string {
 	subj := strings.TrimSpace(subject)
 	if subj == "" {
-		subj = "您的来信"
+		subj = "\u60a8\u7684\u6765\u4fe1"
 	}
 	switch strings.ToLower(strings.TrimSpace(tone)) {
 	case "decline":
-		return fmt.Sprintf("您好，\n\n感谢您关于「%s」的来信。经评估目前暂无法安排，敬请谅解。\n\n祝好", subj)
+		return fmt.Sprintf("\u60a8\u597d\uff0c\n\n\u611f\u8c22\u60a8\u5173\u4e8e\u300c%s\u300d\u7684\u6765\u4fe1\u3002\u7ecf\u8bc4\u4f30\u76ee\u524d\u6682\u65e0\u6cd5\u5b89\u6392\uff0c\u656c\u8bf7\u8c05\u89e3\u3002\n\n\u795d\u597d", subj)
 	case "clarify":
-		return fmt.Sprintf("您好，\n\n已收到关于「%s」的邮件，能否进一步补充关键细节与时间节点，以便我们尽快推进？\n\n祝好", subj)
+		return fmt.Sprintf("\u60a8\u597d\uff0c\n\n\u5df2\u6536\u5230\u5173\u4e8e\u300c%s\u300d\u7684\u90ae\u4ef6\uff0c\u80fd\u5426\u8fdb\u4e00\u6b65\u8865\u5145\u5173\u952e\u7ec6\u8282\u4e0e\u65f6\u95f4\u8282\u70b9\uff0c\u4ee5\u4fbf\u6211\u4eec\u5c3d\u5feb\u63a8\u8fdb\uff1f\n\n\u795d\u597d", subj)
 	case "english":
 		return fmt.Sprintf("Hi,\n\nThank you for your email regarding %q. We have reviewed the details and will follow up shortly.\n\nBest regards", subj)
 	default:
 		if instructions != "" {
-			return fmt.Sprintf("您好，\n\n感谢您关于「%s」的来信。%s\n\n祝好", subj, instructions)
+			return fmt.Sprintf("\u60a8\u597d\uff0c\n\n\u611f\u8c22\u60a8\u5173\u4e8e\u300c%s\u300d\u7684\u6765\u4fe1\u3002%s\n\n\u795d\u597d", subj, instructions)
 		}
-		return fmt.Sprintf("您好，\n\n已收到您关于「%s」的邮件，我们正在跟进处理，稍后向您同步进展。\n\n祝好", subj)
+		return fmt.Sprintf("\u60a8\u597d\uff0c\n\n\u5df2\u6536\u5230\u60a8\u5173\u4e8e\u300c%s\u300d\u7684\u90ae\u4ef6\uff0c\u6211\u4eec\u6b63\u5728\u8ddf\u8fdb\u5904\u7406\uff0c\u7a0d\u540e\u5411\u60a8\u540c\u6b65\u8fdb\u5c55\u3002\n\n\u795d\u597d", subj)
 	}
 }

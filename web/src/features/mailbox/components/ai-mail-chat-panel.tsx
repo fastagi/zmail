@@ -68,7 +68,7 @@ export function AiMailChatPanel({
     const trimmed = rawPrompt.trim();
     if (!trimmed || chatMutation.isPending) return;
     const contextualPrompt =
-      openItem && /current|open email|当前邮件/iu.test(trimmed)
+      openItem && /current|open email|\u5f53\u524d\u90ae\u4ef6/iu.test(trimmed)
         ? `${trimmed} (${openItem.subject})`
         : trimmed;
     const userTurn: ChatTurn = { id: nextId, role: 'user', content: trimmed };

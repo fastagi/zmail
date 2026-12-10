@@ -36,10 +36,10 @@ interface ChatEntry {
 }
 
 const QUICK_PROMPTS = [
-  '今天有哪些重要邮件？',
-  '查 Cloudflare 账单',
-  '预览归档所有订阅通知邮件',
-  '帮我起草最新待办回复',
+  '\u4eca\u5929\u6709\u54ea\u4e9b\u91cd\u8981\u90ae\u4ef6\uff1f',
+  '\u67e5 Cloudflare \u8d26\u5355',
+  '\u9884\u89c8\u5f52\u6863\u6240\u6709\u8ba2\u9605\u901a\u77e5\u90ae\u4ef6',
+  '\u5e2e\u6211\u8d77\u8349\u6700\u65b0\u5f85\u529e\u56de\u590d',
 ] as const;
 
 export function DesktopAiChatPane({
@@ -62,7 +62,7 @@ export function DesktopAiChatPane({
       id: 'welcome',
       role: 'assistant',
       content:
-        '我是 Zmail AI 邮件参谋（支持在线 /v1 与 100% 离线本地检索）。您可以跨全部已连接个人/工作邮箱查账单、筛紧急邮件、预览批量归档或一键起草回复。',
+        '\u6211\u662f Zmail AI \u90ae\u4ef6\u53c2\u8c0b\uff08\u652f\u6301\u5728\u7ebf /v1 \u4e0e 100% \u79bb\u7ebf\u672c\u5730\u68c0\u7d22\uff09\u3002\u60a8\u53ef\u4ee5\u8de8\u5168\u90e8\u5df2\u8fde\u63a5\u4e2a\u4eba/\u5de5\u4f5c\u90ae\u7bb1\u67e5\u8d26\u5355\u3001\u7b5b\u7d27\u6025\u90ae\u4ef6\u3001\u9884\u89c8\u6279\u91cf\u5f52\u6863\u6216\u4e00\u952e\u8d77\u8349\u56de\u590d\u3002',
       source: 'local',
     },
   ]);
@@ -123,11 +123,11 @@ export function DesktopAiChatPane({
     <aside className="ai-copilot-pane" aria-label="AI Mail Chat Copilot">
       <div className="ai-copilot-header">
         <div>
-          <strong>✨ Zmail AI 参谋</strong>
-          <span className="ai-copilot-sub">跨 {accounts.length} 个邮箱 · ⌘J</span>
+          <strong>{'✨ Zmail AI \u53c2\u8c0b'}</strong>
+          <span className="ai-copilot-sub">{'\u8de8'} {accounts.length} {'\u4e2a\u90ae\u7bb1 · ⌘J'}</span>
         </div>
         <button type="button" className="btn-ghost" onClick={onClose}>
-          收起
+          {'\u6536\u8d77'}
         </button>
       </div>
 
@@ -170,7 +170,7 @@ export function DesktopAiChatPane({
             {entry.archivePreview && (
               <div className="ai-action-box">
                 <div className="ai-action-title">
-                  Dry-Run 批量归档预览（共 {entry.archivePreview.count} 封）
+                  {'Dry-Run \u6279\u91cf\u5f52\u6863\u9884\u89c8\uff08\u5171'} {entry.archivePreview.count} {'\u5c01\uff09'}
                 </div>
                 <div className="ai-action-sub">{entry.archivePreview.reason}</div>
                 <ul className="ai-preview-list">
@@ -191,21 +191,21 @@ export function DesktopAiChatPane({
                     );
                   }}
                 >
-                  {entry.archiveApplied ? '✓ 已完成归档' : `确认一键归档 (${entry.archivePreview.count})`}
+                  {entry.archiveApplied ? '✓ \u5df2\u5b8c\u6210\u5f52\u6863' : `\u786e\u8ba4\u4e00\u952e\u5f52\u6863 (${entry.archivePreview.count})`}
                 </button>
               </div>
             )}
 
             {entry.replyDraftSuggestion && (
               <div className="ai-action-box">
-                <div className="ai-action-title">AI 建议回复草稿 · {entry.replyDraftSuggestion.subject}</div>
+                <div className="ai-action-title">{'AI \u5efa\u8bae\u56de\u590d\u8349\u7a3f ·'} {entry.replyDraftSuggestion.subject}</div>
                 <div className="ai-draft-preview">{entry.replyDraftSuggestion.bodyText}</div>
                 <button
                   type="button"
                   className="btn-primary"
                   onClick={() => onOpenReplyDraft(entry.replyDraftSuggestion!)}
                 >
-                  一键填入写信窗口 (Compose)
+                  {'\u4e00\u952e\u586b\u5165\u5199\u4fe1\u7a97\u53e3 (Compose)'}
                 </button>
               </div>
             )}
@@ -223,12 +223,12 @@ export function DesktopAiChatPane({
         <input
           type="text"
           aria-label="Ask Zmail AI Copilot"
-          placeholder="问任何邮件问题，如：查发票、谁还没回复我..."
+          placeholder={'\u95ee\u4efb\u4f55\u90ae\u4ef6\u95ee\u9898\uff0c\u5982\uff1a\u67e5\u53d1\u7968\u3001\u8c01\u8fd8\u6ca1\u56de\u590d\u6211...'}
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
         <button type="submit" className="btn-primary" disabled={busy || !input.trim()}>
-          {busy ? '思考中' : '发送'}
+          {busy ? '\u601d\u8003\u4e2d' : '\u53d1\u9001'}
         </button>
       </form>
     </aside>

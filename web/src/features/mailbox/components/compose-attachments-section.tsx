@@ -126,12 +126,12 @@ export function validateComposeAttachments(
 
 function formatAttachedToast(files: readonly File[], source: 'paste' | 'drop', isZh: boolean) {
   if (files.length === 1) {
-    return isZh ? `已添加附件：${files[0].name}` : `Attached ${files[0].name}`;
+    return isZh ? `\u5df2\u6dfb\u52a0\u9644\u4ef6\uff1a${files[0].name}` : `Attached ${files[0].name}`;
   }
   if (source === 'paste') {
-    return isZh ? `已粘贴 ${files.length} 张图片` : `Attached ${files.length} pasted images`;
+    return isZh ? `\u5df2\u7c98\u8d34 ${files.length} \u5f20\u56fe\u7247` : `Attached ${files.length} pasted images`;
   }
-  return isZh ? `已添加 ${files.length} 个附件` : `Attached ${files.length} files`;
+  return isZh ? `\u5df2\u6dfb\u52a0 ${files.length} \u4e2a\u9644\u4ef6` : `Attached ${files.length} files`;
 }
 
 /**
@@ -250,7 +250,7 @@ export function ComposeDropOverlay() {
         <Upload className="size-5" aria-hidden="true" />
       </div>
       <p className="text-sm font-medium text-foreground">
-        {isZh ? '松开以添加附件' : 'Drop files to attach'}
+        {isZh ? '\u677e\u5f00\u4ee5\u6dfb\u52a0\u9644\u4ef6' : 'Drop files to attach'}
       </p>
       <p className="text-xs text-muted-foreground">{t('compose.attachHint')}</p>
     </div>

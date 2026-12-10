@@ -172,12 +172,12 @@ export function App() {
   const handleCopyOtp = useCallback(async (otp: UnreadOtpSummary) => {
     if (bridge) {
       await bridge.copySecretToClipboard({ text: otp.code, clearAfterMs: 30_000 });
-      await bridge.notify({ title: `已复制验证码 ${otp.code}`, body: '30 秒后自动清空剪贴板', silent: true });
+      await bridge.notify({ title: `\u5df2\u590d\u5236\u9a8c\u8bc1\u7801 ${otp.code}`, body: '30 \u79d2\u540e\u81ea\u52a8\u6e05\u7a7a\u526a\u8d34\u677f', silent: true });
     } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(otp.code).catch(() => undefined);
     }
     void patchCachedMessage(String(otp.messageId), { read: true });
-    setSyncStatus(`已复制验证码 ${otp.code}（30s 自动清理剪贴板）`);
+    setSyncStatus(`\u5df2\u590d\u5236\u9a8c\u8bc1\u7801 ${otp.code}\uff0830s \u81ea\u52a8\u6e05\u7406\u526a\u8d34\u677f\uff09`);
   }, [bridge, patchCachedMessage]);
 
   const handleSyncNow = useCallback(async () => {
@@ -255,7 +255,7 @@ export function App() {
     setMessages((prev) => prev.map((m) => (idSet.has(String(m.id)) ? { ...m, placement: 'archive', read: true } : m)));
     setLiveBriefing(null);
     if (bridge) await bridge.upsertMessages(updated);
-    setSyncStatus(`已批量归档 ${updated.length} 封邮件`);
+    setSyncStatus(`\u5df2\u6279\u91cf\u5f52\u6863 ${updated.length} \u5c01\u90ae\u4ef6`);
   }, [bridge, messages]);
 
   const handleQuickConnect = async (submit: QuickConnectSubmit) => {

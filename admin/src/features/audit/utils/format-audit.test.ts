@@ -16,7 +16,7 @@ describe('format-audit utilities', () => {
         { action: 'login', resource: 'auth', method: 'POST', path: '/v1/auth/login' },
         'zh-Hans',
       ),
-    ).toBe('用户登录');
+    ).toBe('\u7528\u6237\u767b\u5f55');
     expect(
       formatAuditTitle(
         { action: 'login', resource: 'auth', method: 'POST', path: '/v1/auth/login' },
@@ -33,7 +33,7 @@ describe('format-audit utilities', () => {
         },
         'zh-Hans',
       ),
-    ).toBe('授予平台管理员权限');
+    ).toBe('\u6388\u4e88\u5e73\u53f0\u7ba1\u7406\u5458\u6743\u9650');
     expect(
       formatAuditTitle(
         {
@@ -44,7 +44,7 @@ describe('format-audit utilities', () => {
         },
         'zh-Hans',
       ),
-    ).toBe('外部邮箱同步配置');
+    ).toBe('\u5916\u90e8\u90ae\u7bb1\u540c\u6b65\u914d\u7f6e');
     expect(
       formatAuditTitle(
         {
@@ -55,7 +55,7 @@ describe('format-audit utilities', () => {
         },
         'zh-Hans',
       ),
-    ).toBe('发送事务邮件');
+    ).toBe('\u53d1\u9001\u4e8b\u52a1\u90ae\u4ef6');
     expect(
       formatAuditTitle(
         {
@@ -66,7 +66,7 @@ describe('format-audit utilities', () => {
         },
         'zh-Hans',
       ),
-    ).toBe('修改组织发信通道策略');
+    ).toBe('\u4fee\u6539\u7ec4\u7ec7\u53d1\u4fe1\u901a\u9053\u7b56\u7565');
     expect(
       formatAuditTitle(
         {
@@ -97,10 +97,10 @@ describe('format-audit utilities', () => {
 
   it('formats HTTP status codes with localized meaning and tone', () => {
     expect(formatHttpStatus(200, 'zh-Hans')).toEqual({ label: '200', tone: 'success' });
-    expect(formatHttpStatus(401, 'zh-Hans')).toEqual({ label: '401 未授权', tone: 'warning' });
-    expect(formatHttpStatus(413, 'zh-Hans')).toEqual({ label: '413 请求过大', tone: 'warning' });
+    expect(formatHttpStatus(401, 'zh-Hans')).toEqual({ label: '401 \u672a\u6388\u6743', tone: 'warning' });
+    expect(formatHttpStatus(413, 'zh-Hans')).toEqual({ label: '413 \u8bf7\u6c42\u8fc7\u5927', tone: 'warning' });
     expect(formatHttpStatus(429, 'en-US')).toEqual({ label: '429 Rate Limited', tone: 'warning' });
-    expect(formatHttpStatus(500, 'zh-Hans')).toEqual({ label: '500 异常', tone: 'danger' });
+    expect(formatHttpStatus(500, 'zh-Hans')).toEqual({ label: '500 \u5f02\u5e38', tone: 'danger' });
   });
 
   it('identifies errors and server errors accurately', () => {
@@ -113,8 +113,8 @@ describe('format-audit utilities', () => {
 
   it('formats relative time in zh-Hans and en-US', () => {
     const now = new Date('2026-11-25T15:00:00Z');
-    expect(formatRelativeTime('2026-11-25T14:59:45Z', 'zh-Hans', now)).toBe('刚刚');
-    expect(formatRelativeTime('2026-11-25T14:55:00Z', 'zh-Hans', now)).toBe('5 分钟前');
+    expect(formatRelativeTime('2026-11-25T14:59:45Z', 'zh-Hans', now)).toBe('\u521a\u521a');
+    expect(formatRelativeTime('2026-11-25T14:55:00Z', 'zh-Hans', now)).toBe('5 \u5206\u949f\u524d');
     expect(formatRelativeTime('2026-11-25T13:00:00Z', 'en-US', now)).toBe('2h ago');
   });
 
