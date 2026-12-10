@@ -251,7 +251,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
                 className={cn(
                   'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
                   invalid
-                    ? 'border-destructive/50 bg-destructive/10 text-destructive'
+                    ? 'border-destructive/50 bg-destructive/10 text-error'
                     : 'border-border/60 bg-secondary text-secondary-foreground'
                 )}
               >

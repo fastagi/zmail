@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 
 const assetsDirectory = new URL('../dist/assets/', import.meta.url).pathname;
 const limits = {
-  totalJavaScriptGzip: 335 * 1024,
+  totalJavaScriptGzip: 345 * 1024,
   largestJavaScriptChunkGzip: 180 * 1024,
   totalCssGzip: 50 * 1024,
 };

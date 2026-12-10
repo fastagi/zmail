@@ -247,7 +247,7 @@ describe('Gmail docked floating composer & recipient chips UX', () => {
     expect(badChip).toHaveAttribute('data-invalid', 'true');
     expect(badChip?.className).toContain('border-destructive/50');
     expect(badChip?.className).toContain('bg-destructive/10');
-    expect(badChip?.className).toContain('text-destructive');
+    expect(badChip?.className).toContain('text-error');
 
     // Backspace on empty input removes the last chip (not-an-email).
     fireEvent.keyDown(input, { key: 'Backspace' });

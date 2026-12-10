@@ -99,7 +99,7 @@ export default function InvitePage() {
         {status === 'missing' ? (
           <Card>
             <CardHeader className="items-center text-center">
-              <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-error">
                 <AlertCircle className="size-6" aria-hidden="true" />
               </div>
               <CardTitle className="text-xl">{t('inviteLanding.invalidTitle')}</CardTitle>

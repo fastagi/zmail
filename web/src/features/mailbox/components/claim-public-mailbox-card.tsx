@@ -384,7 +384,7 @@ export function ClaimPublicMailboxCard({
                 <span>{t('publicMailbox.tooShort', { min: options.min_local_length })}</span>
               </p>
             ) : status === 'invalid' ? (
-              <p className="flex items-center gap-1.5 text-destructive">
+              <p className="flex items-center gap-1.5 text-error">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('publicMailbox.invalid')}</span>
               </p>

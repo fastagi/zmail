@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Clock, Inbox, Save, Send, Trash2, Users } from 'lucide-react';
 
@@ -56,6 +56,8 @@ export function BroadcastEditor({
 }) {
   const t = useT('mailbox');
   const editor = useBroadcastEditor({ broadcast, onBack, onSaved });
+  // Read the clock once on mount, not during render; the API enforces the exact limit on send.
+  const [scheduleMax] = useState(() => localDateTimeValue(Date.now() + maxScheduleAheadMs));
   const ids = {
     name: useId(),
     contentHeading: useId(),
@@ -389,7 +391,7 @@ export function BroadcastEditor({
                       id={ids.at}
                       type="datetime-local"
                       value={editor.scheduleAt}
-                      max={localDateTimeValue(Date.now() + maxScheduleAheadMs)}
+                      max={scheduleMax}
                       aria-describedby={ids.atHint}
                       disabled={editor.pending}
                       onChange={event => editor.setScheduleAt(event.target.value)}

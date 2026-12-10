@@ -175,7 +175,7 @@ export function SnoozeMenu({
               className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-ring"
             />
             {customError ? (
-              <p role="alert" className="text-[11px] text-destructive">
+              <p role="alert" className="text-[11px] text-error">
                 {t('inbox.snooze.customInvalid')}
               </p>
             ) : null}
