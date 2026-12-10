@@ -43,25 +43,6 @@ func (s *service) CustomDomainsEnabled() bool {
 	return s.settings.CustomDomainsEnabled || s.settings.SESOwnDNSEnabled
 }
 
-// Custom domain onboarding modes reported to clients.
-const (
-	customDomainModeCloudflare = "cloudflare"
-	customDomainModeOwnDNS     = "own_dns"
-	customDomainModeNone       = "none"
-)
-
-// CustomDomainMode tells clients how ConnectMailDomainPort will onboard a new domain.
-func (s *service) CustomDomainMode() string {
-	switch {
-	case !s.CustomDomainsEnabled():
-		return customDomainModeNone
-	case s.defaultDNSMode() == domain.MailDomainDNSModeExternalDNSSES:
-		return customDomainModeOwnDNS
-	default:
-		return customDomainModeCloudflare
-	}
-}
-
 // MailboxDomains lists the shared domain(s) and the organization's verified domains.
 func (s *service) MailboxDomains(ctx context.Context, organizationID uint) ([]MailboxDomain, error) {
 	shared := s.sharedDomains()

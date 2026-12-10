@@ -222,6 +222,16 @@ func (r *repository) setDomainSESConnection(ctx context.Context, organizationID,
 	return nil
 }
 
+// sesConnectionDeps holds what the organization SES connection needs beyond the shared service.
+type sesConnectionDeps struct {
+	// sesConnectionLimits bounds the organization SES connection requests that call Amazon SES.
+	sesConnectionLimits ratelimit.Store
+	// newSESProbe and newOrganizationSES build clients for an organization's own SES account;
+	// nil takes the mailtransport defaults, tests replace them.
+	newSESProbe        func(mailtransport.SESConnectionCredentials) mailtransport.SESConnectionProbe
+	newOrganizationSES func(config.MailboxConfig) mailtransport.Transport
+}
+
 func newSESConnectionLimit(stores *ratelimit.Stores) ratelimit.Store {
 	if stores == nil {
 		stores = ratelimit.NewMemoryStores()

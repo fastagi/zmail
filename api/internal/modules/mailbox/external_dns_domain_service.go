@@ -44,6 +44,25 @@ func (s *service) defaultDNSMode() domain.MailDomainDNSMode {
 	return ""
 }
 
+// Custom domain onboarding modes reported to clients.
+const (
+	customDomainModeCloudflare = "cloudflare"
+	customDomainModeOwnDNS     = "own_dns"
+	customDomainModeNone       = "none"
+)
+
+// CustomDomainMode tells clients how ConnectMailDomainPort will onboard a new domain.
+func (s *service) CustomDomainMode() string {
+	switch {
+	case !s.CustomDomainsEnabled():
+		return customDomainModeNone
+	case s.defaultDNSMode() == domain.MailDomainDNSModeExternalDNSSES:
+		return customDomainModeOwnDNS
+	default:
+		return customDomainModeCloudflare
+	}
+}
+
 func (s *service) requireCloudflareDomains() error {
 	if !s.cloudflareDomainsEnabled() {
 		return ErrMailDomainsDisabled
