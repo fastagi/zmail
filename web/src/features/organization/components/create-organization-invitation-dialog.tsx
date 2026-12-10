@@ -400,7 +400,7 @@ function InviteExistingMailboxFields({
             ))}
           </SelectContent>
         </Select>
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {error ? <p className="text-xs text-error">{error}</p> : null}
       </div>
       <div className="space-y-2">
         <Label htmlFor="organization-invitation-mailbox-permission">
