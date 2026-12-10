@@ -238,6 +238,123 @@ the before and after values.
   outbound log records the provider that handled the send.
 - An unknown organization returns `404 ORGANIZATION.NOT_FOUND`.
 
+## Mail Providers
+
+Registered only when the `mailbox` starter is selected; every route needs `operator:manage`, and the
+`POST` routes also require `Origin` and `X-CSRF-Token`. Provider credentials stay environment
+configuration (`MAILBOX_CLOUDFLARE_*`, `MAILBOX_SES_*`); these routes never return or change them.
+
+| Operation | Method and path | Success |
+|---|---|---|
+| Provider status | `GET /v1/operator/mail-providers` | `200 mail provider status` |
+| SES account status | `GET /v1/operator/mail-providers/ses-account` | `200 ses account status` |
+| Recent SES delivery events | `GET /v1/operator/mail-providers/ses-events` | `200 SES delivery events` |
+| SES identity check | `POST /v1/operator/mail-providers/ses-identity-checks` | `200 SES identity check` |
+| Test send | `POST /v1/operator/mail-providers/test-sends` | `200 mail provider test send` |
+
+Mail provider status is `{ default_provider, sending_domain, providers }`. `default_provider` is the
+resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or `""`), `sending_domain` the resolved
+`MAILBOX_DOMAIN`. `providers` lists `cloudflare` then `ses`, each `{ provider, configured, default }`;
+`configured` is true when the provider's credentials are set. The `ses` entry adds `region`,
+`endpoint_host` (host and port only), `configuration_set`, and `sns_events_configured`. Access keys,
+secrets, session tokens, API tokens, and the SNS topic ARN are never returned. The read calls no
+provider. The `ses` entry also carries `sns_callback_path` (`/v1/mail-delivery-events/ses`, the
+route Amazon SNS posts SES events to) and `sns_callback_url`, which is `APP_URL` joined with that
+path and is omitted when `APP_URL` is not an absolute http(s) URL without credentials, query, or
+fragment; the operator then prepends the API's public origin to the path.
+
+SES delivery events are `{ limit, last_received_at, events }`: at most `limit` (20) SES events that
+arrived through SNS and matched a stored mailbox or transactional message, newest stored first.
+Each event is `{ message_kind, type, detail, provider_message_id, occurred_at, received_at }`:
+`message_kind` is `mailbox` or `transactional`; `type` is the stored delivery event (`bounced` a
+permanent bounce, `deferred` a transient bounce or delivery delay, `failed` an undetermined bounce,
+`complained`, `delivered`, `rejected`, or `accepted`); `detail` holds only the provider's
+machine-readable tokens; `provider_message_id` is the SES message ID; `occurred_at` is SES's event
+time and `received_at` when the instance stored it. `last_received_at` is the newest `received_at`,
+or `null` when none is stored. Recipient addresses and message content are never returned.
+Notifications that matched no message, subscription confirmations, and rejected (unsigned or
+foreign-topic) calls are not stored, so they are not listed.
+
+The test send takes `{ provider, to, from? }`: `provider` is `cloudflare` or `ses`; `to` and `from`
+are each one bare address of at most 254 characters, and `from` defaults to
+`noreply@<sending_domain>`. It sends one plain-text message and answers
+`{ provider, from, to, outcome, message_id, provider_code, provider_status, sent_at }`:
+
+- `accepted`: the provider took the message; `message_id` is its ID.
+- `rejected`: the provider answered with a refusal; `provider_code` is the sanitized transport code
+  (for example `ses.message_rejected`) and `provider_status` its HTTP status.
+- `unavailable`: no readable answer (timeout, network failure), so delivery is unknown.
+
+- A body that is not a JSON object returns `400 COMMON.INVALID_INPUT`; a missing or invalid field
+  returns `422 COMMON.VALIDATION_FAILED`.
+- A provider without credentials returns `409 MAILBOX.PROVIDER_NOT_CONFIGURED` without a network call.
+- Each operator may send 5 test messages per minute; more return `429 COMMON.RATE_LIMITED` with
+  `Retry-After`.
+- Each test send records one audit entry (`action` `test_send`, `resource` `mail_providers`, target
+  the provider) with metadata `{ provider, outcome, provider_code }`; addresses are not recorded.
+- Test sends belong to no organization: they do not enter the outbound log, send quotas, or the
+  suppression list.
+
+### Amazon SES Account Status
+
+`GET /v1/operator/mail-providers/ses-account` calls SESv2 `GetAccount` (`GET /v2/email/account`,
+SigV4 for service `ses`) with the instance SES credentials, region, and `MAILBOX_SES_ENDPOINT`
+override, within 10 seconds. It answers `{ region, outcome, provider_code, provider_status,
+account, checked_at }`, where `account` is `{ production_access_enabled, sending_enabled,
+enforcement_status, send_quota: { max_24_hour_send, max_send_rate, sent_last_24_hours } }`:
+
+- `ok`: SES answered; `account` is set. `production_access_enabled` false means the account is in
+  the SES sandbox (mail reaches only verified identities); `sending_enabled` false means SES paused
+  sending for the account in this region; `max_24_hour_send` `-1` means unlimited.
+- `rejected`: SES answered with a refusal, such as missing `ses:GetAccount` permission;
+  `provider_code` is the sanitized transport code (for example `ses.access_denied_exception`),
+  `provider_status` its HTTP status, and `account` null.
+- `unavailable`: no readable answer (timeout, network failure); `account` is null.
+
+- SES without credentials returns `409 MAILBOX.PROVIDER_NOT_CONFIGURED` without a network call.
+- Contact details, suppression attributes, and other account details SES returns are dropped. The
+  read is not rate limited or audited and is never cached (`Cache-Control: private, no-store`).
+### SES Identity Check
+
+The SES identity check tells the operator, before a test send, whether Amazon SES will send from one
+address and what to fix. It takes `{ address? }`, one bare address of at most 254 characters that
+defaults to `noreply@<sending_domain>`; it is a `POST` so the address stays out of URLs and access
+logs. In the configured `MAILBOX_SES_REGION` it reads the SESv2 email identity for the address, then
+the domain identity for its domain and, when that is missing, each parent domain up to the
+registrable domain (SES sends from a subdomain of a verified domain). It answers
+`{ address, domain, region, outcome, provider_code, provider_status, sendable, identity,
+identity_type, checks, checked_at }`:
+
+- `outcome` is `checked` when SES answered every lookup, `rejected` when SES refused one
+  (`provider_code` such as `ses.access_denied_exception` when the credentials lack
+  `ses:GetEmailIdentity`, `provider_status` its HTTP status), or `unavailable` without a readable
+  answer. Only `checked` carries checks.
+- `sendable` is true when a verified email identity or a verified domain identity covers the address.
+  `identity` and `identity_type` (`email_address`, `domain`, or `""`) name the identity the
+  verification check describes. A missing identity is a result, never `404`.
+- `checks` holds at most four `{ check, status, code, identity, records }` items in the order
+  `identity`, `verification`, `dkim`, `mail_from`; `status` is `pass`, `info`, `warn`, or `fail`.
+  - `identity`: `email_identity_found`, `domain_identity_found`, `parent_domain_identity_found`, or
+    `identity_missing` (then `identity` is the domain to verify and no other check follows).
+  - `verification`: `verified`, `email_verification_pending`, `domain_verification_pending`,
+    `verification_temporary_failure`, `verification_failed`, or `verification_not_started`.
+  - `dkim` describes the domain identity: `dkim_signing`, `dkim_signing_disabled`, `dkim_pending`,
+    `dkim_failed`, `dkim_not_started`, or `dkim_no_domain_identity` when only the address is
+    verified (then no `mail_from` check follows).
+  - `mail_from`: `mail_from_verified`, `mail_from_pending`, `mail_from_failed` (`fail` when the
+    identity rejects mail on an MX failure, otherwise `warn`), or `mail_from_default` (`info`: SES
+    uses its own MAIL FROM domain).
+- `records` lists public DNS records to publish for a pending, failed, or unstarted DKIM check (the
+  Easy DKIM `CNAME` records `<token>._domainkey.<domain>` → `<token>.dkim.amazonses.com`) and for a
+  pending or failed MAIL FROM check (`MX` `10 feedback-smtp.<region>.amazonses.com` and `TXT`
+  `v=spf1 include:amazonses.com ~all`); otherwise it is empty. Bring-your-own DKIM keys get no
+  records. No credential, policy, or tag is returned.
+- Validation, `409 MAILBOX.PROVIDER_NOT_CONFIGURED` (SES without credentials, no network call), and
+  `429 COMMON.RATE_LIMITED` (5 checks per operator per minute, separate from test sends) behave as
+  for the test send. Each check records one audit entry (`action` `identity_check`, `resource`
+  `mail_providers`, target `ses`) with metadata `{ provider, outcome, sendable, identity_type,
+  provider_code }`; the address is not recorded. The check changes nothing in SES.
+
 ## Mail Metrics
 
 Registered only when the `mailbox` and `organization` starters are also selected; every route needs

@@ -32,13 +32,27 @@ const recordStatusKey = {
 } as const;
 
 const setupSteps = ['stepConnect', 'stepNameservers', 'stepRecords', 'stepMailbox'] as const;
+// A domain whose DNS stays at the organization's own host: its records are published there by hand.
+const ownDNSSetupSteps = [
+  'stepConnect',
+  'stepPublishRecords',
+  'stepRecords',
+  'stepMailbox',
+] as const;
 
-/** Where a connected domain stands on the way to its first mailbox; `current` indexes `setupSteps`. */
-export function DomainSetupSteps({ current }: { current: number }) {
+/** Where a connected domain stands on the way to its first mailbox; `current` indexes the steps. */
+export function DomainSetupSteps({
+  current,
+  ownDNS = false,
+}: {
+  current: number;
+  ownDNS?: boolean;
+}) {
   const t = useT('mailbox');
+  const steps = ownDNS ? ownDNSSetupSteps : setupSteps;
   return (
     <ol aria-label={t('domain.stepsLabel')} className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-      {setupSteps.map((step, index) => {
+      {steps.map((step, index) => {
         const done = index < current;
         return (
           <li

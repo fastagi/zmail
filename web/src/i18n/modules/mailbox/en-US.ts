@@ -692,9 +692,66 @@ const messages = {
     cfEmpty: 'No active zones visible to this token.',
     cfZone: 'Cloudflare zone',
     cfBind: 'Connect this zone',
+    sesSummary: 'Send through your own Amazon SES account',
+    sesTitle: 'Your own Amazon SES account',
+    sesWhen:
+      "Send mail from your domains through your organization's Amazon SES account instead of this service's providers. Verify each domain as an identity in Amazon SES first. Zmail stores the keys encrypted and never shows the secret again.",
+    sesPermissions: 'Required IAM permissions',
+    sesAccessKeyId: 'Access key ID',
+    sesSecretAccessKey: 'Secret access key',
+    sesRegion: 'Region',
+    sesRegionHint: 'For example eu-west-1: the region where your domain identities are verified.',
+    sesConfigurationSet: 'Configuration set (optional)',
+    sesConnect: 'Verify and connect',
+    sesReplace: 'Replace credentials',
+    sesReplaceCancel: 'Keep current credentials',
+    sesLoading: 'Loading connection…',
+    sesUnavailable: 'Amazon SES settings are unavailable. Check the API connection.',
+    sesConnected: 'Connected · {region}',
+    sesKey: 'Access key',
+    sesConfigurationSetValue: 'Configuration set',
+    sesNoConfigurationSet: 'None',
+    sesSendingEnabled: 'Sending enabled',
+    sesSendingPaused: 'Sending paused',
+    sesProduction: 'Production access',
+    sesSandbox: 'Sandbox: sends only to verified recipients',
+    sesEnforcement: 'Account status: {status}',
+    sesQuota: '{max} messages per 24 hours · {rate} per second',
+    sesVerifiedAt: 'Last verified {time}',
+    sesCheck: 'Verify again',
+    sesChecked: 'Amazon SES accepted the stored credentials.',
+    sesSaved: 'Amazon SES is connected. Bind a domain below to send through it.',
+    sesDomainsTitle: 'Domains that send through Amazon SES',
+    sesDomainsHint:
+      'A bound domain sends only through your SES account, with no fallback. Its identity must be verified for sending in {region}.',
+    sesDomainsEmpty: 'Connect a domain first, then bind it here.',
+    sesBind: 'Send through SES',
+    sesUnbind: 'Stop using SES',
+    sesBoundBadge: 'Your Amazon SES',
+    sesBoundSaved: '{domain} now sends through your Amazon SES account.',
+    sesUnboundSaved: '{domain} sends through this service again.',
+    sesDisconnect: 'Disconnect',
+    sesDisconnectImpact: 'Zmail deletes the stored keys. Nothing changes in your AWS account.',
+    sesDisconnectBlocked: 'Stop using SES on every domain before disconnecting.',
+    sesConfirm: 'Confirm disconnect',
+    sesCancel: 'Cancel',
+    sesCredentialsRejected:
+      'Amazon SES did not accept these credentials. Check the key and the secret, and that the key has the permissions listed above.',
+    sesConfigurationSetNotFound:
+      'Amazon SES has no configuration set with this name in this region.',
+    sesIdentityNotVerified:
+      'The domain is not verified for sending in your Amazon SES account in this region. Verify it in Amazon SES, then try again.',
+    sesProviderFailed: 'Amazon SES could not be reached. Try again in a moment.',
+    sesInUse:
+      'Domains still send through this connection. Stop using SES on them first, or keep the same region.',
+    sesRateLimited: 'Too many Amazon SES checks. Wait a minute, then try again.',
+    sesInvalid:
+      'Check the fields: the key ID starts with AKIA and has 20 characters, the secret has 40 characters, and the region looks like eu-west-1.',
     connectedTitle: 'Your domains',
     connectedDescription:
       'Send and receive as @your-company.com. Zmail sets up the records for receiving, sending and anti-spoofing (DMARC) and checks each one.',
+    connectedDescriptionOwnDNS:
+      'Send and receive as @your-company.com. Zmail lists the records to add at your DNS host for receiving, sending and anti-spoofing (DMARC), and checks each one through Amazon SES.',
     connectedDisabled:
       "Own domains are not available on this service yet. Your team's addresses use the shared domain below.",
     connectedEmpty: 'No domains connected yet.',
@@ -715,16 +772,22 @@ const messages = {
     defaultSet: 'New mailboxes now use @{domain} by default',
     connectWhen:
       "Works for most domains and needs no token. If the domain's DNS is not on Cloudflare yet, Zmail gives you two name servers to set once at your registrar.",
+    connectWhenOwnDNS:
+      'Works with any DNS host. Your DNS stays where it is: Zmail lists the records to add there and checks them.',
     connectProviderFailed:
       'Cloudflare refused the request Zmail made for this domain (no token of yours was used). Check that the domain is spelled correctly and registered; reserved names such as .example or .test cannot be used. If it keeps failing, try again later or contact support.',
     connectLabel: 'Domain',
     connectPlaceholder: 'example.com',
     connectHint:
       'Use your domain or a subdomain such as mail.example.com. If its DNS is not in Cloudflare yet, Zmail adds it and shows the two name servers to set at your registrar. Existing DNS records are never changed.',
+    connectHintOwnDNS:
+      'Use your domain or a subdomain such as mail.example.com. After you connect it, add the listed records at your DNS host; Zmail checks them through Amazon SES. Nothing in your DNS is changed for you.',
     capabilityLabel: 'Use this domain to',
     capabilitySendReceive: 'Send and receive',
     capabilitySendReceiveHint:
       'Zmail receives the mail for this name; its MX records point at Cloudflare.',
+    capabilitySendReceiveHintOwnDNS:
+      'Zmail receives the mail for this name; you point its MX record at Amazon SES.',
     capabilitySendOnly: 'Send only',
     capabilitySendOnlyHint: 'Mail to this name keeps going to your current mail service.',
     capabilityConfirm: 'Review the choice above, then press Connect again.',
@@ -791,6 +854,7 @@ const messages = {
     stepsLabel: 'Setup progress',
     stepConnect: 'Connect the domain',
     stepNameservers: 'Point nameservers to Cloudflare',
+    stepPublishRecords: 'Add the records at your DNS host',
     stepRecords: 'Verify DNS records',
     stepMailbox: 'Create a mailbox',
     setupStepDone: '(done)',

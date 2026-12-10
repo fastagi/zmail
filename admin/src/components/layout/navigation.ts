@@ -6,6 +6,7 @@ import {
   DatabaseBackup,
   FileSearch,
   Gauge,
+  MailCheck,
   History,
   Settings2,
   ShieldAlert,
@@ -62,6 +63,16 @@ const operatorNavigation = isFeatureEnabled('operator')
   : ([] as const);
 
 const starterNavigation = [
+  ...(isOperatorFeatureEnabled('mailbox')
+    ? ([
+        {
+          icon: MailCheck,
+          labelKey: 'navigation.mailProviders',
+          to: '/console/mail-providers',
+          capability: 'operator:manage',
+        },
+      ] as const)
+    : []),
   ...(isOperatorFeatureEnabled('mailbox') && isOperatorFeatureEnabled('organization')
     ? ([
         {

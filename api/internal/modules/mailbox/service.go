@@ -233,6 +233,7 @@ type service struct {
 	botSettings domain.MailBotSettingsRepository
 	// botTestLimits bounds per-user test bot webhook pushes per minute.
 	botTestLimits ratelimit.Store
+	sesConnectionDeps
 	// feishuSender delivers interactive cards to Feishu custom bot webhooks; tests fake it.
 	feishuSender feishuBotSender
 	// aiGenerator executes bounded LLM calls for executive briefings and the mail chat copilot.
@@ -379,7 +380,7 @@ func NewService(
 		publicMailboxes: publicMailboxes,
 		publicLimits:    newPublicMailboxLimits(limits),
 		botSettings:     botSettings,
-		botTestLimits:   newMailBotTestLimit(limits),
+		botTestLimits:   newMailBotTestLimit(limits), sesConnectionDeps: sesConnectionDeps{sesConnectionLimits: newSESConnectionLimit(limits)},
 		feishuSender:    newHTTPFeishuBotSender(),
 		aiGenerator:     aiGen,
 		aiProvider:      aiProv,

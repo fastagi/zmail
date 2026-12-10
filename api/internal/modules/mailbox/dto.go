@@ -316,6 +316,10 @@ type MailboxDomainResponse struct {
 	BroadcastsEnabled bool `json:"broadcasts_enabled"`
 	// CustomDomainsEnabled tells whether owners and admins may connect their own domains.
 	CustomDomainsEnabled bool `json:"custom_domains_enabled"`
+	// CustomDomainMode tells how a newly connected domain is onboarded: cloudflare (Zmail manages
+	// its DNS in Cloudflare), own_dns (the organization publishes the records at its own DNS host,
+	// verified through Amazon SES), or none when custom domains are off.
+	CustomDomainMode string `json:"custom_domain_mode"`
 }
 
 // MailLogEntryResponse is one row of the cross-mailbox log: the delivery fields of a summary with

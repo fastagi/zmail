@@ -34,6 +34,35 @@ func (s *service) sesOwnDNSEnabled() bool {
 	return s.settings.SESOwnDNSEnabled && s.domains != nil && s.sesIdentity != nil && s.settings.SESRegion != ""
 }
 
+// defaultDNSMode is how a new domain is onboarded when the request names no mode: Cloudflare zones
+// when the instance has them, otherwise own DNS verified through SES. Empty keeps the Cloudflare
+// flow, which also answers ErrMailDomainsDisabled when neither mode is on.
+func (s *service) defaultDNSMode() domain.MailDomainDNSMode {
+	if !s.cloudflareDomainsEnabled() && s.sesOwnDNSEnabled() {
+		return domain.MailDomainDNSModeExternalDNSSES
+	}
+	return ""
+}
+
+// Custom domain onboarding modes reported to clients.
+const (
+	customDomainModeCloudflare = "cloudflare"
+	customDomainModeOwnDNS     = "own_dns"
+	customDomainModeNone       = "none"
+)
+
+// CustomDomainMode tells clients how ConnectMailDomainPort will onboard a new domain.
+func (s *service) CustomDomainMode() string {
+	switch {
+	case !s.CustomDomainsEnabled():
+		return customDomainModeNone
+	case s.defaultDNSMode() == domain.MailDomainDNSModeExternalDNSSES:
+		return customDomainModeOwnDNS
+	default:
+		return customDomainModeCloudflare
+	}
+}
+
 func (s *service) requireCloudflareDomains() error {
 	if !s.cloudflareDomainsEnabled() {
 		return ErrMailDomainsDisabled

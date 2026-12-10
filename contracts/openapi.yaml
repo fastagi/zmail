@@ -4180,6 +4180,177 @@ paths:
           $ref: '#/components/responses/OperatorForbidden'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/mail-providers:
+    get:
+      operationId: getOperatorMailProviders
+      summary: Get the outbound mail providers this instance configured
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Reports which outbound providers have credentials, the default transport (`MAILBOX_PROVIDER`), the sending domain, and non-secret Amazon SES settings. Reads configuration only and never returns access keys, secrets, session tokens, API tokens, or the SNS topic ARN.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Outbound provider status.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProvidersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+  /v1/operator/mail-providers/ses-account:
+    get:
+      operationId: getOperatorSESAccount
+      summary: Get the Amazon SES account status for this instance's SES credentials
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Calls SESv2 `GetAccount` with the instance SES credentials (10 second limit) and returns a non-secret summary of production access (false means the account is in the SES sandbox), whether sending is enabled, the enforcement status, and the 24-hour sending quota. The provider's answer is the result, so a refusal is a `200` with outcome `rejected` and no answer is outcome `unavailable`, both with `account` null. SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: The SES account summary or the provider's refusal.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSESAccountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/operator/mail-providers/ses-events:
+    get:
+      operationId: listOperatorSESDeliveryEvents
+      summary: List the most recent Amazon SES delivery events this instance stored
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Returns at most 20 SES delivery events received through Amazon SNS (`POST /v1/mail-delivery-events/ses`) and matched to a stored mailbox or transactional message, newest first. Recipient addresses and message content are never returned. Notifications that matched no message and subscription confirmations are not stored, so they are not listed.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Recent SES delivery events.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSESDeliveryEventsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/mail-providers/test-sends:
+    post:
+      operationId: sendOperatorMailProviderTest
+      summary: Send one test message through an outbound provider
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Sends one plain-text message through the chosen provider and answers with the provider's outcome. A provider refusal is a `200` with outcome `rejected`; a provider without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. Limited to 5 per operator per minute. Test sends belong to no organization, so they do not enter the outbound log, quotas, or suppression list.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorMailProviderTestSendRequest'
+      responses:
+        '200':
+          description: The provider's answer to the test message.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProviderTestSendResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/operator/mail-providers/ses-identity-checks:
+    post:
+      operationId: checkOperatorMailProviderSESIdentity
+      summary: Check whether Amazon SES can send from one address
+      description: Requires `operator:manage`; mounted when the `mailbox` starter is selected. Reads the SES email identity for the address, then its domain and parent domains up to the registrable domain, in the configured region, and answers whether SES will send from the address with identity, verification, DKIM, and MAIL FROM checks and the DNS records to publish. A missing identity is a `200` result; SES without credentials is refused with `409 MAILBOX.PROVIDER_NOT_CONFIGURED` before any network call. A POST keeps the address out of URLs and access logs. Limited to 5 per operator per minute.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckRequest'
+      responses:
+        '200':
+          description: The SES identity checks for the address.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/operator/system:
     get:
       operationId: getOperatorSystemStatus
@@ -4910,6 +5081,253 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection:
+    get:
+      operationId: getMailSESConnection
+      summary: Get the organization's own Amazon SES connection
+      description: Owners and admins read the masked connection, or null. The secret access key is never
+        returned and the access key ID only masked.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '200':
+          description: The masked connection, or null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Custom domains or the secret encryption key are not configured (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: connectMailSESConnection
+      summary: Connect or rotate the organization's own Amazon SES account
+      description: Verifies the credentials with SESv2 GetAccount (and GetConfigurationSet when a configuration
+        set is given; GetEmailIdentity for every bound domain when rotating) before storing them encrypted.
+        Rotation keeps the connection ID. Shares a limit of 10 Amazon SES calls per organization per minute
+        with checks and domain binding.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectMailSESConnectionRequest'
+      responses:
+        '200':
+          description: The stored, masked connection with the verified account snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Custom domains or the secret encryption key are not configured (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The region changes while domains are bound (`MAILBOX.SES_CONNECTION_IN_USE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Invalid input (`COMMON.VALIDATION_FAILED`), rejected credentials (`MAILBOX.SES_CREDENTIALS_REJECTED`), an unknown configuration set (`MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND`), or a bound domain whose identity the replacement credentials cannot send for (`MAILBOX.SES_IDENTITY_NOT_VERIFIED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached or answered with a server error (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: disconnectMailSESConnection
+      summary: Delete the organization's Amazon SES connection and its stored credentials
+      description: Refused while any domain is bound. Nothing in the AWS account is changed.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '204':
+          description: The connection and its ciphertexts are deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Domains are still bound to the connection (`MAILBOX.SES_CONNECTION_IN_USE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection/checks:
+    post:
+      operationId: checkMailSESConnection
+      summary: Verify the stored Amazon SES credentials again
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '200':
+          description: The connection with the refreshed account snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSESConnectionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Amazon SES rejected the stored credentials (`MAILBOX.SES_CREDENTIALS_REJECTED`) or no longer has the configuration set (`MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ses-connection/domains/{domain_id}:
+    put:
+      operationId: bindMailDomainSESConnection
+      summary: Send a domain's outbound mail through the organization's Amazon SES account
+      description: Requires an SES identity for the domain that is verified for sending in the organization's
+        account. A bound domain sends only through that account, whatever the organization's outbound provider
+        policy, with no failover to the instance providers.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PositiveID'
+      responses:
+        '200':
+          description: The domain with `ses_connection_bound` true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailDomainResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown domain (`MAILBOX.DOMAIN_NOT_FOUND`), no connection (`MAILBOX.SES_CONNECTION_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The identity is missing or not verified for sending (`MAILBOX.SES_IDENTITY_NOT_VERIFIED`), or the stored credentials are rejected (`MAILBOX.SES_CREDENTIALS_REJECTED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Amazon SES could not be reached (`MAILBOX.SES_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: unbindMailDomainSESConnection
+      summary: Return a domain to the instance providers
+      description: Idempotent. The domain sends through the instance providers and the organization's
+        outbound provider policy again.
+      tags:
+      - Mailboxes
+      security:
+      - bearerSession: []
+      parameters:
+      - $ref: '#/components/parameters/OrganizationContext'
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PositiveID'
+      responses:
+        '204':
+          description: The domain is not bound.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown domain (`MAILBOX.DOMAIN_NOT_FOUND`), or the feature is off (`MAILBOX.DOMAINS_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /v1/cloudflare-connections/{connection_id}/inbound-mail-messages:
@@ -12720,6 +13138,7 @@ components:
         - MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND
         - MAILBOX.RECIPIENT_RATE_LIMITED
         - MAILBOX.TRANSACTIONAL_DISABLED
+        - MAILBOX.PROVIDER_NOT_CONFIGURED
         - MAILBOX.CONTACT_NOT_FOUND
         - MAILBOX.CONTACT_EXISTS
         - MAILBOX.CONTACT_INVALID
@@ -12743,6 +13162,12 @@ components:
         - MAILBOX.DOMAIN_NOT_VERIFIED
         - MAILBOX.DOMAINS_DISABLED
         - MAILBOX.DOMAIN_PROVIDER_FAILED
+        - MAILBOX.SES_CONNECTION_NOT_FOUND
+        - MAILBOX.SES_CONNECTION_IN_USE
+        - MAILBOX.SES_CREDENTIALS_REJECTED
+        - MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND
+        - MAILBOX.SES_IDENTITY_NOT_VERIFIED
+        - MAILBOX.SES_PROVIDER_FAILED
         - MAILBOX.FOLDER_NOT_FOUND
         - MAILBOX.LABEL_NOT_FOUND
         - MAILBOX.FOLDER_NAME_TAKEN
@@ -15821,6 +16246,472 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OperatorBackupsStatus'
+    OperatorMailProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - configured
+        - default
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        configured:
+          type: boolean
+          description: Whether the provider's credentials are set on this instance.
+        default:
+          type: boolean
+          description: Whether `MAILBOX_PROVIDER` names this provider.
+        region:
+          type: string
+          description: Amazon SES only.
+        endpoint_host:
+          type: string
+          description: Amazon SES only; the API host (and port) without scheme, path, or credentials.
+        configuration_set:
+          type: string
+          description: Amazon SES only; empty when no configuration set is used.
+        sns_events_configured:
+          type: boolean
+          description: Amazon SES only; whether SES delivery events arrive through an allowed SNS topic.
+        sns_callback_path:
+          type: string
+          description: Amazon SES only; the API path Amazon SNS posts SES delivery events to (`/v1/mail-delivery-events/ses`).
+        sns_callback_url:
+          type: string
+          format: uri
+          description: Amazon SES only; `APP_URL` joined with `sns_callback_path`. Omitted when `APP_URL` is not an absolute http(s) URL without credentials, query, or fragment; the operator then prepends the API's public origin to `sns_callback_path`.
+    OperatorMailProviders:
+      type: object
+      additionalProperties: false
+      required:
+        - default_provider
+        - sending_domain
+        - providers
+      properties:
+        default_provider:
+          type: string
+          description: The resolved `MAILBOX_PROVIDER` (`cloudflare`, `ses`, `log`, or empty when unset).
+        sending_domain:
+          type: string
+          description: The resolved `MAILBOX_DOMAIN`; test sends default to `noreply@` this domain.
+        providers:
+          type: array
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/OperatorMailProvider'
+    OperatorMailProvidersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviders'
+    OperatorSESSendQuota:
+      type: object
+      additionalProperties: false
+      required:
+        - max_24_hour_send
+        - max_send_rate
+        - sent_last_24_hours
+      properties:
+        max_24_hour_send:
+          type: number
+          description: Messages the account may send in a rolling 24 hours; -1 means unlimited.
+        max_send_rate:
+          type: number
+          description: Messages per second the account may send.
+        sent_last_24_hours:
+          type: number
+          description: Messages sent in the last 24 hours.
+    OperatorSESAccountSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - production_access_enabled
+        - sending_enabled
+        - enforcement_status
+        - send_quota
+      properties:
+        production_access_enabled:
+          type: boolean
+          description: False while the account is in the SES sandbox, where mail reaches only verified identities.
+        sending_enabled:
+          type: boolean
+          description: False when SES paused sending for the account in this region.
+        enforcement_status:
+          type: string
+          description: SES enforcement status such as `HEALTHY`, `PROBATION`, or `SHUTDOWN`; empty when SES sent none.
+        send_quota:
+          $ref: '#/components/schemas/OperatorSESSendQuota'
+    OperatorSESAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - region
+        - outcome
+        - provider_code
+        - provider_status
+        - account
+        - checked_at
+      properties:
+        region:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - ok
+            - rejected
+            - unavailable
+          description: '`ok`: SES answered and `account` is set. `rejected`: SES answered with a refusal (for example missing `ses:GetAccount` permission). `unavailable`: no readable answer.'
+        provider_code:
+          type: string
+          description: The transport's sanitized failure code, such as `ses.access_denied_exception`; empty when ok.
+        provider_status:
+          type: integer
+          description: The provider's HTTP status for a refusal, otherwise 0.
+        account:
+          description: The account summary when `outcome` is `ok`, otherwise null.
+          oneOf:
+            - $ref: '#/components/schemas/OperatorSESAccountSummary'
+            - type: 'null'
+        checked_at:
+          type: string
+          format: date-time
+    OperatorSESAccountResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorSESAccount'
+    OperatorMailProviderTestSendRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - to
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        to:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address, without a display name.
+        from:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address the provider may send from; defaults to `noreply@<sending_domain>`.
+    OperatorMailProviderTestSend:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - from
+        - to
+        - outcome
+        - message_id
+        - provider_code
+        - provider_status
+        - sent_at
+      properties:
+        provider:
+          type: string
+          enum:
+            - cloudflare
+            - ses
+        from:
+          type: string
+        to:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - accepted
+            - rejected
+            - unavailable
+          description: '`accepted`: the provider took the message. `rejected`: the provider answered with a refusal. `unavailable`: no readable answer, so delivery is unknown.'
+        message_id:
+          type: string
+          description: The provider's message ID when accepted, otherwise empty.
+        provider_code:
+          type: string
+          description: The transport's sanitized failure code, such as `ses.message_rejected`; empty when accepted.
+        provider_status:
+          type: integer
+          description: The provider's HTTP status for a rejection, otherwise 0.
+        sent_at:
+          type: string
+          format: date-time
+    OperatorMailProviderTestSendResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviderTestSend'
+    OperatorSESDeliveryEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - message_kind
+        - type
+        - detail
+        - provider_message_id
+        - occurred_at
+        - received_at
+      properties:
+        message_kind:
+          type: string
+          enum:
+            - mailbox
+            - transactional
+          description: Which kind of stored message the event matched.
+        type:
+          type: string
+          enum:
+            - accepted
+            - delivered
+            - deferred
+            - bounced
+            - failed
+            - rejected
+            - complained
+          description: The stored delivery event. `bounced` is a permanent SES bounce, `deferred` a transient bounce or delivery delay, `failed` an undetermined bounce, `complained` a complaint, `rejected` an SES reject, and `accepted` an SES send.
+        detail:
+          type: string
+          maxLength: 255
+          description: Space-separated machine tokens the provider reported (for example the SMTP status and bounce subtype); never free text or addresses.
+        provider_message_id:
+          type: string
+          description: The SES message ID of the matched message.
+        occurred_at:
+          type: string
+          format: date-time
+          description: When SES says the event happened.
+        received_at:
+          type: string
+          format: date-time
+          description: When this instance stored the SNS notification.
+    OperatorSESDeliveryEvents:
+      type: object
+      additionalProperties: false
+      required:
+        - limit
+        - last_received_at
+        - events
+      properties:
+        limit:
+          type: integer
+          const: 20
+        last_received_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the newest listed event was stored; null when none is stored.
+        events:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/OperatorSESDeliveryEvent'
+    OperatorSESDeliveryEventsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorSESDeliveryEvents'
+    OperatorMailProviderSESIdentityCheckRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          format: email
+          maxLength: 254
+          description: One bare address to send from; defaults to `noreply@<sending_domain>`.
+    OperatorMailProviderSESDNSRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - name
+        - value
+      properties:
+        type:
+          type: string
+          enum:
+            - CNAME
+            - MX
+            - TXT
+        name:
+          type: string
+        value:
+          type: string
+    OperatorMailProviderSESIdentityCheckItem:
+      type: object
+      additionalProperties: false
+      required:
+        - check
+        - status
+        - code
+        - identity
+        - records
+      properties:
+        check:
+          type: string
+          enum:
+            - identity
+            - verification
+            - dkim
+            - mail_from
+        status:
+          type: string
+          enum:
+            - pass
+            - info
+            - warn
+            - fail
+        code:
+          type: string
+          enum:
+            - identity_missing
+            - email_identity_found
+            - domain_identity_found
+            - parent_domain_identity_found
+            - verified
+            - email_verification_pending
+            - domain_verification_pending
+            - verification_temporary_failure
+            - verification_failed
+            - verification_not_started
+            - dkim_signing
+            - dkim_signing_disabled
+            - dkim_pending
+            - dkim_failed
+            - dkim_not_started
+            - dkim_no_domain_identity
+            - mail_from_default
+            - mail_from_verified
+            - mail_from_pending
+            - mail_from_failed
+          description: The finding; clients map it to the fix to show.
+        identity:
+          type: string
+          description: The identity or domain the check is about; for `identity_missing` the domain to verify, for MAIL FROM checks the MAIL FROM domain.
+        records:
+          type: array
+          maxItems: 5
+          description: Public DNS records to publish for a pending or failed DKIM or MAIL FROM check (Easy DKIM CNAMEs, MAIL FROM MX and SPF); empty otherwise.
+          items:
+            $ref: '#/components/schemas/OperatorMailProviderSESDNSRecord'
+    OperatorMailProviderSESIdentityCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+        - domain
+        - region
+        - outcome
+        - provider_code
+        - provider_status
+        - sendable
+        - identity
+        - identity_type
+        - checks
+        - checked_at
+      properties:
+        address:
+          type: string
+        domain:
+          type: string
+        region:
+          type: string
+          description: The configured SES region the identities were read in.
+        outcome:
+          type: string
+          enum:
+            - checked
+            - rejected
+            - unavailable
+          description: '`checked`: SES answered every lookup. `rejected`: SES refused a lookup (for example without `ses:GetEmailIdentity` permission). `unavailable`: no readable answer.'
+        provider_code:
+          type: string
+          description: The sanitized SES failure code when not `checked`, such as `ses.access_denied_exception`.
+        provider_status:
+          type: integer
+          description: The SES HTTP status for a rejection, otherwise 0.
+        sendable:
+          type: boolean
+          description: Whether a verified email or domain identity covers the address.
+        identity:
+          type: string
+          description: The identity the verification check describes; empty when none exists.
+        identity_type:
+          type: string
+          enum:
+            - email_address
+            - domain
+            - ''
+        checks:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheckItem'
+        checked_at:
+          type: string
+          format: date-time
+    OperatorMailProviderSESIdentityCheckResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorMailProviderSESIdentityCheck'
     OperatorOrganization:
       type: object
       additionalProperties: false
@@ -16530,6 +17421,7 @@ components:
         - simulator_domain
         - broadcasts_enabled
         - custom_domains_enabled
+        - custom_domain_mode
         - default
       properties:
         domain:
@@ -16601,6 +17493,10 @@ components:
         custom_domains_enabled:
           type: boolean
           description: Whether owners and admins may connect their own domains. Instance-wide, repeated on every item.
+        custom_domain_mode:
+          type: string
+          enum: [cloudflare, own_dns, none]
+          description: How a newly connected domain is onboarded. `cloudflare` manages its DNS in Cloudflare; `own_dns` has the organization publish the records at its own DNS host, verified through Amazon SES (an instance without Cloudflare); `none` when custom domains are off. Instance-wide, repeated on every item.
     MailboxDomainListResponse:
       type: object
       additionalProperties: false
@@ -21679,6 +22575,7 @@ components:
         - name
         - zone_name
         - capability
+        - dns_mode
         - zone
         - status
         - records
@@ -21701,6 +22598,10 @@ components:
           maxLength: 253
         capability:
           $ref: '#/components/schemas/MailDomainCapability'
+        dns_mode:
+          type: string
+          enum: [cloudflare_operator, cloudflare_managed, cloudflare_byo, external_dns_ses]
+          description: How the domain's DNS is managed. `external_dns_ses` means the organization publishes the records at its own DNS host and Amazon SES verifies them; the other values are Cloudflare modes.
         zone:
           description: The managed zone the domain lives in; null in a zone the operator manages.
           oneOf:
@@ -21734,6 +22635,10 @@ components:
           type: integer
           description: The organization's live mailboxes with an address on the domain.
           minimum: 0
+        ses_connection_bound:
+          type: boolean
+          description: True when the domain's outbound mail goes through the organization's own Amazon SES
+            connection instead of the instance providers.
         last_error:
           type: string
           description: The provider's explanation of the last failed setup step, while the domain is pending.
@@ -21968,6 +22873,106 @@ components:
           type: string
         worker:
           type: string
+    ConnectMailSESConnectionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - access_key_id
+      - secret_access_key
+      - region
+      properties:
+        access_key_id:
+          type: string
+          description: A long-term IAM access key ID (`AKIA` followed by 16 uppercase letters or digits).
+          maxLength: 128
+        secret_access_key:
+          type: string
+          description: The 40-character secret access key. Stored encrypted and never returned.
+          maxLength: 128
+          writeOnly: true
+        region:
+          type: string
+          description: A commercial AWS region such as `eu-west-1`; `cn-*` and `us-gov-*` are refused.
+          maxLength: 32
+        configuration_set:
+          type: string
+          description: Optional SES configuration set every send through the connection uses.
+          maxLength: 64
+    MailSESConnection:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - region
+      - access_key_id_masked
+      - configuration_set
+      - sending_enabled
+      - production_access
+      - enforcement_status
+      - max_24_hour_send
+      - max_send_rate
+      - verified_at
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        region:
+          type: string
+        access_key_id_masked:
+          type: string
+          description: '`AKIA`, twelve asterisks, and the last four characters of the key ID.'
+        configuration_set:
+          type: string
+          description: Empty when sends use no configuration set.
+        sending_enabled:
+          type: boolean
+          description: Whether the account may send, as of the last verification.
+        production_access:
+          type: boolean
+          description: False while the account is in the SES sandbox and may send only to verified recipients.
+        enforcement_status:
+          type: string
+          description: The account's SES enforcement status, such as `HEALTHY` or `PROBATION`.
+        max_24_hour_send:
+          type: number
+          minimum: 0
+        max_send_rate:
+          type: number
+          minimum: 0
+        verified_at:
+          type: string
+          format: date-time
+          description: The last successful verification with Amazon SES.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MailSESConnectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - connection
+          properties:
+            connection:
+              oneOf:
+              - $ref: '#/components/schemas/MailSESConnection'
+              - type: 'null'
     MailCloudflareZonesResponse:
       type: object
       additionalProperties: false

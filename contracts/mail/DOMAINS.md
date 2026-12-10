@@ -1,12 +1,19 @@
 # Mail Domains Contract
 
-Part of the [Mailbox Contract](../MAILBOXES.md). Defines custom mail domains, managed zones, DNS records, and organization Cloudflare discovery and connection setup. See [`../MAILBOXES.md`](../MAILBOXES.md) for activation, ownership, route overview, and the master error catalog.
+Part of the [Mailbox Contract](../MAILBOXES.md). Defines custom mail domains, managed zones, DNS records, organization Cloudflare discovery and connection setup, and the organization's own Amazon SES connection. See [`../MAILBOXES.md`](../MAILBOXES.md) for activation, ownership, route overview, and the master error catalog.
 
 ## Domains
 
 With `MAILBOX_CUSTOM_DOMAINS_ENABLED=true`, an organization may use its own domains next to the
 shared one. Without it every `/v1/mail-domains`, `/v1/mail-domain-previews`, and `/v1/mail-zones`
 route is `404 MAILBOX.DOMAINS_DISABLED`.
+
+An instance without Cloudflare can instead set `MAILBOX_SES_OWN_DNS_ENABLED=true`. There,
+`POST /v1/mail-domains` connects the domain in `external_dns_ses` mode: the organization publishes
+the listed records at its own DNS host and Amazon SES verifies them. The rules below about zones and
+name servers apply only to the Cloudflare modes. Each item of `GET /v1/mailbox-domains` reports
+`custom_domain_mode` (`cloudflare`, `own_dns`, or `none`) and each domain reports its `dns_mode`, so
+clients can show the matching steps.
 
 - `POST /v1/mail-domains` takes `name` and an optional `capability`: `send_receive` (the default)
   receives and sends through Zmail; `send_only` only sends and leaves the domain's MX with another
@@ -122,6 +129,7 @@ route is `404 MAILBOX.DOMAINS_DISABLED`.
     "zone_check_limited": false,
     "default": true,
     "mailbox_count": 4,
+    "ses_connection_bound": false,
     "checked_at": "2026-11-17T10:00:00Z",
     "verified_at": "2026-11-17T10:00:00Z",
     "created_at": "2026-11-17T09:59:58Z"
@@ -231,8 +239,81 @@ admins may create, change, and delete them. A zone of another organization is
 
 ### Organization Cloudflare discovery
 
+The routes in this section serve only an instance with Cloudflare domains
+(`MAILBOX_CUSTOM_DOMAINS_ENABLED`). Elsewhere they answer `404 MAILBOX.DOMAINS_DISABLED`; mail from
+a domain already bound to a connection still sends through it.
+
 `POST /v1/mail-cloudflare-previews` accepts an organization manager's candidate `api_token` and returns the active zones visible to that token, with each zone's `id`, `name`, `account_id`, and `account_name`. The operation is read-only and the credential is never stored or returned. An empty list is valid. A successful response verifies visibility only; email routing, DNS writes and sending require their own checks.
 
 Organization owners and administrators can read the masked state with `GET /v1/mail-cloudflare-connection` and bind one zone with `POST /v1/mail-cloudflare-connection` (`api_token`, `zone_id`). The response returns the signing secret once, a generated Worker name and a callback path. The operator's public HTTPS API origin completes the URL. Enable Email Routing on the exact receiving domain and deploy the Worker in its own account. The daily token needs the selected zone's DNS Edit, Zone Read and Email Routing Rules Edit plus the corresponding account's Email Sending Edit.
 
 `POST /v1/mail-cloudflare-connection/{connection_id}/domains` accepts a name and capability. A domain with foreign MX is refused for receiving. DNS setup and checks, exact-address rules and sending use the connection of that domain. The Worker posts signed mail to `/v1/cloudflare-connections/{connection_id}/inbound-mail-messages`. Its organization and the recipient's domain must match the stored mailbox. `DELETE /v1/mail-cloudflare-connection/{connection_id}` clears the credentials and stops later sends and callbacks through this connection. The organization's existing messages and its Cloudflare resources are retained.
+
+### Organization Amazon SES connection
+
+An organization owner or admin can send a domain's outbound mail through the organization's own
+Amazon SES account instead of the instance providers. Members get `403 PERMISSION.DENIED` on every
+route below. The connection needs `MAILBOX_SECRET_ENCRYPTION_KEY` and either domain mode:
+`MAILBOX_CUSTOM_DOMAINS_ENABLED` (Cloudflare zones) or `MAILBOX_SES_OWN_DNS_ENABLED` (own DNS verified
+through SES), so an SES-only instance needs no Cloudflare. Without them, every route answers
+`404 MAILBOX.DOMAINS_DISABLED`. Answers are `Cache-Control: private, no-store`.
+
+- `GET /v1/mail-ses-connection` answers `{ "connection": … }`, or `null` when the organization has no
+  connection. A connection is `{ id, region, access_key_id_masked, configuration_set,
+  sending_enabled, production_access, enforcement_status, max_24_hour_send, max_send_rate,
+  verified_at, created_at, updated_at }`. `access_key_id_masked` is `AKIA`, twelve asterisks, and the
+  key's last four characters. The secret access key is never returned in any form. The account fields
+  are what Amazon SES reported at `verified_at`.
+- `PUT /v1/mail-ses-connection` takes `{ access_key_id, secret_access_key, region, configuration_set? }`.
+  Surrounding whitespace is trimmed and the region is lowercased. The rules are: `access_key_id` is a
+  long-term IAM key (`AKIA` and 16 uppercase letters or digits), `secret_access_key` is 40 characters of
+  `A–Z a–z 0–9 / + =`, `region` is a commercial region such as `eu-west-1` (`cn-*` and `us-gov-*` are
+  refused), and `configuration_set` is empty or 1–64 of `A–Z a–z 0–9 _ -`. Any other value is
+  `422 COMMON.VALIDATION_FAILED`, which names the field. A body that is not an object is
+  `400 COMMON.INVALID_INPUT`.
+- Before storing anything, Zmail calls SESv2 `GetAccount` at `https://email.<region>.amazonaws.com`. When
+  a configuration set is given it also calls `GetConfigurationSet`. When the organization already has
+  a connection with bound domains, it also calls `GetEmailIdentity` for each bound domain with the
+  submitted credentials. The outcomes are:
+  - Credentials or permissions refused by AWS (`401`, `403`, or a credential or signature error):
+    `422 MAILBOX.SES_CREDENTIALS_REJECTED`.
+  - An unknown configuration set: `422 MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND`.
+  - A bound domain the submitted credentials cannot send for: `422 MAILBOX.SES_IDENTITY_NOT_VERIFIED`.
+  - A timeout, throttling, a `5xx`, or an unreadable answer: `502 MAILBOX.SES_PROVIDER_FAILED`.
+
+  Nothing changes on any failure. The working credentials stay in place.
+- On success the credentials are encrypted at rest, and the answer is the stored connection.
+  Replacing the credentials keeps the connection `id`, so bound domains stay bound. A different
+  `region` while any domain is bound is `409 MAILBOX.SES_CONNECTION_IN_USE`. An account whose sending
+  is paused or that is still in the SES sandbox is saved: `sending_enabled` and `production_access`
+  report it.
+- `POST /v1/mail-ses-connection/checks` repeats `GetAccount` (and `GetConfigurationSet`) with the
+  stored credentials and answers the refreshed connection. It uses the error codes above. With no
+  connection it is `404 MAILBOX.SES_CONNECTION_NOT_FOUND`.
+- `PUT /v1/mail-ses-connection/domains/:domain_id` binds one of the organization's domains. Amazon SES
+  must report the domain's identity (the exact domain name) as verified for sending in the
+  organization's account. A missing or unverified identity is `422 MAILBOX.SES_IDENTITY_NOT_VERIFIED`,
+  and the identity is checked again when an already bound domain is bound again. A domain of another
+  organization is `404 MAILBOX.DOMAIN_NOT_FOUND`, and no connection is
+  `404 MAILBOX.SES_CONNECTION_NOT_FOUND`. The answer is the domain with `ses_connection_bound: true`.
+  Zmail never creates or changes identities, DKIM, or MAIL FROM in the organization's account.
+- `DELETE /v1/mail-ses-connection/domains/:domain_id` returns the domain to the instance providers and
+  answers `204`, also when it was not bound.
+- `DELETE /v1/mail-ses-connection` deletes the connection and its stored credentials (`204`). While a
+  domain is bound it is `409 MAILBOX.SES_CONNECTION_IN_USE`. With no connection it is
+  `404 MAILBOX.SES_CONNECTION_NOT_FOUND`. Nothing in the AWS account changes.
+- Connecting, checking, and binding call Amazon SES. Together they are limited to 10 requests per
+  organization per minute. One more is `429 COMMON.RATE_LIMITED` with `Retry-After`.
+- Every change is audited (resource `mail_ses_connections`; actions `connect`, `rotate`, `check`,
+  `disconnect`, `bind_domain`, `unbind_domain`) with the region, the configuration set, and the masked
+  key. Secrets are never audited.
+
+Sending: personal, broadcast, transactional, and queued sends are routed by the From domain at
+dispatch time. A bound domain sends through the organization's own SES account, with its
+configuration set. This ignores the organization's outbound provider policy. A bound domain never
+falls back to Cloudflare or the instance's SES, takes no `round_robin` turn, and its outbound log
+records provider `ses`. A domain connected through the organization's Cloudflare account and also
+bound here sends through SES; Cloudflare keeps its DNS and receiving. If the connection can no longer
+be used (deleted, or its credentials cannot be read), the send fails without calling any provider, with
+failure code `ses_connection.unavailable`. Delivery, bounce, and complaint events of the organization's
+account are not received by Zmail.

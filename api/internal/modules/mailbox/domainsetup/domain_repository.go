@@ -16,6 +16,7 @@ import (
 // MailDomainPO is the persistence object of a connected domain.
 type MailDomainPO struct {
 	CloudflareConnectionID *string `gorm:"type:uuid"`
+	SESConnectionID        *string `gorm:"column:ses_connection_id;type:uuid"`
 	ID                     uint    `gorm:"primaryKey"`
 	OrganizationID         uint    `gorm:"not null;index:idx_mail_domains_organization;uniqueIndex:idx_mail_domains_default,where:is_default;uniqueIndex:idx_mail_domains_org_name,priority:1"`
 	Name                   string  `gorm:"size:253;not null;uniqueIndex:idx_mail_domains_verified_name,where:status = 'verified';uniqueIndex:idx_mail_domains_org_name,priority:2"`
@@ -75,6 +76,7 @@ func (po *MailDomainPO) toDomain() *domain.MailDomain {
 	}
 	mailDomain := &domain.MailDomain{
 		CloudflareConnectionID: po.CloudflareConnectionID,
+		SESConnectionID:        po.SESConnectionID,
 		ID:                     po.ID,
 		OrganizationID:         po.OrganizationID,
 		Name:                   po.Name,
@@ -148,6 +150,7 @@ func mailDomainPO(mailDomain *domain.MailDomain) (*MailDomainPO, error) {
 	}
 	return &MailDomainPO{
 		CloudflareConnectionID: mailDomain.CloudflareConnectionID,
+		SESConnectionID:        mailDomain.SESConnectionID,
 		ID:                     mailDomain.ID,
 		OrganizationID:         mailDomain.OrganizationID,
 		Name:                   strings.ToLower(mailDomain.Name),

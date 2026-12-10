@@ -50,10 +50,13 @@ type MailDomainRecordResponse struct {
 
 // MailDomainResponse is the public shape of a connected domain.
 type MailDomainResponse struct {
-	ID               uint                       `json:"id"`
-	Name             string                     `json:"name"`
-	ZoneName         string                     `json:"zone_name"`
-	Capability       string                     `json:"capability"`
+	ID         uint   `json:"id"`
+	Name       string `json:"name"`
+	ZoneName   string `json:"zone_name"`
+	Capability string `json:"capability"`
+	// DNSMode tells how the domain's DNS is managed: a Cloudflare mode, or external_dns_ses for
+	// records the organization publishes at its own DNS host, verified through Amazon SES.
+	DNSMode          string                     `json:"dns_mode"`
 	Zone             *MailZoneResponse          `json:"zone"`
 	Status           string                     `json:"status"`
 	Records          []MailDomainRecordResponse `json:"records"`
@@ -66,6 +69,10 @@ type MailDomainResponse struct {
 	CheckedAt        *time.Time                 `json:"checked_at"`
 	VerifiedAt       *time.Time                 `json:"verified_at"`
 	CreatedAt        time.Time                  `json:"created_at"`
+
+	// SESConnectionBound is true when the domain sends through the organization's own Amazon
+	// SES account instead of the instance providers.
+	SESConnectionBound bool `json:"ses_connection_bound"`
 }
 
 func toMailZoneResponse(zone *domain.MailZone) *MailZoneResponse {
@@ -92,6 +99,14 @@ func toMailZoneResponse(zone *domain.MailZone) *MailZoneResponse {
 	}
 }
 
+// responseDNSMode reports an unset mode as cloudflare_operator, the column's default.
+func responseDNSMode(mode domain.MailDomainDNSMode) string {
+	if mode == "" {
+		return string(domain.MailDomainDNSModeCloudflareOperator)
+	}
+	return string(mode)
+}
+
 func toMailDomainResponse(mailDomain *domain.MailDomain) MailDomainResponse {
 	records := make([]MailDomainRecordResponse, 0, len(mailDomain.Records))
 	for _, record := range mailDomain.Records {
@@ -110,6 +125,7 @@ func toMailDomainResponse(mailDomain *domain.MailDomain) MailDomainResponse {
 		Name:             mailDomain.Name,
 		ZoneName:         mailDomain.ZoneName,
 		Capability:       string(mailDomain.Capability),
+		DNSMode:          responseDNSMode(mailDomain.DNSMode),
 		Zone:             toMailZoneResponse(mailDomain.Zone),
 		Status:           string(mailDomain.Status),
 		Records:          records,
@@ -122,5 +138,7 @@ func toMailDomainResponse(mailDomain *domain.MailDomain) MailDomainResponse {
 		CheckedAt:        mailDomain.CheckedAt,
 		VerifiedAt:       mailDomain.VerifiedAt,
 		CreatedAt:        mailDomain.CreatedAt,
+
+		SESConnectionBound: mailDomain.SESConnectionID != nil,
 	}
 }

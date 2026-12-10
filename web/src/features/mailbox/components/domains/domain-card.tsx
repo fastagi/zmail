@@ -63,6 +63,7 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
   const headingId = `mail-domain-${domain.id}`;
   const detailsId = `${headingId}-details`;
   const zonePending = domain.zone?.status === 'pending';
+  const ownDNS = domain.dns_mode === 'external_dns_ses';
 
   const settingUp = domain.setting_up;
   const ready = verified && !settingUp;
@@ -156,12 +157,17 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
             {t('domain.capabilitySendReceive')}
           </Badge>
         ) : null}
+        {domain.ses_connection_bound ? (
+          <Badge variant="outline" className="font-normal text-muted-foreground">
+            {t('domain.sesBoundBadge')}
+          </Badge>
+        ) : null}
         {domain.mailbox_count !== undefined ? (
           <span className="text-xs text-muted-foreground">
             {t('domain.mailboxCount', { count: domain.mailbox_count })}
           </span>
         ) : null}
-        {open ? (
+        {open && !ownDNS ? (
           <span className="text-xs text-muted-foreground">
             {t('domain.zone', { zone: domain.zone_name })}
           </span>
@@ -267,7 +273,11 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
       ) : null}
       {open ? (
         <div id={detailsId} className="space-y-3 p-3">
-          <DomainSetupSteps current={zonePending ? 1 : ready ? 3 : 2} />
+          {ownDNS ? (
+            <DomainSetupSteps ownDNS current={ready ? 3 : 1} />
+          ) : (
+            <DomainSetupSteps current={zonePending ? 1 : ready ? 3 : 2} />
+          )}
           {settingUp ? (
             <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
               <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" aria-hidden="true" />

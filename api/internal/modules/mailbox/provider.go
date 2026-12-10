@@ -56,6 +56,8 @@ var ProviderSet = wire.NewSet(
 	wire.Bind(new(Service), new(*service)),
 	NewHandler,
 	NewOperatorMetricsHandler,
+	NewOperatorProvidersHandler,
+	NewOperatorSESEventsHandler,
 )
 
 // ProvideService builds the service with the organization starter's roster inviter, which sends
@@ -189,6 +191,7 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 			"2027_01_03_100000_add_outbound_message_provider",
 			"2027_01_04_090000_add_public_mailbox_freeze",
 			"2027_01_04_100000_add_mail_recipient_count",
+			"2027_01_08_090000_add_mail_ses_connections",
 		),
 	)
 	return assembly.NewStaticStarterManifest(config.StarterMailbox, opts...)

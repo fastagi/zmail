@@ -21,11 +21,14 @@ export { connectDomainErrorKey } from './use-connect-domain-form';
 
 export function ConnectDomainForm({
   another,
+  ownDNS = false,
   formRef,
   inputRef,
 }: {
   /** The organization already has a domain, so this one is another. */
   another: boolean;
+  /** The instance has no Cloudflare: the domain's records go to the organization's own DNS host. */
+  ownDNS?: boolean;
   formRef: RefObject<HTMLFormElement | null>;
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
@@ -48,7 +51,9 @@ export function ConnectDomainForm({
     {
       value: 'send_receive',
       label: t('domain.capabilitySendReceive'),
-      hint: t('domain.capabilitySendReceiveHint'),
+      hint: t(
+        ownDNS ? 'domain.capabilitySendReceiveHintOwnDNS' : 'domain.capabilitySendReceiveHint'
+      ),
     },
     {
       value: 'send_only',
@@ -73,7 +78,9 @@ export function ConnectDomainForm({
             {t('domain.connectAnotherHint', { max: MAIL_DOMAIN_MAX_PER_ORGANIZATION })}
           </p>
         ) : null}
-        <p className="text-xs text-muted-foreground">{t('domain.connectWhen')}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(ownDNS ? 'domain.connectWhenOwnDNS' : 'domain.connectWhen')}
+        </p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="mail-domain-name-input">{t('domain.connectLabel')}</Label>
@@ -100,7 +107,7 @@ export function ConnectDomainForm({
           </Button>
         </div>
         <p id="mail-domain-name-hint" className="text-xs text-muted-foreground">
-          {t('domain.connectHint')}
+          {t(ownDNS ? 'domain.connectHintOwnDNS' : 'domain.connectHint')}
         </p>
       </div>
       <fieldset className="space-y-2" disabled={busy}>

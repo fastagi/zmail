@@ -16,8 +16,10 @@ func (s *service) GetMailDomainPort(ctx context.Context, organizationID, id uint
 	return s.GetMailDomain(ctx, organizationID, id)
 }
 
+// ConnectMailDomainPort connects a domain in the instance's onboarding mode: Cloudflare zones when
+// the instance has them, otherwise the organization's own DNS verified through Amazon SES.
 func (s *service) ConnectMailDomainPort(ctx context.Context, organizationID, userID uint, name string, capability domain.MailDomainCapability) (*domain.MailDomain, error) {
-	return s.ConnectMailDomain(ctx, organizationID, userID, name, capability)
+	return s.ConnectMailDomainWithMode(ctx, organizationID, userID, name, capability, s.defaultDNSMode())
 }
 
 func (s *service) SetUpMailDomainPort(ctx context.Context, organizationID, id uint) (*domain.MailDomain, error) {

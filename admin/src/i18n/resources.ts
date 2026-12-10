@@ -14,6 +14,7 @@ const enUS = {
       users: 'Users',
       audit: 'Audit log',
       backups: 'Backups',
+      mailProviders: 'Mail providers',
       settings: 'App settings',
       organizations: 'Organizations',
       notifications: 'Notification deliveries',
@@ -327,6 +328,8 @@ const enUS = {
         providerLabel: 'Outbound provider policy',
         providerHint:
           'Controls whether outbound mail uses Cloudflare, Amazon SES, or Cloudflare with failover to Amazon SES on 429 or 5xx responses.',
+        providerNotConfigured:
+          'This policy sends through {{providers}}, which is not configured on this instance, so its sends will fail. Domains bound to their own Cloudflare account are not affected.',
         saveProvider: 'Save provider policy',
         reasonLabel: 'Reason',
         reasonPlaceholder: 'Spam complaints from recipients',
@@ -762,6 +765,238 @@ const enUS = {
         unavailable: 'Sign-in is unavailable right now. Try again shortly.',
       },
     },
+    mailProviders: {
+      eyebrow: 'Operations',
+      title: 'Mail providers',
+      description:
+        'Outbound providers configured on this instance. Send a test message to prove one delivers before organizations depend on it.',
+      refresh: 'Refresh',
+      default: 'Default',
+      configured: 'Configured',
+      notConfigured: 'Not configured',
+      providers: { cloudflare: 'Cloudflare Email Sending', ses: 'Amazon SES' },
+      providerDescriptions: {
+        cloudflare: 'Default transport for hosted mailboxes and bound Cloudflare domains.',
+        ses: 'Amazon SESv2 transport, used by the ses, failover, and rotation policies.',
+      },
+      cloudflareReady: 'Account ID and API token are set.',
+      setupHint: 'Set these environment variables on the API and workers, then restart them:',
+      ses: {
+        region: 'Region',
+        endpointHost: 'API endpoint',
+        configurationSet: 'Configuration set',
+        none: 'None',
+        snsEvents: 'Delivery events',
+        snsOn: 'SNS topic allowed',
+        snsOff: 'Not wired',
+      },
+      sesAccount: {
+        title: 'SES account',
+        loading: 'Checking the SES account…',
+        refresh: 'Check again',
+        checkedAt: 'Checked {{time}}',
+        sandbox: 'Sandbox',
+        production: 'Production access',
+        sandboxTitle: 'This SES account is in the sandbox',
+        sandboxHint:
+          'Mail reaches only verified identities and the daily quota is small. Request production access in the SES console before members depend on it.',
+        sendingEnabled: 'Sending enabled',
+        sendingPaused: 'Sending paused',
+        sendingPausedTitle: 'SES paused sending for this account',
+        sendingPausedHint:
+          'Every SES send in this region is refused. Review the reputation dashboard in the SES console and resolve the cause.',
+        enforcement: 'Enforcement',
+        enforcementUnknown: 'Unknown',
+        sent24h: 'Sent in the last 24 hours',
+        quotaUsage: '{{sent}} of {{max}}',
+        quotaUnlimited: '{{sent}} (no daily limit)',
+        sendRate: 'Maximum send rate',
+        sendRateValue: '{{rate}} per second',
+        rejectedTitle: 'SES refused the account check',
+        rejectedHint: 'Allow ses:GetAccount for the configured IAM credentials, then check again.',
+        unavailableTitle: 'SES did not answer the account check',
+        unavailableHint: 'The request timed out or the answer was unreadable. Try again shortly.',
+        errorTitle: 'The SES account status could not be loaded.',
+        code: 'Provider code: {{code}}',
+        codeWithStatus: 'Provider code: {{code}} (HTTP {{status}})',
+      },
+      sesEvents: {
+        setupTitle: 'Wire SES delivery events',
+        setupDescription:
+          'Without SNS events, bounces and complaints never reach the suppression list and messages stay "sent". Wire them before organizations send through SES.',
+        steps: {
+          topic: 'Create a Standard Amazon SNS topic in {{region}}.',
+          subscribe:
+            'Add an HTTPS subscription to the topic with this endpoint. The API confirms the subscription by itself once the topic is allowed (step 4).',
+          destination:
+            'In Amazon SES, open the configuration set {{configurationSet}} (create one if needed) and add an SNS event destination for Bounce, Complaint, and Delivery that publishes to the topic.',
+          variables:
+            'Set these variables on the API, with the configuration set name and the topic ARN:',
+          restart:
+            'Restart the API. If SNS sent its confirmation before the restart, request it again from the SNS console.',
+        },
+        yourRegion: 'the SES region',
+        configurationSetPlaceholder: '(your configuration set)',
+        callbackLabel: 'SNS callback URL',
+        callbackPathOnly:
+          'APP_URL is not an absolute URL, so prepend the public HTTPS origin of the API to this path.',
+        callbackNotPublic:
+          'APP_URL is not a public HTTPS origin. Amazon SNS must reach this endpoint from the internet.',
+        copyCallback: 'Copy callback URL',
+        copyVariable: 'Copy {{name}}',
+        copied: 'Copied',
+        copyFailed: 'Copy failed. Select the text and copy it manually.',
+        recentTitle: 'Recent SES delivery events',
+        refresh: 'Refresh events',
+        recentDescription: 'The last 20 SES events this instance received through SNS.',
+        lastReceived: 'Last event received {{time}}. Showing up to the last 20.',
+        noConfigurationSet:
+          'No configuration set is in use (MAILBOX_SES_CONFIGURATION_SET), so SES publishes no events for messages sent from this instance.',
+        loading: 'Loading delivery events…',
+        unavailable: 'Recent delivery events are unavailable right now.',
+        empty:
+          'No SES delivery event has been stored yet. Events appear after mail is sent through SES and SNS delivers its notifications; notifications for unknown messages are not stored.',
+        columns: {
+          received: 'Received',
+          type: 'Event',
+          detail: 'Detail',
+          messageId: 'SES message ID',
+        },
+        types: {
+          accepted: 'Send',
+          delivered: 'Delivery',
+          deferred: 'Transient bounce / delay',
+          bounced: 'Permanent bounce',
+          failed: 'Undetermined bounce',
+          rejected: 'Reject',
+          complained: 'Complaint',
+        },
+      },
+      banners: {
+        logTitle: 'Outbound mail is not delivered',
+        logDescription:
+          'MAILBOX_PROVIDER is log (or unset), so member mail is written to the API log. Configured providers below are still used by organizations whose policy selects them.',
+      },
+      test: {
+        title: 'Send a test message',
+        description:
+          'Sends one plain-text message through the chosen provider. It belongs to no organization and is not counted in send limits.',
+        noneConfigured: 'No provider is configured, so there is nothing to test yet.',
+        provider: 'Provider',
+        to: 'Recipient',
+        toHint: 'One address. In the SES sandbox it must be a verified identity.',
+        toInvalid: 'Enter one email address.',
+        from: 'From',
+        fromHint: 'Defaults to {{from}}. The provider must be allowed to send from it.',
+        fromInvalid: 'Enter one email address, or leave it empty.',
+        send: 'Send test',
+        sending: 'Sending…',
+        errors: {
+          notConfigured: 'This provider is not configured on the instance.',
+          rateLimited: 'Too many test sends. Wait a minute and try again.',
+          invalid: 'The provider or an address was refused. Check the fields.',
+          unavailable: 'The test send could not be completed. Try again shortly.',
+        },
+      },
+      result: {
+        acceptedTitle: '{{provider}} accepted the message for {{to}}',
+        from: 'Sent from {{from}}.',
+        messageId: 'Message ID: {{messageId}}',
+        rejectedTitle: '{{provider}} refused the message',
+        unavailableTitle: '{{provider}} did not answer',
+        unavailableDescription:
+          'The request timed out or the answer was unreadable, so delivery is unknown. Check the recipient before trying again.',
+        code: 'Provider code: {{code}}',
+        codeWithStatus: 'Provider code: {{code}} (HTTP {{status}})',
+        hints: {
+          sesIdentity:
+            'The From address or its domain is not a verified SES identity in this region, or the account is in the sandbox and the recipient is not verified.',
+          sesPaused: 'Sending is paused or suspended for this SES account or configuration set.',
+          credentials:
+            'The provider refused the credentials. Check the access key, secret, region, and the sending permission.',
+          generic: 'See the provider code for the reason.',
+        },
+      },
+      sesIdentity: {
+        title: 'Check the sender in SES',
+        description:
+          'Reads the SES identities that cover {{address}} (the address, then its domain) without sending anything.',
+        check: 'Check sender',
+        checking: 'Checking…',
+        invalid: 'Enter one email address in From, or leave it empty to check the default.',
+        sendable: 'SES can send from {{address}}',
+        notSendable: 'SES will refuse mail from {{address}}',
+        checkedIn: 'Checked in SES region {{region}}.',
+        rejectedTitle: 'SES refused the identity lookup',
+        rejectedDescription:
+          'Check that the credentials allow ses:GetEmailIdentity in region {{region}}.',
+        unavailableTitle: 'SES did not answer',
+        unavailableDescription:
+          'The lookup timed out or the answer was unreadable. Try again shortly.',
+        records: 'DNS records to publish',
+        recordType: 'Type',
+        recordName: 'Name',
+        recordValue: 'Value',
+        checks: {
+          identity: 'Identity',
+          verification: 'Verification',
+          dkim: 'DKIM',
+          mail_from: 'MAIL FROM',
+        },
+        statuses: { pass: 'OK', info: 'Note', warn: 'Needs attention', fail: 'Blocking' },
+        codes: {
+          identity_missing:
+            'No SES identity covers this address. Verify the domain {{identity}} (or the address itself) in SES region {{region}}.',
+          email_identity_found: 'The address {{identity}} is an SES email identity.',
+          domain_identity_found: 'The domain {{identity}} is an SES domain identity.',
+          parent_domain_identity_found:
+            'The parent domain {{identity}} is an SES domain identity, which also covers its subdomains.',
+          verified: '{{identity}} is verified for sending.',
+          email_verification_pending:
+            'SES is waiting for someone to open the verification link it emailed to {{identity}}. Open it, or verify the domain instead.',
+          domain_verification_pending:
+            'SES has not verified {{identity}} yet. Publish the DKIM CNAME records shown below; verification can take up to 72 hours.',
+          verification_temporary_failure:
+            'SES could not check {{identity}} for now and will retry. Make sure its DNS records are still published.',
+          verification_failed:
+            'Verification of {{identity}} failed. Republish its DNS records (or resend the verification email) and verify it again in region {{region}}.',
+          verification_not_started:
+            'Verification of {{identity}} has not started. Start it in the SES console for region {{region}}.',
+          dkim_signing: 'Easy DKIM signs mail for {{identity}}.',
+          dkim_signing_disabled:
+            'DKIM is verified for {{identity}} but signing is off. Turn on DKIM signing for the identity.',
+          dkim_pending: 'DKIM is pending for {{identity}}. Add the CNAME records below to its DNS.',
+          dkim_failed:
+            'SES could not find the DKIM records for {{identity}}. Publish the CNAME records below again.',
+          dkim_not_started:
+            'DKIM is not set up for {{identity}}. Turn on Easy DKIM and publish its CNAME records.',
+          dkim_no_domain_identity:
+            'Only the address is verified, so mail is not DKIM-signed for your domain. Verify the domain {{identity}} for DKIM and DMARC alignment.',
+          mail_from_default:
+            'SES uses its own MAIL FROM domain. A custom MAIL FROM subdomain of {{identity}} aligns SPF for DMARC.',
+          mail_from_verified: 'The MAIL FROM domain {{identity}} is verified.',
+          mail_from_pending:
+            'SES is still checking the MAIL FROM domain {{identity}}. Publish the MX and SPF records below.',
+          mail_from_failed:
+            'SES cannot find the MX record of the MAIL FROM domain {{identity}}. Publish the MX and SPF records below.',
+        },
+        errors: {
+          notConfigured: 'Amazon SES is not configured on the instance.',
+          rateLimited: 'Too many identity checks. Wait a minute and try again.',
+          invalid: 'The address was refused. Check the From field.',
+          unavailable: 'The identity check could not be completed. Try again shortly.',
+        },
+      },
+      forbidden: {
+        title: 'Mail provider status is not available',
+        description: 'Your operator grant does not include permission to manage mail providers.',
+      },
+      errors: {
+        unavailable: 'Mail provider status is unavailable right now.',
+        requestId: 'Request ID: {{requestId}}',
+        retry: 'Retry',
+      },
+    },
     backups: {
       eyebrow: 'Operations',
       title: 'Offsite backups',
@@ -886,6 +1121,7 @@ const zhHans = {
       users: '用户',
       audit: '审计日志',
       backups: '异地备份',
+      mailProviders: '发信通道',
       settings: '应用设置',
       organizations: '组织',
       notifications: '通知投递',
@@ -1188,6 +1424,8 @@ const zhHans = {
         providerLabel: '发信通道策略',
         providerHint:
           '控制外发邮件使用 Cloudflare、Amazon SES，或在 Cloudflare 返回 429 或 5xx 时自动切换至 Amazon SES。',
+        providerNotConfigured:
+          '该策略会通过 {{providers}} 发信，但本实例尚未配置，这些发送会失败。绑定了自有 Cloudflare 账号的域名不受影响。',
         saveProvider: '保存发信策略',
         reasonLabel: '原因',
         reasonPlaceholder: '收件人大量投诉垃圾邮件',
@@ -1604,6 +1842,225 @@ const zhHans = {
         rateLimited: '登录尝试过于频繁，请稍后再试。',
         originRejected: '当前控制台地址不允许登录，请检查 OPERATOR_ALLOWED_ORIGINS。',
         unavailable: '登录服务暂时不可用，请稍后重试。',
+      },
+    },
+    mailProviders: {
+      eyebrow: '运维',
+      title: '发信通道',
+      description:
+        '本实例已配置的外发邮件通道。在组织依赖某个通道前，先发一封测试邮件确认它能送达。',
+      refresh: '刷新',
+      default: '默认',
+      configured: '已配置',
+      notConfigured: '未配置',
+      providers: { cloudflare: 'Cloudflare Email Sending', ses: 'Amazon SES' },
+      providerDescriptions: {
+        cloudflare: '托管邮箱和已绑定 Cloudflare 域名的默认发信通道。',
+        ses: 'Amazon SESv2 发信通道，供 SES、失败切换和轮流发送策略使用。',
+      },
+      cloudflareReady: '账号 ID 和 API 令牌均已设置。',
+      setupHint: '在 API 和 worker 上设置以下环境变量，然后重启：',
+      ses: {
+        region: '区域',
+        endpointHost: 'API 地址',
+        configurationSet: '配置集',
+        none: '无',
+        snsEvents: '投递事件',
+        snsOn: '已允许 SNS 主题',
+        snsOff: '未接入',
+      },
+      sesAccount: {
+        title: 'SES 账号',
+        loading: '正在检查 SES 账号…',
+        refresh: '重新检查',
+        checkedAt: '检查于 {{time}}',
+        sandbox: '沙盒',
+        production: '生产访问',
+        sandboxTitle: '该 SES 账号处于沙盒中',
+        sandboxHint:
+          '邮件只能发往已验证的身份，且每日配额很小。在成员依赖它之前，请在 SES 控制台申请生产访问权限。',
+        sendingEnabled: '发送已启用',
+        sendingPaused: '发送已暂停',
+        sendingPausedTitle: 'SES 已暂停该账号的发送',
+        sendingPausedHint:
+          '该区域的所有 SES 发送都会被拒绝。请在 SES 控制台查看信誉仪表板并解决原因。',
+        enforcement: '执行状态',
+        enforcementUnknown: '未知',
+        sent24h: '最近 24 小时已发送',
+        quotaUsage: '{{sent}} / {{max}}',
+        quotaUnlimited: '{{sent}}（无每日上限）',
+        sendRate: '最大发送速率',
+        sendRateValue: '每秒 {{rate}} 封',
+        rejectedTitle: 'SES 拒绝了账号检查',
+        rejectedHint: '为已配置的 IAM 凭据授予 ses:GetAccount 权限，然后重新检查。',
+        unavailableTitle: 'SES 未响应账号检查',
+        unavailableHint: '请求超时或响应无法读取，请稍后重试。',
+        errorTitle: '无法加载 SES 账号状态。',
+        code: '通道错误码：{{code}}',
+        codeWithStatus: '通道错误码：{{code}}（HTTP {{status}}）',
+      },
+      sesEvents: {
+        setupTitle: '接入 SES 投递事件',
+        setupDescription:
+          '未接入 SNS 事件时，退信与投诉不会进入抑制列表，消息会一直停留在“已发送”。请在组织通过 SES 发信之前完成接入。',
+        steps: {
+          topic: '在 {{region}} 创建一个标准（Standard）Amazon SNS 主题。',
+          subscribe:
+            '为该主题添加 HTTPS 订阅，端点填写下面的地址。主题被允许后（第 4 步），API 会自动确认订阅。',
+          destination:
+            '在 Amazon SES 中打开配置集 {{configurationSet}}（没有就新建），添加一个 SNS 事件目标，勾选 Bounce、Complaint 和 Delivery，并发布到该主题。',
+          variables: '在 API 上设置以下变量，填入配置集名称和主题 ARN：',
+          restart: '重启 API。如果 SNS 在重启前已发送确认请求，请在 SNS 控制台重新请求确认。',
+        },
+        yourRegion: 'SES 所在区域',
+        configurationSetPlaceholder: '（你的配置集）',
+        callbackLabel: 'SNS 回调地址',
+        callbackPathOnly: 'APP_URL 不是完整的 URL，请在此路径前加上 API 的公网 HTTPS 地址。',
+        callbackNotPublic: 'APP_URL 不是公网 HTTPS 地址。Amazon SNS 必须能从互联网访问此端点。',
+        copyCallback: '复制回调地址',
+        copyVariable: '复制 {{name}}',
+        copied: '已复制',
+        copyFailed: '复制失败，请手动选中文本复制。',
+        recentTitle: '最近的 SES 投递事件',
+        refresh: '刷新事件',
+        recentDescription: '本实例通过 SNS 收到的最近 20 条 SES 事件。',
+        lastReceived: '最近一次收到事件：{{time}}。最多显示最近 20 条。',
+        noConfigurationSet:
+          '未使用配置集（MAILBOX_SES_CONFIGURATION_SET），因此本实例发出的邮件不会产生 SES 事件。',
+        loading: '正在加载投递事件…',
+        unavailable: '暂时无法获取最近的投递事件。',
+        empty:
+          '尚未保存任何 SES 投递事件。通过 SES 发信且 SNS 推送通知后才会出现；无法匹配到消息的通知不会保存。',
+        columns: {
+          received: '收到时间',
+          type: '事件',
+          detail: '详情',
+          messageId: 'SES 消息 ID',
+        },
+        types: {
+          accepted: '已发送',
+          delivered: '已投递',
+          deferred: '临时退信 / 延迟',
+          bounced: '永久退信',
+          failed: '未确定退信',
+          rejected: '已拒绝',
+          complained: '投诉',
+        },
+      },
+      banners: {
+        logTitle: '外发邮件不会真正投递',
+        logDescription:
+          'MAILBOX_PROVIDER 为 log（或未设置），成员发出的邮件只写入 API 日志。策略选中下方已配置通道的组织仍会通过该通道发信。',
+      },
+      test: {
+        title: '发送测试邮件',
+        description: '通过所选通道发送一封纯文本邮件。它不属于任何组织，也不计入发信额度。',
+        noneConfigured: '尚未配置任何通道，暂时无法测试。',
+        provider: '通道',
+        to: '收件人',
+        toHint: '一个地址。SES 沙箱中收件人也必须是已验证身份。',
+        toInvalid: '请输入一个邮箱地址。',
+        from: '发件人',
+        fromHint: '默认为 {{from}}，通道必须允许从该地址发信。',
+        fromInvalid: '请输入一个邮箱地址，或留空。',
+        send: '发送测试',
+        sending: '发送中…',
+        errors: {
+          notConfigured: '本实例未配置该通道。',
+          rateLimited: '测试发送过于频繁，请一分钟后再试。',
+          invalid: '通道或地址被拒绝，请检查填写内容。',
+          unavailable: '测试发送未能完成，请稍后重试。',
+        },
+      },
+      result: {
+        acceptedTitle: '{{provider}} 已接收发往 {{to}} 的邮件',
+        from: '发件人：{{from}}。',
+        messageId: '消息 ID：{{messageId}}',
+        rejectedTitle: '{{provider}} 拒绝了这封邮件',
+        unavailableTitle: '{{provider}} 没有响应',
+        unavailableDescription: '请求超时或响应无法解析，投递结果未知。重试前请先检查收件箱。',
+        code: '通道错误码：{{code}}',
+        codeWithStatus: '通道错误码：{{code}}（HTTP {{status}}）',
+        hints: {
+          sesIdentity:
+            '发件地址或其域名不是该区域内已验证的 SES 身份；或账号仍在沙箱中，且收件人未验证。',
+          sesPaused: '该 SES 账号或配置集的发信已暂停或被停用。',
+          credentials: '通道拒绝了凭证。请检查访问密钥、私有密钥、区域以及发信权限。',
+          generic: '原因见通道错误码。',
+        },
+      },
+      sesIdentity: {
+        title: '在 SES 中检查发件人',
+        description: '读取覆盖 {{address}} 的 SES 身份（先查地址，再查其域名），不会发送任何邮件。',
+        check: '检查发件人',
+        checking: '检查中…',
+        invalid: '请在发件人中填写一个邮箱地址，或留空以检查默认地址。',
+        sendable: 'SES 可以从 {{address}} 发信',
+        notSendable: 'SES 会拒绝从 {{address}} 发出的邮件',
+        checkedIn: '已在 SES 区域 {{region}} 中检查。',
+        rejectedTitle: 'SES 拒绝了身份查询',
+        rejectedDescription: '请确认凭证在区域 {{region}} 中拥有 ses:GetEmailIdentity 权限。',
+        unavailableTitle: 'SES 没有响应',
+        unavailableDescription: '查询超时或响应无法解析，请稍后重试。',
+        records: '需要发布的 DNS 记录',
+        recordType: '类型',
+        recordName: '名称',
+        recordValue: '值',
+        checks: {
+          identity: '身份',
+          verification: '验证',
+          dkim: 'DKIM',
+          mail_from: 'MAIL FROM',
+        },
+        statuses: { pass: '正常', info: '提示', warn: '需要处理', fail: '阻断' },
+        codes: {
+          identity_missing:
+            '没有覆盖该地址的 SES 身份。请在 SES 区域 {{region}} 中验证域名 {{identity}}（或验证该地址本身）。',
+          email_identity_found: '地址 {{identity}} 是 SES 邮箱身份。',
+          domain_identity_found: '域名 {{identity}} 是 SES 域名身份。',
+          parent_domain_identity_found: '上级域名 {{identity}} 是 SES 域名身份，同样覆盖其子域名。',
+          verified: '{{identity}} 已验证，可以发信。',
+          email_verification_pending:
+            'SES 正在等待有人打开发往 {{identity}} 的验证链接。请打开该链接，或改为验证域名。',
+          domain_verification_pending:
+            'SES 尚未验证 {{identity}}。请发布下方的 DKIM CNAME 记录；验证最长可能需要 72 小时。',
+          verification_temporary_failure:
+            'SES 暂时无法检查 {{identity}}，会自动重试。请确认其 DNS 记录仍然存在。',
+          verification_failed:
+            '{{identity}} 验证失败。请重新发布其 DNS 记录（或重新发送验证邮件），并在区域 {{region}} 中再次验证。',
+          verification_not_started:
+            '{{identity}} 尚未开始验证。请在区域 {{region}} 的 SES 控制台中开始验证。',
+          dkim_signing: 'Easy DKIM 正在为 {{identity}} 签名邮件。',
+          dkim_signing_disabled:
+            '{{identity}} 的 DKIM 已验证，但签名已关闭。请为该身份开启 DKIM 签名。',
+          dkim_pending: '{{identity}} 的 DKIM 待验证。请将下方的 CNAME 记录添加到其 DNS。',
+          dkim_failed: 'SES 找不到 {{identity}} 的 DKIM 记录。请重新发布下方的 CNAME 记录。',
+          dkim_not_started: '{{identity}} 尚未配置 DKIM。请开启 Easy DKIM 并发布其 CNAME 记录。',
+          dkim_no_domain_identity:
+            '只验证了地址，邮件不会以你的域名进行 DKIM 签名。请验证域名 {{identity}}，以实现 DKIM 与 DMARC 对齐。',
+          mail_from_default:
+            'SES 使用其自身的 MAIL FROM 域名。为 {{identity}} 设置自定义 MAIL FROM 子域名可让 SPF 满足 DMARC 对齐。',
+          mail_from_verified: 'MAIL FROM 域名 {{identity}} 已验证。',
+          mail_from_pending:
+            'SES 仍在检查 MAIL FROM 域名 {{identity}}。请发布下方的 MX 与 SPF 记录。',
+          mail_from_failed:
+            'SES 找不到 MAIL FROM 域名 {{identity}} 的 MX 记录。请发布下方的 MX 与 SPF 记录。',
+        },
+        errors: {
+          notConfigured: '该实例未配置 Amazon SES。',
+          rateLimited: '身份检查过于频繁，请一分钟后重试。',
+          invalid: '地址被拒绝，请检查发件人字段。',
+          unavailable: '无法完成身份检查，请稍后重试。',
+        },
+      },
+      forbidden: {
+        title: '无法查看发信通道状态',
+        description: '你的运营者授权不包含管理发信通道的权限。',
+      },
+      errors: {
+        unavailable: '暂时无法获取发信通道状态。',
+        requestId: '请求 ID：{{requestId}}',
+        retry: '重试',
       },
     },
     backups: {

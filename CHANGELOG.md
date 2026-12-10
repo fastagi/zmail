@@ -8,6 +8,46 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **Amazon SES account status.** The SES card on the Admin Console's Mail providers page shows
+  whether the instance's SES account is still in the sandbox (with a hint to request production
+  access), whether SES paused sending, the enforcement status, and the 24-hour quota usage and
+  send rate, read live from SESv2 `GetAccount`. `GET /v1/operator/mail-providers/ses-account`
+  (`operator:manage`, 10 second limit, provider refusals reported as `outcome`). No migration.
+- **Own domains on an instance without Cloudflare.** With `MAILBOX_SES_OWN_DNS_ENABLED`, connecting a
+  domain from the Web now uses own-DNS mode: the organization adds the listed records at its own DNS
+  host and Amazon SES verifies them. The domain page drops the Cloudflare name-server steps and the
+  "connect your own Cloudflare account" option there, and the Cloudflare connection routes answer
+  `404 MAILBOX.DOMAINS_DISABLED`. `GET /v1/mailbox-domains` items gain `custom_domain_mode` and mail
+  domains gain `dns_mode`.
+- **Organization-owned Amazon SES connection.** An organization owner or admin can connect the
+  organization's own Amazon SES account (long-term access key, region, optional configuration set)
+  on the Domains page. Zmail verifies the keys with SESv2 before storing them encrypted, shows
+  only the masked key and the account's sending, sandbox, and quota status, and lets them bind
+  domains whose SES identity is verified for sending. A bound domain sends only through that
+  account, ignoring the outbound provider policy, with no fallback. New routes are under
+  `/v1/mail-ses-connection` (contract: `contracts/mail/DOMAINS.md`), and mail domains gain
+  `ses_connection_bound`. Migration `2027_01_08_090000_add_mail_ses_connections` adds the
+  `mail_ses_connections` table and `mail_domains.ses_connection_id`.
+- **Mail provider status and test sends.** The Admin Console's Mail providers page shows which
+  outbound providers the instance configured (Cloudflare, Amazon SES), the default transport, and
+  the non-secret SES settings, and sends one test message through a chosen provider, showing the
+  provider message ID or its rejection code with a setup hint. The organization outbound-provider
+  control warns when the chosen policy cannot send. `GET /v1/operator/mail-providers` and
+  `POST /v1/operator/mail-providers/test-sends` (`operator:manage`, 5 test sends per operator per
+  minute, audited without addresses). No migration.
+- **SES delivery event setup and recent events.** The Amazon SES card on the Mail providers page
+  lists the steps to wire SES events through Amazon SNS (topic, HTTPS subscription to the callback
+  URL derived from `APP_URL` with copy buttons, configuration-set event destination,
+  `MAILBOX_SES_CONFIGURATION_SET` and `MAILBOX_SES_SNS_TOPIC_ARN`) while they are not wired, and the
+  last 20 stored SES delivery events (time, type, detail tokens, SES message ID, no recipients) once
+  they are. `GET /v1/operator/mail-providers` adds `sns_callback_path` and `sns_callback_url`; new
+  `GET /v1/operator/mail-providers/ses-events` (`operator:manage`). No migration.
+- **SES sender identity check.** Before a test send, the Mail providers page checks whether Amazon
+  SES can send from the From address (default `noreply@<sending domain>`): the email or domain
+  identity (parent domains included) in the configured region, its verification, DKIM signing, and
+  MAIL FROM status, each with the fix and the DNS records to publish.
+  `POST /v1/operator/mail-providers/ses-identity-checks` (`operator:manage`, 5 checks per operator
+  per minute, read-only SESv2 `GetEmailIdentity`, audited without addresses). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is

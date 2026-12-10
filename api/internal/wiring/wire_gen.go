@@ -151,6 +151,8 @@ func InitApplication() (*app.Application, error) {
 	webhookOperatorHandler := webhook.NewOperatorHandler(webhookService)
 	notificationOperatorHandler := notification.NewOperatorHandler(notificationRepository)
 	operatorMetricsHandler := mailbox.NewOperatorMetricsHandler(mailboxRepository, organizationRepository)
+	operatorProvidersHandler := mailbox.NewOperatorProvidersHandler(configConfig, stores)
+	operatorSESEventsHandler := mailbox.NewOperatorSESEventsHandler(mailboxRepository)
 	backupRepository := backup.NewRepository(db)
 	backupRunReader := operator.ProvideBackupRunReader(backupRepository)
 	surfaces := operator.Surfaces{
@@ -159,6 +161,8 @@ func InitApplication() (*app.Application, error) {
 		Webhooks:      webhookOperatorHandler,
 		Notifications: notificationOperatorHandler,
 		MailMetrics:   operatorMetricsHandler,
+		MailProviders: operatorProvidersHandler,
+		MailSESEvents: operatorSESEventsHandler,
 		Backups:       backupRunReader,
 	}
 	handler2 := operator.NewHandler(operatorService, authAbuseGuard, configConfig, surfaces)
@@ -345,6 +349,8 @@ func InitApplicationWithConfig(cfg *config.Config) (*app.Application, error) {
 	webhookOperatorHandler := webhook.NewOperatorHandler(webhookService)
 	notificationOperatorHandler := notification.NewOperatorHandler(notificationRepository)
 	operatorMetricsHandler := mailbox.NewOperatorMetricsHandler(mailboxRepository, organizationRepository)
+	operatorProvidersHandler := mailbox.NewOperatorProvidersHandler(cfg, stores)
+	operatorSESEventsHandler := mailbox.NewOperatorSESEventsHandler(mailboxRepository)
 	backupRepository := backup.NewRepository(db)
 	backupRunReader := operator.ProvideBackupRunReader(backupRepository)
 	surfaces := operator.Surfaces{
@@ -353,6 +359,8 @@ func InitApplicationWithConfig(cfg *config.Config) (*app.Application, error) {
 		Webhooks:      webhookOperatorHandler,
 		Notifications: notificationOperatorHandler,
 		MailMetrics:   operatorMetricsHandler,
+		MailProviders: operatorProvidersHandler,
+		MailSESEvents: operatorSESEventsHandler,
 		Backups:       backupRunReader,
 	}
 	handler2 := operator.NewHandler(operatorService, authAbuseGuard, cfg, surfaces)

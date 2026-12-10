@@ -444,6 +444,7 @@ TABLE mail_domains
   COLUMN verification_token character varying(64) NOT NULL DEFAULT ''::character varying
   COLUMN ses_dkim_tokens jsonb NOT NULL DEFAULT '[]'::jsonb
   COLUMN ses_region character varying(32) NOT NULL DEFAULT ''::character varying
+  COLUMN ses_connection_id uuid
 
 TABLE mail_drafts
   COLUMN id bigint NOT NULL DEFAULT nextval('mail_drafts_id_seq'::regclass)
@@ -569,6 +570,24 @@ TABLE mail_roles
   COLUMN owner_user_id bigint
   COLUMN created_at timestamp with time zone NOT NULL
   COLUMN updated_at timestamp with time zone NOT NULL
+
+TABLE mail_ses_connections
+  COLUMN id uuid NOT NULL
+  COLUMN organization_id bigint NOT NULL
+  COLUMN region character varying(32) NOT NULL
+  COLUMN access_key_cipher text NOT NULL
+  COLUMN access_key_last4 character varying(4) NOT NULL
+  COLUMN secret_cipher text NOT NULL
+  COLUMN configuration_set character varying(64) NOT NULL DEFAULT ''::character varying
+  COLUMN sending_enabled boolean NOT NULL DEFAULT false
+  COLUMN production_access boolean NOT NULL DEFAULT false
+  COLUMN enforcement_status character varying(32) NOT NULL DEFAULT ''::character varying
+  COLUMN max_24_hour_send double precision NOT NULL DEFAULT 0
+  COLUMN max_send_rate double precision NOT NULL DEFAULT 0
+  COLUMN verified_at timestamp with time zone NOT NULL
+  COLUMN created_by bigint NOT NULL
+  COLUMN created_at timestamp with time zone NOT NULL DEFAULT now()
+  COLUMN updated_at timestamp with time zone NOT NULL DEFAULT now()
 
 TABLE mail_signatures
   COLUMN mailbox_id bigint NOT NULL
@@ -1319,6 +1338,7 @@ CONSTRAINT mail_domains.fk_mail_domains_mail_zone FOREIGN KEY (mail_zone_id) REF
 CONSTRAINT mail_domains.fk_mail_domains_organization FOREIGN KEY (organization_id) REFERENCES organizations(id) ON UPDATE CASCADE ON DELETE CASCADE
 CONSTRAINT mail_domains.mail_domains_cloudflare_connection_id_fkey FOREIGN KEY (cloudflare_connection_id) REFERENCES mail_cloudflare_connections(id)
 CONSTRAINT mail_domains.mail_domains_pkey PRIMARY KEY (id)
+CONSTRAINT mail_domains.mail_domains_ses_connection_id_fkey FOREIGN KEY (ses_connection_id) REFERENCES mail_ses_connections(id)
 CONSTRAINT mail_drafts.mail_drafts_body_check CHECK ((char_length(body) <= 100000))
 CONSTRAINT mail_drafts.mail_drafts_cc_recipients_check CHECK ((char_length(cc_recipients) <= 4000))
 CONSTRAINT mail_drafts.mail_drafts_in_reply_to_check CHECK ((char_length(in_reply_to) <= 998))
@@ -1372,6 +1392,8 @@ CONSTRAINT mail_roles.mail_roles_name_check CHECK (((char_length(btrim((name)::t
 CONSTRAINT mail_roles.mail_roles_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
 CONSTRAINT mail_roles.mail_roles_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE SET NULL
 CONSTRAINT mail_roles.mail_roles_pkey PRIMARY KEY (id)
+CONSTRAINT mail_ses_connections.mail_ses_connections_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
+CONSTRAINT mail_ses_connections.mail_ses_connections_pkey PRIMARY KEY (id)
 CONSTRAINT mail_signatures.mail_signatures_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 2000)))
 CONSTRAINT mail_signatures.mail_signatures_mailbox_id_fkey FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE CASCADE
 CONSTRAINT mail_signatures.mail_signatures_pkey PRIMARY KEY (mailbox_id, user_id)
@@ -1722,6 +1744,7 @@ INDEX CREATE UNIQUE INDEX idx_mail_domains_default ON mail_domains USING btree (
 INDEX CREATE INDEX idx_mail_domains_mail_zone ON mail_domains USING btree (mail_zone_id)
 INDEX CREATE UNIQUE INDEX idx_mail_domains_org_name ON mail_domains USING btree (organization_id, name)
 INDEX CREATE INDEX idx_mail_domains_organization ON mail_domains USING btree (organization_id)
+INDEX CREATE INDEX idx_mail_domains_ses_connection ON mail_domains USING btree (ses_connection_id) WHERE (ses_connection_id IS NOT NULL)
 INDEX CREATE UNIQUE INDEX idx_mail_domains_verified_name ON mail_domains USING btree (name) WHERE ((status)::text = 'verified'::text)
 INDEX CREATE UNIQUE INDEX mail_domains_pkey ON mail_domains USING btree (id)
 INDEX CREATE INDEX idx_mail_drafts_mailbox ON mail_drafts USING btree (mailbox_id)
@@ -1771,6 +1794,8 @@ INDEX CREATE UNIQUE INDEX mail_messages_pkey ON mail_messages USING btree (id)
 INDEX CREATE UNIQUE INDEX idx_mail_roles_name ON mail_roles USING btree (organization_id, lower((name)::text))
 INDEX CREATE INDEX idx_mail_roles_owner ON mail_roles USING btree (owner_user_id) WHERE (owner_user_id IS NOT NULL)
 INDEX CREATE UNIQUE INDEX mail_roles_pkey ON mail_roles USING btree (id)
+INDEX CREATE UNIQUE INDEX idx_mail_ses_connections_organization ON mail_ses_connections USING btree (organization_id)
+INDEX CREATE UNIQUE INDEX mail_ses_connections_pkey ON mail_ses_connections USING btree (id)
 INDEX CREATE INDEX idx_mail_signatures_user ON mail_signatures USING btree (user_id)
 INDEX CREATE UNIQUE INDEX mail_signatures_pkey ON mail_signatures USING btree (mailbox_id, user_id)
 INDEX CREATE UNIQUE INDEX mail_suppressions_email_idx ON mail_suppressions USING btree (organization_id, email)

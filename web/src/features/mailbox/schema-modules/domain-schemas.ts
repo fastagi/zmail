@@ -45,6 +45,8 @@ export const mailboxDomainSchema = strictObject({
   broadcasts_enabled: boolean(),
   // Instance-wide: whether owners and admins may connect their own domains.
   custom_domains_enabled: boolean(),
+  // Optional so an API from before own-DNS onboarding still parses; absent means cloudflare.
+  custom_domain_mode: optional(union([literal('cloudflare'), literal('own_dns'), literal('none')])),
   // Instance-wide transactional mail settings: the switch, the two rate limits, and the domain whose
   // addresses are simulated instead of sent.
   transactional_enabled: boolean(),
@@ -86,6 +88,15 @@ export const mailDomainSchema = strictObject({
   name: string(),
   zone_name: string(),
   capability: mailDomainCapabilitySchema,
+  // Optional so an API from before own-DNS onboarding still parses; absent means a Cloudflare mode.
+  dns_mode: optional(
+    union([
+      literal('cloudflare_operator'),
+      literal('cloudflare_managed'),
+      literal('cloudflare_byo'),
+      literal('external_dns_ses'),
+    ])
+  ),
   // Null in a zone the operator manages.
   zone: nullable(mailZoneSchema),
   status: union([literal('pending'), literal('verified')]),
@@ -97,6 +108,8 @@ export const mailDomainSchema = strictObject({
   // The organization's default domain, and its live mailboxes. Optional so an older API still parses.
   default: optional(boolean()),
   mailbox_count: optional(nonnegativeIntegerSchema),
+  // The domain sends through the organization's own Amazon SES account. Optional for older APIs.
+  ses_connection_bound: optional(boolean()),
   last_error: optional(string()),
   // Stable class of last_error; an unknown code reads like domain.setup_failed.
   last_error_code: optional(string()),
@@ -168,4 +181,23 @@ export const mailDnsRecordPatchSchema = strictObject({
   ttl: optional(number()),
   priority: optional(number()),
   proxied: optional(boolean()),
+});
+
+/** The organization's own Amazon SES connection; the secret is never returned. */
+export const sesConnectionSchema = strictObject({
+  id: string(),
+  region: string(),
+  access_key_id_masked: string(),
+  configuration_set: string(),
+  sending_enabled: boolean(),
+  production_access: boolean(),
+  enforcement_status: string(),
+  max_24_hour_send: number(),
+  max_send_rate: number(),
+  verified_at: timestampSchema,
+  created_at: timestampSchema,
+  updated_at: timestampSchema,
+});
+export const sesConnectionEnvelopeSchema = strictObject({
+  connection: nullable(sesConnectionSchema),
 });

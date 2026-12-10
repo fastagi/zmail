@@ -63,6 +63,7 @@ func TestMailDomainOwnDNSConstraints(t *testing.T) {
 func TestMailDomainOwnDNSUpDown(t *testing.T) {
 	db, _ := mailClientFixture(t)
 	migrated := dumpSchema(t, db)
+	require.NoError(t, (&addMailSESConnections{}).Down(db))
 	require.NoError(t, (&addMailDomainOwnDNS{}).Down(db))
 	rolledBack := dumpSchema(t, db)
 	assert.NotContains(t, rolledBack, "dns_mode")
@@ -70,6 +71,7 @@ func TestMailDomainOwnDNSUpDown(t *testing.T) {
 	assert.NotContains(t, rolledBack, "idx_mail_domains_org_name")
 	assert.Contains(t, rolledBack, "idx_mail_domains_name")
 	require.NoError(t, (&addMailDomainOwnDNS{}).Up(db))
+	require.NoError(t, (&addMailSESConnections{}).Up(db))
 	assert.Equal(t, migrated, dumpSchema(t, db), "up after down must leave the golden schema")
 }
 
