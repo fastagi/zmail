@@ -12216,6 +12216,839 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/mail-bot-settings:
+    get:
+      operationId: getMailBotSettings
+      summary: Read the caller's mail bot settings
+      description: The signed-in member's own Feishu and WhatsApp bot push and briefing schedule in the
+        active organization. Stored webhooks and the Feishu signing secret are never returned, only a
+        masked webhook and whether each is set. A member who never saved settings gets the defaults
+        with `updated_at` null. The response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+      responses:
+        '200':
+          description: The caller's settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailBotSettingsResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateMailBotSettings
+      summary: Change the caller's mail bot settings
+      description: Any member may change their own settings; nothing else is touched. Every field is
+        optional and an absent field keeps its stored value. An empty `feishu_webhook_url`,
+        `feishu_secret`, or `whatsapp_webhook_url` clears it; sending back the masked webhook
+        unchanged keeps the stored one. An empty `filter_mode`, `timezone`, or time resets it to the
+        default. Webhooks and the secret are stored encrypted; without `MAILBOX_SECRET_ENCRYPTION_KEY`
+        setting one is `503`. Every field error is reported at once, and nothing is saved when any
+        field fails. The response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMailBotSettingsRequest'
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailBotSettingsResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-bot-settings/test:
+    post:
+      operationId: testMailBotSettings
+      summary: Preview and send a test bot card
+      description: "Builds a test Feishu card for the caller (`briefing`: the caller's 24-hour mail
+        briefing; `new_mail`: the caller's latest readable inbound message, or a sample when there is
+        none) and returns its title and summary. When a Feishu webhook is saved the card is signed
+        with the saved secret and posted to it, and `delivered` is `true`; otherwise nothing is sent
+        and `delivered` is `false`. A delivered `briefing` test also sets `last_brief_sent_at`. The
+        body is optional; only its first 8 KiB are read. Limited to 5 tests per user per minute; a
+        `briefing` test also counts against the mail briefing limits. The response is never cached."
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestMailBotSettingsRequest'
+      responses:
+        '200':
+          description: The card preview and whether it was delivered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailBotTestResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The per-user test limit or the mail briefing limit was reached (`COMMON.RATE_LIMITED`);
+            see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The Feishu webhook could not be reached, refused the card, or resolves to a non-public
+            address (`MAILBOX.DELIVERY_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-briefing:
+    get:
+      operationId: getMailBriefing
+      summary: Read the executive briefing across the caller's mailboxes
+      description: Summarizes inbound mail of the last `window_hours` across every mailbox the caller can
+        read; it needs no member feature. Messages needing a reply or with a deadline come from AI
+        triage where a visible result exists and from keyword heuristics otherwise; each list holds at
+        most 25 entries while the counters cover everything scanned. Sender, subject, and summary text
+        are masked for secrets. When the organization has opted into AI and the model answers in time
+        the headline is model-written and `ai_powered` is `true`; otherwise it is deterministic. The
+        response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+        - name: window_hours
+          in: query
+          required: false
+          description: Lookback window in hours.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 168
+            default: 24
+      responses:
+        '200':
+          description: The briefing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailBriefingResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The per-user (15 per minute) or per-organization (90 per minute) briefing limit was
+            reached (`COMMON.RATE_LIMITED`); see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mail-ai-chat:
+    post:
+      operationId: createMailAIChatReply
+      summary: Ask the mail copilot
+      description: Answers one chat message over the mailboxes the caller can read, or only `mailbox_id`
+        when given (needs `view`). An archive request returns an `action_preview` of up to 100
+        low-priority inbound messages of the last 7 days in mailboxes the caller can organize and
+        changes nothing. A reply request returns a `suggested_draft` for a message in a mailbox the
+        caller can `send` from; it is never stored or sent. Anything else returns an answer with up to
+        8 `citations`. Sending `confirm_action` instead archives exactly the listed messages (needs
+        `organize` on each mailbox; with `mailbox_id`, every item must be in that mailbox) and returns
+        `action_applied`. The model is used only when the organization opted into AI; otherwise, or
+        when it fails, the reply is deterministic and `ai_powered` is `false`. Limited to 20 requests
+        per user and 120 per organization per minute, counted before validation. The body is limited
+        to 64 KiB and the response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailAIChatRequest'
+      responses:
+        '200':
+          description: The copilot reply.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailAIChatResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller can see the mailbox but lacks the access the request needs, or can organize
+            or send from none of the readable mailboxes (`PERMISSION.DENIED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "`mailbox_id` or a confirmed item's mailbox is not visible to the caller, or a
+            confirmed item is outside `mailbox_id` (`MAILBOX.NOT_FOUND`); a confirmed message is not
+            in its mailbox (`MAILBOX.MESSAGE_NOT_FOUND`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The per-user or per-organization copilot limit was reached (`COMMON.RATE_LIMITED`); see
+            `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/public-mailbox/options:
+    get:
+      operationId: getPublicMailboxOptions
+      summary: Get the self-serve public mailbox policy and the caller's claim
+      description: Needs a signed-in user only; no organization has to be selected, so it runs before the
+        first organization exists. Reports the configured public domains and limits, and the caller's
+        claims across every organization (deleted claims count toward `claimed_count`). `enabled` is
+        false when no public domain is configured or the per-user limit is 0.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      responses:
+        '200':
+          description: The policy and the caller's claim state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMailboxOptionsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/public-mailbox/availability:
+    get:
+      operationId: checkPublicMailboxAvailability
+      summary: Check whether a public mailbox address can be claimed
+      description: Needs a signed-in user only; no organization has to be selected. Limited to 30 checks
+        per user per minute. An unusable local part is reported in `status`, not as an error. When the
+        address is `taken`, `reserved`, or `too_short`, up to 3 free alternatives are suggested;
+        nothing about an existing owner is revealed.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - name: local_part
+          in: query
+          description: Desired local part; trimmed and lowercased. Absent or empty yields `invalid`.
+          schema:
+            type: string
+        - name: domain
+          in: query
+          description: One of the configured public domains; absent or empty selects the first one.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The availability of the address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMailboxAvailabilityResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No public domain is configured (`MAILBOX.DOMAINS_DISABLED`) or `domain` is not one of
+            them (`MAILBOX.DOMAIN_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/public-mailbox/claim:
+    post:
+      operationId: claimPublicMailbox
+      summary: Claim a personal mailbox on a public domain
+      description: Owners and admins only. Creates a personal mailbox owned by the caller in the selected
+        organization on a configured public domain and stores a local welcome message in it. Limited
+        to 5 claims per user per hour. The per-user limit counts the caller's claims across every
+        organization, deleted ones included.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimPublicMailboxRequest'
+      responses:
+        '201':
+          description: The claimed mailbox.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailboxResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No public domain is configured or the per-user limit is 0 (`MAILBOX.DOMAINS_DISABLED`),
+            or `domain` is not a configured public domain (`MAILBOX.DOMAIN_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The address is taken (`MAILBOX.ADDRESS_TAKEN`), the caller already holds the maximum
+            number of public mailboxes (`MAILBOX.PUBLIC_LIMIT_REACHED`), or the organization holds the
+            maximum number of mailboxes (`MAILBOX.LIMIT_REACHED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          description: A field failed validation, the local part or display name is invalid or the local part
+            is shorter than the configured minimum (`MAILBOX.ADDRESS_INVALID`), the local part is
+            reserved (`MAILBOX.ADDRESS_RESERVED`), the public domain is connected but not verified
+            (`MAILBOX.DOMAIN_NOT_VERIFIED`), or the caller's membership cannot be resolved
+            (`MAILBOX.ACCESS_INVALID`).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          description: Cloudflare refused the routing rule for the address (`MAILBOX.DOMAIN_PROVIDER_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mailboxes/{mailbox_id}/pending-members:
+    post:
+      operationId: setMailboxPendingMember
+      summary: Queue a shared mailbox grant for an invited email
+      description: Owners and admins only, and they need `manage_members` on the mailbox. Creates or
+        replaces the pending grant for the email (trimmed and lowercased); when that person joins the
+        organization they become a member of the shared mailbox with the permission, unless the
+        mailbox is gone, no longer shared, or already has 100 members.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+        - $ref: '#/components/parameters/MailboxID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMailboxPendingMemberRequest'
+      responses:
+        '201':
+          description: The pending grant after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailboxPendingMemberResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The mailbox is personal and has no members (`MAILBOX.ACCESS_CONFLICT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          description: A field failed validation, or the email is not a valid address or the permission is
+            unknown (`MAILBOX.ACCESS_INVALID`).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/public-mailboxes:
+    get:
+      operationId: listOperatorPublicMailboxes
+      summary: List public-domain personal mailboxes with their outbound health
+      description: Needs `mail_metrics:read` or `operator:manage`. Mounted only when the `mailbox` and
+        `organization` starters are selected. Reads the 200 newest Zmail personal mailboxes (matching
+        `q`), then filters by `status` and paginates. Bounce, complaint, and sent counts cover the
+        last 24 hours; after an unfreeze only later bounces and complaints count. One complaint or
+        three bounces freeze a mailbox that has no manual freeze.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - name: status
+          in: query
+          description: '`frozen` lists only frozen mailboxes; `all` lists every one. Case-insensitive.'
+          schema:
+            type: string
+            enum:
+              - frozen
+              - all
+            default: frozen
+        - name: q
+          in: query
+          description: Case-insensitive literal substring of the address or the owner's email.
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/OperatorMailPerPage'
+      responses:
+        '200':
+          description: One page of public mailboxes, newest first.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorPublicMailboxPageResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/public-mailboxes/{mailbox_id}/freeze:
+    post:
+      operationId: freezeOperatorPublicMailbox
+      summary: Freeze a mailbox's outbound mail
+      description: Requires `operator:manage`. Mounted only when the `mailbox` and `organization` starters
+        are selected. The mailbox can no longer send until it is unfrozen. Freezing again replaces the
+        reason.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/MailboxID'
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorPublicMailboxFreezeRequest'
+      responses:
+        '200':
+          description: The mailbox's freeze state after the change.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorPublicMailboxFreezeStateResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/public-mailboxes/{mailbox_id}/unfreeze:
+    post:
+      operationId: unfreezeOperatorPublicMailbox
+      summary: Unfreeze a mailbox's outbound mail
+      description: Requires `operator:manage`. Mounted only when the `mailbox` and `organization` starters
+        are selected. Clears the freeze; bounces and complaints recorded before now no longer count,
+        so only new ones can freeze the mailbox again. A body is accepted and ignored.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/MailboxID'
+        - $ref: '#/components/parameters/OperatorOrigin'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: The mailbox's freeze state after the change.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorPublicMailboxFreezeStateResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/emails:
+    post:
+      operationId: sendEmail
+      summary: Send one email, directly or from a transactional template
+      description: "For backend services; a Resend-style sibling of `sendTransactionalMessage` (`POST
+        /v1/transactional-messages`) that stores a transactional message and returns the same
+        `TransactionalMessageResponse`. The key must hold the `mail:transactional` scope (`*` also
+        grants it); test keys are accepted, and the key's owner needs the `api_keys` grant. When
+        `template` is empty or absent the request is a direct send: `from`, `subject`, and `html` or
+        `text` are used, no template or mailbox is needed, and the sender address must be on a
+        verified domain of the organization. When `template` is non-empty the request goes through the
+        same template pipeline as `sendTransactionalMessage` and `from`, `subject`, `html`, and `text`
+        are ignored. Unlike `sendTransactionalMessage`, `Idempotency-Key` is optional: without it the
+        server generates a fresh key, so a retry stores a second message. The message is stored as
+        `queued` and dispatched after the request commits; a test key or a simulator address never
+        calls the provider. Direct-send checks run in this order: key authentication, organization,
+        scope, feature switch, body, `to` count, `Idempotency-Key`, fields, per-key rate limit, sender
+        (developer scope, key `sending_domains`, shared domain, verified domain), simulator address,
+        idempotent replay, per-recipient rate limit, suppression, transactional lane. See
+        MAILBOXES.md, Transactional Mail."
+      tags:
+        - Mailboxes
+      security:
+        - apiKey: []
+      parameters:
+        - $ref: '#/components/parameters/APIKeyOrganizationContext'
+        - $ref: '#/components/parameters/DirectEmailIdempotencyKey'
+      requestBody:
+        required: true
+        description: At most 512 KiB.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectEmailSendRequest'
+      responses:
+        '200':
+          description: The `Idempotency-Key` already named a message of this key's mode in the last 24 hours
+            with the same content; that message is returned and nothing is sent again.
+          headers:
+            Location:
+              description: The message's path, `/v1/emails/{message_id}`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionalMessageResponse'
+        '202':
+          description: The message is stored. It is `queued` (with `queued_reason` `send_limit` when the
+            transactional lane is full) or, for a suppressed recipient, `suppressed`. A direct send
+            has an empty `template` and empty `variables`.
+          headers:
+            Location:
+              description: The message's path, `/v1/emails/{message_id}`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionalMessageResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The key lacks `mail:transactional` (`PERMISSION.DENIED`), is bound to another
+            organization (`API_KEY.ORGANIZATION_MISMATCH`), or is restricted to other sending domains
+            than the sender's, or the sender is on a shared domain and the key is restricted
+            (`API_KEY.DOMAIN_NOT_ALLOWED`); the key's owner lacks the `api_keys` or `developer` grant
+            (`ORGANIZATION.FEATURE_NOT_GRANTED`); or the sender domain is outside the owner's
+            developer domains (`DEVELOPER.DOMAIN_NOT_ALLOWED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or, in
+            template mode, the organization has no template with this key
+            (`MAILBOX.TEMPLATE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The `Idempotency-Key` named a message with different content in the last 24 hours
+            (`MAILBOX.IDEMPOTENCY_CONFLICT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          description: '`to` is missing, empty, or names more than one recipient, or, in direct mode, `from`
+            is not one valid sender, `subject` is missing, longer than 998 characters, or contains a
+            line break, or both `html` and `text` are blank (`COMMON.VALIDATION_FAILED`); the
+            recipient is not one bare address or a simulator address has an unknown local part
+            (`MAILBOX.MESSAGE_INVALID`); the `Idempotency-Key` is not 1 to 255 printable ASCII
+            characters (`MAILBOX.IDEMPOTENCY_KEY_INVALID`); the sender domain is not a verified domain
+            of the organization (`MAILBOX.DOMAIN_NOT_VERIFIED`); or, in template mode, any template
+            error of `sendTransactionalMessage` (`MAILBOX.TEMPLATE_KIND_MISMATCH`,
+            `MAILBOX.TEMPLATE_VARIABLES_MISSING`, `MAILBOX.MESSAGE_INVALID` for an undeclared
+            variable).'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: The key sent more than its per-second limit (`COMMON.RATE_LIMITED`), the same recipient
+            was sent to too often in this mode (`MAILBOX.RECIPIENT_RATE_LIMITED`; direct sends share
+            one bucket per recipient, template sends follow `sendTransactionalMessage`), or the
+            transactional lane is full and as many messages already wait as the lane allows
+            (`MAILBOX.SEND_LIMIT_REACHED`, nothing is stored). The rate limits set `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the limit has room; at least 1. Set for the two rate limits.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The instance has not enabled transactional mail (`MAILBOX.TRANSACTIONAL_DISABLED`), or
+            the database or a dependency is unavailable (`COMMON.SERVICE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/emails/{message_id}:
+    get:
+      operationId: getEmail
+      summary: Get one email with its events
+      description: Same handler and behavior as `getTransactionalMessage` (`GET
+        /v1/transactional-messages/{message_id}`); it reads any transactional message, whether it was
+        sent through `POST /v1/emails` or `POST /v1/transactional-messages`. The key must hold the
+        `mail:transactional` scope; test keys are accepted. A member's key requires the `developer`
+        grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test
+        key only test messages; a message of the other mode, of another organization, or from a sender
+        domain outside the key owner's developer scope or the key's `sending_domains` is `404
+        MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
+      tags:
+        - Mailboxes
+      security:
+        - apiKey: []
+      parameters:
+        - $ref: '#/components/parameters/APIKeyOrganizationContext'
+        - $ref: '#/components/parameters/TransactionalMessageID'
+      responses:
+        '200':
+          description: The message with up to 50 events, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionalMessageResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The key lacks `mail:transactional` (`PERMISSION.DENIED`), is bound to another
+            organization (`API_KEY.ORGANIZATION_MISMATCH`), or its owner lacks the `api_keys` or
+            `developer` grant (`ORGANIZATION.FEATURE_NOT_GRANTED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or no
+            message of this organization, mode, and allowed sender domain scope has the id
+            (`MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/operator/http-anomalies:
+    get:
+      operationId: listOperatorHTTPAnomalies
+      summary: Recent HTTP anomalies of this API process, newest first
+      description: Needs `mail_metrics:read` or `operator:manage`. Lists requests from the last 24 hours
+        that answered 400 or above or took at least 2 seconds, as recorded in memory by the API
+        process that serves the call. The record is bounded to the newest 2000 entries, is lost on
+        restart, and is not shared between replicas. Entries hold request metadata only, never a body,
+        header, or query string. `data.summary` counts the whole 24-hour window regardless of
+        `status_group` and `q`.
+      tags:
+        - Operator
+      security:
+        - operatorSession: []
+      parameters:
+        - name: status_group
+          in: query
+          description: '`5xx` keeps status 500 and above, `429` only 429, `4xx` 400 to 499, and `slow` a
+            latency of at least 2000 ms. Case-insensitive; defaults to `all`.'
+          schema:
+            type: string
+            enum:
+              - all
+              - 5xx
+              - '429'
+              - 4xx
+              - slow
+            default: all
+        - name: q
+          in: query
+          description: Case-insensitive substring of the route path, request ID, error code, or status code;
+            trimmed.
+          schema:
+            type: string
+            maxLength: 160
+        - name: page
+          in: query
+          description: One-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 1
+        - name: per_page
+          in: query
+          description: Requested page size.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of anomalies with the 24-hour summary.
+          headers:
+            Cache-Control:
+              description: Operator responses are never cached.
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorHTTPAnomalyPageResponse'
+        '400':
+          description: '`status_group` is not a listed value, `page` or `per_page` is not an integer in range,
+            or `q` is longer than 160 characters (`COMMON.INVALID_INPUT`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OperatorForbidden'
 components:
   securitySchemes:
     bearerSession:
@@ -12684,6 +13517,20 @@ components:
       description: Positive mail client password identifier.
       schema:
         $ref: '#/components/schemas/PositiveID'
+    DirectEmailIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional on `POST /v1/emails`; surrounding whitespace is trimmed. When present it names
+        this message within the organization and the key's mode for 24 hours from the first message. A
+        repeat with the same content returns that message; different content is `409
+        MAILBOX.IDEMPOTENCY_CONFLICT`. After 24 hours the key is released and names a new message. When
+        absent or blank the server generates a unique `email:`-prefixed key, returned as
+        `idempotency_key`.
+      schema:
+        type: string
+        maxLength: 255
+        pattern: ^[\x21-\x7E]*$
   responses:
     Forbidden:
       description: The caller is authenticated but not allowed to perform this operation.
@@ -24735,3 +25582,1138 @@ components:
             $ref: '#/components/schemas/TransactionalLogEntry'
         meta:
           $ref: '#/components/schemas/TransactionalLogPageMeta'
+    MailBotFilterMode:
+      type: string
+      description: Which inbound mail triggers a bot notification.
+      enum:
+        - important_only
+        - all
+        - urgent_only
+        - action_required
+    MailBotClockTime:
+      type: string
+      description: A 24-hour `HH:MM` time.
+      pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+    MailBotSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - feishu_webhook_masked
+        - has_feishu_webhook
+        - has_feishu_secret
+        - whatsapp_webhook_masked
+        - has_whatsapp_webhook
+        - filter_mode
+        - dnd_enabled
+        - dnd_start
+        - dnd_end
+        - timezone
+        - morning_brief_time
+        - evening_brief_time
+        - last_brief_sent_at
+        - updated_at
+      properties:
+        enabled:
+          type: boolean
+          description: Defaults to `false`.
+        feishu_webhook_masked:
+          type: string
+          maxLength: 255
+          description: Scheme and host of the saved Feishu webhook with the path masked to its last four
+            characters, such as `https://open.feishu.cn/.../****abcd`; empty when none is saved.
+        has_feishu_webhook:
+          type: boolean
+        has_feishu_secret:
+          type: boolean
+        whatsapp_webhook_masked:
+          type: string
+          maxLength: 255
+          description: The saved WhatsApp webhook masked the same way; empty when none is saved.
+        has_whatsapp_webhook:
+          type: boolean
+        filter_mode:
+          $ref: '#/components/schemas/MailBotFilterMode'
+        dnd_enabled:
+          type: boolean
+          description: Defaults to `true`.
+        dnd_start:
+          $ref: '#/components/schemas/MailBotClockTime'
+        dnd_end:
+          $ref: '#/components/schemas/MailBotClockTime'
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: IANA time zone for the do-not-disturb window and brief times; defaults to `Asia/Shanghai`.
+        morning_brief_time:
+          $ref: '#/components/schemas/MailBotClockTime'
+        evening_brief_time:
+          $ref: '#/components/schemas/MailBotClockTime'
+        last_brief_sent_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Null until the member first saves settings.
+    MailBotSettingsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailBotSettings'
+    UpdateMailBotSettingsRequest:
+      type: object
+      additionalProperties: false
+      description: Every field is optional; surrounding whitespace is trimmed.
+      properties:
+        enabled:
+          type: boolean
+        feishu_webhook_url:
+          type: string
+          maxLength: 1024
+          description: '`https://open.feishu.cn/open-apis/bot/v2/hook/<token>` or the same path on
+            `open.larksuite.com`, without query, fragment, credentials, or a port other than 443. Empty
+            clears it; the masked value from a read keeps the saved webhook.'
+        feishu_secret:
+          type: string
+          description: Feishu bot signing secret; write-only. Empty clears it.
+        whatsapp_webhook_url:
+          type: string
+          maxLength: 1024
+          description: A public `https` URL; private, loopback, link-local, and internal host names are
+            refused. Empty clears it; the masked value from a read keeps the saved webhook.
+        filter_mode:
+          description: Case-insensitive; empty resets to `important_only`.
+          anyOf:
+            - $ref: '#/components/schemas/MailBotFilterMode'
+            - type: string
+              const: ''
+        dnd_enabled:
+          type: boolean
+        dnd_start:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9])?$
+          description: '`HH:MM`; empty resets to `23:00`.'
+        dnd_end:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9])?$
+          description: '`HH:MM`; empty resets to `08:00`.'
+        timezone:
+          type: string
+          maxLength: 64
+          description: IANA time zone such as `Asia/Shanghai` or `UTC`; empty resets to `Asia/Shanghai`.
+        morning_brief_time:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9])?$
+          description: '`HH:MM`; empty resets to `09:30`.'
+        evening_brief_time:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9])?$
+          description: '`HH:MM`; empty resets to `18:00`.'
+    TestMailBotSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: Case-insensitive; absent or empty means `briefing`.
+          enum:
+            - briefing
+            - new_mail
+            - ''
+    MailBotCardPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - summary
+      properties:
+        title:
+          type: string
+        summary:
+          type: string
+    MailBotTestResult:
+      type: object
+      additionalProperties: false
+      required:
+        - delivered
+        - preview_card
+      properties:
+        delivered:
+          type: boolean
+          description: Whether the card was posted to the saved Feishu webhook.
+        preview_card:
+          $ref: '#/components/schemas/MailBotCardPreview'
+    MailBotTestResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailBotTestResult'
+    MailBriefingStats:
+      type: object
+      additionalProperties: false
+      required:
+        - unread_total
+        - action_required_count
+        - bills_and_alerts_count
+        - overdue_shared_count
+        - noise_filtered_count
+      properties:
+        unread_total:
+          type: integer
+          minimum: 0
+        action_required_count:
+          type: integer
+          minimum: 0
+        bills_and_alerts_count:
+          type: integer
+          minimum: 0
+        overdue_shared_count:
+          type: integer
+          minimum: 0
+        noise_filtered_count:
+          type: integer
+          minimum: 0
+    MailBriefingActionItem:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - mailbox_address
+        - message_id
+        - thread_id
+        - from
+        - subject
+        - summary
+        - category
+        - due_at
+        - received_at
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_address:
+          type: string
+        message_id:
+          $ref: '#/components/schemas/PositiveID'
+        thread_id:
+          $ref: '#/components/schemas/PositiveID'
+        from:
+          type: string
+        subject:
+          type: string
+        summary:
+          type: string
+        category:
+          type: string
+          enum:
+            - reply
+            - deadline
+        due_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+    MailBriefingBillItem:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - mailbox_address
+        - message_id
+        - thread_id
+        - from
+        - subject
+        - summary
+        - kind
+        - received_at
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_address:
+          type: string
+        message_id:
+          $ref: '#/components/schemas/PositiveID'
+        thread_id:
+          $ref: '#/components/schemas/PositiveID'
+        from:
+          type: string
+        subject:
+          type: string
+        summary:
+          type: string
+        kind:
+          type: string
+          enum:
+            - alert
+            - bill
+        received_at:
+          type: string
+          format: date-time
+    MailBriefingSharedMailboxHealth:
+      type: object
+      additionalProperties: false
+      description: Reply health of one shared mailbox the caller can read.
+      required:
+        - mailbox_id
+        - mailbox_address
+        - display_name
+        - inbound_count
+        - replied_count
+        - overdue_count
+        - oldest_unreplied_subject
+        - oldest_unreplied_message_id
+        - oldest_unreplied_minutes
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_address:
+          type: string
+        display_name:
+          type: string
+        inbound_count:
+          type: integer
+          minimum: 0
+        replied_count:
+          type: integer
+          minimum: 0
+        overdue_count:
+          type: integer
+          minimum: 0
+          description: Threads whose latest inbound message has waited more than 4 hours for a reply.
+        oldest_unreplied_subject:
+          type: string
+          description: Empty when every thread is answered.
+        oldest_unreplied_message_id:
+          type: integer
+          minimum: 0
+          description: Zero when every thread is answered.
+        oldest_unreplied_minutes:
+          type: integer
+          minimum: 0
+    MailBriefing:
+      type: object
+      additionalProperties: false
+      required:
+        - window_hours
+        - generated_at
+        - headline
+        - ai_powered
+        - stats
+        - action_required
+        - bills_and_alerts
+        - shared_mailbox_health
+      properties:
+        window_hours:
+          type: integer
+          minimum: 1
+          maximum: 168
+        generated_at:
+          type: string
+          format: date-time
+        headline:
+          type: string
+        ai_powered:
+          type: boolean
+        stats:
+          $ref: '#/components/schemas/MailBriefingStats'
+        action_required:
+          type: array
+          maxItems: 25
+          items:
+            $ref: '#/components/schemas/MailBriefingActionItem'
+        bills_and_alerts:
+          type: array
+          maxItems: 25
+          items:
+            $ref: '#/components/schemas/MailBriefingBillItem'
+        shared_mailbox_health:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailBriefingSharedMailboxHealth'
+    MailBriefingResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailBriefing'
+    MailAIChatTurn:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          description: Case-insensitive.
+          enum:
+            - user
+            - assistant
+        content:
+          type: string
+          description: Trimmed and cut to 1000 characters.
+    MailAIChatActionTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - message_id
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        message_id:
+          $ref: '#/components/schemas/PositiveID'
+    MailAIChatConfirmAction:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - items
+      properties:
+        type:
+          type: string
+          const: archive_messages
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAIChatActionTarget'
+    MailAIChatRequest:
+      type: object
+      additionalProperties: false
+      description: '`message` is required unless `confirm_action` is sent (field error under `message`).'
+      properties:
+        message:
+          type: string
+          maxLength: 4000
+          description: Trimmed; at most 4000 characters.
+        history:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/MailAIChatTurn'
+        mailbox_id:
+          oneOf:
+            - $ref: '#/components/schemas/PositiveID'
+            - type: 'null'
+          description: Limits the copilot to one mailbox.
+        confirm_action:
+          oneOf:
+            - $ref: '#/components/schemas/MailAIChatConfirmAction'
+            - type: 'null'
+          description: Executes a previewed action instead of answering `message`.
+    MailAIChatCitation:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - mailbox_address
+        - message_id
+        - thread_id
+        - from
+        - subject
+        - snippet
+        - received_at
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_address:
+          type: string
+        message_id:
+          $ref: '#/components/schemas/PositiveID'
+        thread_id:
+          $ref: '#/components/schemas/PositiveID'
+        from:
+          type: string
+        subject:
+          type: string
+        snippet:
+          type: string
+        received_at:
+          type: string
+          format: date-time
+    MailAIChatDraft:
+      type: object
+      additionalProperties: false
+      description: A proposed reply; never stored or sent.
+      required:
+        - mailbox_id
+        - reply_to_message_id
+        - to
+        - subject
+        - body
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        reply_to_message_id:
+          $ref: '#/components/schemas/PositiveID'
+        to:
+          type: string
+          description: Comma-separated recipient addresses.
+        subject:
+          type: string
+        body:
+          type: string
+          description: Plain text.
+    MailAIChatPreviewItem:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - mailbox_address
+        - message_id
+        - from
+        - subject
+        - received_at
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_address:
+          type: string
+        message_id:
+          $ref: '#/components/schemas/PositiveID'
+        from:
+          type: string
+        subject:
+          type: string
+        received_at:
+          type: string
+          format: date-time
+    MailAIChatActionPreview:
+      type: object
+      additionalProperties: false
+      description: A dry run; send its items back as `confirm_action` to apply it.
+      required:
+        - type
+        - count
+        - summary
+        - items
+      properties:
+        type:
+          type: string
+          const: archive_messages
+        count:
+          type: integer
+          minimum: 1
+          maximum: 100
+        summary:
+          type: string
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAIChatPreviewItem'
+    MailAIChatActionApplied:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - applied_count
+      properties:
+        type:
+          type: string
+          const: archive_messages
+        applied_count:
+          type: integer
+          minimum: 0
+    MailAIChatResult:
+      type: object
+      additionalProperties: false
+      description: At most one of `suggested_draft`, `action_preview`, and `action_applied` is present.
+      required:
+        - reply
+        - ai_powered
+        - citations
+      properties:
+        reply:
+          type: string
+        ai_powered:
+          type: boolean
+        citations:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/MailAIChatCitation'
+        suggested_draft:
+          $ref: '#/components/schemas/MailAIChatDraft'
+        action_preview:
+          $ref: '#/components/schemas/MailAIChatActionPreview'
+        action_applied:
+          $ref: '#/components/schemas/MailAIChatActionApplied'
+    MailAIChatResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailAIChatResult'
+    PublicMailboxOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - domains
+        - min_local_length
+        - limit_per_user
+        - claimed_count
+        - claimed_address
+        - claimed_organization_id
+        - claimed_mailbox_id
+        - daily_send_limit_new
+        - daily_send_limit
+        - max_recipients_new
+        - max_recipients
+      properties:
+        enabled:
+          type: boolean
+          description: Whether a public mailbox can be claimed on this instance.
+        domains:
+          type: array
+          description: Configured public domains; the first is the default.
+          items:
+            type: string
+        min_local_length:
+          type: integer
+          minimum: 0
+        limit_per_user:
+          type: integer
+          minimum: 0
+          description: Public mailboxes one user may claim across all organizations.
+        claimed_count:
+          type: integer
+          minimum: 0
+          description: The caller's claims, deleted ones included.
+        claimed_address:
+          type: string
+          description: The caller's first live claimed address; empty when there is none.
+        claimed_organization_id:
+          oneOf:
+            - $ref: '#/components/schemas/PositiveID'
+            - type: 'null'
+        claimed_mailbox_id:
+          oneOf:
+            - $ref: '#/components/schemas/PositiveID'
+            - type: 'null'
+        daily_send_limit_new:
+          type: integer
+          minimum: 0
+          description: Daily send limit during a public mailbox's first 7 days.
+        daily_send_limit:
+          type: integer
+          minimum: 0
+        max_recipients_new:
+          type: integer
+          minimum: 0
+          description: Recipients per message during a public mailbox's first 7 days.
+        max_recipients:
+          type: integer
+          minimum: 0
+    PublicMailboxOptionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PublicMailboxOptions'
+    PublicMailboxAvailability:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+        - local_part
+        - domain
+        - status
+        - suggestions
+      properties:
+        address:
+          type: string
+          description: The normalized address; empty when `local_part` is empty.
+        local_part:
+          type: string
+        domain:
+          type: string
+        status:
+          type: string
+          enum:
+            - available
+            - taken
+            - reserved
+            - invalid
+            - too_short
+        suggestions:
+          type: array
+          maxItems: 3
+          description: Free alternative addresses; empty unless `status` is `taken`, `reserved`, or `too_short`.
+          items:
+            type: string
+    PublicMailboxAvailabilityResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PublicMailboxAvailability'
+    ClaimPublicMailboxRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - local_part
+      properties:
+        local_part:
+          type: string
+          minLength: 1
+          maxLength: 64
+        domain:
+          type: string
+          maxLength: 253
+          description: One of the configured public domains; absent or empty selects the first one.
+        display_name:
+          type: string
+          maxLength: 120
+    SetMailboxPendingMemberRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - permission
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 320
+        permission:
+          $ref: '#/components/schemas/MailboxPermission'
+    MailboxPendingMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - mailbox_id
+        - email
+        - permission
+        - granted_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/PositiveID'
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        email:
+          type: string
+          description: Lowercased invitee email.
+        permission:
+          $ref: '#/components/schemas/MailboxPermission'
+        granted_by:
+          $ref: '#/components/schemas/PositiveID'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MailboxPendingMemberResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailboxPendingMember'
+    OperatorPublicMailbox:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - address
+        - user_id
+        - owner_email
+        - status
+        - freeze_reason
+        - bounce_count
+        - complaint_count
+        - daily_sent
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/PositiveID'
+        address:
+          type: string
+        user_id:
+          description: The owner's user id; null when the mailbox has no owner.
+          oneOf:
+            - $ref: '#/components/schemas/PositiveID'
+            - type: 'null'
+        owner_email:
+          type: string
+          description: Empty when the owner no longer exists.
+        status:
+          type: string
+          enum:
+            - active
+            - frozen
+        freeze_reason:
+          type: string
+          description: Empty when active. An operator's reason, `operator_manual_freeze`,
+            `complaint_circuit_breaker`, or `bounce_circuit_breaker`.
+        bounce_count:
+          type: integer
+          minimum: 0
+        complaint_count:
+          type: integer
+          minimum: 0
+        daily_sent:
+          type: integer
+          minimum: 0
+          description: Recipients sent to in the last 24 hours, deleted messages included.
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the freeze state last changed, otherwise when the mailbox last changed.
+    OperatorPublicMailboxPageMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - current_page
+        - last_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          minimum: 1
+        last_page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    OperatorPublicMailboxPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatorPublicMailbox'
+        meta:
+          $ref: '#/components/schemas/OperatorPublicMailboxPageMeta'
+    OperatorPublicMailboxPageResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorPublicMailboxPage'
+    OperatorPublicMailboxFreezeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          description: Trimmed and cut to 255 bytes; empty stores `operator_manual_freeze`.
+    OperatorPublicMailboxFreezeState:
+      type: object
+      additionalProperties: false
+      required:
+        - mailbox_id
+        - status
+      properties:
+        mailbox_id:
+          $ref: '#/components/schemas/PositiveID'
+        status:
+          type: string
+          enum:
+            - active
+            - frozen
+    OperatorPublicMailboxFreezeStateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorPublicMailboxFreezeState'
+    DirectEmailSendRequest:
+      type: object
+      additionalProperties: false
+      description: Body of `POST /v1/emails`. A blank `template` selects direct mode (`from`, `subject`,
+        and `html` or `text` are required there); a non-empty `template` selects template mode, where
+        only `to` and `variables` are used.
+      required:
+        - to
+      properties:
+        from:
+          type: string
+          description: Direct mode. One sender, `user@example.com` or `Display Name <user@example.com>`; the
+            display name is at most 100 characters without `<`, `>`, `"`, or control characters. The
+            address is lowercased and must be on a verified domain of the organization.
+          maxLength: 320
+        to:
+          description: Exactly one bare recipient address, as a string or a one-element array. Surrounding
+            whitespace is trimmed and the address is lowercased.
+          oneOf:
+            - type: string
+              minLength: 3
+              maxLength: 320
+            - type: array
+              minItems: 1
+              maxItems: 1
+              items:
+                type: string
+                minLength: 3
+                maxLength: 320
+        subject:
+          type: string
+          description: Direct mode. Trimmed; at most 998 characters and no line breaks.
+          maxLength: 998
+        html:
+          type: string
+          description: Direct mode. HTML body; `html` or `text` must be non-blank.
+        text:
+          type: string
+          description: Direct mode. Plain-text body; `html` or `text` must be non-blank.
+        template:
+          type: string
+          description: Template mode when non-blank after trimming. The `key` of a transactional template of
+            the organization.
+          maxLength: 64
+        variables:
+          $ref: '#/components/schemas/MailTemplateVariables'
+    OperatorHTTPAnomaly:
+      type: object
+      additionalProperties: false
+      description: One request of the last 24 hours that answered 400 or above or took at least 2 seconds.
+      required:
+        - id
+        - method
+        - path
+        - status_code
+        - error_code
+        - latency_ms
+        - request_id
+        - created_at
+        - actor_type
+        - user_id
+        - organization_id
+        - client_ip
+        - detail
+      properties:
+        id:
+          type: string
+          description: Process-local identifier such as `anom-42`; it restarts with the process.
+        method:
+          type: string
+        path:
+          type: string
+          description: The matched route template, such as `/v1/emails/:message_id`, or the raw path when no
+            route matched.
+        status_code:
+          type: integer
+          minimum: 100
+          maximum: 599
+        error_code:
+          type: string
+          description: The response's error code; otherwise `COMMON.RATE_LIMITED` for 429, `COMMON.INTERNAL`
+            for 5xx, `COMMON.UNAUTHORIZED` for 401, `COMMON.FORBIDDEN` for 403, `COMMON.NOT_FOUND` for
+            404, or empty. Not limited to the `ErrorCode` enum.
+        latency_ms:
+          type: integer
+          minimum: 0
+        request_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        actor_type:
+          type: string
+          enum:
+            - anonymous
+            - user
+        user_id:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: The signed-in user, when the request had one.
+        organization_id:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: Reserved; currently always null.
+        client_ip:
+          type: string
+        detail:
+          type: string
+          description: The last internal error recorded on the request, cut to 240 bytes; empty when none.
+          maxLength: 240
+    OperatorHTTPAnomalySummary:
+      type: object
+      additionalProperties: false
+      description: Counts over the whole 24-hour window, before `status_group` and `q`.
+      required:
+        - server_errors_24h
+        - rate_limited_24h
+        - slow_requests_24h
+        - client_errors_24h
+        - health_status
+      properties:
+        server_errors_24h:
+          type: integer
+          minimum: 0
+        rate_limited_24h:
+          type: integer
+          minimum: 0
+          description: 429 responses; also counted in `client_errors_24h`.
+        slow_requests_24h:
+          type: integer
+          minimum: 0
+          description: Requests of at least 2000 ms, whatever their status.
+        client_errors_24h:
+          type: integer
+          minimum: 0
+        health_status:
+          type: string
+          description: '`critical` when any server error was recorded, else `degraded` when any 429 or slow
+            request was, else `healthy`.'
+          enum:
+            - healthy
+            - degraded
+            - critical
+    OperatorHTTPAnomalyPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - summary
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatorHTTPAnomaly'
+        summary:
+          $ref: '#/components/schemas/OperatorHTTPAnomalySummary'
+        meta:
+          type: object
+          additionalProperties: false
+          required:
+            - current_page
+            - last_page
+            - per_page
+            - total
+          properties:
+            current_page:
+              type: integer
+              minimum: 1
+            last_page:
+              type: integer
+              minimum: 1
+            per_page:
+              type: integer
+              minimum: 1
+              maximum: 100
+            total:
+              type: integer
+              minimum: 0
+    OperatorHTTPAnomalyPageResponse:
+      type: object
+      additionalProperties: false
+      description: The page sits in `data`, with its own `meta`; there is no top-level `meta` or `links`.
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OperatorHTTPAnomalyPage'
