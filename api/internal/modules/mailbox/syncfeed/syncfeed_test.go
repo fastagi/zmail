@@ -131,7 +131,7 @@ func TestWireSchemaMatchesMailCore(t *testing.T) {
 		t.Fatalf("json.Marshal(SyncPage) error = %v", err)
 	}
 	var decoded map[string]any
-	if err := json.Unmarshal(raw, &decoded); err != nil {
+	if err = json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatalf("json.Unmarshal error = %v", err)
 	}
 	if _, ok := decoded["next_cursor"]; !ok || decoded["next_cursor"] != nil {

@@ -774,14 +774,14 @@ func TestRepositoryUpdatePendingAndDeletePendingExternalDNSDomainGuards(t *testi
 	}
 	// Even after regressing to pending, a previously-verified row (verified_at IS NOT NULL) must not be deleted.
 	dom.Status = domain.MailDomainStatusPending
-	if err := repo.UpdateDomain(ctx, dom); err != nil {
+	if err = repo.UpdateDomain(ctx, dom); err != nil {
 		t.Fatalf("UpdateDomain regress to pending: %v", err)
 	}
 	deleted, err = repo.DeletePendingExternalDNSDomain(ctx, 1, dom.ID)
 	if err != nil || deleted {
 		t.Fatalf("DeletePendingExternalDNSDomain on previously-verified row = (%v, %v); want (false, nil)", deleted, err)
 	}
-	if _, err := repo.FindDomain(ctx, 1, dom.ID); err != nil {
+	if _, err = repo.FindDomain(ctx, 1, dom.ID); err != nil {
 		t.Fatalf("previously-verified domain was deleted: %v", err)
 	}
 
@@ -795,7 +795,7 @@ func TestRepositoryUpdatePendingAndDeletePendingExternalDNSDomainGuards(t *testi
 		SESRegion:         "ap-northeast-1",
 		CreatedBy:         2,
 	}
-	if err := repo.CreateDomain(ctx, neverVerified, 10); err != nil {
+	if err = repo.CreateDomain(ctx, neverVerified, 10); err != nil {
 		t.Fatalf("CreateDomain neverVerified: %v", err)
 	}
 	deleted, err = repo.DeletePendingExternalDNSDomain(ctx, 2, neverVerified.ID)

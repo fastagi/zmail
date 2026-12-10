@@ -68,15 +68,15 @@ func TestSetPendingMailboxMemberAndClaimOnJoin(t *testing.T) {
 	memberViewer := domain.OrganizationContext{
 		OrganizationID: 7, UserID: 3, MembershipID: 300, Role: domain.OrganizationRoleMember,
 	}
-	if _, err := f.service.SetPendingMailboxMember(ctx, memberViewer, shared.ID, "colleague@example.com", domain.MailboxPermissionSend); !errors.Is(err, domain.ErrPermissionDenied) {
+	if _, err = f.service.SetPendingMailboxMember(ctx, memberViewer, shared.ID, "colleague@example.com", domain.MailboxPermissionSend); !errors.Is(err, domain.ErrPermissionDenied) {
 		t.Fatalf("non-manager err = %v; want ErrPermissionDenied", err)
 	}
 
 	// Invalid email or permission is rejected.
-	if _, err := f.service.SetPendingMailboxMember(ctx, as(7), shared.ID, "not-an-email", domain.MailboxPermissionSend); !errors.Is(err, ErrMailboxAccessInvalid) {
+	if _, err = f.service.SetPendingMailboxMember(ctx, as(7), shared.ID, "not-an-email", domain.MailboxPermissionSend); !errors.Is(err, ErrMailboxAccessInvalid) {
 		t.Fatalf("invalid email err = %v; want ErrMailboxAccessInvalid", err)
 	}
-	if _, err := f.service.SetPendingMailboxMember(ctx, as(7), shared.ID, "colleague@example.com", domain.MailboxPermission("owner")); !errors.Is(err, ErrMailboxAccessInvalid) {
+	if _, err = f.service.SetPendingMailboxMember(ctx, as(7), shared.ID, "colleague@example.com", domain.MailboxPermission("owner")); !errors.Is(err, ErrMailboxAccessInvalid) {
 		t.Fatalf("invalid permission err = %v; want ErrMailboxAccessInvalid", err)
 	}
 
@@ -101,7 +101,7 @@ func TestSetPendingMailboxMemberAndClaimOnJoin(t *testing.T) {
 
 	// When the colleague joins the organization, MemberJoined claims the pending grant.
 	event := domain.NewOrganizationMemberJoinedEvent(7, 99, 9900, time.Now().UTC())
-	if err := f.service.MemberJoined(ctx, event); err != nil {
+	if err = f.service.MemberJoined(ctx, event); err != nil {
 		t.Fatalf("MemberJoined: %v", err)
 	}
 	if len(f.repo.pendingMembers) != 0 {

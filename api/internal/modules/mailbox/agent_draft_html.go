@@ -145,6 +145,8 @@ func appendSanitizedDraftNode(parent, src *html.Node, depth int) {
 			appendSanitizedDraftNode(clean, c, depth+1)
 		}
 		parent.AppendChild(clean)
+	default:
+		// Comments, doctypes, and raw or error nodes never reach a sanitized draft.
 	}
 }
 

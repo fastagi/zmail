@@ -136,7 +136,7 @@ func TestNewModelFakeAndDisabled(t *testing.T) {
 		t.Fatalf("expected fyi category, got %+v", fyiOut)
 	}
 
-	if _, err := fake.Draft(ctx, DraftInput{}); !errors.Is(err, ErrModelFailed) {
+	if _, err = fake.Draft(ctx, DraftInput{}); !errors.Is(err, ErrModelFailed) {
 		t.Fatalf("expected ErrModelFailed for empty thread, got %v", err)
 	}
 

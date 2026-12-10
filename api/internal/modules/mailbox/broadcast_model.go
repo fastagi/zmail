@@ -1,10 +1,6 @@
 package mailbox
 
-import (
-	"time"
-
-	"github.com/fastagi/zmail/api/internal/domain"
-)
+import "time"
 
 // MailBroadcastPO is the persistent object for one broadcast.
 type MailBroadcastPO struct {
@@ -43,43 +39,6 @@ func (MailBroadcastPO) TableName() string {
 	return "mail_broadcasts"
 }
 
-func (po *MailBroadcastPO) toDomain() *domain.MailBroadcast {
-	return &domain.MailBroadcast{
-		ID:               po.ID,
-		OrganizationID:   po.OrganizationID,
-		Name:             po.Name,
-		MailboxID:        po.MailboxID,
-		TemplateID:       po.TemplateID,
-		ListID:           po.ListID,
-		UnsubscribeLabel: po.UnsubscribeLabel,
-		Variables:        decodeProperties(po.Variables),
-		Status:           domain.MailBroadcastStatus(po.Status),
-		Subject:          po.Subject,
-		HTMLBody:         po.HTMLBody,
-		TextBody:         po.TextBody,
-		ScheduledAt:      po.ScheduledAt,
-		StartedAt:        po.StartedAt,
-		FinishedAt:       po.FinishedAt,
-		StopReason:       po.StopReason,
-		TestPercent:      po.TestPercent,
-		TestWaitMinutes:  po.TestWaitMinutes,
-		CurrentWave:      po.CurrentWave,
-		ResumeAt:         po.ResumeAt,
-		SafetyOverride:   po.SafetyOverride,
-		CreatedBy:        po.CreatedBy,
-		StartedBy:        derefUint(po.StartedBy),
-		CreatedAt:        po.CreatedAt,
-		UpdatedAt:        po.UpdatedAt,
-	}
-}
-
-func derefUint(value *uint) uint {
-	if value == nil {
-		return 0
-	}
-	return *value
-}
-
 // MailBroadcastRecipientPO is the persistent object for one recipient of a broadcast.
 type MailBroadcastRecipientPO struct {
 	ID          uint   `gorm:"primaryKey"`
@@ -97,22 +56,6 @@ type MailBroadcastRecipientPO struct {
 
 func (MailBroadcastRecipientPO) TableName() string {
 	return "mail_broadcast_recipients"
-}
-
-func (po *MailBroadcastRecipientPO) toDomain() *domain.MailBroadcastRecipient {
-	recipient := &domain.MailBroadcastRecipient{
-		ID:          po.ID,
-		BroadcastID: po.BroadcastID,
-		ContactID:   po.ContactID,
-		Email:       po.Email,
-		Status:      domain.MailRecipientStatus(po.Status),
-		FailureCode: po.FailureCode,
-		UpdatedAt:   po.UpdatedAt,
-	}
-	if po.MessageID != nil {
-		recipient.MessageID = *po.MessageID
-	}
-	return recipient
 }
 
 func derefPendingEmail(value *string) string {

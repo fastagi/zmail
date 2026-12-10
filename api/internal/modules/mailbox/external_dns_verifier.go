@@ -286,10 +286,10 @@ func evaluateExternalDNS(
 			target := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(cname)), ".")
 			normName := strings.TrimSuffix(strings.ToLower(name), ".")
 			normExpected := strings.TrimSuffix(strings.ToLower(expectedTarget), ".")
-			switch {
-			case target == "" || target == normName:
+			switch target {
+			case "", normName:
 				rec.Status = domain.MailDomainRecordMissing
-			case target == normExpected:
+			case normExpected:
 				if sesDKIMReady {
 					rec.Status = domain.MailDomainRecordOK
 				} else {

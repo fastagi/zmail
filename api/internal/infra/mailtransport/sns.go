@@ -218,7 +218,7 @@ func (v *SNSVerifier) ConfirmSubscription(ctx context.Context, msg *SNSMessage) 
 		return ErrSNSConfirmFailed
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxSNSCertBytes))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxSNSCertBytes)) //nolint:errcheck // best-effort drain; the status code decides
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return ErrSNSConfirmFailed
 	}

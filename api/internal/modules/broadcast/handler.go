@@ -56,7 +56,7 @@ func (h *Handler) ListBroadcasts(c *gin.Context) {
 }
 
 func (h *Handler) GetBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -90,7 +90,7 @@ func (h *Handler) CreateBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) UpdateBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -103,7 +103,7 @@ func (h *Handler) UpdateBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) DeleteBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -116,7 +116,7 @@ func (h *Handler) DeleteBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) SendBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -132,7 +132,7 @@ func (h *Handler) SendBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) CancelBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -141,7 +141,7 @@ func (h *Handler) CancelBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) PauseBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -150,7 +150,7 @@ func (h *Handler) PauseBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) ResumeBroadcast(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -159,7 +159,7 @@ func (h *Handler) ResumeBroadcast(c *gin.Context) {
 }
 
 func (h *Handler) ListBroadcastRecipients(c *gin.Context) {
-	viewer, id, ok := viewerScope(c, "broadcast_id")
+	viewer, id, ok := broadcastScope(c)
 	if !ok {
 		return
 	}
@@ -259,12 +259,13 @@ func organizationScope(c *gin.Context) (domain.OrganizationContext, bool) {
 	return viewer, true
 }
 
-func viewerScope(c *gin.Context, param string) (domain.OrganizationContext, uint, bool) {
+// broadcastScope resolves the organization viewer and the :broadcast_id path parameter.
+func broadcastScope(c *gin.Context) (domain.OrganizationContext, uint, bool) {
 	viewer, ok := organizationScope(c)
 	if !ok {
 		return domain.OrganizationContext{}, 0, false
 	}
-	id, ok := httphandler.ParseID(c, param)
+	id, ok := httphandler.ParseID(c, "broadcast_id")
 	return viewer, id, ok
 }
 

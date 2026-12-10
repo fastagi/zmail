@@ -197,9 +197,9 @@ func NewProviderRegistry() *ProviderRegistry {
 		fallback: fallback,
 	}
 	for _, s := range builtinStrategies() {
-		_ = reg.Register(s)
+		_ = reg.Register(s) //nolint:errcheck // built-in strategies have distinct, valid names
 	}
-	_ = reg.Register(fallback)
+	_ = reg.Register(fallback) //nolint:errcheck // the fallback name is fixed and distinct from the built-ins
 	return reg
 }
 
@@ -337,7 +337,7 @@ func isValidDomain(domain string) bool {
 		}
 		for i := 0; i < len(label); i++ {
 			ch := label[i]
-			if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-') {
+			if (ch < 'a' || ch > 'z') && (ch < '0' || ch > '9') && ch != '-' {
 				return false
 			}
 		}

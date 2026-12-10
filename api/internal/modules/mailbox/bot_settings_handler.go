@@ -25,14 +25,14 @@ type MailBotSettingsResponse struct {
 	WhatsAppWebhookMasked string     `json:"whatsapp_webhook_masked"`
 	HasWhatsAppWebhook    bool       `json:"has_whatsapp_webhook"`
 	FilterMode            string     `json:"filter_mode"`
-	DNDEnabled          bool       `json:"dnd_enabled"`
-	DNDStart            string     `json:"dnd_start"`
-	DNDEnd              string     `json:"dnd_end"`
-	Timezone            string     `json:"timezone"`
-	MorningBriefTime    string     `json:"morning_brief_time"`
-	EveningBriefTime    string     `json:"evening_brief_time"`
-	LastBriefSentAt     *time.Time `json:"last_brief_sent_at"`
-	UpdatedAt           *time.Time `json:"updated_at"`
+	DNDEnabled            bool       `json:"dnd_enabled"`
+	DNDStart              string     `json:"dnd_start"`
+	DNDEnd                string     `json:"dnd_end"`
+	Timezone              string     `json:"timezone"`
+	MorningBriefTime      string     `json:"morning_brief_time"`
+	EveningBriefTime      string     `json:"evening_brief_time"`
+	LastBriefSentAt       *time.Time `json:"last_brief_sent_at"`
+	UpdatedAt             *time.Time `json:"updated_at"`
 }
 
 func toMailBotSettingsResponse(settings domain.MailBotSettings) MailBotSettingsResponse {
@@ -44,13 +44,13 @@ func toMailBotSettingsResponse(settings domain.MailBotSettings) MailBotSettingsR
 		WhatsAppWebhookMasked: settings.WhatsAppWebhookMasked,
 		HasWhatsAppWebhook:    settings.HasWhatsAppWebhook(),
 		FilterMode:            settings.FilterMode,
-		DNDEnabled:          settings.DNDEnabled,
-		DNDStart:            settings.DNDStart,
-		DNDEnd:              settings.DNDEnd,
-		Timezone:            settings.Timezone,
-		MorningBriefTime:    settings.MorningBriefTime,
-		EveningBriefTime:    settings.EveningBriefTime,
-		LastBriefSentAt:     settings.LastBriefSentAt,
+		DNDEnabled:            settings.DNDEnabled,
+		DNDStart:              settings.DNDStart,
+		DNDEnd:                settings.DNDEnd,
+		Timezone:              settings.Timezone,
+		MorningBriefTime:      settings.MorningBriefTime,
+		EveningBriefTime:      settings.EveningBriefTime,
+		LastBriefSentAt:       settings.LastBriefSentAt,
 	}
 	if settings.Saved {
 		ts := settings.UpdatedAt.UTC()
@@ -104,19 +104,7 @@ func (h *Handler) UpdateMailBotSettings(c *gin.Context) {
 	if !httphandler.BindJSON(c, &req) {
 		return
 	}
-	saved, err := h.service.UpdateMailBotSettings(c.Request.Context(), viewer, UpdateMailBotSettingsInput{
-		Enabled:            req.Enabled,
-		FeishuWebhookURL:   req.FeishuWebhookURL,
-		FeishuSecret:       req.FeishuSecret,
-		WhatsAppWebhookURL: req.WhatsAppWebhookURL,
-		FilterMode:         req.FilterMode,
-		DNDEnabled:         req.DNDEnabled,
-		DNDStart:           req.DNDStart,
-		DNDEnd:             req.DNDEnd,
-		Timezone:           req.Timezone,
-		MorningBriefTime:   req.MorningBriefTime,
-		EveningBriefTime:   req.EveningBriefTime,
-	})
+	saved, err := h.service.UpdateMailBotSettings(c.Request.Context(), viewer, UpdateMailBotSettingsInput(req))
 	if err != nil {
 		respondOrganizeError(c, "Failed to update mail bot settings", err)
 		return

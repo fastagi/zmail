@@ -21,8 +21,8 @@ type OrganizationPO struct {
 	// OutboundProviderPolicy selects which outbound provider(s) deliver the organization's mail.
 	OutboundProviderPolicy string `gorm:"size:32;not null;default:'cloudflare'"`
 	CreatedAt              time.Time
-	UpdatedAt      time.Time
-	Creator        user.UserPO `gorm:"foreignKey:CreatedBy;references:ID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`
+	UpdatedAt              time.Time
+	Creator                user.UserPO `gorm:"foreignKey:CreatedBy;references:ID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`
 }
 
 // TableName returns the stable organization table name.

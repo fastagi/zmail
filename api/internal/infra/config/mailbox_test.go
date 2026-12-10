@@ -178,28 +178,38 @@ func TestValidateMailboxSESOwnDNSRejectsInvalidValues(t *testing.T) {
 		{
 			name:       "http queue URL rejected in production",
 			production: true,
-			mutate:     func(c *MailboxConfig) { c.SESInboundQueueURL = "http://sqs.us-east-1.amazonaws.com/123456789012/inbound" },
-			want:       "MAILBOX_SES_INBOUND_QUEUE_URL",
+			mutate: func(c *MailboxConfig) {
+				c.SESInboundQueueURL = "http://sqs.us-east-1.amazonaws.com/123456789012/inbound"
+			},
+			want: "MAILBOX_SES_INBOUND_QUEUE_URL",
 		},
 		{
-			name:   "non-http scheme queue URL",
-			mutate: func(c *MailboxConfig) { c.SESInboundQueueURL = "ftp://sqs.us-east-1.amazonaws.com/123456789012/inbound" },
-			want:   "MAILBOX_SES_INBOUND_QUEUE_URL",
+			name: "non-http scheme queue URL",
+			mutate: func(c *MailboxConfig) {
+				c.SESInboundQueueURL = "ftp://sqs.us-east-1.amazonaws.com/123456789012/inbound"
+			},
+			want: "MAILBOX_SES_INBOUND_QUEUE_URL",
 		},
 		{
-			name:   "queue URL with userinfo",
-			mutate: func(c *MailboxConfig) { c.SESInboundQueueURL = "https://user:pass@sqs.us-east-1.amazonaws.com/123456789012/inbound" },
-			want:   "MAILBOX_SES_INBOUND_QUEUE_URL",
+			name: "queue URL with userinfo",
+			mutate: func(c *MailboxConfig) {
+				c.SESInboundQueueURL = "https://user:pass@sqs.us-east-1.amazonaws.com/123456789012/inbound"
+			},
+			want: "MAILBOX_SES_INBOUND_QUEUE_URL",
 		},
 		{
-			name:   "queue URL with query",
-			mutate: func(c *MailboxConfig) { c.SESInboundQueueURL = "https://sqs.us-east-1.amazonaws.com/123456789012/inbound?foo=bar" },
-			want:   "MAILBOX_SES_INBOUND_QUEUE_URL",
+			name: "queue URL with query",
+			mutate: func(c *MailboxConfig) {
+				c.SESInboundQueueURL = "https://sqs.us-east-1.amazonaws.com/123456789012/inbound?foo=bar"
+			},
+			want: "MAILBOX_SES_INBOUND_QUEUE_URL",
 		},
 		{
-			name:   "queue URL with fragment",
-			mutate: func(c *MailboxConfig) { c.SESInboundQueueURL = "https://sqs.us-east-1.amazonaws.com/123456789012/inbound#frag" },
-			want:   "MAILBOX_SES_INBOUND_QUEUE_URL",
+			name: "queue URL with fragment",
+			mutate: func(c *MailboxConfig) {
+				c.SESInboundQueueURL = "https://sqs.us-east-1.amazonaws.com/123456789012/inbound#frag"
+			},
+			want: "MAILBOX_SES_INBOUND_QUEUE_URL",
 		},
 		{
 			name:   "prefix with whitespace",

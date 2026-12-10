@@ -322,7 +322,7 @@ func (s *service) ConnectMailDomain(ctx context.Context, organizationID, created
 	default:
 		return nil, ErrMailDomainInvalid
 	}
-	if err := s.ensureCloudflareDomainAvailable(ctx, organizationID, name); err != nil {
+	if err = s.ensureCloudflareDomainAvailable(ctx, organizationID, name); err != nil {
 		return nil, err
 	}
 	zone, err := s.resolveZone(ctx, organizationID, createdBy, name)
@@ -384,7 +384,7 @@ func (s *service) SetUpMailDomain(ctx context.Context, organizationID, id uint) 
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.checkExternalDNSMailDomain(ctx, mailDomain)
 	}
-	if err := s.requireCloudflareDomains(); err != nil {
+	if err = s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
@@ -411,7 +411,7 @@ func (s *service) CheckMailDomain(ctx context.Context, organizationID, id uint) 
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.checkExternalDNSMailDomain(ctx, mailDomain)
 	}
-	if err := s.requireCloudflareDomains(); err != nil {
+	if err = s.requireCloudflareDomains(); err != nil {
 		return nil, err
 	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)

@@ -130,7 +130,7 @@ func (a *SESAccount) GetAccount(ctx context.Context) (SESAccountStatus, error) {
 	if a.now != nil {
 		signingTime = a.now().UTC()
 	}
-	if err := a.signer.SignHTTP(reqCtx, a.credentials, req, emptyPayloadSHA256, "ses", a.region, signingTime); err != nil {
+	if err = a.signer.SignHTTP(reqCtx, a.credentials, req, emptyPayloadSHA256, "ses", a.region, signingTime); err != nil {
 		return SESAccountStatus{}, fmt.Errorf("sign ses account request: %w", err)
 	}
 

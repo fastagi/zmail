@@ -139,14 +139,14 @@ func TestBroadcastHandlerFunctionalFlow(t *testing.T) {
 		{http.MethodPost, "/v1/mail-broadcasts/1/resumptions", nil},
 		{http.MethodGet, "/v1/mail-broadcasts/1/recipients", nil},
 	} {
-		req := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
+		stepReq := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
 		if tc.body != nil {
-			req.Header.Set("Content-Type", "application/json")
+			stepReq.Header.Set("Content-Type", "application/json")
 		}
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, rec.Code, rec.Body.String())
+		stepRec := httptest.NewRecorder()
+		engine.ServeHTTP(stepRec, stepReq)
+		if stepRec.Code != http.StatusOK {
+			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, stepRec.Code, stepRec.Body.String())
 		}
 	}
 
@@ -156,10 +156,10 @@ func TestBroadcastHandlerFunctionalFlow(t *testing.T) {
 		{http.MethodDelete, "/v1/mail-broadcasts/1"},
 		{http.MethodPost, "/v1/mail-unsubscribes/tok-123"},
 	} {
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("%s %s: expected 204, got %d", tc.method, tc.path, rec.Code)
+		stepRec := httptest.NewRecorder()
+		engine.ServeHTTP(stepRec, httptest.NewRequest(tc.method, tc.path, nil))
+		if stepRec.Code != http.StatusNoContent {
+			t.Fatalf("%s %s: expected 204, got %d", tc.method, tc.path, stepRec.Code)
 		}
 	}
 

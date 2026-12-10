@@ -22,7 +22,7 @@ type scalingBenchWorker struct {
 
 func (w *scalingBenchWorker) DispatchWebhooks(ctx context.Context, _ int) (int, error) {
 	if ctx.Err() != nil {
-		return 0, nil
+		return 0, nil //nolint:nilerr // a canceled benchmark run stops quietly, like an idle worker
 	}
 	if w.remaining.Add(-1) < 0 {
 		w.cancel()

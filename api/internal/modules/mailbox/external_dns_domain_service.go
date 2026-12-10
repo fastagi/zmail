@@ -174,10 +174,10 @@ func (s *service) connectExternalDNSMailDomain(
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); err != nil {
+	if err = s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); err != nil {
 		return nil, err
 	}
-	if err := s.enforcePendingExternalDNSCap(ctx, organizationID); err != nil {
+	if err = s.enforcePendingExternalDNSCap(ctx, organizationID); err != nil {
 		return nil, err
 	}
 	existingClaims, err := s.domains.ListDomainsByName(ctx, name)
@@ -675,7 +675,7 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 		}
 		return nil
 	})
-	_ = group.Wait()
+	_ = group.Wait() //nolint:errcheck // every lookup records its own outcome and returns nil
 	preview.HasCNAMEConflict = hasCNAME
 	preview.DetectedDNSProvider = provider
 	preview.ExistingSPF = existingSPF
@@ -708,7 +708,7 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 				}
 				now := s.now().UTC()
 				mailDomain.CheckedAt = &now
-				_, _ = s.domains.UpdatePendingDomain(ctx, mailDomain)
+				_, _ = s.domains.UpdatePendingDomain(ctx, mailDomain) //nolint:errcheck // best-effort checked_at; the failure is logged below
 				slog.WarnContext(ctx, "pending own-DNS mail domain check failed",
 					slog.String("domain", mailDomain.Name), slog.String("error", checkErr.Error()))
 				continue

@@ -16,9 +16,6 @@ import (
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
-// triageClaimLease is how long a claimed row stays with its worker before another may take it.
-const triageClaimLease = 2 * time.Minute
-
 // triageAvailable reports whether a model is configured and the triage store exists.
 func (s *service) triageAvailable() bool {
 	return s.triage != nil && s.settings.Triage.Available()
@@ -285,7 +282,7 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 	if len(opts) > 0 {
 		resolvedOpts = opts[0]
 	}
-	if err := validateDraftReplyOptions(&resolvedOpts); err != nil {
+	if err = validateDraftReplyOptions(&resolvedOpts); err != nil {
 		return DraftOutput{}, err
 	}
 	mailbox, message, err := s.inboundMessage(ctx, viewer, mailboxID, messageID, canSend)

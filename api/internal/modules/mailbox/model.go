@@ -296,18 +296,18 @@ func (po *MailMessagePO) toDomain() *domain.MailMessage {
 		return nil
 	}
 	message := &domain.MailMessage{
-		ID:          po.ID,
-		MailboxID:   po.MailboxID,
-		Direction:   domain.MailDirection(po.Direction),
-		Status:      domain.MailStatus(po.Status),
-		FromAddress: po.FromAddress,
-		FromName:    po.FromName,
-		To:          decodeAddresses(po.ToAddresses),
-		Cc:          decodeAddresses(po.CcAddresses),
-		Bcc:         decodeAddresses(po.BccAddresses),
-		Subject:     po.Subject,
-		TextBody:    po.TextBody,
-		HTMLBody:    po.HTMLBody,
+		ID:               po.ID,
+		MailboxID:        po.MailboxID,
+		Direction:        domain.MailDirection(po.Direction),
+		Status:           domain.MailStatus(po.Status),
+		FromAddress:      po.FromAddress,
+		FromName:         po.FromName,
+		To:               decodeAddresses(po.ToAddresses),
+		Cc:               decodeAddresses(po.CcAddresses),
+		Bcc:              decodeAddresses(po.BccAddresses),
+		Subject:          po.Subject,
+		TextBody:         po.TextBody,
+		HTMLBody:         po.HTMLBody,
 		MessageID:        po.MessageID,
 		InReplyTo:        po.InReplyTo,
 		FailureCode:      po.FailureCode,
@@ -375,10 +375,10 @@ func newMailMessagePO(message *domain.MailMessage) *MailMessagePO {
 		ToAddresses: encodeAddresses(message.To),
 		CcAddresses: encodeAddresses(message.Cc),
 		// A blind copy is never stored beside cc.
-		BccAddresses: encodeAddresses(message.Bcc),
-		Subject:      message.Subject,
-		TextBody:     message.TextBody,
-		HTMLBody:     message.HTMLBody,
+		BccAddresses:     encodeAddresses(message.Bcc),
+		Subject:          message.Subject,
+		TextBody:         message.TextBody,
+		HTMLBody:         message.HTMLBody,
 		MessageID:        message.MessageID,
 		InReplyTo:        message.InReplyTo,
 		FailureCode:      message.FailureCode,
@@ -569,109 +569,8 @@ type MailTemplatePO struct {
 	UpdatedAt           time.Time
 }
 
-// variableDefinitionPO is one stored variable declaration of a transactional template.
-type variableDefinitionPO struct {
-	Name     string `json:"name"`
-	Secret   bool   `json:"secret"`
-	Required bool   `json:"required"`
-}
-
 func (MailTemplatePO) TableName() string {
 	return "mail_templates"
-}
-
-func (po *MailTemplatePO) toDomain() *domain.MailTemplate {
-	samples := map[string]string{}
-	if po.SampleVariables != "" {
-		if err := json.Unmarshal([]byte(po.SampleVariables), &samples); err != nil {
-			samples = map[string]string{}
-		}
-	}
-	var stored []variableDefinitionPO
-	if po.VariableDefinitions != "" {
-		if err := json.Unmarshal([]byte(po.VariableDefinitions), &stored); err != nil {
-			stored = nil
-		}
-	}
-	variables := make([]domain.TransactionalVariable, 0, len(stored))
-	for _, variable := range stored {
-		variables = append(variables, domain.TransactionalVariable(variable))
-	}
-	kind := domain.MailTemplateKind(po.Kind)
-	if kind == "" {
-		kind = domain.MailTemplateStandard
-	}
-	return &domain.MailTemplate{
-		ID:              po.ID,
-		OrganizationID:  po.OrganizationID,
-		Name:            po.Name,
-		Subject:         po.Subject,
-		HTMLBody:        po.HTMLBody,
-		TextBody:        po.TextBody,
-		SampleVariables: samples,
-		Design:          stringOrEmpty(po.Design),
-		Kind:            kind,
-		Key:             stringOrEmpty(po.TemplateKey),
-		FromAddress:     stringOrEmpty(po.FromAddress),
-		FromName:        po.FromName,
-		Variables:       variables,
-		CreatedBy:       po.CreatedBy,
-		CreatedAt:       po.CreatedAt,
-		UpdatedAt:       po.UpdatedAt,
-	}
-}
-
-func newMailTemplatePO(template *domain.MailTemplate) *MailTemplatePO {
-	samples := template.SampleVariables
-	if samples == nil {
-		samples = map[string]string{}
-	}
-	encoded, err := json.Marshal(samples)
-	if err != nil {
-		encoded = []byte("{}")
-	}
-	kind := template.Kind
-	if kind == "" {
-		kind = domain.MailTemplateStandard
-	}
-	stored := make([]variableDefinitionPO, 0, len(template.Variables))
-	for _, variable := range template.Variables {
-		stored = append(stored, variableDefinitionPO(variable))
-	}
-	definitions, err := json.Marshal(stored)
-	if err != nil {
-		definitions = []byte("[]")
-	}
-	return &MailTemplatePO{
-		ID:                  template.ID,
-		OrganizationID:      template.OrganizationID,
-		Name:                template.Name,
-		Subject:             template.Subject,
-		HTMLBody:            template.HTMLBody,
-		TextBody:            template.TextBody,
-		SampleVariables:     string(encoded),
-		Design:              nullableString(template.Design),
-		Kind:                string(kind),
-		TemplateKey:         nullableString(template.Key),
-		FromAddress:         nullableString(template.FromAddress),
-		FromName:            template.FromName,
-		VariableDefinitions: string(definitions),
-		CreatedBy:           template.CreatedBy,
-	}
-}
-
-func stringOrEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
-func nullableString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
 }
 
 // MailContactPO is the persistent object for one contact.
@@ -690,45 +589,6 @@ type MailContactPO struct {
 
 func (MailContactPO) TableName() string {
 	return "mail_contacts"
-}
-
-// decodeProperties reads a stored jsonb object of strings; anything else reads as empty.
-func decodeProperties(encoded string) map[string]string {
-	properties := map[string]string{}
-	if encoded != "" {
-		if err := json.Unmarshal([]byte(encoded), &properties); err != nil || properties == nil {
-			properties = map[string]string{}
-		}
-	}
-	return properties
-}
-
-func (po *MailContactPO) toDomain() *domain.MailContact {
-	properties := decodeProperties(po.Properties)
-	return &domain.MailContact{
-		ID:             po.ID,
-		OrganizationID: po.OrganizationID,
-		Email:          po.Email,
-		FirstName:      po.FirstName,
-		LastName:       po.LastName,
-		Properties:     properties,
-		Status:         domain.MailContactStatus(po.Status),
-		StatusReason:   po.StatusReason,
-		ListIDs:        []uint{},
-		CreatedAt:      po.CreatedAt,
-		UpdatedAt:      po.UpdatedAt,
-	}
-}
-
-func encodeProperties(properties map[string]string) string {
-	if properties == nil {
-		properties = map[string]string{}
-	}
-	encoded, err := json.Marshal(properties)
-	if err != nil {
-		return "{}"
-	}
-	return string(encoded)
 }
 
 // MailContactListPO is the persistent object for one list.

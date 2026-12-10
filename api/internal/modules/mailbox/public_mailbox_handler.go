@@ -108,11 +108,7 @@ func (h *Handler) ClaimPublicMailbox(c *gin.Context) {
 	if !httphandler.BindJSON(c, &req) {
 		return
 	}
-	mailbox, err := h.publicMailbox.ClaimPublicMailbox(c.Request.Context(), viewer, ClaimPublicMailboxInput{
-		LocalPart:   req.LocalPart,
-		Domain:      req.Domain,
-		DisplayName: req.DisplayName,
-	})
+	mailbox, err := h.publicMailbox.ClaimPublicMailbox(c.Request.Context(), viewer, ClaimPublicMailboxInput(req))
 	if err != nil {
 		response.HandleError(c, "Failed to claim public mailbox", err)
 		return

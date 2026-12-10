@@ -30,7 +30,7 @@ type OperatorOrganizationResponse struct {
 	// OutboundProviderPolicy selects which outbound provider(s) deliver the organization's mail.
 	OutboundProviderPolicy domain.OutboundProviderPolicy `json:"outbound_provider_policy"`
 	CreatedAt              time.Time                     `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	UpdatedAt              time.Time                     `json:"updated_at"`
 }
 
 // OperatorMemberResponse is the platform-operator view of one membership. Unlike the tenant member
@@ -276,17 +276,17 @@ func operatorMemberCounts(db *gorm.DB, organizationIDs []uint) (map[uint]int64, 
 
 func newOperatorOrganizationResponse(row *OrganizationPO, members int64) OperatorOrganizationResponse {
 	return OperatorOrganizationResponse{
-		ID:               row.ID,
-		Name:             row.Name,
-		Slug:             row.Slug,
-		CreatedBy:        row.CreatedBy,
-		MemberCount:      members,
-		SuspendedAt:      row.SuspendedAt,
-		SuspensionReason: row.SuspensionReason,
+		ID:                     row.ID,
+		Name:                   row.Name,
+		Slug:                   row.Slug,
+		CreatedBy:              row.CreatedBy,
+		MemberCount:            members,
+		SuspendedAt:            row.SuspendedAt,
+		SuspensionReason:       row.SuspensionReason,
 		DailySendLimit:         row.DailySendLimit,
 		OutboundProviderPolicy: domain.OutboundProviderPolicy(row.OutboundProviderPolicy).Normalized(),
 		CreatedAt:              row.CreatedAt,
-		UpdatedAt:        row.UpdatedAt,
+		UpdatedAt:              row.UpdatedAt,
 	}
 }
 

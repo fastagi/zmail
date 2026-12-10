@@ -17,6 +17,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+
 	"github.com/fastagi/zmail/api/internal/infra/config"
 )
 
@@ -228,7 +229,7 @@ func (c *sesHTTPClient) SendRawEmail(ctx context.Context, input SESRawEmailInput
 	if c.now != nil {
 		signingTime = c.now().UTC()
 	}
-	if err := c.signer.SignHTTP(reqCtx, c.credentials, req, payloadHash, "ses", c.region, signingTime); err != nil {
+	if err = c.signer.SignHTTP(reqCtx, c.credentials, req, payloadHash, "ses", c.region, signingTime); err != nil {
 		return SESRawEmailOutput{}, fmt.Errorf("sign ses request: %w", err)
 	}
 
@@ -254,7 +255,7 @@ func (c *sesHTTPClient) SendRawEmail(ctx context.Context, input SESRawEmailInput
 	if err := json.Unmarshal(raw, &parsed); err != nil || strings.TrimSpace(parsed.MessageID) == "" {
 		return SESRawEmailOutput{}, &Error{Code: failureInvalidResponse}
 	}
-	return SESRawEmailOutput{MessageID: parsed.MessageID}, nil
+	return SESRawEmailOutput(parsed), nil
 }
 
 func mapSESHTTPError(statusCode int, errorTypeHeader string, rawBody []byte) *Error {

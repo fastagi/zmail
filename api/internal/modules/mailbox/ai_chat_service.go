@@ -14,13 +14,13 @@ import (
 )
 
 const (
-	maxAIChatBodyBytes        = 64 * 1024
-	maxAIChatMessageRunes     = 4000
-	maxAIChatHistoryTurns     = 20
-	maxAIChatHistoryTurnRunes = 1000
+	maxAIChatBodyBytes         = 64 * 1024
+	maxAIChatMessageRunes      = 4000
+	maxAIChatHistoryTurns      = 20
+	maxAIChatHistoryTurnRunes  = 1000
 	maxAIChatHistoryTotalRunes = 8000
-	maxAIChatConfirmItems     = 100
-	aiChatModelTimeout        = 20 * time.Second
+	maxAIChatConfirmItems      = 100
+	aiChatModelTimeout         = 20 * time.Second
 )
 
 // Chinese keywords and copy are \u-escaped so Go source stays English-only (as in secret_mask.go);

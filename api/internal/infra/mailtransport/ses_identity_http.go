@@ -139,7 +139,7 @@ func (r *sesIdentityHTTPReader) GetEmailIdentity(ctx context.Context, identity s
 	if r.now != nil {
 		signingTime = r.now().UTC()
 	}
-	if err := r.signer.SignHTTP(reqCtx, r.credentials, req, payloadHash, "ses", r.region, signingTime); err != nil {
+	if err = r.signer.SignHTTP(reqCtx, r.credentials, req, payloadHash, "ses", r.region, signingTime); err != nil {
 		return SESEmailIdentity{}, fmt.Errorf("sign ses identity request: %w", err)
 	}
 

@@ -348,12 +348,12 @@ func TestServiceContactCRUDAndValidation(t *testing.T) {
 	}
 
 	// Duplicate email in same org.
-	if _, err := svc.CreateContact(ctx, 1, ContactInput{Email: "ann@example.com"}); !errors.Is(err, domain.ErrMailContactExists) {
+	if _, err = svc.CreateContact(ctx, 1, ContactInput{Email: "ann@example.com"}); !errors.Is(err, domain.ErrMailContactExists) {
 		t.Fatalf("expected ErrMailContactExists, got %v", err)
 	}
 
 	// Foreign list ID rejected.
-	if _, err := svc.CreateContact(ctx, 1, ContactInput{Email: "b@example.com", ListIDs: []uint{otherOrgList.ID}}); !errors.Is(err, domain.ErrMailContactListNotFound) {
+	if _, err = svc.CreateContact(ctx, 1, ContactInput{Email: "b@example.com", ListIDs: []uint{otherOrgList.ID}}); !errors.Is(err, domain.ErrMailContactListNotFound) {
 		t.Fatalf("expected ErrMailContactListNotFound, got %v", err)
 	}
 
@@ -366,7 +366,7 @@ func TestServiceContactCRUDAndValidation(t *testing.T) {
 		{Email: "ok@example.com", Properties: map[string]string{"email": "x"}},
 		{Email: "ok@example.com", ListIDs: []uint{0}},
 	} {
-		if _, err := svc.CreateContact(ctx, 1, invalid); !errors.Is(err, domain.ErrMailContactInvalid) {
+		if _, err = svc.CreateContact(ctx, 1, invalid); !errors.Is(err, domain.ErrMailContactInvalid) {
 			t.Fatalf("expected ErrMailContactInvalid for %+v, got %v", invalid, err)
 		}
 	}
@@ -386,7 +386,7 @@ func TestServiceContactCRUDAndValidation(t *testing.T) {
 	}
 
 	// Cross-org update rejected.
-	if _, err := svc.UpdateContact(ctx, 2, created.ID, ContactInput{}); !errors.Is(err, domain.ErrMailContactNotFound) {
+	if _, err = svc.UpdateContact(ctx, 2, created.ID, ContactInput{}); !errors.Is(err, domain.ErrMailContactNotFound) {
 		t.Fatalf("expected ErrMailContactNotFound, got %v", err)
 	}
 

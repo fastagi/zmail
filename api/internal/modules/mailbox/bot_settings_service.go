@@ -227,7 +227,7 @@ func (s *service) UpdateMailBotSettings(
 			next.Timezone = tz
 		}
 	}
-	if err := invalid.orNil(); err != nil {
+	if err = invalid.orNil(); err != nil {
 		return domain.MailBotSettings{}, err
 	}
 
@@ -260,7 +260,7 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 		invalid.add("kind", "must be briefing or new_mail")
 		return MailBotTestResult{}, invalid
 	}
-	if err := s.takeBotTest(ctx, viewer); err != nil {
+	if err = s.takeBotTest(ctx, viewer); err != nil {
 		return MailBotTestResult{}, err
 	}
 
@@ -309,7 +309,7 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 
 	if normalizedKind == "briefing" {
 		settings.LastBriefSentAt = &now
-		_, _ = store.SaveMailBotSettings(ctx, settings, now)
+		_, _ = store.SaveMailBotSettings(ctx, settings, now) //nolint:errcheck // best-effort timestamp; the test message was already delivered
 	}
 	return MailBotTestResult{Delivered: true, PreviewCard: preview}, nil
 }

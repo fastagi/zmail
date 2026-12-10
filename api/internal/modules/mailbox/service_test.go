@@ -909,6 +909,7 @@ func (r *fakeRepository) PublicMailboxFreezeState(_ context.Context, mailboxID u
 				bounces++
 			case domain.MailEventComplained:
 				complaints++
+			default:
 			}
 		}
 	}

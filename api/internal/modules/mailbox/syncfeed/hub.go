@@ -342,6 +342,6 @@ func buildEventFrame(ev ChangeEvent, sentAt time.Time) StreamFrame {
 	if ts, err := time.Parse(time.RFC3339Nano, ev.OccurredAt); err == nil {
 		occ = ts.UTC()
 	}
-	cur, _ := EncodeCursor(Cursor{Seq: ev.Seq, UpdatedAt: occ})
+	cur, _ := EncodeCursor(Cursor{Seq: ev.Seq, UpdatedAt: occ}) //nolint:errcheck // current version and a non-zero time always encode
 	return StreamFrame{Kind: FrameKindEvent, Event: &evCopy, Cursor: cur, SentAt: sentAt}
 }

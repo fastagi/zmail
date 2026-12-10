@@ -98,7 +98,7 @@ func TestZMAIL34_MailboxNarrowedAIChatAndTriageSummaryExcludeOtherMailboxes(t *t
 	var parsed struct {
 		BriefingStats MailBriefingStats `json:"briefing_stats"`
 	}
-	if err := json.Unmarshal([]byte(rawJSON), &parsed); err != nil {
+	if err = json.Unmarshal([]byte(rawJSON), &parsed); err != nil {
 		t.Fatalf("unmarshal prompt mail_data: %v", err)
 	}
 	if parsed.BriefingStats.UnreadTotal != 1 || parsed.BriefingStats.ActionRequiredCount != 1 {

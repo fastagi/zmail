@@ -159,7 +159,7 @@ func (p *sesConnectionProbe) get(ctx context.Context, path string, out any) erro
 	sum := sha256.Sum256(nil)
 	payloadHash := hex.EncodeToString(sum[:])
 	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-	if err := p.signer.SignHTTP(reqCtx, p.credentials, req, payloadHash, "ses", p.region, p.now().UTC()); err != nil {
+	if err = p.signer.SignHTTP(reqCtx, p.credentials, req, payloadHash, "ses", p.region, p.now().UTC()); err != nil {
 		return fmt.Errorf("sign ses request: %w", err)
 	}
 	resp, err := p.client.Do(req)
