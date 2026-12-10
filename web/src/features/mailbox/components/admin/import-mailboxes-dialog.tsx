@@ -224,7 +224,7 @@ function ImportBody({ onClose }: { onClose: () => void }) {
         <p role="status" className="text-sm text-muted-foreground">
           {progress
             ? isZh
-              ? `正在导入 ${progress.completed} / ${progress.total}…`
+              ? `\u6b63\u5728\u5bfc\u5165 ${progress.completed} / ${progress.total}…`
               : `Importing ${progress.completed} / ${progress.total}…`
             : t(
                 step.kind === 'preview' ? 'admin.importDialog.creating' : 'admin.importDialog.checking'
@@ -250,7 +250,7 @@ function ImportBody({ onClose }: { onClose: () => void }) {
       {step.kind === 'preview' && step.defaultedMembersCount > 0 && currentUserEmail ? (
         <p className="text-xs text-muted-foreground">
           {isZh
-            ? `未填写成员的 ${step.defaultedMembersCount} 行已默认设为当前管理员（${currentUserEmail}:manage）。`
+            ? `\u672a\u586b\u5199\u6210\u5458\u7684 ${step.defaultedMembersCount} \u884c\u5df2\u9ed8\u8ba4\u8bbe\u4e3a\u5f53\u524d\u7ba1\u7406\u5458\uff08${currentUserEmail}:manage\uff09\u3002`
             : `${step.defaultedMembersCount} ${step.defaultedMembersCount === 1 ? 'row' : 'rows'} with empty members defaulted to ${currentUserEmail}:manage.`}
         </p>
       ) : null}

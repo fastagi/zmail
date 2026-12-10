@@ -27,7 +27,7 @@ import (
 
 const (
 	// FeishuRedactedSecretNotice replaces any mail snippet that contains OTP codes or magic sign-in links.
-	FeishuRedactedSecretNotice = "收到一条安全验证码/登录邮件，请本人在 Zmail 客户端查看。"
+	FeishuRedactedSecretNotice = "\u6536\u5230\u4e00\u6761\u5b89\u5168\u9a8c\u8bc1\u7801/\u767b\u5f55\u90ae\u4ef6\uff0c\u8bf7\u672c\u4eba\u5728 Zmail \u5ba2\u6237\u7aef\u67e5\u770b\u3002"
 
 	feishuRequestTimeout   = 10 * time.Second
 	maxFeishuResponseBytes = 64 * 1024
@@ -272,10 +272,10 @@ func escapeFeishuLarkMD(raw string) string {
 func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) FeishuCard {
 	if message == nil {
 		return FeishuCard{
-			Title:          "Zmail 新邮件提醒",
+			Title:          "Zmail \u65b0\u90ae\u4ef6\u63d0\u9192",
 			HeaderTemplate: "blue",
-			Summary:        "暂无新邮件。",
-			Note:           "Zmail AI 幕僚长",
+			Summary:        "\u6682\u65e0\u65b0\u90ae\u4ef6\u3002",
+			Note:           "Zmail AI \u5e55\u50da\u957f",
 		}
 	}
 	masked := maskMessageSecrets(message)
@@ -290,42 +290,42 @@ func BuildFeishuNewMailCard(mailboxAddress string, message *domain.MailMessage) 
 	plain, extraMasked := maskedPlainBody(masked)
 
 	if masked.Masked || senderMasked || extraMasked {
-		title := "Zmail 安全邮件提醒"
+		title := "Zmail \u5b89\u5168\u90ae\u4ef6\u63d0\u9192"
 		if safeMailboxAddress != "" {
-			title = "Zmail 安全邮件提醒 · " + safeMailboxAddress
+			title = "Zmail \u5b89\u5168\u90ae\u4ef6\u63d0\u9192 · " + safeMailboxAddress
 		}
 		summary := FeishuRedactedSecretNotice
 		if safeSender != "" {
-			summary = fmt.Sprintf("**发件人：** %s\n%s", safeSender, FeishuRedactedSecretNotice)
+			summary = fmt.Sprintf("**\u53d1\u4ef6\u4eba\uff1a** %s\n%s", safeSender, FeishuRedactedSecretNotice)
 		}
 		return FeishuCard{
 			Title:          title,
 			HeaderTemplate: "orange",
 			Summary:        summary,
-			Note:           "安全红线保护：敏感验证码与登录链接已自动拦截",
+			Note:           "\u5b89\u5168\u7ea2\u7ebf\u4fdd\u62a4\uff1a\u654f\u611f\u9a8c\u8bc1\u7801\u4e0e\u767b\u5f55\u94fe\u63a5\u5df2\u81ea\u52a8\u62e6\u622a",
 		}
 	}
 
 	subject := sanitizeFeishuPlainText(masked.Subject)
 	if subject == "" {
-		subject = "(无主题)"
+		subject = "(\u65e0\u4e3b\u9898)"
 	}
 	snippet := inboxSnippet(plain)
 	if snippet == "" {
-		snippet = "(无正文预览)"
+		snippet = "(\u65e0\u6b63\u6587\u9884\u89c8)"
 	}
 	var lines []string
 	if safeMailboxAddress != "" {
-		lines = append(lines, "**收件箱：** "+escapeFeishuLarkMD(safeMailboxAddress))
+		lines = append(lines, "**\u6536\u4ef6\u7bb1\uff1a** "+escapeFeishuLarkMD(safeMailboxAddress))
 	}
 	if safeSender != "" {
-		lines = append(lines, "**发件人：** "+safeSender)
+		lines = append(lines, "**\u53d1\u4ef6\u4eba\uff1a** "+safeSender)
 	}
-	lines = append(lines, "**摘要：** "+escapeFeishuLarkMD(snippet))
+	lines = append(lines, "**\u6458\u8981\uff1a** "+escapeFeishuLarkMD(snippet))
 	return FeishuCard{
-		Title:          "新邮件 · " + triage.CutRunes(subject, 80),
+		Title:          "\u65b0\u90ae\u4ef6 · " + triage.CutRunes(subject, 80),
 		HeaderTemplate: "blue",
 		Summary:        strings.Join(lines, "\n"),
-		Note:           "Zmail AI 幕僚长",
+		Note:           "Zmail AI \u5e55\u50da\u957f",
 	}
 }

@@ -11,7 +11,7 @@ const REDACTED_RE =
   /(\[?\s*(?:redacted|masked)\s*\]?|%5b(?:redacted|masked)%5d|\*{3,}|•{3,}|●{3,})/iu;
 
 const EXCLUDED_TEXT_RE =
-  /\b(unsubscribe|opt[-_\s]?out|support|help\s*center|helpdesk|privacy|terms(?:\s+of\s+(?:service|use))?|legal|cookie\s*policy|email\s*preferences|manage\s*preferences)\b|退订|取消订阅|隐私|条款|客服|帮助中心/iu;
+  /\b(unsubscribe|opt[-_\s]?out|support|help\s*center|helpdesk|privacy|terms(?:\s+of\s+(?:service|use))?|legal|cookie\s*policy|email\s*preferences|manage\s*preferences)\b|\u9000\u8ba2|\u53d6\u6d88\u8ba2\u9605|\u9690\u79c1|\u6761\u6b3e|\u5ba2\u670d|\u5e2e\u52a9\u4e2d\u5fc3/iu;
 
 const EXCLUDED_HOST_OR_PATH_RE =
   /(?:^|[./_-])(unsubscribe|opt[-_]?out|support|privacy|terms|legal|preferences|helpcenter|helpdesk)(?:$|[./_-])/iu;
@@ -19,10 +19,10 @@ const EXCLUDED_HOST_OR_PATH_RE =
 const EXCLUDED_QUERY_RE = /[?&](?:action|type|cmd)=unsubscribe\b|\bunsubscribe=true\b/iu;
 
 const STRONG_AUTH_LABEL_RE =
-  /\b(sign\s*[- ]?in|log\s*[- ]?in|magic\s*link|one[- ]time\s*link)\b|立即登录|点击登录|快捷登录|登录/iu;
+  /\b(sign\s*[- ]?in|log\s*[- ]?in|magic\s*link|one[- ]time\s*link)\b|\u7acb\u5373\u767b\u5f55|\u70b9\u51fb\u767b\u5f55|\u5feb\u6377\u767b\u5f55|\u767b\u5f55/iu;
 
 const SECONDARY_AUTH_LABEL_RE =
-  /\b(verify|confirm|authenticate|activate\s+your\s+account)\b|验证|确认邮箱|激活账号/iu;
+  /\b(verify|confirm|authenticate|activate\s+your\s+account)\b|\u9a8c\u8bc1|\u786e\u8ba4\u90ae\u7bb1|\u6fc0\u6d3b\u8d26\u53f7/iu;
 
 const AUTH_URL_PATH_RE =
   /\/(?:magic(?:[-_][a-z0-9]+)?|login|log-in|signin|sign-in|auth|verify(?:[-_][a-z0-9]+)?|confirm(?:[-_][a-z0-9]+)?|sso|oauth|callback|activate)(?:\/|$)/iu;

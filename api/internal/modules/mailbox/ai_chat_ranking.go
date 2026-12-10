@@ -57,7 +57,7 @@ func (s *service) proposeDraftChatResponse(
 	}
 	if len(candidates) == 0 {
 		return MailAIChatResult{
-			Reply:     "未找到可回复的收件箱邮件，请先指定关键词或选择具体邮箱。",
+			Reply:     "\u672a\u627e\u5230\u53ef\u56de\u590d\u7684\u6536\u4ef6\u7bb1\u90ae\u4ef6\uff0c\u8bf7\u5148\u6307\u5b9a\u5173\u952e\u8bcd\u6216\u9009\u62e9\u5177\u4f53\u90ae\u7bb1\u3002",
 			Citations: []MailAIChatCitation{},
 		}, nil
 	}
@@ -98,7 +98,7 @@ func (s *service) proposeDraftChatResponse(
 		ReceivedAt:     chosen.Message.CreatedAt.UTC(),
 	}
 	return MailAIChatResult{
-		Reply:     fmt.Sprintf("已针对「%s」为您拟好回复草稿（不会自动发送），您可在下方一键填入写信窗口后确认发送。", chosen.Subject),
+		Reply:     fmt.Sprintf("\u5df2\u9488\u5bf9\u300c%s\u300d\u4e3a\u60a8\u62df\u597d\u56de\u590d\u8349\u7a3f\uff08\u4e0d\u4f1a\u81ea\u52a8\u53d1\u9001\uff09\uff0c\u60a8\u53ef\u5728\u4e0b\u65b9\u4e00\u952e\u586b\u5165\u5199\u4fe1\u7a97\u53e3\u540e\u786e\u8ba4\u53d1\u9001\u3002", chosen.Subject),
 		AIPowered: aiPowered,
 		Citations: []MailAIChatCitation{citation},
 		SuggestedDraft: &MailAIChatDraft{
@@ -300,14 +300,14 @@ func deterministicChatAnswer(
 		return briefing.Headline
 	}
 	if len(citations) == 0 {
-		return fmt.Sprintf("在您有权限查看的邮箱中暂未找到与「%s」相关的邮件。", triage.CutRunes(question, 60))
+		return fmt.Sprintf("\u5728\u60a8\u6709\u6743\u9650\u67e5\u770b\u7684\u90ae\u7bb1\u4e2d\u6682\u672a\u627e\u5230\u4e0e\u300c%s\u300d\u76f8\u5173\u7684\u90ae\u4ef6\u3002", triage.CutRunes(question, 60))
 	}
-	lines := []string{fmt.Sprintf("为您找到 %d 封相关邮件：", len(citations))}
+	lines := []string{fmt.Sprintf("\u4e3a\u60a8\u627e\u5230 %d \u5c01\u76f8\u5173\u90ae\u4ef6\uff1a", len(citations))}
 	for i, c := range citations {
 		if i >= 4 {
 			break
 		}
-		lines = append(lines, fmt.Sprintf("%d. [%s] 《%s》 — 来自 %s（%s）",
+		lines = append(lines, fmt.Sprintf("%d. [%s] \u300a%s\u300b — \u6765\u81ea %s\uff08%s\uff09",
 			i+1, c.MailboxAddress, triage.CutRunes(c.Subject, 60), c.From, c.ReceivedAt.Format("2006-01-02 15:04")))
 	}
 	return strings.Join(lines, "\n")
@@ -417,11 +417,11 @@ func rankCandidatesByPrompt(candidates []chatMailCandidate, prompt string) []cha
 func detectChatTone(message string) string {
 	lower := strings.ToLower(message)
 	switch {
-	case strings.Contains(lower, "拒绝") || strings.Contains(lower, "婉拒") || strings.Contains(lower, "decline"):
+	case strings.Contains(lower, "\u62d2\u7edd") || strings.Contains(lower, "\u5a49\u62d2") || strings.Contains(lower, "decline"):
 		return "decline"
-	case strings.Contains(lower, "英文") || strings.Contains(lower, "english"):
+	case strings.Contains(lower, "\u82f1\u6587") || strings.Contains(lower, "english"):
 		return "english"
-	case strings.Contains(lower, "追问") || strings.Contains(lower, "澄清") || strings.Contains(lower, "clarify"):
+	case strings.Contains(lower, "\u8ffd\u95ee") || strings.Contains(lower, "\u6f84\u6e05") || strings.Contains(lower, "clarify"):
 		return "clarify"
 	default:
 		return "concise"

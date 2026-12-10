@@ -21,13 +21,13 @@ export interface ClipboardAdapter {
 }
 
 const OTP_CONTEXT_RE =
-  /验证码|校验码|动态码|安全码|登录码|确认码|一次性密码|动态密码|双重验证|两步验证|身份验证|verification\s*code|security\s*code|login\s*code|sign[-\s]?in\s*code|one[-\s]?time\s*(?:password|code|passcode)|passcode|auth(?:entication)?\s*code|confirmation\s*code|2fa\s*code|\botp\b|\btotp\b/i;
+  /\u9a8c\u8bc1\u7801|\u6821\u9a8c\u7801|\u52a8\u6001\u7801|\u5b89\u5168\u7801|\u767b\u5f55\u7801|\u786e\u8ba4\u7801|\u4e00\u6b21\u6027\u5bc6\u7801|\u52a8\u6001\u5bc6\u7801|\u53cc\u91cd\u9a8c\u8bc1|\u4e24\u6b65\u9a8c\u8bc1|\u8eab\u4efd\u9a8c\u8bc1|verification\s*code|security\s*code|login\s*code|sign[-\s]?in\s*code|one[-\s]?time\s*(?:password|code|passcode)|passcode|auth(?:entication)?\s*code|confirmation\s*code|2fa\s*code|\botp\b|\btotp\b/i;
 
 const DIRECT_OTP_CUE_RE =
-  /(?:验证码|校验码|动态码|安全码|登录码|确认码|verification\s*code|security\s*code|login\s*code|sign[-\s]?in\s*code|one[-\s]?time\s*(?:password|code)|passcode|auth(?:entication)?\s*code|\botp\b)\s*(?:是|为|is|:|：|-)?\s*(?:[A-Z]-)?(\d{4,8})(?![0-9A-Za-z])/gi;
+  /(?:\u9a8c\u8bc1\u7801|\u6821\u9a8c\u7801|\u52a8\u6001\u7801|\u5b89\u5168\u7801|\u767b\u5f55\u7801|\u786e\u8ba4\u7801|verification\s*code|security\s*code|login\s*code|sign[-\s]?in\s*code|one[-\s]?time\s*(?:password|code)|passcode|auth(?:entication)?\s*code|\botp\b)\s*(?:\u662f|\u4e3a|is|:|\uff1a|-)?\s*(?:[A-Z]-)?(\d{4,8})(?![0-9A-Za-z])/gi;
 
 const MAGIC_LINK_CONTEXT_RE =
-  /magic\s*link|sign[-\s]?in\s*link|login\s*link|verify\s*your\s*email|confirm\s*your\s*email|点击(?:下方)?链接(?:登录|验证)|登录链接|验证链接/i;
+  /magic\s*link|sign[-\s]?in\s*link|login\s*link|verify\s*your\s*email|confirm\s*your\s*email|\u70b9\u51fb(?:\u4e0b\u65b9)?\u94fe\u63a5(?:\u767b\u5f55|\u9a8c\u8bc1)|\u767b\u5f55\u94fe\u63a5|\u9a8c\u8bc1\u94fe\u63a5/i;
 
 function isLikelyCalendarYear(digits: string): boolean {
   if (digits.length !== 4) return false;
@@ -42,9 +42,9 @@ function scrubFalsePositiveNumericNoise(input: string): string {
     .replace(/(?:localhost|127\.0\.0\.1|[a-z0-9-]+\.[a-z]{2,}):\d{2,5}/gi, ' ')
     .replace(/\bport\s*:?\s*\d{2,5}\b/gi, ' ')
     .replace(/(?:USD|CNY|RMB|EUR|GBP|\$|¥|€|£)\s*\d[\d,]*(?:\.\d+)?/gi, ' ')
-    .replace(/\d[\d,]*(?:\.\d+)?\s*(?:USD|CNY|RMB|EUR|GBP|元|美元|GB|MB|KB|%)/gi, ' ')
-    .replace(/\b(?:19|20)\d{2}[-/.年]\d{1,2}(?:[-/.月]\d{1,2}日?)?/g, ' ')
-    .replace(/(?:19|20)\d{2}\s*(?:年|版|年度)/g, ' ')
+    .replace(/\d[\d,]*(?:\.\d+)?\s*(?:USD|CNY|RMB|EUR|GBP|\u5143|\u7f8e\u5143|GB|MB|KB|%)/gi, ' ')
+    .replace(/\b(?:19|20)\d{2}[-/.\u5e74]\d{1,2}(?:[-/.\u6708]\d{1,2}\u65e5?)?/g, ' ')
+    .replace(/(?:19|20)\d{2}\s*(?:\u5e74|\u7248|\u5e74\u5ea6)/g, ' ')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
     .replace(/(?:invoice|order|ticket|issue|pr)\s*#?[a-z0-9-]*/gi, ' ')
     .replace(/#[a-z0-9-]*\d{3,}/gi, ' ');

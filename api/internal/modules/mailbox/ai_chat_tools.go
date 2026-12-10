@@ -132,7 +132,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 		}
 		subj := strings.TrimSpace(masked.Subject)
 		if subj == "" {
-			subj = "(无主题)"
+			subj = "(\u65e0\u4e3b\u9898)"
 		}
 		plain, _ := maskedPlainBody(masked)
 		if lowerQuery != "" && !strings.Contains(strings.ToLower(from+"\n"+subj+"\n"+plain), lowerQuery) {

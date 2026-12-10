@@ -35,11 +35,11 @@ interface StoredBotSettings {
   updatedAt: string | null;
 }
 
-const billPattern = /invoice|bill|receipt|payment|statement|alert|security|账单|发票|付款|收据|告警|续费/iu;
-const promoPattern = /newsletter|promo|digest|marketing|unsubscribe|weekly|推广|订阅|周报|活动|通知/iu;
-const urgentPattern = /\?|？|urgent|asap|deadline|approve|reply|review|请|确认|审批|合同|报价|尽快/iu;
-const draftAskPattern = /draft|reply|respond|起草|帮我回|回复/iu;
-const archiveAskPattern = /archive|clean|promo|newsletter|归档|清理|推广|通知/iu;
+const billPattern = /invoice|bill|receipt|payment|statement|alert|security|\u8d26\u5355|\u53d1\u7968|\u4ed8\u6b3e|\u6536\u636e|\u544a\u8b66|\u7eed\u8d39/iu;
+const promoPattern = /newsletter|promo|digest|marketing|unsubscribe|weekly|\u63a8\u5e7f|\u8ba2\u9605|\u5468\u62a5|\u6d3b\u52a8|\u901a\u77e5/iu;
+const urgentPattern = /\?|\uff1f|urgent|asap|deadline|approve|reply|review|\u8bf7|\u786e\u8ba4|\u5ba1\u6279|\u5408\u540c|\u62a5\u4ef7|\u5c3d\u5feb/iu;
+const draftAskPattern = /draft|reply|respond|\u8d77\u8349|\u5e2e\u6211\u56de|\u56de\u590d/iu;
+const archiveAskPattern = /archive|clean|promo|newsletter|\u5f52\u6863|\u6e05\u7406|\u63a8\u5e7f|\u901a\u77e5/iu;
 
 function maskWebhookUrl(url: string): string {
   if (!url) return '';
@@ -189,7 +189,7 @@ export class MockAiCopilotStore {
           from: formatFrom(item.from),
           subject: item.subject,
           summary: item.snippet || item.subject,
-          kind: /alert|security|告警/iu.test(text) ? 'security_alert' : 'invoice',
+          kind: /alert|security|\u544a\u8b66/iu.test(text) ? 'security_alert' : 'invoice',
           received_at: item.created_at,
         });
       } else if (promoPattern.test(text)) {
@@ -203,7 +203,7 @@ export class MockAiCopilotStore {
           from: formatFrom(item.from),
           subject: item.subject,
           summary: item.snippet || item.subject,
-          category: /deadline|before|前/iu.test(text) ? 'deadline' : 'reply',
+          category: /deadline|before|\u524d/iu.test(text) ? 'deadline' : 'reply',
           due_at: null,
           received_at: item.created_at,
         });
