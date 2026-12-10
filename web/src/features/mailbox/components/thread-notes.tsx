@@ -40,8 +40,12 @@ export function ThreadNotes({
   const remove = useDeleteThreadNote(organizationId, mailboxId, threadId);
   const members = useOrganizationMembers(organizationId, query.isSuccess);
   const [draft, setDraft] = useState('');
+  const [composing, setComposing] = useState(false);
   const notes = query.data;
   if (!notes) return null;
+  // With no notes the section steps aside for the message and the reply: a viewer has nothing to
+  // read, and a sender gets a one-line entry that opens the composer.
+  if (notes.length === 0 && !canSend) return null;
 
   const names = new Map(
     (members.data?.items ?? []).map(member => [
@@ -63,6 +67,24 @@ export function ThreadNotes({
     add.mutate(body, { onSuccess: () => setDraft('') });
   };
 
+  if (notes.length === 0 && !composing && !draft && !failed) {
+    return (
+      <section aria-label={t('notes.label')} className="text-sm">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="-ml-2 text-text-muted hover:text-text-main"
+          icon={<MessageSquareText className="size-4" aria-hidden="true" />}
+          title={t('notes.hint')}
+          onClick={() => setComposing(true)}
+        >
+          {t('notes.open')}
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={t('notes.label')}
@@ -76,7 +98,7 @@ export function ThreadNotes({
         ) : null}
       </header>
       {notes.length === 0 ? (
-        <p className="text-muted-foreground">{t('notes.empty')}</p>
+        composing ? null : <p className="text-muted-foreground">{t('notes.empty')}</p>
       ) : (
         <ol className="space-y-2">
           {notes.map(note => (
@@ -115,12 +137,19 @@ export function ThreadNotes({
           <Textarea
             value={draft}
             rows={2}
+            // Opened from the entry line, the composer takes focus so typing can start at once.
+            autoFocus={composing && notes.length === 0}
             aria-label={t('notes.placeholder')}
             placeholder={t('notes.placeholder')}
             aria-invalid={tooLong || undefined}
             onChange={event => setDraft(event.target.value)}
             onKeyDown={event => {
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
+              // Escape on an empty composer folds it back to the entry line.
+              if (event.key === 'Escape' && !draft.trim() && notes.length === 0) {
+                event.stopPropagation();
+                setComposing(false);
+              }
             }}
           />
           <div className="flex items-center gap-2">

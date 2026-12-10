@@ -14,7 +14,8 @@ describe('console public boundary', () => {
 
     expect(page).toContain("t('home.quickLinks.apiAccess.title')");
     expect(page).toContain('href: ROUTES.CONSOLE.SETTINGS');
-    expect(page).toContain('href={ROUTES.SITE.HOME}');
+    // The site link lives at the sidebar's foot, not twice on the home page.
+    expect(page).not.toContain('ROUTES.SITE.HOME');
     expect(`${page}\n${english}\n${chinese}`).not.toMatch(/github\.com|OpenAPI/i);
     expect(english).toContain('Manage user-owned API keys');
     expect(chinese).toContain('管理用户 API 密钥');

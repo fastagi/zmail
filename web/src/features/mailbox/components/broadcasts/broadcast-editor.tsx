@@ -1,12 +1,15 @@
 'use client';
 
 import { useId } from 'react';
-import { AlertCircle, Clock, Save, Send, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { AlertCircle, Clock, Inbox, Save, Send, Trash2, Users } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   Select,
   SelectContent,
@@ -34,6 +37,7 @@ import {
   MAIL_BROADCAST_TEST_WAIT_MIN_MINUTES,
 } from '@/features/mailbox/schemas';
 import type { MailBroadcast } from '@/features/mailbox/types';
+import { ROUTES } from '@/constants/routes';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
@@ -54,6 +58,10 @@ export function BroadcastEditor({
   const editor = useBroadcastEditor({ broadcast, onBack, onSaved });
   const ids = {
     name: useId(),
+    contentHeading: useId(),
+    subject: useId(),
+    body: useId(),
+    bodyHint: useId(),
     from: useId(),
     template: useId(),
     list: useId(),
@@ -113,45 +121,102 @@ export function BroadcastEditor({
           </Button>
         ) : null}
       </div>
-      {!editor.loading && !editor.ready ? (
-        <Alert>
-          <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertDescription>{t('broadcasts.needsSetup')}</AlertDescription>
-        </Alert>
+      {!editor.loading && (editor.missingMailbox || editor.missingList) ? (
+        <SetupChecklist missingMailbox={editor.missingMailbox} missingList={editor.missingList} />
       ) : null}
-      <div className={cn('grid gap-6', editor.activeTemplate !== null && 'lg:grid-cols-2')}>
-        <form onSubmit={editor.submit} className="min-w-0 max-w-2xl space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor={ids.name}>{t('broadcasts.name')}</Label>
-            <Input
-              id={ids.name}
-              value={editor.name}
-              maxLength={MAIL_BROADCAST_NAME_MAX_LENGTH}
-              placeholder={t('broadcasts.namePlaceholder')}
-              disabled={editor.pending}
-              onChange={event => editor.setName(event.target.value)}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor={ids.domain}>{t('broadcasts.fromDomain')}</Label>
-              <Select
-                value={editor.currentDomain ?? ''}
-                disabled={editor.pending || editor.senderDomains.length === 0}
-                onValueChange={value => editor.selectDomain(value)}
+      <div className={cn('grid gap-6', editor.previewSource !== null && 'lg:grid-cols-2')}>
+        <form onSubmit={editor.submit} className="min-w-0 max-w-2xl space-y-5">
+          <section className="space-y-3" aria-labelledby={ids.contentHeading}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id={ids.contentHeading} className="text-sm font-medium">
+                {t('broadcasts.content')}
+              </h2>
+              <ToggleGroup
+                type="single"
+                size="sm"
+                variant="outline"
+                value={editor.mode}
+                disabled={editor.pending}
+                aria-label={t('broadcasts.contentSource')}
+                onValueChange={value => {
+                  if (value === 'write' || value === 'template') editor.setMode(value);
+                }}
               >
-                <SelectTrigger id={ids.domain} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {editor.senderDomains.map(domain => (
-                    <SelectItem key={domain} value={domain}>
-                      {domain}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <ToggleGroupItem value="write">{t('broadcasts.writeHere')}</ToggleGroupItem>
+                <ToggleGroupItem value="template">{t('broadcasts.useTemplate')}</ToggleGroupItem>
+              </ToggleGroup>
             </div>
+            {editor.mode === 'write' ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor={ids.subject}>{t('broadcasts.subject')}</Label>
+                  <Input
+                    id={ids.subject}
+                    value={editor.subject}
+                    placeholder={t('broadcasts.subjectPlaceholder')}
+                    disabled={editor.pending}
+                    onChange={event => editor.setSubject(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={ids.body}>{t('broadcasts.body')}</Label>
+                  <Textarea
+                    id={ids.body}
+                    rows={10}
+                    value={editor.body}
+                    placeholder={t('broadcasts.bodyPlaceholder', { name: '{{first_name}}' })}
+                    aria-describedby={ids.bodyHint}
+                    disabled={editor.pending}
+                    onChange={event => editor.setBody(event.target.value)}
+                  />
+                  <p id={ids.bodyHint} className="text-xs text-muted-foreground">
+                    {t('broadcasts.bodyHint', { first: '{{first_name}}', last: '{{last_name}}' })}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                {editor.templates.length === 0 && !editor.loading ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('broadcasts.noTemplates')}{' '}
+                    <Link
+                      href={ROUTES.CONSOLE.MAIL_TEMPLATES}
+                      className="font-medium text-text-main underline-offset-4 hover:underline"
+                    >
+                      {t('broadcasts.createTemplate')}
+                    </Link>
+                  </p>
+                ) : (
+                  select(
+                    ids.template,
+                    t('broadcasts.template'),
+                    editor.templateId,
+                    editor.setTemplateId,
+                    editor.templates.map(template => ({ id: template.id, label: template.name }))
+                  )
+                )}
+                {editor.activeTemplate === null ? null : (
+                  <SharedValues
+                    template={editor.activeTemplate}
+                    values={editor.variables}
+                    disabled={editor.pending}
+                    onChange={editor.setVariable}
+                  />
+                )}
+              </>
+            )}
+          </section>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {select(
+              ids.list,
+              t('broadcasts.list'),
+              editor.listId,
+              editor.setListId,
+              editor.lists.map(list => ({
+                id: list.id,
+                label: t('broadcasts.listOption', { name: list.name, count: list.contact_count }),
+              }))
+            )}
             {select(
               ids.from,
               t('broadcasts.from'),
@@ -166,108 +231,122 @@ export function BroadcastEditor({
                 .map(mailbox => ({ id: mailbox.id, label: mailbox.address }))
             )}
           </div>
-          {select(
-            ids.template,
-            t('broadcasts.template'),
-            editor.templateId,
-            editor.setTemplateId,
-            editor.templates.map(template => ({ id: template.id, label: template.name }))
-          )}
-          {select(
-            ids.list,
-            t('broadcasts.list'),
-            editor.listId,
-            editor.setListId,
-            editor.lists.map(list => ({
-              id: list.id,
-              label: t('broadcasts.listOption', { name: list.name, count: list.contact_count }),
-            }))
-          )}
-          {editor.activeTemplate === null ? null : (
-            <SharedValues
-              template={editor.activeTemplate}
-              values={editor.variables}
-              disabled={editor.pending}
-              onChange={editor.setVariable}
-            />
-          )}
-          <div className="space-y-2">
-            <Label htmlFor={ids.label}>{t('broadcasts.label')}</Label>
-            <Input
-              id={ids.label}
-              value={editor.label}
-              maxLength={MAIL_BROADCAST_LABEL_MAX_LENGTH}
-              placeholder={t('broadcasts.labelPlaceholder')}
-              aria-describedby={ids.labelHint}
-              disabled={editor.pending}
-              onChange={event => editor.setLabel(event.target.value)}
-            />
-            <p id={ids.labelHint} className="text-xs text-muted-foreground">
-              {t('broadcasts.labelHint')}
-            </p>
-          </div>
-          <fieldset className="space-y-3 rounded-md border p-3">
-            <div className="flex items-center gap-2">
-              <input
-                id={ids.staged}
-                type="checkbox"
-                className="size-4"
-                checked={editor.testPercent > 0}
-                disabled={editor.pending}
-                aria-describedby={ids.stagedHint}
-                onChange={event => editor.setTestPercent(event.target.checked ? 10 : 0)}
-              />
-              <Label htmlFor={ids.staged}>{t('broadcasts.staged')}</Label>
-            </div>
-            <p id={ids.stagedHint} className="text-xs text-muted-foreground">
-              {t('broadcasts.stagedHint')}
-            </p>
-            {editor.testPercent > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor={ids.percent}>{t('broadcasts.testPercent')}</Label>
-                  <Input
-                    id={ids.percent}
-                    type="number"
-                    min={1}
-                    max={MAIL_BROADCAST_TEST_MAX_PERCENT}
-                    value={editor.testPercent}
-                    disabled={editor.pending}
-                    onChange={event =>
-                      editor.setTestPercent(
-                        Math.min(
-                          MAIL_BROADCAST_TEST_MAX_PERCENT,
-                          Math.max(1, Number(event.target.value) || 1)
-                        )
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={ids.wait}>{t('broadcasts.testWait')}</Label>
-                  <Input
-                    id={ids.wait}
-                    type="number"
-                    min={MAIL_BROADCAST_TEST_WAIT_MIN_MINUTES}
-                    max={MAIL_BROADCAST_TEST_WAIT_MAX_MINUTES}
-                    value={editor.testWait}
-                    disabled={editor.pending}
-                    onChange={event =>
-                      editor.setTestWait(
-                        Math.min(
-                          MAIL_BROADCAST_TEST_WAIT_MAX_MINUTES,
-                          Math.max(
-                            MAIL_BROADCAST_TEST_WAIT_MIN_MINUTES,
-                            Number(event.target.value) || 0
-                          )
-                        )
-                      )
-                    }
-                  />
-                </div>
+          <details className="group rounded-md border px-3 py-2 [&[open]]:pb-3">
+            <summary className="cursor-pointer text-sm font-medium text-text-subtle select-none">
+              {t('broadcasts.moreSettings')}
+            </summary>
+            <div className="mt-3 space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor={ids.name}>{t('broadcasts.name')}</Label>
+                <Input
+                  id={ids.name}
+                  value={editor.name}
+                  maxLength={MAIL_BROADCAST_NAME_MAX_LENGTH}
+                  placeholder={editor.effectiveName || t('broadcasts.namePlaceholder')}
+                  disabled={editor.pending}
+                  onChange={event => editor.setName(event.target.value)}
+                />
               </div>
-            ) : null}
-          </fieldset>
+              {editor.senderDomains.length > 1 ? (
+                <div className="space-y-2">
+                  <Label htmlFor={ids.domain}>{t('broadcasts.fromDomain')}</Label>
+                  <Select
+                    value={editor.currentDomain ?? ''}
+                    disabled={editor.pending || editor.senderDomains.length === 0}
+                    onValueChange={value => editor.selectDomain(value)}
+                  >
+                    <SelectTrigger id={ids.domain} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {editor.senderDomains.map(domain => (
+                        <SelectItem key={domain} value={domain}>
+                          {domain}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              <div className="space-y-2">
+                <Label htmlFor={ids.label}>{t('broadcasts.label')}</Label>
+                <Input
+                  id={ids.label}
+                  value={editor.label}
+                  maxLength={MAIL_BROADCAST_LABEL_MAX_LENGTH}
+                  placeholder={t('broadcasts.labelPlaceholder')}
+                  aria-describedby={ids.labelHint}
+                  disabled={editor.pending}
+                  onChange={event => editor.setLabel(event.target.value)}
+                />
+                <p id={ids.labelHint} className="text-xs text-muted-foreground">
+                  {t('broadcasts.labelHint')}
+                </p>
+              </div>
+              <fieldset className="space-y-3 rounded-md border p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    id={ids.staged}
+                    type="checkbox"
+                    className="size-4"
+                    checked={editor.testPercent > 0}
+                    disabled={editor.pending}
+                    aria-describedby={ids.stagedHint}
+                    onChange={event => editor.setTestPercent(event.target.checked ? 10 : 0)}
+                  />
+                  <Label htmlFor={ids.staged}>{t('broadcasts.staged')}</Label>
+                </div>
+                <p id={ids.stagedHint} className="text-xs text-muted-foreground">
+                  {t('broadcasts.stagedHint')}
+                </p>
+                {editor.testPercent > 0 ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor={ids.percent}>{t('broadcasts.testPercent')}</Label>
+                      <Input
+                        id={ids.percent}
+                        type="number"
+                        min={1}
+                        max={MAIL_BROADCAST_TEST_MAX_PERCENT}
+                        value={editor.testPercent}
+                        disabled={editor.pending}
+                        onChange={event =>
+                          editor.setTestPercent(
+                            Math.min(
+                              MAIL_BROADCAST_TEST_MAX_PERCENT,
+                              Math.max(1, Number(event.target.value) || 1)
+                            )
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={ids.wait}>{t('broadcasts.testWait')}</Label>
+                      <Input
+                        id={ids.wait}
+                        type="number"
+                        min={MAIL_BROADCAST_TEST_WAIT_MIN_MINUTES}
+                        max={MAIL_BROADCAST_TEST_WAIT_MAX_MINUTES}
+                        value={editor.testWait}
+                        disabled={editor.pending}
+                        onChange={event =>
+                          editor.setTestWait(
+                            Math.min(
+                              MAIL_BROADCAST_TEST_WAIT_MAX_MINUTES,
+                              Math.max(
+                                MAIL_BROADCAST_TEST_WAIT_MIN_MINUTES,
+                                Number(event.target.value) || 0
+                              )
+                            )
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </fieldset>
+            </div>
+          </details>
           <p className="text-sm text-muted-foreground">{t('broadcasts.safetyHint')}</p>
           {editor.errorKey ? (
             <Alert variant="destructive">
@@ -280,7 +359,9 @@ export function BroadcastEditor({
               type="submit"
               variant={editor.savedId === null ? 'default' : 'outline'}
               loading={editor.saving && editor.confirm === null}
-              disabled={(!editor.dirty && editor.savedId !== null) || !editor.ready || editor.pending}
+              disabled={
+                (!editor.dirty && editor.savedId !== null) || !editor.ready || editor.pending
+              }
               icon={<Save className="size-4" />}
             >
               {t('broadcasts.save')}
@@ -318,7 +399,9 @@ export function BroadcastEditor({
                     type="button"
                     variant="outline"
                     loading={(editor.saving || editor.sending) && editor.confirm === 'schedule'}
-                    disabled={!editor.ready || !enabled || editor.pending || editor.scheduleAt === ''}
+                    disabled={
+                      !editor.ready || !enabled || editor.pending || editor.scheduleAt === ''
+                    }
                     icon={<Clock className="size-4" />}
                     onClick={editor.requestSchedule}
                   >
@@ -332,27 +415,23 @@ export function BroadcastEditor({
             <p className="text-sm text-muted-foreground">{t('broadcasts.managersSend')}</p>
           ) : null}
         </form>
-        {editor.activeTemplate !== null ? (
+        {editor.previewSource !== null ? (
           <BroadcastPreview
-            key={editor.activeTemplate.id}
-            template={editor.activeTemplate}
+            key={editor.mode === 'template' ? (editor.templateId ?? 'none') : 'written'}
+            template={editor.previewSource}
             values={editor.variables}
           />
         ) : null}
       </div>
       {editor.confirm === 'send' || editor.confirm === 'schedule' ? (
         <ConfirmDialog
-          title={t(
-            editor.confirm === 'send' ? 'broadcasts.sendTitle' : 'broadcasts.scheduleTitle'
-          )}
+          title={t(editor.confirm === 'send' ? 'broadcasts.sendTitle' : 'broadcasts.scheduleTitle')}
           description={t(
             editor.confirm === 'send'
               ? 'broadcasts.sendDescription'
               : 'broadcasts.scheduleDescription'
           )}
-          confirmLabel={t(
-            editor.confirm === 'send' ? 'broadcasts.sendNow' : 'broadcasts.schedule'
-          )}
+          confirmLabel={t(editor.confirm === 'send' ? 'broadcasts.sendNow' : 'broadcasts.schedule')}
           pending={editor.saving || editor.sending}
           onCancel={() => editor.setConfirm(null)}
           onConfirm={() => void editor.start(editor.confirm === 'schedule')}
@@ -377,13 +456,56 @@ export function BroadcastEditor({
           cancelLabel={t('broadcasts.keep')}
           destructive
           pending={false}
-          onCancel={() => editor.setConfirm(null)}
+          onCancel={() => {
+            editor.setConfirm(null);
+            editor.stay();
+          }}
           onConfirm={() => {
             editor.setConfirm(null);
-            onBack();
+            editor.leave(onBack);
           }}
         />
       ) : null}
     </div>
+  );
+}
+
+/** What a broadcast still needs before it can be sent, each with the page that creates it. */
+function SetupChecklist({
+  missingMailbox,
+  missingList,
+}: {
+  missingMailbox: boolean;
+  missingList: boolean;
+}) {
+  const t = useT('mailbox');
+  const items = [
+    missingMailbox
+      ? { icon: Inbox, label: t('broadcasts.needMailbox'), href: ROUTES.CONSOLE.MAILBOXES }
+      : null,
+    missingList
+      ? { icon: Users, label: t('broadcasts.needList'), href: ROUTES.CONSOLE.MAIL_CONTACTS }
+      : null,
+  ].filter(item => item !== null);
+  return (
+    <Alert>
+      <AlertCircle className="size-4" aria-hidden="true" />
+      <AlertDescription className="space-y-2">
+        <p>{t('broadcasts.needsSetup')}</p>
+        <ul className="flex flex-wrap gap-2">
+          {items.map(item => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="inline-flex items-center gap-1.5 rounded-md border bg-bg-surface px-2.5 py-1 text-sm font-medium text-text-main hover:bg-row-hover focus-ring"
+              >
+                <item.icon className="size-3.5" aria-hidden="true" />
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }

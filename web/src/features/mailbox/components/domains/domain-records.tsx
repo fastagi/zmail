@@ -1,9 +1,11 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
+import { useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -106,10 +108,79 @@ export function RecordHelp({ domain }: { domain: MailDomain }) {
   );
 }
 
+// A DNS string holds at most 255 characters; longer TXT values (DKIM keys) span several.
+const TXT_STRING_MAX = 255;
+const HOSTNAME_TYPES = new Set(['MX', 'CNAME', 'NS']);
+
+const absolute = (name: string) => (name.endsWith('.') ? name : `${name}.`);
+
+function txtStrings(value: string): string {
+  const parts: string[] = [];
+  for (let index = 0; index < value.length; index += TXT_STRING_MAX) {
+    const part = value.slice(index, index + TXT_STRING_MAX);
+    parts.push(`"${part.replace(/[\\"]/gu, match => `\\${match}`)}"`);
+  }
+  return parts.join(' ');
+}
+
+/**
+ * The records still to add, as zone file lines most DNS hosts import in one step (Cloudflare,
+ * Route 53, and others accept BIND format); one per line, ending with a newline.
+ */
+export function zoneFileSnippet(records: MailDomainRecord[]): string {
+  return records
+    .map(record => {
+      const type = record.type.toUpperCase();
+      const value =
+        type === 'TXT'
+          ? txtStrings(record.content)
+          : HOSTNAME_TYPES.has(type)
+            ? absolute(record.content)
+            : record.content;
+      const priority = type === 'MX' && record.priority !== undefined ? `${record.priority} ` : '';
+      return `${absolute(record.name)} 3600 IN ${type} ${priority}${value}\n`;
+    })
+    .join('');
+}
+
+/** Copies every record that still needs adding at once, when there is more than one. */
+function CopyRecordsToAdd({ records }: { records: MailDomainRecord[] }) {
+  const t = useT('mailbox');
+  const [copied, setCopied] = useState(false);
+  const toAdd = records.filter(record => record.status !== 'ok' && record.content !== '');
+  if (toAdd.length < 2) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(zoneFileSnippet(toAdd));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2_000);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+      <p className="text-xs text-muted-foreground">{t('domain.copyRecordsHint')}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        onClick={() => void copy()}
+      >
+        {copied
+          ? t('domain.copiedRecords', { count: toAdd.length })
+          : t('domain.copyRecords', { count: toAdd.length })}
+      </Button>
+    </div>
+  );
+}
+
 export function RecordTable({ records }: { records: MailDomainRecord[] }) {
   const t = useT('mailbox');
   return (
     <div className="overflow-x-auto">
+      <CopyRecordsToAdd records={records} />
       <Table>
         <TableHeader>
           <TableRow>

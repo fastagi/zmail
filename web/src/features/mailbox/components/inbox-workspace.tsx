@@ -5,7 +5,6 @@ import { Mail, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
-  ComposeDialog,
   ExternalMailboxDialogs,
   InboxFrame,
   InboxOverlayDialogs,
@@ -206,21 +205,6 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
         />
         {externalDialogs}
       </InboxFrame>
-    );
-  }
-
-  if (state.draft?.draft.mode === 'compose' && state.sendableIds.has(state.draft.mailbox.id)) {
-    return (
-      <Suspense fallback={null}>
-        <ComposeDialog
-          inline
-          mailbox={state.draft.mailbox}
-          fromOptions={state.sendable}
-          draft={state.draft.draft}
-          onClose={() => state.setDraft(null)}
-          onReopen={state.reopenDraft(state.draft)}
-        />
-      </Suspense>
     );
   }
 

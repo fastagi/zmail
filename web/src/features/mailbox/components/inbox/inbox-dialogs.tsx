@@ -10,7 +10,10 @@ import type { ComposeDraft } from '@/features/mailbox/components/compose-drafts'
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
 import type { BriefingMessageSelection } from '@/features/mailbox/components/inbox-briefing-dialog';
 import type { ReadyScope } from '@/features/mailbox/components/inbox/inbox-url';
-import { InboxListHeaderSkeleton, InboxListSkeleton } from '@/features/mailbox/components/inbox-list';
+import {
+  InboxListHeaderSkeleton,
+  InboxListSkeleton,
+} from '@/features/mailbox/components/inbox-list';
 import {
   InboxSidebar,
   visibleRoles,
@@ -409,7 +412,10 @@ export function InboxOverlayDialogs({
         </Suspense>
       ) : null}
 
-      {claimPublicMounted && publicMailboxOptions && onClaimPublicOpenChange && onPublicMailboxClaimed ? (
+      {claimPublicMounted &&
+      publicMailboxOptions &&
+      onClaimPublicOpenChange &&
+      onPublicMailboxClaimed ? (
         <Suspense fallback={null}>
           <ClaimPublicMailboxDialog
             open={claimPublicOpen}
@@ -551,7 +557,7 @@ export function ReaderSkeleton() {
     <div className="flex h-full min-h-0 flex-col" aria-hidden="true">
       <div className="h-[52px] shrink-0 border-b border-border-subtle" />
       <div className="py-[34px]">
-        <ReaderArticleSkeleton className="mx-auto w-full max-w-[640px] space-y-4 px-5 sm:px-7" />
+        <ReaderArticleSkeleton className="w-full max-w-[760px] space-y-4 px-5 sm:px-7" />
       </div>
     </div>
   );

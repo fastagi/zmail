@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,10 +18,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { LinkifiedText } from '@/features/mailbox/components/linkified-text';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
+import { TRACKING_HINT_RE } from '@/features/mailbox/utils/tracking-hint';
+import { VERIFICATION_HINT_RE } from '@/features/mailbox/utils/verification-hint';
+import { KEY_FACTS_HINT_RE } from '@/features/mailbox/utils/key-facts-hint';
+import { UNSUBSCRIBE_HINT_RE } from '@/features/mailbox/utils/unsubscribe-hint';
+import { MEETING_HINT_RE } from '@/features/mailbox/utils/meeting-hint';
 import {
   ErrorAlert,
   ReaderArticleSkeleton,
@@ -37,13 +41,22 @@ import {
   useRevealMailMessage,
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
-import {
-  extractMagicLoginLink,
-  type MagicLoginLink,
-} from '@/features/mailbox/utils/magic-link';
+import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
+
+const PackageTrackingChip = lazy(
+  () => import('@/features/mailbox/components/package-tracking-chip')
+);
+
+const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
+const VerificationCodeCard = lazy(
+  () => import('@/features/mailbox/components/verification-code-card')
+);
+const KeyFactsStrip = lazy(() => import('@/features/mailbox/components/key-facts-strip'));
+const UnsubscribeChip = lazy(() => import('@/features/mailbox/components/unsubscribe-chip'));
+const MeetingJoinButton = lazy(() => import('@/features/mailbox/components/meeting-join-button'));
 
 /** What the reading pane needs to act on the messages it shows. */
 export interface ReaderProps {
@@ -58,8 +71,9 @@ export interface ReaderProps {
   onClose: () => void;
   /** Opens the next message once the open one was moved out of the view; `onClose` without it. */
   onLeave?: () => void;
-  onReply: (message: MailMessage) => void;
-  onReplyAll: (message: MailMessage) => void;
+  /** `typed` is text the member already wrote for this reply; it goes above the quote. */
+  onReply: (message: MailMessage, typed?: string) => void;
+  onReplyAll: (message: MailMessage, typed?: string) => void;
   onForward: (message: MailMessage) => void;
 }
 
@@ -81,22 +95,23 @@ function ReaderSubject({ subject, layout }: { subject: string; layout: ReaderLay
   if (layout.variant !== 'article') {
     return <h3 className="text-lg font-semibold break-words">{subject || t('list.noSubject')}</h3>;
   }
+  // The mailbox is a label after the subject, as a mail client tags a thread.
   return (
-    <header>
+    <header className="mb-[14px] flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <h2 className="min-w-0 font-serif text-[30px] leading-[1.25] font-semibold tracking-[-0.01em] break-words">
+        {subject || t('list.noSubject')}
+      </h2>
       {layout.kicker ? (
         <p className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] bg-row-selected px-2 py-0.5 text-xs text-text-subtle">
           <Inbox className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 truncate">{layout.kicker}</span>
         </p>
       ) : null}
-      <h2 className="mt-2 mb-[18px] font-serif text-[30px] leading-[1.25] font-semibold tracking-[-0.01em] break-words">
-        {subject || t('list.noSubject')}
-      </h2>
     </header>
   );
 }
 
-const articleClassName = 'mx-auto w-full max-w-[640px] space-y-4 px-5 sm:px-7';
+const articleClassName = 'w-full max-w-[760px] space-y-4 px-5 sm:px-7';
 
 /** The originals of the messages revealed in this reader, by message id. */
 type RevealedMessages = ReadonlyMap<number, MailMessage>;
@@ -139,6 +154,7 @@ export function ThreadView({
   const t = useT('mailbox');
   const query = useMailThread(useMailOrganizationId(), reader.mailboxId, threadId);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  const [unfolded, setUnfolded] = useState(false);
   const { revealed, remember } = useRevealedMessages(threadId);
   const layout = { variant, kicker };
 
@@ -158,25 +174,41 @@ export function ThreadView({
                 canSend={reader.canSend}
               />
             ) : null}
-            <ol aria-label={t('thread.label')} className="space-y-3">
-              {messages.map(message => (
-                <li key={message.id}>
-                  {message.id === newest.id || expanded.has(message.id) ? (
-                    <MessageCard
-                      message={message}
-                      revealed={revealed.get(message.id) ?? null}
-                      onRevealed={remember}
-                      reader={reader}
-                      variant={variant}
-                    />
-                  ) : (
-                    <CollapsedMessage
-                      message={message}
-                      onExpand={() => setExpanded(current => new Set(current).add(message.id))}
-                    />
-                  )}
-                </li>
-              ))}
+            <ol aria-label={t('thread.label')} className="space-y-2">
+              {messages.map((message, index) => {
+                // A long thread keeps its first message and the one before the newest; the ones
+                // between fold into a single "N more" line until the reader asks for them.
+                const folded = foldedRange(messages.length, unfolded);
+                if (folded && index >= folded.from && index <= folded.to) {
+                  if (expanded.has(message.id)) return null;
+                  return index === folded.from ? (
+                    <li key="folded">
+                      <FoldedMessages
+                        count={folded.to - folded.from + 1}
+                        onUnfold={() => setUnfolded(true)}
+                      />
+                    </li>
+                  ) : null;
+                }
+                return (
+                  <li key={message.id}>
+                    {message.id === newest.id || expanded.has(message.id) ? (
+                      <MessageCard
+                        message={message}
+                        revealed={revealed.get(message.id) ?? null}
+                        onRevealed={remember}
+                        reader={reader}
+                        variant={variant}
+                      />
+                    ) : (
+                      <CollapsedMessage
+                        message={message}
+                        onExpand={() => setExpanded(current => new Set(current).add(message.id))}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ol>
             {reader.shared ? (
               <ThreadNotes
@@ -338,6 +370,31 @@ function senderName(message: MailMessage): string {
   return message.from.name || message.from.address;
 }
 
+/** The messages of a long thread that fold into one line: all but the first and the last two. */
+function foldedRange(count: number, unfolded: boolean): { from: number; to: number } | null {
+  if (unfolded || count < 5) return null;
+  return { from: 1, to: count - 3 };
+}
+
+/** The folded middle of a long thread, as a line with the count across it. */
+function FoldedMessages({ count, onUnfold }: { count: number; onUnfold: () => void }) {
+  const t = useT('mailbox');
+  return (
+    <button
+      type="button"
+      aria-expanded={false}
+      className="group flex w-full items-center gap-3 py-1 text-xs text-text-muted focus-ring"
+      onClick={onUnfold}
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+      <span className="rounded-full border border-border-subtle bg-bg-surface px-3 py-1 font-medium transition-colors group-hover:border-border group-hover:text-text-main">
+        {t('thread.more', { count })}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+    </button>
+  );
+}
+
 /** A message of a thread that is not open: who, when, and the start of its text. */
 function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpand: () => void }) {
   const t = useT('mailbox');
@@ -349,19 +406,18 @@ function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpan
       aria-expanded={false}
       aria-label={t('thread.expand', { sender: senderName(message) })}
       className={cn(
-        'flex w-full items-start gap-3 rounded-md border px-4 py-3 text-left transition-colors focus-ring hover:bg-accent/70',
+        'flex w-full items-center gap-3 rounded-md border border-border-subtle px-4 py-2.5 text-left text-sm transition-colors focus-ring hover:bg-row-hover',
         message.direction === 'outbound' && 'border-l-2 border-l-primary/60'
       )}
       onClick={onExpand}
     >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{senderName(message)}</span>
-          {message.direction === 'outbound' ? <SentMark /> : null}
-        </span>
-        <span className="block truncate text-sm text-muted-foreground">{snippet}</span>
+      {/* Who and the start of what they said on one line, as a mail client lists a thread. */}
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="max-w-[12rem] truncate font-medium">{senderName(message)}</span>
+        {message.direction === 'outbound' ? <SentMark /> : null}
       </span>
-      <time dateTime={message.created_at} className="shrink-0 text-xs text-muted-foreground">
+      <span className="min-w-0 flex-1 truncate text-text-muted">{snippet}</span>
+      <time dateTime={message.created_at} className="shrink-0 text-xs text-text-muted">
         {formatter.format(new Date(message.created_at))}
       </time>
     </button>
@@ -440,16 +496,63 @@ function MessageCard({
         </Alert>
       ) : null}
 
-      <MailAttachmentList message={message} />
+      {!isMasked &&
+      VERIFICATION_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <VerificationCodeCard
+            subject={message.subject}
+            text={message.text_body}
+            html={message.html_body}
+          />
+        </Suspense>
+      ) : null}
+
+      {KEY_FACTS_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <KeyFactsStrip
+            subject={message.subject}
+            text={message.text_body}
+            html={message.html_body}
+          />
+        </Suspense>
+      ) : null}
+
+      {TRACKING_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <PackageTrackingChip
+            subject={message.subject}
+            text={message.text_body}
+            html={message.html_body}
+          />
+        </Suspense>
+      ) : null}
+
+      {MEETING_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <MeetingJoinButton text={message.text_body} html={message.html_body} />
+        </Suspense>
+      ) : null}
+
+      {message.attachments.length > 0 ? (
+        <Suspense fallback={null}>
+          <MailAttachmentList message={message} />
+        </Suspense>
+      ) : null}
+
+      {UNSUBSCRIBE_HINT_RE.test(`${message.text_body} ${message.html_body}`) ? (
+        <Suspense fallback={null}>
+          <UnsubscribeChip text={message.text_body} html={message.html_body} />
+        </Suspense>
+      ) : null}
 
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
 
       {hasHtml && hasText ? (
-        <div role="group" aria-label={t('message.viewLabel')} className="flex gap-2">
+        <div role="group" aria-label={t('message.viewLabel')} className="flex gap-1">
           <Button
             type="button"
             size="xs"
-            variant={showHtml ? 'default' : 'outline'}
+            variant={showHtml ? 'secondary' : 'ghost'}
             aria-pressed={showHtml}
             onClick={() => setPlainText(false)}
           >
@@ -458,7 +561,7 @@ function MessageCard({
           <Button
             type="button"
             size="xs"
-            variant={showHtml ? 'outline' : 'default'}
+            variant={showHtml ? 'ghost' : 'secondary'}
             aria-pressed={!showHtml}
             onClick={() => setPlainText(true)}
           >

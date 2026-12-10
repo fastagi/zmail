@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { preselectedDomain } from '@/features/mailbox/components/create-mailbox-form';
 import { MailDnsRecordsPage } from '@/features/mailbox/components/mail-dns-records';
 import { MailDomainStatus } from '@/features/mailbox/components/mail-domain-status';
+import { zoneFileSnippet } from '@/features/mailbox/components/domains/domain-records';
 import { ApiErrorCode } from '@/http/codes';
 import request, { ApiError } from '@/http/request';
 import { messages } from '@/i18n/modules';
@@ -139,6 +140,81 @@ describe('organization mail domains', () => {
       within(rows[2]!).getByText('Found instead: v=spf1 include:other.test -all')
     ).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Set up again' })).toBeInTheDocument();
+  });
+
+  it('copies every record still to add as one zone file snippet', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    state.mailDomains.data = [
+      {
+        ...pendingDomain(),
+        records: [
+          ...pendingDomain().records,
+          {
+            purpose: 'sending',
+            type: 'TXT',
+            name: 'long._domainkey.news.example.org',
+            content: `v=DKIM1; p=${'a'.repeat(300)}`,
+            status: 'missing',
+          },
+        ],
+      },
+    ];
+    renderPage();
+
+    const card = screen.getByRole('article', { name: 'news.example.org' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Copy the 3 records to add' }));
+
+    // The MX is already in place; a TXT value over 255 characters is split into DNS strings.
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        [
+          'cf2024-1._domainkey.news.example.org. 3600 IN TXT "v=DKIM1; p=abc"',
+          'news.example.org. 3600 IN TXT "v=spf1 include:_spf.mx.cloudflare.net ~all"',
+          `long._domainkey.news.example.org. 3600 IN TXT "v=DKIM1; p=${'a'.repeat(244)}" "${'a'.repeat(56)}"`,
+          '',
+        ].join('\n')
+      )
+    );
+    expect(within(card).getByRole('button', { name: 'Copied 3 records' })).toBeInTheDocument();
+  });
+
+  it('writes MX targets as absolute names and escapes quotes in TXT values', () => {
+    expect(
+      zoneFileSnippet([
+        {
+          purpose: 'receiving',
+          type: 'MX',
+          name: 'news.example.org',
+          content: 'route1.mx.cloudflare.net',
+          priority: 10,
+          status: 'missing',
+        },
+        {
+          purpose: 'dmarc',
+          type: 'TXT',
+          name: '_dmarc.news.example.org',
+          content: 'a"b\\c',
+          status: 'missing',
+        },
+      ])
+    ).toBe(
+      'news.example.org. 3600 IN MX 10 route1.mx.cloudflare.net.\n' +
+        '_dmarc.news.example.org. 3600 IN TXT "a\\"b\\\\c"\n'
+    );
+  });
+
+  it('offers no bulk copy once every record is in place', () => {
+    state.mailDomains.data = [
+      {
+        ...pendingDomain(),
+        records: pendingDomain().records.map(record => ({ ...record, status: 'ok' })),
+      },
+    ];
+    renderPage();
+
+    const card = screen.getByRole('article', { name: 'news.example.org' });
+    expect(within(card).queryByRole('button', { name: /^Copy the \d+ records/u })).toBeNull();
   });
 
   it('explains a failed setup step in plain words and keeps the provider text as details', () => {

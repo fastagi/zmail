@@ -21,6 +21,7 @@ const messages = {
     backToConsole: 'Back to console',
   },
   home: {
+    shortcuts: 'Go to',
     defaultUser: 'there',
     welcomeDescription:
       "Send and receive your organization's mail, manage contacts and templates, and broadcast product updates.",

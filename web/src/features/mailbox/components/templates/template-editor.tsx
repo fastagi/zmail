@@ -295,9 +295,12 @@ export function TemplateEditor({
         <DiscardChangesDialog
           onConfirm={() => {
             editor.setDiscarding(false);
-            onBack();
+            editor.leave(onBack);
           }}
-          onClose={() => editor.setDiscarding(false)}
+          onClose={() => {
+            editor.setDiscarding(false);
+            editor.stay();
+          }}
         />
       ) : null}
       {editor.switching ? (

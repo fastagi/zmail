@@ -145,10 +145,7 @@ export function useInboxActions({
     () => rows.filter(row => rawCheckedIds.has(row.id)),
     [rows, rawCheckedIds]
   );
-  const checkedIds = useMemo(
-    () => new Set(selectedItems.map(item => item.id)),
-    [selectedItems]
-  );
+  const checkedIds = useMemo(() => new Set(selectedItems.map(item => item.id)), [selectedItems]);
 
   const setCheckedIds = useCallback(
     (updater: (prev: ReadonlySet<number>) => ReadonlySet<number>) => {
@@ -204,11 +201,7 @@ export function useInboxActions({
 
   const mutateMailbox = useCallback(
     (mailboxId: number, ids: number[], change: Omit<UpdateMailMessagesInput, 'message_ids'>) =>
-      updateInChunks(
-        input => updateInbox.mutateAsync({ mailboxId, ...input }),
-        ids,
-        change
-      ),
+      updateInChunks(input => updateInbox.mutateAsync({ mailboxId, ...input }), ids, change),
     [updateInbox]
   );
 
@@ -315,13 +308,15 @@ export function useInboxActions({
             : { placement: action };
       const originGroups = isMove ? groupOriginsByMailbox(targets) : [];
 
-      const rollback = isMove
-        ? snapshotAndPatch(items => items.filter(row => !targetIds.has(row.id)))
-        : snapshotAndPatch(items =>
-            items.map(row =>
-              targetIds.has(row.id) ? setRowReadState(row, action === 'markRead') : row
-            )
-          );
+      const patchRows = (ids: ReadonlySet<number>) =>
+        isMove
+          ? snapshotAndPatch(items => items.filter(row => !ids.has(row.id)))
+          : snapshotAndPatch(items =>
+              items.map(row =>
+                ids.has(row.id) ? setRowReadState(row, action === 'markRead') : row
+              )
+            );
+      const rollback = patchRows(targetIds);
 
       if (isMove && openItemId !== null && targetIds.has(openItemId)) {
         onCloseOpenRow();
@@ -329,26 +324,53 @@ export function useInboxActions({
 
       setBulkPending(true);
       try {
+        // Each mailbox is its own request, so one refusal must not undo the mailboxes that
+        // already changed on the server: only the failed mailboxes' rows go back.
+        const failedMailboxes = new Set<number>();
+        let failure: unknown;
         for (const [mailboxId, messageIds] of grouped) {
-          await mutateMailbox(mailboxId, messageIds, change);
+          try {
+            await mutateMailbox(mailboxId, messageIds, change);
+          } catch (error) {
+            failedMailboxes.add(mailboxId);
+            failure ??= error;
+          }
         }
-        clearSelection();
+        const done = targets.filter(item => !failedMailboxes.has(item.mailbox_id));
+        const failed = targets.filter(item => failedMailboxes.has(item.mailbox_id));
+
+        if (failed.length === 0) {
+          clearSelection();
+        } else {
+          rollback();
+          if (done.length > 0) patchRows(new Set(done.map(item => item.id)));
+          // A mailbox can fail after some of its chunks landed; the server has the truth.
+          void queryClient.invalidateQueries({ queryKey: mailboxKeys.inboxes(organizationId) });
+          // Failed rows stay checked so the member can retry them.
+          setCheckedIds(() => new Set(failed.map(item => item.id)));
+          const reason = t(resolveMailboxErrorKey(failure));
+          toast.error(
+            done.length > 0
+              ? t('inbox.bulk.partlyFailed', { count: failed.length, reason })
+              : reason
+          );
+        }
+
+        if (done.length === 0) return;
         if (isMove) {
+          const doneOrigins = originGroups.filter(group => !failedMailboxes.has(group.mailboxId));
           toastWithUndo(
             t(action === 'archive' ? 'messages.archived' : 'messages.trashed'),
             t('actions.undo'),
-            () => runUndo(originGroups)
+            () => runUndo(doneOrigins)
           );
         } else {
           toast.success(
             t(action === 'markRead' ? 'inbox.bulk.markedRead' : 'inbox.bulk.markedUnread', {
-              count: targets.length,
+              count: done.length,
             })
           );
         }
-      } catch (failure) {
-        rollback();
-        toast.error(t(resolveMailboxErrorKey(failure)));
       } finally {
         setBulkPending(false);
       }
@@ -359,9 +381,12 @@ export function useInboxActions({
       mutateMailbox,
       onCloseOpenRow,
       openItemId,
+      organizationId,
+      queryClient,
       runUndo,
       selectedItems,
       sendableIds,
+      setCheckedIds,
       snapshotAndPatch,
       t,
       view,

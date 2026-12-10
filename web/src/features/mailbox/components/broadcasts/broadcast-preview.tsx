@@ -19,7 +19,7 @@ export function BroadcastPreview({
   template,
   values,
 }: {
-  template: MailTemplate;
+  template: Pick<MailTemplate, 'subject' | 'html_body' | 'text_body' | 'sample_variables'>;
   values: Record<string, string>;
 }) {
   const t = useT('mailbox');

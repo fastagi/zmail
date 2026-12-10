@@ -1,8 +1,6 @@
 import Link from 'next/link';
-import { ArrowUpRight, FileText, Inbox, KeyRound, Mail, Megaphone, Users } from 'lucide-react';
+import { ChevronRight, FileText, Inbox, KeyRound, Mail, Megaphone, Users } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ROUTES } from '@/constants/routes';
 import { LazyOnboardingChecklist } from '@/features/mailbox/components/onboarding-checklist-lazy';
 import { getT } from '@/i18n/server';
@@ -59,50 +57,51 @@ export default async function ConsoleHomePage() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-12">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <GreetingClock />
-          <p className="mt-1 text-sm text-text-muted">{t('home.welcomeDescription')}</p>
-        </div>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={ROUTES.SITE.HOME}>
-            {t('returnToSite')}
-            <ArrowUpRight className="ml-1.5 h-4 w-4" />
-          </Link>
-        </Button>
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-12">
+      {/* The way back to the site lives at the sidebar's foot; the header only greets. */}
+      <header className="mb-8">
+        <GreetingClock />
+        <p className="mt-1.5 text-sm text-text-muted">{t('home.welcomeDescription')}</p>
       </header>
 
       <LazyOnboardingChecklist />
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {quickLinks.map(({ title, description, href, icon: Icon }, index) => (
-          <Card
-            key={href}
-            className="animate-enter group transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-            style={{ animationDelay: `${index * 40}ms` }}
-          >
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-              <div>
-                <CardTitle className="text-base">{title}</CardTitle>
-                <CardDescription className="mt-1">{description}</CardDescription>
-              </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
-                <Icon className="h-4.5 w-4.5 transition-transform duration-200 group-hover:scale-105" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Button asChild variant="ghost" size="sm" className="-ml-2">
-                <Link href={href} aria-label={`${t('home.open')} ${title}`}>
-                  {t('home.open')}
-                  <ArrowUpRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+      <section aria-labelledby="console-shortcuts">
+        <h2
+          id="console-shortcuts"
+          className="mb-3 text-xs font-medium tracking-wide text-text-muted uppercase"
+        >
+          {t('home.shortcuts')}
+        </h2>
+        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {quickLinks.map(({ title, description, href, icon: Icon }, index) => (
+            <li key={href} className="animate-enter" style={{ animationDelay: `${index * 30}ms` }}>
+              {/* The whole tile is the link: one target, no separate "Open" button. */}
+              <Link
+                href={href}
+                className="group flex h-full items-start gap-3 rounded-xl border border-border-subtle bg-bg-surface p-4 transition-colors duration-150 hover:border-border hover:bg-row-hover focus-ring motion-reduce:transition-none"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand"
+                >
+                  <Icon className="size-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-text-main">{title}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-text-muted">
+                    {description}
+                  </span>
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-text-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-text-muted motion-reduce:transition-none"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-
     </div>
   );
 }

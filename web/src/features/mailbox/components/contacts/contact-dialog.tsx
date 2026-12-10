@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { dialogDismissGuard } from '@/components/common/dialog-dismiss-guard';
 import {
   Dialog,
   DialogBody,
@@ -112,10 +113,20 @@ export function ContactDialog({
   };
 
   const pending = save.isPending || remove.isPending;
+  const initialListIds = contact?.list_ids ?? (defaultListId === undefined ? [] : [defaultListId]);
+  const dirty =
+    email !== (contact?.email ?? '') ||
+    firstName !== (contact?.first_name ?? '') ||
+    lastName !== (contact?.last_name ?? '') ||
+    status !== (contact?.status ?? 'subscribed') ||
+    listIds.length !== initialListIds.length ||
+    listIds.some(id => !initialListIds.includes(id)) ||
+    JSON.stringify(rows.map(row => [row.name, row.value])) !==
+      JSON.stringify(Object.entries(contact?.properties ?? {}));
 
   return (
     <Dialog open onOpenChange={open => !open && !pending && onClose()}>
-      <DialogContent>
+      <DialogContent {...dialogDismissGuard(dirty || pending)}>
         <DialogHeader>
           <DialogTitle>{t(contact ? 'contacts.editTitle' : 'contacts.addTitle')}</DialogTitle>
           <DialogDescription>

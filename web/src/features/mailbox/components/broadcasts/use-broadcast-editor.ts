@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -17,14 +17,37 @@ import {
   useSendMailBroadcast,
 } from '@/features/mailbox/hooks/use-mail-broadcasts';
 import { useMailContactLists } from '@/features/mailbox/hooks/use-mail-contacts';
-import { useMailTemplate, useMailTemplates } from '@/features/mailbox/hooks/use-mail-templates';
+import {
+  useMailTemplate,
+  useMailTemplates,
+  useSaveMailTemplate,
+} from '@/features/mailbox/hooks/use-mail-templates';
+import { useLeaveGuard } from '@/features/mailbox/hooks/use-leave-guard';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
-import { MAIL_BROADCAST_TEST_WAIT_DEFAULT_MINUTES } from '@/features/mailbox/schemas';
-import type { MailBroadcast } from '@/features/mailbox/types';
+import {
+  MAIL_BROADCAST_NAME_MAX_LENGTH,
+  MAIL_BROADCAST_TEST_WAIT_DEFAULT_MINUTES,
+  MAIL_TEMPLATE_NAME_MAX_LENGTH,
+} from '@/features/mailbox/schemas';
+import type { MailBroadcast, MailBroadcastInput, MailTemplate } from '@/features/mailbox/types';
+import { broadcastBodyHtml } from '@/features/mailbox/components/broadcasts/broadcast-body';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
 export type EditorConfirmKind = 'send' | 'schedule' | 'delete' | 'discard' | null;
+
+/**
+ * Where a broadcast's content comes from: written here (`write`, the default for a new broadcast;
+ * the editor saves it as a standard template behind the scenes, since the API sends templates), or
+ * an existing template (`template`).
+ */
+export type BroadcastContentMode = 'write' | 'template';
+
+/** The minute a template was written, for the name of a template the editor creates. */
+function stamp(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 export interface UseBroadcastEditorOptions {
   broadcast: MailBroadcast | null;
@@ -40,14 +63,19 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const templates = useMailTemplates(organizationId, 'standard');
   const lists = useMailContactLists(organizationId);
   const save = useSaveMailBroadcast(organizationId);
+  const saveTemplate = useSaveMailTemplate(organizationId);
   const send = useSendMailBroadcast(organizationId);
   const remove = useDeleteMailBroadcast(organizationId);
 
   const [name, setName] = useState(broadcast?.name ?? '');
-  const [mailboxId, setMailboxId] = useState<number | null>(broadcast?.mailbox_id ?? null);
-  const [templateId, setTemplateId] = useState<number | null>(broadcast?.template_id ?? null);
-  const selectedTemplate = useMailTemplate(organizationId, templateId);
-  const [listId, setListId] = useState<number | null>(broadcast?.list_id ?? null);
+  const [mode, setMode] = useState<BroadcastContentMode>(broadcast === null ? 'write' : 'template');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  // The template this editor created for written content; later saves replace it.
+  const [ownTemplateId, setOwnTemplateId] = useState<number | null>(null);
+  const [chosenMailboxId, setMailboxId] = useState<number | null>(broadcast?.mailbox_id ?? null);
+  const [chosenTemplateId, setTemplateId] = useState<number | null>(broadcast?.template_id ?? null);
+  const [chosenListId, setListId] = useState<number | null>(broadcast?.list_id ?? null);
   const [label, setLabel] = useState(broadcast?.unsubscribe_label ?? '');
   const [variables, setVariables] = useState<Record<string, string>>(broadcast?.variables ?? {});
   const [testPercent, setTestPercent] = useState(broadcast?.test_percent ?? 0);
@@ -62,35 +90,54 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const [scheduleAt, setScheduleAt] = useState(defaultScheduleValue);
   const zone = useMemo(() => viewerTimeZone(), []);
 
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [dirty]);
+  const leaveGuard = useLeaveGuard(dirty, () => setConfirm('discard'));
 
   // Senders are picked by domain first: the shared domain and every domain the organization uses.
   // A broadcast needs `send` on its sender mailbox.
   const senderMailboxes = (mailboxes.data ?? []).filter(mailbox => mailbox.access.send);
+  // A new broadcast starts on the only sender, template, or list when there is just one to pick.
+  const sole = (items: readonly { id: number }[] | undefined) =>
+    broadcast === null && items?.length === 1 ? items[0]!.id : null;
+  const mailboxId = chosenMailboxId ?? sole(senderMailboxes);
+  const templateId = chosenTemplateId ?? sole(templates.data);
+  const listId = chosenListId ?? sole(lists.data);
+  const selectedTemplate = useMailTemplate(organizationId, templateId);
   const senderDomains = [...new Set(senderMailboxes.map(mailbox => domainOf(mailbox.address)))];
   const currentDomain =
     fromDomain ??
     senderMailboxes.find(mailbox => mailbox.id === mailboxId)?.address.split('@')[1] ??
     senderDomains[0] ??
     null;
+  const missingMailbox = !mailboxes.isPending && senderMailboxes.length === 0;
+  const missingList = !lists.isPending && (lists.data?.length ?? 0) === 0;
   const ready =
     senderMailboxes.length > 0 &&
-    (templates.data?.length ?? 0) > 0 &&
-    (lists.data?.length ?? 0) > 0;
+    (lists.data?.length ?? 0) > 0 &&
+    (mode === 'write' || (templates.data?.length ?? 0) > 0);
   const loading = mailboxes.isPending || templates.isPending || lists.isPending;
-  const pending = save.isPending || send.isPending || remove.isPending;
-  const activeTemplate = templateId !== null ? (selectedTemplate.data ?? null) : null;
+  const pending = save.isPending || saveTemplate.isPending || send.isPending || remove.isPending;
+  const chosenTemplate = templateId !== null ? (selectedTemplate.data ?? null) : null;
+  const bodyHtml = useMemo(() => broadcastBodyHtml(body), [body]);
+  // Written content previews like a template, so the preview pane serves both modes.
+  const writtenPreview: Pick<
+    MailTemplate,
+    'subject' | 'html_body' | 'text_body' | 'sample_variables'
+  > | null =
+    subject.trim() !== '' || body.trim() !== ''
+      ? { subject, html_body: bodyHtml, text_body: body, sample_variables: {} }
+      : null;
+  const activeTemplate = mode === 'template' ? chosenTemplate : null;
+  const previewSource = mode === 'template' ? chosenTemplate : writtenPreview;
+  // The name is optional: it falls back to the subject, or to the chosen template's name.
+  const effectiveName = (
+    name.trim() ||
+    (mode === 'write'
+      ? subject.trim()
+      : (templates.data?.find(template => template.id === templateId)?.name ?? ''))
+  ).slice(0, MAIL_BROADCAST_NAME_MAX_LENGTH);
 
   const change =
-    <T,>(setter: (value: T) => void) =>
+    <T>(setter: (value: T) => void) =>
     (value: T) => {
       setErrorKey(null);
       setDirty(true);
@@ -118,26 +165,54 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   );
 
   const hasValidDraftFields = (): boolean =>
-    name.trim() !== '' && mailboxId !== null && templateId !== null && listId !== null;
+    effectiveName !== '' &&
+    mailboxId !== null &&
+    listId !== null &&
+    (mode === 'template' ? templateId !== null : subject.trim() !== '' && body.trim() !== '');
+
+  /** The template to send: the chosen one, or written content saved as a template. */
+  const ensureTemplate = async (): Promise<number> => {
+    if (mode === 'template') return templateId!;
+    const base = `${effectiveName.slice(0, MAIL_TEMPLATE_NAME_MAX_LENGTH - 30)} \u00b7 ${stamp(new Date())}`;
+    const input = { subject, text: body, html: bodyHtml };
+    const store = (templateName: string) =>
+      saveTemplate.mutateAsync({
+        input: { ...input, name: templateName },
+        ...(ownTemplateId === null ? {} : { templateId: ownTemplateId }),
+      });
+    let stored;
+    try {
+      stored = await store(base);
+    } catch (failure) {
+      // Two drafts named alike in the same minute: add a short suffix once.
+      if (resolveMailboxErrorKey(failure) !== 'errors.templateNameTaken') throw failure;
+      stored = await store(`${base} ${Math.random().toString(36).slice(2, 6)}`);
+    }
+    setOwnTemplateId(stored.id);
+    return stored.id;
+  };
+
+  const draftInput = (template: number): MailBroadcastInput => ({
+    name: effectiveName,
+    mailbox_id: mailboxId!,
+    template_id: template,
+    list_id: listId!,
+    unsubscribe_label: label,
+    test_percent: testPercent,
+    test_wait_minutes: testWait,
+    variables: mode === 'template' ? sharedValues : {},
+  });
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!hasValidDraftFields() || mailboxId === null || templateId === null || listId === null) {
+    if (!hasValidDraftFields()) {
       setErrorKey('errors.broadcastInvalid');
       return;
     }
     try {
+      const template = await ensureTemplate();
       const stored = await save.mutateAsync({
-        input: {
-          name,
-          mailbox_id: mailboxId,
-          template_id: templateId,
-          list_id: listId,
-          unsubscribe_label: label,
-          test_percent: testPercent,
-          test_wait_minutes: testWait,
-          variables: sharedValues,
-        },
+        input: draftInput(template),
         ...(savedId === null ? {} : { broadcastId: savedId }),
       });
       toast.success(t(savedId === null ? 'broadcasts.created' : 'broadcasts.saved'));
@@ -185,27 +260,14 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
     try {
       let targetId = savedId;
       if (targetId === null || dirty) {
-        if (
-          !hasValidDraftFields() ||
-          mailboxId === null ||
-          templateId === null ||
-          listId === null
-        ) {
+        if (!hasValidDraftFields()) {
           setConfirm(null);
           setErrorKey('errors.broadcastInvalid');
           return;
         }
+        const template = await ensureTemplate();
         const stored = await save.mutateAsync({
-          input: {
-            name,
-            mailbox_id: mailboxId,
-            template_id: templateId,
-            list_id: listId,
-            unsubscribe_label: label,
-            test_percent: testPercent,
-            test_wait_minutes: testWait,
-            variables: sharedValues,
-          },
+          input: draftInput(template),
           ...(targetId === null ? {} : { broadcastId: targetId }),
         });
         targetId = stored.id;
@@ -254,8 +316,20 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   };
 
   return {
+    leave: leaveGuard.leave,
+    stay: leaveGuard.stay,
     name,
     setName: change(setName),
+    effectiveName,
+    mode,
+    setMode: change(setMode),
+    subject,
+    setSubject: change(setSubject),
+    body,
+    setBody: change(setBody),
+    previewSource,
+    missingMailbox,
+    missingList,
     mailboxId,
     setMailboxId: change(setMailboxId),
     templateId,
@@ -292,7 +366,7 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
     ready,
     loading,
     pending,
-    saving: save.isPending,
+    saving: save.isPending || saveTemplate.isPending,
     sending: send.isPending,
     removing: remove.isPending,
     requestBack,

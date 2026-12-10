@@ -13,6 +13,7 @@ import {
   replyAllDraft,
   type ComposeDraft,
 } from '@/features/mailbox/components/compose-drafts';
+import { withTypedBody } from '@/features/mailbox/components/quick-reply-drafts';
 import { useComposeFocusReturn } from '@/features/mailbox/components/compose-focus';
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
 import type {
@@ -69,7 +70,13 @@ import type { MailShortcut } from '@/features/mailbox/hooks/use-mail-shortcuts';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
 import { useIsPersonalMode } from '@/features/mailbox/stores/workspace-mode';
-import type { InboxItem, InboxView, MailMessage, MailRole, Mailbox } from '@/features/mailbox/types';
+import type {
+  InboxItem,
+  InboxView,
+  MailMessage,
+  MailRole,
+  Mailbox,
+} from '@/features/mailbox/types';
 import { canComposeFrom, isConnectedMailbox } from '@/features/mailbox/utils/connected-mailbox';
 import { useT } from '@/i18n';
 
@@ -205,9 +212,18 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   const [advanceAfter, setAdvanceAfter] = useState<number | null>(null);
 
   /** Changes the URL state in place; every change of what is listed closes the open row. */
+  // The router updates `window.location` only after it commits, so changes made in one task (a
+  // search that also sets filters) build on each other here instead of on the stale URL.
+  const pendingParams = useRef<URLSearchParams | null>(null);
   const replaceParams = useCallback(
     (change: (next: URLSearchParams) => void) => {
-      const next = new URLSearchParams(window.location.search);
+      const next = pendingParams.current ?? new URLSearchParams(window.location.search);
+      if (pendingParams.current === null) {
+        pendingParams.current = next;
+        setTimeout(() => {
+          pendingParams.current = null;
+        }, 0);
+      }
       change(next);
       const query = next.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -354,9 +370,12 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
         ? () => setOpenParam(rows[openIndex + 1].id)
         : null,
     onClose: () => setOpenParam(null),
-    onReply: (message: MailMessage) => withSender(() => quotedReplyDraft(message, replyCopy)),
-    onReplyAll: (message: MailMessage) =>
-      withSender(mailbox => replyAllDraft(message, mailbox.address, replyCopy)),
+    onReply: (message: MailMessage, typed?: string) =>
+      withSender(() => withTypedBody(quotedReplyDraft(message, replyCopy), typed)),
+    onReplyAll: (message: MailMessage, typed?: string) =>
+      withSender(mailbox =>
+        withTypedBody(replyAllDraft(message, mailbox.address, replyCopy), typed)
+      ),
     onForward: (message: MailMessage) =>
       withSender(() =>
         forwardDraft(message, {
@@ -621,10 +640,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   };
 
   const useTriageDraft = (message: MailMessage, body: string) =>
-    withSender(() => {
-      const reply = quotedReplyDraft(message, replyCopy);
-      return { ...reply, body: `${body}\n\n${reply.body ?? ''}` };
-    });
+    withSender(() => withTypedBody(quotedReplyDraft(message, replyCopy), body));
 
   return {
     organizationId,

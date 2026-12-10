@@ -9,40 +9,152 @@ export interface ParsedSearchQuery {
   dateRange?: SearchDateRange;
 }
 
+type DetectedRange = Exclude<SearchDateRange, 'older'>;
+
+const RANGE_WIDTH: Record<DetectedRange, number> = { week: 1, month: 2, year: 3 };
+
+// English phrases stand alone between spaces, so `unreadable` or `emailis:unread` stay keywords.
+const word = (body: string) => new RegExp(`(?<=^|\\s)(?:${body})(?=$|\\s)`, 'giu');
+// Chinese has no spaces between words; a trailing possessive particle belongs to the phrase.
+const han = (body: string) => new RegExp(`(?:${body})\\u7684?`, 'gu');
+
+const UNREAD = [word('unread'), han('\\u672a\\u8bfb')];
+const ATTACHMENTS = [
+  word('(?:with|has|have|having)\\s+(?:an?\\s+)?(?:attachments?|files?)'),
+  han('[\\u6709\\u5e26\\u542b]\\u9644\\u4ef6'),
+];
+// Each range below lies inside the filter it maps to, so no matching mail is filtered out.
+const RANGES: [DetectedRange, RegExp[]][] = [
+  [
+    'week',
+    [
+      word('(?:in\\s+the\\s+)?(?:last|past|this)\\s+(?:week|7\\s+days)|today|yesterday'),
+      han(
+        '\\u672c\\u5468|\\u8fd9\\u5468|\\u6700\\u8fd1\\u4e00\\u5468|(?:\\u6700\\u8fd1|\\u8fd1)7\\u5929|\\u4eca\\u5929|\\u6628\\u5929'
+      ),
+    ],
+  ],
+  [
+    'month',
+    [
+      word('(?:in\\s+the\\s+)?(?:last|past|this)\\s+(?:month|30\\s+days)'),
+      han(
+        '\\u672c\\u6708|\\u8fd9\\u4e2a\\u6708|\\u6700\\u8fd1\\u4e00\\u4e2a\\u6708|(?:\\u6700\\u8fd1|\\u8fd1)30\\u5929'
+      ),
+    ],
+  ],
+  [
+    'year',
+    [
+      word('(?:in\\s+the\\s+)?(?:last|past|this)\\s+(?:year|12\\s+months)'),
+      han('\\u4eca\\u5e74|\\u6700\\u8fd1\\u4e00\\u5e74'),
+    ],
+  ],
+];
+// `from stripe` keeps `stripe`, which the API matches against the sender address.
+const FROM = [/(?<=^|\s)from\s+(?=\S)/giu, /\u6765\u81ea/gu];
+// Nouns that only name what is searched; dropped once the query reads as a sentence.
+const FILLERS = [word('(?:e-?mails?|mails?|messages?)'), /\u7684?\u90ae\u4ef6/gu];
+
+interface Flags {
+  detected: boolean;
+  unread?: boolean;
+  attachments?: boolean;
+  dateRange?: SearchDateRange;
+}
+
+function strip(text: string, patterns: RegExp[]): [string, boolean] {
+  let found = false;
+  let rest = text;
+  for (const pattern of patterns) {
+    rest = rest.replace(pattern, () => {
+      found = true;
+      return ' ';
+    });
+  }
+  return [rest, found];
+}
+
+function widen(current: SearchDateRange | undefined, next: DetectedRange): SearchDateRange {
+  if (current === undefined || current === 'older') return next;
+  return RANGE_WIDTH[next] > RANGE_WIDTH[current] ? next : current;
+}
+
+/** Reads filter phrases and Gmail-style operators out of unquoted text. */
+function readFilters(text: string, flags: Flags): string[] {
+  let rest = text;
+  let found: boolean;
+  [rest, found] = strip(rest, UNREAD);
+  if (found) flags.unread = true;
+  flags.detected ||= found;
+  [rest, found] = strip(rest, ATTACHMENTS);
+  if (found) flags.attachments = true;
+  flags.detected ||= found;
+  for (const [range, patterns] of RANGES) {
+    [rest, found] = strip(rest, patterns);
+    if (found) flags.dateRange = widen(flags.dateRange, range);
+    flags.detected ||= found;
+  }
+  [rest, found] = strip(rest, FROM);
+  flags.detected ||= found;
+
+  const remaining: string[] = [];
+  for (const token of rest.split(/\s+/u)) {
+    const normalized = token.toLowerCase();
+    if (token === '') continue;
+    if (normalized === 'is:unread') {
+      flags.unread = true;
+    } else if (normalized === 'has:attachment' || normalized === 'has:attachments') {
+      flags.attachments = true;
+    } else if (normalized === 'after:7d') {
+      flags.dateRange = widen(flags.dateRange, 'week');
+    } else if (normalized === 'after:30d') {
+      flags.dateRange = widen(flags.dateRange, 'month');
+    } else {
+      remaining.push(token);
+    }
+  }
+  return remaining;
+}
+
 /**
- * Extracts supported Gmail-style search operators (`is:unread`, `has:attachment`, `after:7d`,
- * `after:30d`) from a raw search string and returns the remaining clean query alongside the
- * matched filter flags.
+ * Turns a search box entry into the remaining keyword plus filter flags. The API matches the
+ * keyword as one substring, so filter words must not stay in it. It reads Gmail-style operators
+ * (`is:unread`, `has:attachment`, `after:7d`, `after:30d`) and plain phrases in English or Chinese
+ * ("unread from stripe this week", "with attachments past month"). Text in double quotes is kept
+ * as typed.
  */
 export function parseSearchOperators(raw: string): ParsedSearchQuery {
   const trimmed = raw.trim();
   if (trimmed === '') return { cleanQuery: '' };
 
-  const tokens = trimmed.split(/\s+/u);
-  const remaining: string[] = [];
-  let unread: boolean | undefined;
-  let attachments: boolean | undefined;
-  let dateRange: SearchDateRange | undefined;
+  const flags: Flags = { detected: false };
+  const pieces: { text: string; literal: boolean }[] = [];
+  const keep = (tokens: string[]) => tokens.forEach(text => pieces.push({ text, literal: false }));
+  let cursor = 0;
+  for (const match of trimmed.matchAll(/"([^"]*)"/gu)) {
+    keep(readFilters(trimmed.slice(cursor, match.index), flags));
+    const literal = (match[1] ?? '').trim();
+    if (literal !== '') pieces.push({ text: literal, literal: true });
+    cursor = match.index + match[0].length;
+  }
+  keep(readFilters(trimmed.slice(cursor), flags));
 
-  for (const token of tokens) {
-    const normalized = token.toLowerCase();
-    if (normalized === 'is:unread') {
-      unread = true;
-    } else if (normalized === 'has:attachment' || normalized === 'has:attachments') {
-      attachments = true;
-    } else if (normalized === 'after:7d') {
-      dateRange = 'week';
-    } else if (normalized === 'after:30d') {
-      dateRange = 'month';
-    } else {
-      remaining.push(token);
-    }
+  const join = (list: typeof pieces) => list.map(piece => piece.text).join(' ');
+  let cleanQuery = join(pieces);
+  if (flags.detected) {
+    const withoutFillers = pieces
+      .map(piece =>
+        piece.literal ? piece : { ...piece, text: strip(piece.text, FILLERS)[0].trim() }
+      )
+      .filter(piece => piece.text !== '');
+    if (withoutFillers.length > 0) cleanQuery = join(withoutFillers);
   }
 
   return {
-    cleanQuery: remaining.join(' '),
-    ...(unread !== undefined ? { unread } : {}),
-    ...(attachments !== undefined ? { attachments } : {}),
-    ...(dateRange !== undefined ? { dateRange } : {}),
+    cleanQuery,
+    ...(flags.unread !== undefined ? { unread: flags.unread } : {}),
+    ...(flags.attachments !== undefined ? { attachments: flags.attachments } : {}),
+    ...(flags.dateRange !== undefined ? { dateRange: flags.dateRange } : {}),
   };
 }

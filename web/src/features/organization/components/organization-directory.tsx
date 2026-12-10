@@ -26,8 +26,13 @@ import type { OrganizationRole } from '@/features/organization/types';
 import { resolveOrganizationErrorKey } from '@/features/organization/utils/organization-error';
 import { takePendingInvitation } from '@/features/organization/utils/pending-invitation';
 import { useT } from '@/i18n';
+import { cn } from '@/utils';
 
-export function OrganizationDirectory() {
+/**
+ * `embedded` drops the page frame and the large title, for the Organizations tab of Settings,
+ * where the tab already names the section.
+ */
+export function OrganizationDirectory({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT('organization');
   const query = useOrganizations();
   const accepting = useSearchParams()?.get('accept') === '1';
@@ -35,10 +40,19 @@ export function OrganizationDirectory() {
   const [pendingToken] = useState(() => (accepting ? takePendingInvitation() : null));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <div className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div
+      className={embedded ? 'w-full' : 'mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8'}
+    >
+      <div
+        className={cn(
+          'flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between',
+          embedded ? 'pb-2' : 'border-b pb-6'
+        )}
+      >
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold text-foreground">{t('title')}</h1>
+          {embedded ? null : (
+            <h1 className="text-2xl font-semibold text-foreground">{t('title')}</h1>
+          )}
           <p className="max-w-2xl text-sm text-muted-foreground">{t('description')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -48,7 +62,9 @@ export function OrganizationDirectory() {
       </div>
 
       <section className="pt-6" aria-labelledby="organization-list-heading">
-        <h2 id="organization-list-heading" className="sr-only">{t('list')}</h2>
+        <h2 id="organization-list-heading" className="sr-only">
+          {t('list')}
+        </h2>
         {query.isPending ? <OrganizationTableSkeleton /> : null}
         {query.error ? (
           <Alert variant="destructive">
@@ -67,9 +83,7 @@ export function OrganizationDirectory() {
             </AlertDescription>
           </Alert>
         ) : null}
-        {query.data?.items.length === 0 ? (
-          <TeamSetupCard className="mx-auto max-w-xl" />
-        ) : null}
+        {query.data?.items.length === 0 ? <TeamSetupCard className="mx-auto max-w-xl" /> : null}
         {query.data && query.data.items.length > 0 ? (
           <div className="overflow-hidden rounded-md border bg-background">
             <Table>
@@ -78,11 +92,13 @@ export function OrganizationDirectory() {
                   <TableHead>{t('name')}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t('slug')}</TableHead>
                   <TableHead>{t('role')}</TableHead>
-                  <TableHead className="w-12"><span className="sr-only">{t('open')}</span></TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">{t('open')}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {query.data.items.map((organization) => (
+                {query.data.items.map(organization => (
                   <TableRow key={organization.id}>
                     <TableCell className="font-medium text-foreground">
                       <Link

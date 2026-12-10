@@ -40,6 +40,15 @@ import {
 } from '@/features/mailbox/hooks/use-ai-copilot';
 import { useT } from '@/i18n';
 
+/** The viewer's IANA time zone, when the browser reports one. */
+function viewerZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Feishu & Secretary Bot configuration dialog (`GET/PUT /api/mail-bot-settings` +
  * `POST /api/mail-bot-settings/test`).
@@ -92,7 +101,8 @@ export function MailBotSettingsDialog({
     setDndEnabled(data.dnd_enabled);
     setDndStart(data.dnd_start);
     setDndEnd(data.dnd_end);
-    setTimezone(data.timezone);
+    // Until settings are first saved, the stored zone is only the server default: use the viewer's.
+    setTimezone(data.updated_at ? data.timezone : (viewerZone() ?? data.timezone));
     setMorningBriefTime(data.morning_brief_time);
     setEveningBriefTime(data.evening_brief_time);
   }, [open, settingsQuery.data]);
@@ -176,11 +186,7 @@ export function MailBotSettingsDialog({
                   </Label>
                   <p className="text-xs text-text-muted">{t('botSettings.enabledHint')}</p>
                 </div>
-                <Switch
-                  id={`${idPrefix}-enabled`}
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                />
+                <Switch id={`${idPrefix}-enabled`} checked={enabled} onCheckedChange={setEnabled} />
               </div>
 
               <div className="space-y-3 rounded-xl border border-border-subtle p-3.5">
@@ -223,7 +229,10 @@ export function MailBotSettingsDialog({
                       checked={clearFeishuWebhook}
                       onCheckedChange={checked => setClearFeishuWebhook(checked === true)}
                     />
-                    <Label htmlFor={`${idPrefix}-clear-webhook`} className="text-xs text-text-muted">
+                    <Label
+                      htmlFor={`${idPrefix}-clear-webhook`}
+                      className="text-xs text-text-muted"
+                    >
                       {t('botSettings.clearWebhook')}
                     </Label>
                   </div>
@@ -413,12 +422,7 @@ export function MailBotSettingsDialog({
             {testMutation.isPending ? t('botSettings.sendingTest') : t('botSettings.sendTest')}
           </Button>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
               {t('actions.cancel')}
             </Button>
             <Button

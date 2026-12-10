@@ -22,6 +22,13 @@ make dev
 delivers nothing, so no Cloudflare account is needed. Sign in to the Web application and open
 **Mailboxes**.
 
+To see the reader with real mail, create a mailbox (for example `hello@mail.localhost`) and deliver
+a demo set to it: a sign-in code, an invoice with attachments, a meeting invite, a newsletter, and a long thread.
+
+```bash
+node scripts/dev-demo-mail.mjs hello@mail.localhost
+```
+
 ## Send From A Backend Service
 
 Create an API key with the `mail:send` scope, use a sender mailbox the key owner has permission to send from,
