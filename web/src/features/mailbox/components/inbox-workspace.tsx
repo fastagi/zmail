@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useId } from 'react';
 import { Mail, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 } from '@/features/mailbox/components/inbox/inbox-dialogs';
 import { InboxListPane } from '@/features/mailbox/components/inbox/inbox-list-pane';
 import { InboxReadingSection } from '@/features/mailbox/components/inbox/inbox-reading-section';
+import { InboxSplitPane } from '@/features/mailbox/components/inbox/inbox-split-pane';
 import {
   NEW_PARAM,
   OPEN_PARAM,
@@ -98,6 +99,7 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
   const t = useT('mailbox');
   const isPersonalMode = useIsPersonalMode();
   const state = useInboxWorkspace({ canManage });
+  const listId = useId();
 
   const externalDialogs = (
     <ExternalMailboxDialogs
@@ -223,77 +225,86 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
         />
       </aside>
 
-      <InboxListPane
-        organizationId={state.organizationId}
-        title={state.title}
-        subtitle={state.subtitle}
-        narrowedTo={state.narrowedTo}
-        urlState={state.urlState}
-        counts={state.counts.data}
-        triageCounts={state.triageCounts}
-        assignmentTabs={state.assignmentTabs}
-        zoneReady={state.zoneReady}
-        timeZone={state.timeZone}
-        inboxPending={state.inbox.isPending}
-        inboxFetching={
-          state.inbox.isFetching || state.counts.isFetching || state.mailboxes.isFetching
+      <InboxSplitPane
+        listId={listId}
+        list={
+          <InboxListPane
+            id={listId}
+            organizationId={state.organizationId}
+            title={state.title}
+            subtitle={state.subtitle}
+            narrowedTo={state.narrowedTo}
+            urlState={state.urlState}
+            counts={state.counts.data}
+            triageCounts={state.triageCounts}
+            assignmentTabs={state.assignmentTabs}
+            zoneReady={state.zoneReady}
+            timeZone={state.timeZone}
+            inboxPending={state.inbox.isPending}
+            inboxFetching={
+              state.inbox.isFetching || state.counts.isFetching || state.mailboxes.isFetching
+            }
+            inboxHasData={Boolean(state.inbox.data)}
+            inboxError={state.inbox.error}
+            resetting={state.resetting}
+            pages={state.pages}
+            rows={state.rows}
+            roleTags={state.roleTags}
+            showMailbox={state.showMailbox}
+            sendableIds={state.sendableIds}
+            openItem={state.openItem}
+            readable={state.readable}
+            isFetchingNextPage={state.isFetchingNextPage}
+            connectionList={state.connectionList}
+            connectors={state.connectors.data}
+            searchRef={state.searchRef}
+            onRefresh={state.refreshListing}
+            onRefetchInbox={() => void state.inbox.refetch()}
+            onSetListing={state.setListing}
+            onBox={state.onBox}
+            onOpenRow={state.setOpenParam}
+            onLoadMore={state.loadMore}
+            onShowSidebar={() => {
+              state.setSidebarSheet(true);
+              state.setSidebarOpen(true);
+            }}
+            onReconnectWithPassword={state.openConnect}
+            mailboxHref={state.mailboxHref}
+            checkedIds={state.checkedIds}
+            selectedItems={state.selectedItems}
+            bulkPending={state.bulkPending}
+            onToggleSelect={state.toggleSelect}
+            onToggleSelectAll={state.toggleSelectAll}
+            onClearSelection={state.clearSelection}
+            onQuickAction={state.runQuickAction}
+            onBulkAction={state.runBulkAction}
+            onSnooze={state.runSnooze}
+            copilotOpen={state.copilotOpen}
+            onToggleCopilot={state.toggleCopilot}
+          />
         }
-        inboxHasData={Boolean(state.inbox.data)}
-        inboxError={state.inbox.error}
-        resetting={state.resetting}
-        pages={state.pages}
-        rows={state.rows}
-        roleTags={state.roleTags}
-        showMailbox={state.showMailbox}
-        sendableIds={state.sendableIds}
-        openItem={state.openItem}
-        readable={state.readable}
-        isFetchingNextPage={state.isFetchingNextPage}
-        connectionList={state.connectionList}
-        connectors={state.connectors.data}
-        searchRef={state.searchRef}
-        onRefresh={state.refreshListing}
-        onRefetchInbox={() => void state.inbox.refetch()}
-        onSetListing={state.setListing}
-        onBox={state.onBox}
-        onOpenRow={state.setOpenParam}
-        onLoadMore={state.loadMore}
-        onShowSidebar={() => {
-          state.setSidebarSheet(true);
-          state.setSidebarOpen(true);
-        }}
-        onReconnectWithPassword={state.openConnect}
-        mailboxHref={state.mailboxHref}
-        checkedIds={state.checkedIds}
-        selectedItems={state.selectedItems}
-        bulkPending={state.bulkPending}
-        onToggleSelect={state.toggleSelect}
-        onToggleSelectAll={state.toggleSelectAll}
-        onClearSelection={state.clearSelection}
-        onQuickAction={state.runQuickAction}
-        onBulkAction={state.runBulkAction}
-        onSnooze={state.runSnooze}
-        copilotOpen={state.copilotOpen}
-        onToggleCopilot={state.toggleCopilot}
-      />
-
-      <InboxReadingSection
-        openItem={state.openItem}
-        openMailbox={state.openMailbox}
-        timeZone={state.timeZone}
-        externalProvider={state.openItem ? state.externalProvider(state.openItem.mailbox_id) : null}
-        roleName={
-          state.openItem && state.openItem.role_id !== null
-            ? (state.roleList.find(role => role.id === state.openItem?.role_id)?.name ?? null)
-            : null
+        reader={
+          <InboxReadingSection
+            openItem={state.openItem}
+            openMailbox={state.openMailbox}
+            timeZone={state.timeZone}
+            externalProvider={
+              state.openItem ? state.externalProvider(state.openItem.mailbox_id) : null
+            }
+            roleName={
+              state.openItem && state.openItem.role_id !== null
+                ? (state.roleList.find(role => role.id === state.openItem?.role_id)?.name ?? null)
+                : null
+            }
+            navigation={state.navigation}
+            onUnavailable={state.refreshListing}
+            actionsRef={state.paneActions}
+            triageEnabled={state.triageCounts !== null}
+            triageMenuOpen={state.triageMenuOpen}
+            onTriageMenuOpenChange={state.setTriageMenuOpen}
+            onUseTriageDraft={state.useTriageDraft}
+          />
         }
-        navigation={state.navigation}
-        onUnavailable={state.refreshListing}
-        actionsRef={state.paneActions}
-        triageEnabled={state.triageCounts !== null}
-        triageMenuOpen={state.triageMenuOpen}
-        onTriageMenuOpenChange={state.setTriageMenuOpen}
-        onUseTriageDraft={state.useTriageDraft}
       />
 
       {state.copilotMounted && state.copilotOpen ? (

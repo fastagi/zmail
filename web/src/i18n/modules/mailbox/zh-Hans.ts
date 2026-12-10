@@ -118,6 +118,7 @@ const messages = {
     subtitleMailboxes: '{mailboxes} 个邮箱',
     showSidebar: '显示邮箱',
     readingPane: '阅读窗格',
+    resizeList: '调整邮件列表宽度',
     footer: {
       label: '邮件页面',
       mail: '邮件',
