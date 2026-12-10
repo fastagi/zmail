@@ -90,11 +90,11 @@ export function SpotlightPalette({
     const list: SpotlightActionItem[] = [];
     const trimmed = query.trim();
 
-    if (latestOtp && (!trimmed || /验证码|otp|code|复制/i.test(trimmed))) {
+    if (latestOtp && (!trimmed || /\u9a8c\u8bc1\u7801|otp|code|\u590d\u5236/i.test(trimmed))) {
       list.push({
         id: 'copy-latest-otp',
         badge: 'OTP 1-Enter',
-        title: `复制最新验证码 ${latestOtp.code}（30 秒自动清空剪贴板）`,
+        title: `\u590d\u5236\u6700\u65b0\u9a8c\u8bc1\u7801 ${latestOtp.code}\uff0830 \u79d2\u81ea\u52a8\u6e05\u7a7a\u526a\u8d34\u677f\uff09`,
         subtitle: `${latestOtp.from} · ${latestOtp.subject}`,
         run: () => {
           onCopyOtp(latestOtp);
@@ -107,8 +107,8 @@ export function SpotlightPalette({
       list.push({
         id: 'ask-ai-query',
         badge: 'AI Copilot ⌘J',
-        title: `向 AI 参谋提问：「${trimmed}」`,
-        subtitle: '跨最多 30 个个人/工作邮箱智能检索、汇总账单与起草回复',
+        title: `\u5411 AI \u53c2\u8c0b\u63d0\u95ee\uff1a\u300c${trimmed}\u300d`,
+        subtitle: '\u8de8\u6700\u591a 30 \u4e2a\u4e2a\u4eba/\u5de5\u4f5c\u90ae\u7bb1\u667a\u80fd\u68c0\u7d22\u3001\u6c47\u603b\u8d26\u5355\u4e0e\u8d77\u8349\u56de\u590d',
         run: () => {
           onAskAi(trimmed);
           onClose();
@@ -118,21 +118,21 @@ export function SpotlightPalette({
       list.push(
         {
           id: 'preset-ai-important',
-          badge: 'AI 参谋',
-          title: '今天有哪些重要邮件？',
-          subtitle: '一键唤醒 AI Mail Copilot 汇总高优待办',
+          badge: 'AI \u53c2\u8c0b',
+          title: '\u4eca\u5929\u6709\u54ea\u4e9b\u91cd\u8981\u90ae\u4ef6\uff1f',
+          subtitle: '\u4e00\u952e\u5524\u9192 AI Mail Copilot \u6c47\u603b\u9ad8\u4f18\u5f85\u529e',
           run: () => {
-            onAskAi('今天有哪些重要邮件？');
+            onAskAi('\u4eca\u5929\u6709\u54ea\u4e9b\u91cd\u8981\u90ae\u4ef6\uff1f');
             onClose();
           },
         },
         {
           id: 'preset-ai-bill',
-          badge: 'AI 账单',
-          title: '查 Cloudflare 账单与本月订阅费用',
-          subtitle: '自动提取金额并定位原始邮件',
+          badge: 'AI \u8d26\u5355',
+          title: '\u67e5 Cloudflare \u8d26\u5355\u4e0e\u672c\u6708\u8ba2\u9605\u8d39\u7528',
+          subtitle: '\u81ea\u52a8\u63d0\u53d6\u91d1\u989d\u5e76\u5b9a\u4f4d\u539f\u59cb\u90ae\u4ef6',
           run: () => {
-            onAskAi('查 Cloudflare 账单');
+            onAskAi('\u67e5 Cloudflare \u8d26\u5355');
             onClose();
           },
         }
@@ -142,7 +142,7 @@ export function SpotlightPalette({
     for (const hit of ftsHits) {
       list.push({
         id: `msg-${hit.accountId}-${hit.id}`,
-        badge: hit.read ? '邮件' : '未读',
+        badge: hit.read ? '\u90ae\u4ef6' : '\u672a\u8bfb',
         title: hit.subject,
         subtitle: `${hit.from} — ${hit.snippet.slice(0, 68)}`,
         run: () => {
@@ -156,8 +156,8 @@ export function SpotlightPalette({
       {
         id: 'cmd-briefing',
         badge: 'Briefing',
-        title: '打开今日参谋汇报 (Morning Briefing)',
-        subtitle: '查看待办要务、账单提醒、共享邮箱 SLA 健康度与降噪统计',
+        title: '\u6253\u5f00\u4eca\u65e5\u53c2\u8c0b\u6c47\u62a5 (Morning Briefing)',
+        subtitle: '\u67e5\u770b\u5f85\u529e\u8981\u52a1\u3001\u8d26\u5355\u63d0\u9192\u3001\u5171\u4eab\u90ae\u7bb1 SLA \u5065\u5eb7\u5ea6\u4e0e\u964d\u566a\u7edf\u8ba1',
         run: () => {
           onOpenBriefing();
           onClose();
@@ -166,8 +166,8 @@ export function SpotlightPalette({
       {
         id: 'cmd-compose',
         badge: 'Compose',
-        title: '快速写信 (Quick Compose)',
-        subtitle: '使用当前激活邮箱通过 /v1 直接发信',
+        title: '\u5feb\u901f\u5199\u4fe1 (Quick Compose)',
+        subtitle: '\u4f7f\u7528\u5f53\u524d\u6fc0\u6d3b\u90ae\u7bb1\u901a\u8fc7 /v1 \u76f4\u63a5\u53d1\u4fe1',
         run: () => {
           onOpenCompose();
           onClose();
@@ -176,8 +176,8 @@ export function SpotlightPalette({
       {
         id: 'cmd-sync',
         badge: 'Sync',
-        title: '立即同步收件箱 (Sync Now)',
-        subtitle: '拉取最新增量邮件并更新离线全文索引',
+        title: '\u7acb\u5373\u540c\u6b65\u6536\u4ef6\u7bb1 (Sync Now)',
+        subtitle: '\u62c9\u53d6\u6700\u65b0\u589e\u91cf\u90ae\u4ef6\u5e76\u66f4\u65b0\u79bb\u7ebf\u5168\u6587\u7d22\u5f15',
         run: () => {
           onSyncNow();
           onClose();
@@ -212,7 +212,7 @@ export function SpotlightPalette({
             ref={inputRef}
             type="text"
             aria-label="Spotlight unified input"
-            placeholder="提问 AI（如：今天有哪些重要邮件？查 Cloudflare 账单）、秒搜邮件或一键复制验证码..."
+            placeholder={'\u63d0\u95ee AI\uff08\u5982\uff1a\u4eca\u5929\u6709\u54ea\u4e9b\u91cd\u8981\u90ae\u4ef6\uff1f\u67e5 Cloudflare \u8d26\u5355\uff09\u3001\u79d2\u641c\u90ae\u4ef6\u6216\u4e00\u952e\u590d\u5236\u9a8c\u8bc1\u7801...'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

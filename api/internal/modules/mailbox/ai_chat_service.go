@@ -23,22 +23,24 @@ const (
 	aiChatModelTimeout        = 20 * time.Second
 )
 
+// Chinese keywords and copy are \u-escaped so Go source stays English-only (as in secret_mask.go);
+// each keyword list mixes Chinese terms with their English equivalents.
 var (
 	chatArchiveKeywords = []string{
-		"归档", "清理", "收纳", "批量归档", "促销", "营销", "广告", "订阅通知",
+		"\u5f52\u6863", "\u6e05\u7406", "\u6536\u7eb3", "\u6279\u91cf\u5f52\u6863", "\u4fc3\u9500", "\u8425\u9500", "\u5e7f\u544a", "\u8ba2\u9605\u901a\u77e5",
 		"archive", "clean up", "cleanup", "sweep", "promotions", "newsletters",
 	}
 	chatDraftKeywords = []string{
-		"草稿", "起草", "拟一封", "写一封回复", "帮我回", "帮我回复", "回复这封", "回复他", "回复她",
+		"\u8349\u7a3f", "\u8d77\u8349", "\u62df\u4e00\u5c01", "\u5199\u4e00\u5c01\u56de\u590d", "\u5e2e\u6211\u56de", "\u5e2e\u6211\u56de\u590d", "\u56de\u590d\u8fd9\u5c01", "\u56de\u590d\u4ed6", "\u56de\u590d\u5979",
 		"draft a reply", "draft reply", "write a reply", "reply to", "respond to",
 	}
 	chatBriefingKeywords = []string{
-		"简报", "汇总", "概览", "重要邮件", "待办", "没回", "未读", "今天有什么",
+		"\u7b80\u62a5", "\u6c47\u603b", "\u6982\u89c8", "\u91cd\u8981\u90ae\u4ef6", "\u5f85\u529e", "\u6ca1\u56de", "\u672a\u8bfb", "\u4eca\u5929\u6709\u4ec0\u4e48",
 		"briefing", "summary", "overview", "urgent", "action required", "unread",
 	}
 	chatStopWords = []string{
-		"帮我", "请问", "一下", "查看", "查找", "搜索", "有没有", "哪些", "什么", "关于", "的邮件", "邮件",
-		"草稿", "起草", "回复", "归档", "清理", "please", "find", "search", "show", "emails", "email", "about", "from",
+		"\u5e2e\u6211", "\u8bf7\u95ee", "\u4e00\u4e0b", "\u67e5\u770b", "\u67e5\u627e", "\u641c\u7d22", "\u6709\u6ca1\u6709", "\u54ea\u4e9b", "\u4ec0\u4e48", "\u5173\u4e8e", "\u7684\u90ae\u4ef6", "\u90ae\u4ef6",
+		"\u8349\u7a3f", "\u8d77\u8349", "\u56de\u590d", "\u5f52\u6863", "\u6e05\u7406", "please", "find", "search", "show", "emails", "email", "about", "from",
 		"draft", "reply", "to", "the", "what", "are", "my",
 	}
 )
@@ -246,7 +248,7 @@ func (s *service) applyConfirmedChatAction(
 	}
 
 	return MailAIChatResult{
-		Reply:     fmt.Sprintf("已确认执行：成功将 %d 封邮件移入归档。", applied),
+		Reply:     fmt.Sprintf("\u5df2\u786e\u8ba4\u6267\u884c\uff1a\u6210\u529f\u5c06 %d \u5c01\u90ae\u4ef6\u79fb\u5165\u5f52\u6863\u3002", applied),
 		AIPowered: false,
 		Citations: []MailAIChatCitation{},
 		ActionApplied: &MailAIChatActionApplied{
@@ -290,7 +292,7 @@ func (s *service) previewArchiveChatAction(
 
 	if len(ids) == 0 {
 		return MailAIChatResult{
-			Reply:     "当前没有可整理归档的邮箱或低优通知邮件。",
+			Reply:     "\u5f53\u524d\u6ca1\u6709\u53ef\u6574\u7406\u5f52\u6863\u7684\u90ae\u7bb1\u6216\u4f4e\u4f18\u901a\u77e5\u90ae\u4ef6\u3002",
 			Citations: []MailAIChatCitation{},
 		}, nil
 	}
@@ -315,7 +317,7 @@ func (s *service) previewArchiveChatAction(
 		from := formatMaskedSender(msg)
 		subj := strings.TrimSpace(masked.Subject)
 		if subj == "" {
-			subj = "(无主题)"
+			subj = "(\u65e0\u4e3b\u9898)"
 		}
 		plain, _ := maskedPlainBody(masked)
 		if !isNoiseMessage(from, subj, plain, nil) {
@@ -342,13 +344,13 @@ func (s *service) previewArchiveChatAction(
 
 	if len(previewItems) == 0 {
 		return MailAIChatResult{
-			Reply:     "收件箱非常干净，未发现需要归档的促销或订阅通知邮件。",
+			Reply:     "\u6536\u4ef6\u7bb1\u975e\u5e38\u5e72\u51c0\uff0c\u672a\u53d1\u73b0\u9700\u8981\u5f52\u6863\u7684\u4fc3\u9500\u6216\u8ba2\u9605\u901a\u77e5\u90ae\u4ef6\u3002",
 			Citations: []MailAIChatCitation{},
 		}, nil
 	}
-	summary := fmt.Sprintf("准备归档 %d 封促销/通知类低优邮件（预览模式，确认后生效）", len(previewItems))
+	summary := fmt.Sprintf("\u51c6\u5907\u5f52\u6863 %d \u5c01\u4fc3\u9500/\u901a\u77e5\u7c7b\u4f4e\u4f18\u90ae\u4ef6\uff08\u9884\u89c8\u6a21\u5f0f\uff0c\u786e\u8ba4\u540e\u751f\u6548\uff09", len(previewItems))
 	return MailAIChatResult{
-		Reply:     fmt.Sprintf("已为您筛选出 %d 封促销与订阅通知邮件。请检查下方预览列表并点击确认后执行归档。", len(previewItems)),
+		Reply:     fmt.Sprintf("\u5df2\u4e3a\u60a8\u7b5b\u9009\u51fa %d \u5c01\u4fc3\u9500\u4e0e\u8ba2\u9605\u901a\u77e5\u90ae\u4ef6\u3002\u8bf7\u68c0\u67e5\u4e0b\u65b9\u9884\u89c8\u5217\u8868\u5e76\u70b9\u51fb\u786e\u8ba4\u540e\u6267\u884c\u5f52\u6863\u3002", len(previewItems)),
 		Citations: citations,
 		ActionPreview: &MailAIChatActionPreview{
 			Type: "archive_messages", Count: len(previewItems), Summary: summary, Items: previewItems,

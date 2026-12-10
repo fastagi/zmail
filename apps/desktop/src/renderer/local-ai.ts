@@ -72,10 +72,10 @@ export interface AiMailChatResponse {
   };
 }
 
-const ARCHIVE_QUERY_PATTERN = /归档|清理|降噪|archive|clean\s*up|bulk|批量/i;
-const DRAFT_QUERY_PATTERN = /起草|草稿|回复|怎么回|draft|reply/i;
-const BILL_QUERY_PATTERN = /账单|发票|收据|多少钱|费用|cloudflare|invoice|receipt|bill/i;
-const IMPORTANT_QUERY_PATTERN = /重要|紧急|今天|今日|待办|汇报|未读|important|urgent|today|brief|unread/i;
+const ARCHIVE_QUERY_PATTERN = /\u5f52\u6863|\u6e05\u7406|\u964d\u566a|archive|clean\s*up|bulk|\u6279\u91cf/i;
+const DRAFT_QUERY_PATTERN = /\u8d77\u8349|\u8349\u7a3f|\u56de\u590d|\u600e\u4e48\u56de|draft|reply/i;
+const BILL_QUERY_PATTERN = /\u8d26\u5355|\u53d1\u7968|\u6536\u636e|\u591a\u5c11\u94b1|\u8d39\u7528|cloudflare|invoice|receipt|bill/i;
+const IMPORTANT_QUERY_PATTERN = /\u91cd\u8981|\u7d27\u6025|\u4eca\u5929|\u4eca\u65e5|\u5f85\u529e|\u6c47\u62a5|\u672a\u8bfb|important|urgent|today|brief|unread/i;
 
 function toUiModels(
   messages: readonly CachedMailMessage[],
@@ -119,14 +119,14 @@ function tokenizeQuery(input: string): string[] {
   const lower = input.toLowerCase().trim();
   const stopWords = new Set([
     'the', 'what', 'which', 'show', 'find', 'check', 'all', 'for', 'my', 'me', 'please',
-    '今天', '今日', '有哪些', '有什么', '帮我', '查看', '查一下', '查', '一下', '的', '了', '吗', '邮件',
+    '\u4eca\u5929', '\u4eca\u65e5', '\u6709\u54ea\u4e9b', '\u6709\u4ec0\u4e48', '\u5e2e\u6211', '\u67e5\u770b', '\u67e5\u4e00\u4e0b', '\u67e5', '\u4e00\u4e0b', '\u7684', '\u4e86', '\u5417', '\u90ae\u4ef6',
   ]);
   const tokens = new Set<string>();
   for (const word of lower.match(/[a-z0-9][a-z0-9._+-]*/g) ?? []) {
     if (word.length >= 2 && !stopWords.has(word)) tokens.add(word);
   }
   for (const run of lower.match(/[\u4e00-\u9fff]+/g) ?? []) {
-    const cleaned = run.replace(/今天|今日|有哪些|有什么|帮我|查看|查一下|邮件|请问/g, '');
+    const cleaned = run.replace(/\u4eca\u5929|\u4eca\u65e5|\u6709\u54ea\u4e9b|\u6709\u4ec0\u4e48|\u5e2e\u6211|\u67e5\u770b|\u67e5\u4e00\u4e0b|\u90ae\u4ef6|\u8bf7\u95ee/g, '');
     if (!cleaned) continue;
     for (let i = 0; i < cleaned.length; i += 1) {
       if (i + 1 < cleaned.length) {
@@ -175,7 +175,7 @@ export function runLocalAiMailChat(
         candidates.length > 0
           ? {
               dryRun: true,
-              reason: '识别到低优通知/已读邮件（Dry-Run 预览，点击确认前不会修改邮件状态）',
+              reason: '\u8bc6\u522b\u5230\u4f4e\u4f18\u901a\u77e5/\u5df2\u8bfb\u90ae\u4ef6\uff08Dry-Run \u9884\u89c8\uff0c\u70b9\u51fb\u786e\u8ba4\u524d\u4e0d\u4f1a\u4fee\u6539\u90ae\u4ef6\u72b6\u6001\uff09',
               messageIds: candidates.map((m) => String(m.id)),
               subjects: candidates.slice(0, 5).map((m) => m.subject),
               count: candidates.length,
@@ -183,8 +183,8 @@ export function runLocalAiMailChat(
           : null;
       return {
         answer: preview
-          ? `已为您生成批量归档预览：共匹配 ${preview.count} 封通知/低优邮件。请核对下方预览并点击「确认一键归档」。`
-          : '当前收件箱非常干净，没有需要批量归档的订阅或通知邮件。',
+          ? `\u5df2\u4e3a\u60a8\u751f\u6210\u6279\u91cf\u5f52\u6863\u9884\u89c8\uff1a\u5171\u5339\u914d ${preview.count} \u5c01\u901a\u77e5/\u4f4e\u4f18\u90ae\u4ef6\u3002\u8bf7\u6838\u5bf9\u4e0b\u65b9\u9884\u89c8\u5e76\u70b9\u51fb\u300c\u786e\u8ba4\u4e00\u952e\u5f52\u6863\u300d\u3002`
+          : '\u5f53\u524d\u6536\u4ef6\u7bb1\u975e\u5e38\u5e72\u51c0\uff0c\u6ca1\u6709\u9700\u8981\u6279\u91cf\u5f52\u6863\u7684\u8ba2\u9605\u6216\u901a\u77e5\u90ae\u4ef6\u3002',
         source: 'local',
         citations: candidates.slice(0, 5).map(toCitation),
         archivePreview: preview,
@@ -245,16 +245,16 @@ export function runLocalAiMailChat(
     const amounts = topMessages
       .map((m) => extractAmountLabel(`${m.subject} ${m.bodyText}`))
       .filter((v): v is string => Boolean(v));
-    const amountNote = amounts.length > 0 ? ` 检测到账单金额：${amounts.join('、')}。` : '';
+    const amountNote = amounts.length > 0 ? ` \u68c0\u6d4b\u5230\u8d26\u5355\u91d1\u989d\uff1a${amounts.join('、')}\u3002` : '';
     const summaryLines = topMessages.map(
-      (m, idx) => `${idx + 1}. 《${m.subject}》 (${m.from})${m.read ? '' : ' [未读]'}`
+      (m, idx) => `${idx + 1}. \u300a${m.subject}\u300b (${m.from})${m.read ? '' : ' [\u672a\u8bfb]'}`
     );
 
     return {
       answer:
         topMessages.length > 0
-          ? `跨 ${accounts.length} 个已连接账号检索到 ${scored.length} 封相关邮件：${amountNote}\n${summaryLines.join('\n')}`
-          : '当前离线索引中没有匹配的邮件。',
+          ? `\u8de8 ${accounts.length} \u4e2a\u5df2\u8fde\u63a5\u8d26\u53f7\u68c0\u7d22\u5230 ${scored.length} \u5c01\u76f8\u5173\u90ae\u4ef6\uff1a${amountNote}\n${summaryLines.join('\n')}`
+          : '\u5f53\u524d\u79bb\u7ebf\u7d22\u5f15\u4e2d\u6ca1\u6709\u5339\u914d\u7684\u90ae\u4ef6\u3002',
       source: 'local',
       citations: topMessages.map(toCitation),
       archivePreview: null,
