@@ -83,7 +83,8 @@ fi
 mkdir -p "$LOG_DIR"
 
 slugify() {
-    printf '%s' "$1" | tr -cs 'A-Za-z0-9_.-' '-' | sed 's/^-//;s/-$//'
+    # The numeric prefix identifies the step even when its package list is long.
+    printf '%s' "$1" | LC_ALL=C tr -cs 'A-Za-z0-9_.-' '-' | sed 's/^-//;s/-$//' | cut -c1-160
 }
 
 run_step() {

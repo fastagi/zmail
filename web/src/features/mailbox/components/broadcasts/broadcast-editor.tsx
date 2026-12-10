@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Clock, Inbox, Save, Send, Trash2, Users } from 'lucide-react';
 
@@ -41,6 +41,10 @@ import { ROUTES } from '@/constants/routes';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
+function scheduleMaxValue(): string {
+  return localDateTimeValue(Date.now() + maxScheduleAheadMs);
+}
+
 export function BroadcastEditor({
   broadcast,
   enabled,
@@ -56,6 +60,7 @@ export function BroadcastEditor({
 }) {
   const t = useT('mailbox');
   const editor = useBroadcastEditor({ broadcast, onBack, onSaved });
+  const [scheduleMax, setScheduleMax] = useState(scheduleMaxValue);
   const ids = {
     name: useId(),
     contentHeading: useId(),
@@ -389,9 +394,10 @@ export function BroadcastEditor({
                       id={ids.at}
                       type="datetime-local"
                       value={editor.scheduleAt}
-                      max={localDateTimeValue(Date.now() + maxScheduleAheadMs)}
+                      max={scheduleMax}
                       aria-describedby={ids.atHint}
                       disabled={editor.pending}
+                      onFocus={() => setScheduleMax(scheduleMaxValue())}
                       onChange={event => editor.setScheduleAt(event.target.value)}
                     />
                   </div>
