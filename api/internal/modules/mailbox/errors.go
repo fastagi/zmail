@@ -125,7 +125,7 @@ var (
 	ErrMailSESConnectionInUse          = errors.New("organization SES connection still has bound domains")
 	ErrMailSESCredentialsRejected      = errors.New("credentials rejected by Amazon SES")
 	ErrMailSESConfigurationSetNotFound = errors.New("configuration set not found in Amazon SES")
-	ErrMailSESIdentityNotVerified      = errors.New("identity not verified for sending in Amazon SES")
+	ErrMailSESIdentityNotVerified      = errors.New("sending identity is not verified in Amazon SES")
 	ErrMailSESProviderFailed           = errors.New("could not reach Amazon SES")
 	ErrMailSESConnectionRateLimited    = errors.New("too many Amazon SES connection checks")
 	ErrMailSESConnectionInvalid        = errors.New("invalid Amazon SES connection input")

@@ -7,9 +7,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
-
-	"golang.org/x/sync/errgroup"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/mailtransport"
@@ -174,11 +173,11 @@ func (s *service) connectExternalDNSMailDomain(
 	if err != nil {
 		return nil, err
 	}
-	if err = s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); err != nil {
-		return nil, err
+	if checkCrossOrgHierarchyErr := s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); checkCrossOrgHierarchyErr != nil {
+		return nil, checkCrossOrgHierarchyErr
 	}
-	if err = s.enforcePendingExternalDNSCap(ctx, organizationID); err != nil {
-		return nil, err
+	if enforcePendingExternalDNSCApErr := s.enforcePendingExternalDNSCap(ctx, organizationID); enforcePendingExternalDNSCApErr != nil {
+		return nil, enforcePendingExternalDNSCApErr
 	}
 	existingClaims, err := s.domains.ListDomainsByName(ctx, name)
 	if err != nil {
@@ -637,8 +636,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 		provider    string
 		existingSPF string
 	)
-	var group errgroup.Group
-	group.Go(func() error {
+	var group sync.WaitGroup
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if cname, err := s.publicDNS.LookupCNAME(lookupCtx, preview.Name); err == nil {
@@ -647,9 +646,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 				hasCNAME = true
 			}
 		}
-		return nil
 	})
-	group.Go(func() error {
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if nsRecords, err := s.publicDNS.LookupNS(lookupCtx, preview.Apex); err == nil {
@@ -659,9 +657,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 			}
 			provider = detectDNSProvider(hosts)
 		}
-		return nil
 	})
-	group.Go(func() error {
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if txtRecords, err := s.publicDNS.LookupTXT(lookupCtx, preview.Name); err == nil {
@@ -673,9 +670,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 				}
 			}
 		}
-		return nil
 	})
-	_ = group.Wait() //nolint:errcheck // every lookup records its own outcome and returns nil
+	group.Wait()
 	preview.HasCNAMEConflict = hasCNAME
 	preview.DetectedDNSProvider = provider
 	preview.ExistingSPF = existingSPF
@@ -708,7 +704,9 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 				}
 				now := s.now().UTC()
 				mailDomain.CheckedAt = &now
-				_, _ = s.domains.UpdatePendingDomain(ctx, mailDomain) //nolint:errcheck // best-effort checked_at; the failure is logged below
+				if _, updateErr := s.domains.UpdatePendingDomain(ctx, mailDomain); updateErr != nil {
+					slog.WarnContext(ctx, "pending own-DNS check time was not saved", slog.String("domain", mailDomain.Name))
+				}
 				slog.WarnContext(ctx, "pending own-DNS mail domain check failed",
 					slog.String("domain", mailDomain.Name), slog.String("error", checkErr.Error()))
 				continue

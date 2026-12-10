@@ -83,7 +83,8 @@ fi
 mkdir -p "$LOG_DIR"
 
 slugify() {
-    printf '%s' "$1" | tr -cs 'A-Za-z0-9_.-' '-' | sed 's/^-//;s/-$//'
+    # The numeric prefix identifies the step even when its package list is long.
+    printf '%s' "$1" | LC_ALL=C tr -cs 'A-Za-z0-9_.-' '-' | sed 's/^-//;s/-$//' | cut -c1-160
 }
 
 run_step() {
@@ -133,7 +134,17 @@ run_step() {
 echo ""
 echo "Tier 0 — Static"
 if [ "$KIND" = "go" ]; then
-    run_step "go build ${SCOPE[*]}" go build "${SCOPE[@]}"
+    # Explicit test-only packages cannot be passed to go build. Keep them in lint and test.
+    build_packages=$(go list -e -f '{{if or .GoFiles .CgoFiles .InvalidGoFiles .Error (not (or .TestGoFiles .XTestGoFiles))}}{{.ImportPath}}{{end}}' "${SCOPE[@]}") || exit 1
+    if [ -n "$build_packages" ]; then
+        build_scope=()
+        while IFS= read -r pkg; do
+            [ -z "$pkg" ] || build_scope+=("$pkg")
+        done <<< "$build_packages"
+        run_step "go build ${SCOPE[*]}" go build "${build_scope[@]}"
+    else
+        echo "  ⏭  go build skipped (test-only packages)"
+    fi
     if command -v golangci-lint >/dev/null 2>&1; then
         run_step "golangci-lint run ${SCOPE[*]}" golangci-lint run "${SCOPE[@]}" --timeout=2m
     else

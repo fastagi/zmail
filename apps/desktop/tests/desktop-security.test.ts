@@ -57,14 +57,11 @@ describe('ZMAIL-10: Electron navigation, webview, CSP, and IPC sender hardening'
       isPackaged: true,
     });
     const listeners = new Map<string, (...args: unknown[]) => void>();
-    // A holder object: a `let` assigned only inside the callback narrows to `null` for tsc.
-    const captured: { windowOpenHandler: ((details: { url: string }) => { action: 'allow' | 'deny' }) | null } = {
-      windowOpenHandler: null,
-    };
+    const windowOpenHandlers: Parameters<GuardableWebContents['setWindowOpenHandler']>[0][] = [];
     const opened: string[] = [];
     const contents: GuardableWebContents = {
       setWindowOpenHandler(handler) {
-        captured.windowOpenHandler = handler;
+        windowOpenHandlers.push(handler);
       },
       on(event: string, listener: (...args: never[]) => void) {
         listeners.set(event, listener as (...args: unknown[]) => void);
@@ -99,9 +96,11 @@ describe('ZMAIL-10: Electron navigation, webview, CSP, and IPC sender hardening'
     });
     assert.equal(prevented, true);
 
-    assert.deepEqual(captured.windowOpenHandler?.({ url: 'file:///etc/passwd' }), { action: 'deny' });
+    const [windowOpenHandler] = windowOpenHandlers;
+    assert.ok(windowOpenHandler);
+    assert.deepEqual(windowOpenHandler({ url: 'file:///etc/passwd' }), { action: 'deny' });
     assert.deepEqual(opened, []);
-    assert.deepEqual(captured.windowOpenHandler?.({ url: 'https://auth.zmail.dev/login' }), { action: 'deny' });
+    assert.deepEqual(windowOpenHandler({ url: 'https://auth.zmail.dev/login' }), { action: 'deny' });
     assert.deepEqual(opened, ['https://auth.zmail.dev/login']);
   });
 

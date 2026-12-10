@@ -6,7 +6,7 @@
 
 | Metric                        |  Budget |
 | ----------------------------- | ------: |
-| Total JavaScript gzip         | 345 KiB |
+| Total JavaScript gzip         | 340 KiB |
 | Largest JavaScript chunk gzip | 180 KiB |
 | Total CSS gzip                |  50 KiB |
 
@@ -14,18 +14,11 @@ The build also fails when source maps or a server bundle appear. Budget changes
 must include before/after production measurements and a clear user-facing
 reason.
 
-Budget history for total JavaScript gzip:
-
-- 300 KiB to 335 KiB with the multi-provider AI copilot and operator observability
-  pages (4c9e4125); that change did not record measurements here.
-- 335 KiB to 345 KiB on 2026-12-10 for the operator Mail providers page (PR #290):
-  SES account summary, identity check, test send, and delivery events, with
-  their en-US and zh-Hans copy. Measured with `pnpm build`, before PR #290:
-  329,309 B total JavaScript gzip, largest chunk 132,260 B; after: 346,187 B,
-  largest chunk 140,034 B. The route already loads lazily (automatic code
-  splitting); this budget sums every chunk, so splitting cannot lower it. About
-  7.0 KB is the route chunk and the rest is the eagerly bundled translation
-  resources and generated API types.
+The operator mail-provider console adds provider status, SES diagnostics, and
+test sends in a separate route chunk. With these panels, the production build
+measured 346,334 bytes of gzipped JavaScript in CI and 346,187 bytes locally
+against the previous 343,040-byte budget. The route remains lazy-loaded and the
+largest-chunk limit still applies.
 
 ## Implementation Rules
 

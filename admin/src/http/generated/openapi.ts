@@ -438,8 +438,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send one email, directly or from a transactional template
-         * @description For backend services; a Resend-style sibling of `sendTransactionalMessage` (`POST /v1/transactional-messages`) that stores a transactional message and returns the same `TransactionalMessageResponse`. The key must hold the `mail:transactional` scope (`*` also grants it); test keys are accepted, and the key's owner needs the `api_keys` grant. When `template` is empty or absent the request is a direct send: `from`, `subject`, and `html` or `text` are used, no template or mailbox is needed, and the sender address must be on a verified domain of the organization. When `template` is non-empty the request goes through the same template pipeline as `sendTransactionalMessage` and `from`, `subject`, `html`, and `text` are ignored. Unlike `sendTransactionalMessage`, `Idempotency-Key` is optional: without it the server generates a fresh key, so a retry stores a second message. The message is stored as `queued` and dispatched after the request commits; a test key or a simulator address never calls the provider. Direct-send checks run in this order: key authentication, organization, scope, feature switch, body, `to` count, `Idempotency-Key`, fields, per-key rate limit, sender (developer scope, key `sending_domains`, shared domain, verified domain), simulator address, idempotent replay, per-recipient rate limit, suppression, transactional lane. See MAILBOXES.md, Transactional Mail.
+         * Send a direct or templated transactional email
+         * @description The key needs mail:transactional. Send to one recipient. Use a template key and variables, or supply from, subject, and HTML or text for a direct message. Omit Idempotency-Key to generate a fresh request key.
          */
         post: operations["sendEmail"];
         delete?: never;
@@ -456,8 +456,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get one email with its events
-         * @description Same handler and behavior as `getTransactionalMessage` (`GET /v1/transactional-messages/{message_id}`); it reads any transactional message, whether it was sent through `POST /v1/emails` or `POST /v1/transactional-messages`. The key must hold the `mail:transactional` scope; test keys are accepted. A member's key requires the `developer` grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test key only test messages; a message of the other mode, of another organization, or from a sender domain outside the key owner's developer scope or the key's `sending_domains` is `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
+         * Get one email with its transactional delivery events
+         * @description The key must hold the `mail:transactional` scope; test keys are accepted. A member's key requires the `developer` grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test key only test messages; a message of the other mode, of another organization, or from a sender domain outside the key owner's developer scope or the key's `sending_domains` is `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
          */
         get: operations["getEmail"];
         put?: never;
@@ -916,10 +916,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask the mail copilot
-         * @description Answers one chat message over the mailboxes the caller can read, or only `mailbox_id` when given (needs `view`). An archive request returns an `action_preview` of up to 100 low-priority inbound messages of the last 7 days in mailboxes the caller can organize and changes nothing. A reply request returns a `suggested_draft` for a message in a mailbox the caller can `send` from; it is never stored or sent. Anything else returns an answer with up to 8 `citations`. Sending `confirm_action` instead archives exactly the listed messages (needs `organize` on each mailbox; with `mailbox_id`, every item must be in that mailbox) and returns `action_applied`. The model is used only when the organization opted into AI; otherwise, or when it fails, the reply is deterministic and `ai_powered` is `false`. Limited to 20 requests per user and 120 per organization per minute, counted before validation. The body is limited to 64 KiB and the response is never cached.
+         * Ask the mail copilot or confirm a previewed mailbox action
+         * @description The viewer's mailbox grants constrain searches and actions. A proposed write requires a separate confirmation.
          */
-        post: operations["createMailAIChatReply"];
+        post: operations["sendMailAIChatMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1018,14 +1018,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the caller's mail bot settings
-         * @description The signed-in member's own Feishu and WhatsApp bot push and briefing schedule in the active organization. Stored webhooks and the Feishu signing secret are never returned, only a masked webhook and whether each is set. A member who never saved settings gets the defaults with `updated_at` null. The response is never cached.
+         * Get the current member's mail bot preferences
+         * @description Webhook secrets and complete webhook URLs are omitted from responses.
          */
         get: operations["getMailBotSettings"];
-        /**
-         * Change the caller's mail bot settings
-         * @description Any member may change their own settings; nothing else is touched. Every field is optional and an absent field keeps its stored value. An empty `feishu_webhook_url`, `feishu_secret`, or `whatsapp_webhook_url` clears it; sending back the masked webhook unchanged keeps the stored one. An empty `filter_mode`, `timezone`, or time resets it to the default. Webhooks and the secret are stored encrypted; without `MAILBOX_SECRET_ENCRYPTION_KEY` setting one is `503`. Every field error is reported at once, and nothing is saved when any field fails. The response is never cached.
-         */
+        /** Update the current member's mail bot preferences */
         put: operations["updateMailBotSettings"];
         post?: never;
         delete?: never;
@@ -1043,10 +1040,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Preview and send a test bot card
-         * @description Builds a test Feishu card for the caller (`briefing`: the caller's 24-hour mail briefing; `new_mail`: the caller's latest readable inbound message, or a sample when there is none) and returns its title and summary. When a Feishu webhook is saved the card is signed with the saved secret and posted to it, and `delivered` is `true`; otherwise nothing is sent and `delivered` is `false`. A delivered `briefing` test also sets `last_brief_sent_at`. The body is optional; only its first 8 KiB are read. Limited to 5 tests per user per minute; a `briefing` test also counts against the mail briefing limits. The response is never cached.
-         */
+        /** Preview and optionally deliver a test bot card */
         post: operations["testMailBotSettings"];
         delete?: never;
         options?: never;
@@ -1061,10 +1055,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read the executive briefing across the caller's mailboxes
-         * @description Summarizes inbound mail of the last `window_hours` across every mailbox the caller can read; it needs no member feature. Messages needing a reply or with a deadline come from AI triage where a visible result exists and from keyword heuristics otherwise; each list holds at most 25 entries while the counters cover everything scanned. Sender, subject, and summary text are masked for secrets. When the organization has opted into AI and the model answers in time the headline is model-written and `ai_powered` is `true`; otherwise it is deterministic. The response is never cached.
-         */
+        /** Summarize recent mail across the viewer's readable mailboxes */
         get: operations["getMailBriefing"];
         put?: never;
         post?: never;
@@ -2624,11 +2615,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Queue a shared mailbox grant for an invited email
-         * @description Owners and admins only, and they need `manage_members` on the mailbox. Creates or replaces the pending grant for the email (trimmed and lowercased); when that person joins the organization they become a member of the shared mailbox with the permission, unless the mailbox is gone, no longer shared, or already has 100 members.
-         */
-        post: operations["setMailboxPendingMember"];
+        /** Queue a shared mailbox grant for an invited email address */
+        post: operations["setPendingMailboxMember"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3089,8 +3077,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Recent HTTP anomalies of this API process, newest first
-         * @description Needs `mail_metrics:read` or `operator:manage`. Lists requests from the last 24 hours that answered 400 or above or took at least 2 seconds, as recorded in memory by the API process that serves the call. The record is bounded to the newest 2000 entries, is lost on restart, and is not shared between replicas. Entries hold request metadata only, never a body, header, or query string. `data.summary` counts the whole 24-hour window regardless of `status_group` and `q`.
+         * List recorded HTTP anomalies and health counts
+         * @description Requires the operator mail-metrics or manage capability.
          */
         get: operations["listOperatorHTTPAnomalies"];
         put?: never;
@@ -3529,8 +3517,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List public-domain personal mailboxes with their outbound health
-         * @description Needs `mail_metrics:read` or `operator:manage`. Mounted only when the `mailbox` and `organization` starters are selected. Reads the 200 newest Zmail personal mailboxes (matching `q`), then filters by `status` and paginates. Bounce, complaint, and sent counts cover the last 24 hours; after an unfreeze only later bounces and complaints count. One complaint or three bounces freeze a mailbox that has no manual freeze.
+         * List public-domain mailboxes with abuse and delivery counts
+         * @description Requires the operator mail-metrics or manage capability.
          */
         get: operations["listOperatorPublicMailboxes"];
         put?: never;
@@ -3551,8 +3539,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Freeze a mailbox's outbound mail
-         * @description Requires `operator:manage`. Mounted only when the `mailbox` and `organization` starters are selected. The mailbox can no longer send until it is unfrozen. Freezing again replaces the reason.
+         * Freeze a public-domain mailbox
+         * @description Requires the operator manage capability.
          */
         post: operations["freezeOperatorPublicMailbox"];
         delete?: never;
@@ -3571,8 +3559,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unfreeze a mailbox's outbound mail
-         * @description Requires `operator:manage`. Mounted only when the `mailbox` and `organization` starters are selected. Clears the freeze; bounces and complaints recorded before now no longer count, so only new ones can freeze the mailbox again. A body is accepted and ignored.
+         * Unfreeze a public-domain mailbox
+         * @description Requires the operator manage capability.
          */
         post: operations["unfreezeOperatorPublicMailbox"];
         delete?: never;
@@ -4252,11 +4240,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Check whether a public mailbox address can be claimed
-         * @description Needs a signed-in user only; no organization has to be selected. Limited to 30 checks per user per minute. An unusable local part is reported in `status`, not as an error. When the address is `taken`, `reserved`, or `too_short`, up to 3 free alternatives are suggested; nothing about an existing owner is revealed.
-         */
-        get: operations["checkPublicMailboxAvailability"];
+        /** Check availability of a public mailbox address */
+        get: operations["getPublicMailboxAvailability"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4274,10 +4259,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Claim a personal mailbox on a public domain
-         * @description Owners and admins only. Creates a personal mailbox owned by the caller in the selected organization on a configured public domain and stores a local welcome message in it. Limited to 5 claims per user per hour. The per-user limit counts the caller's claims across every organization, deleted ones included.
-         */
+        /** Claim a personal mailbox on a public domain */
         post: operations["claimPublicMailbox"];
         delete?: never;
         options?: never;
@@ -4292,10 +4274,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get the self-serve public mailbox policy and the caller's claim
-         * @description Needs a signed-in user only; no organization has to be selected, so it runs before the first organization exists. Reports the configured public domains and limits, and the caller's claims across every organization (deleted claims count toward `claimed_count`). `enabled` is false when no public domain is configured or the per-user limit is 0.
-         */
+        /** Get public mailbox policy and the current user's claims */
         get: operations["getPublicMailboxOptions"];
         put?: never;
         post?: never;
@@ -5193,7 +5172,6 @@ export interface components {
         };
         ClaimPublicMailboxRequest: {
             display_name?: string;
-            /** @description One of the configured public domains; absent or empty selects the first one. */
             domain?: string;
             local_part: string;
         };
@@ -5300,22 +5278,6 @@ export interface components {
         DeleteMailboxSealedMessagesRequest: {
             /** @description The mailbox address, compared ignoring case. */
             confirm_address: string;
-        };
-        /** @description Body of `POST /v1/emails`. A blank `template` selects direct mode (`from`, `subject`, and `html` or `text` are required there); a non-empty `template` selects template mode, where only `to` and `variables` are used. */
-        DirectEmailSendRequest: {
-            /** @description Direct mode. One sender, `user@example.com` or `Display Name <user@example.com>`; the display name is at most 100 characters without `<`, `>`, `"`, or control characters. The address is lowercased and must be on a verified domain of the organization. */
-            from?: string;
-            /** @description Direct mode. HTML body; `html` or `text` must be non-blank. */
-            html?: string;
-            /** @description Direct mode. Trimmed; at most 998 characters and no line breaks. */
-            subject?: string;
-            /** @description Template mode when non-blank after trimming. The `key` of a transactional template of the organization. */
-            template?: string;
-            /** @description Direct mode. Plain-text body; `html` or `text` must be non-blank. */
-            text?: string;
-            /** @description Exactly one bare recipient address, as a string or a one-element array. Surrounding whitespace is trimmed and the address is lowercased. */
-            to: string | string[];
-            variables?: components["schemas"]["MailTemplateVariables"];
         };
         /**
          * @description Stable dotted code used for client behavior.
@@ -5588,6 +5550,10 @@ export interface components {
             data: components["schemas"]["ExternalMailTenant"];
             message: string;
         };
+        FeishuCardPreview: {
+            summary: string;
+            title: string;
+        };
         FieldErrors: {
             [key: string]: string[];
         };
@@ -5663,6 +5629,40 @@ export interface components {
         };
         /** @enum {string} */
         HealthStatus: "up" | "degraded" | "down";
+        HTTPAnomaliesPage: {
+            items: components["schemas"]["HTTPAnomaly"][];
+            meta: components["schemas"]["OperatorPageMeta"];
+            summary: components["schemas"]["HTTPAnomalySummary"];
+        };
+        HTTPAnomaliesPageEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["HTTPAnomaliesPage"];
+            message: string;
+        };
+        HTTPAnomaly: {
+            actor_type: string;
+            client_ip: string;
+            /** Format: date-time */
+            created_at: string;
+            detail: string;
+            error_code: string;
+            id: string;
+            latency_ms: number;
+            method: string;
+            organization_id: number | null;
+            path: string;
+            request_id: string;
+            status_code: number;
+            user_id: number | null;
+        };
+        HTTPAnomalySummary: {
+            client_errors_24h: number;
+            health_status: string;
+            rate_limited_24h: number;
+            server_errors_24h: number;
+            slow_requests_24h: number;
+        };
         InboundMailMessage: {
             duplicate: boolean;
             id: components["schemas"]["PositiveID"];
@@ -5882,73 +5882,55 @@ export interface components {
         };
         MailAIChatActionApplied: {
             applied_count: number;
-            /** @constant */
-            type: "archive_messages";
+            type: string;
         };
-        /** @description A dry run; send its items back as `confirm_action` to apply it. */
         MailAIChatActionPreview: {
             count: number;
             items: components["schemas"]["MailAIChatPreviewItem"][];
             summary: string;
-            /** @constant */
-            type: "archive_messages";
+            type: string;
         };
         MailAIChatActionTarget: {
-            mailbox_id: components["schemas"]["PositiveID"];
-            message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            message_id: number;
         };
         MailAIChatCitation: {
             from: string;
             mailbox_address: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            message_id: number;
             /** Format: date-time */
             received_at: string;
             snippet: string;
             subject: string;
-            thread_id: components["schemas"]["PositiveID"];
+            thread_id: number;
         };
-        MailAIChatConfirmAction: {
+        MailAIChatConfirmInput: {
             items: components["schemas"]["MailAIChatActionTarget"][];
-            /** @constant */
-            type: "archive_messages";
+            type: string;
         };
-        /** @description A proposed reply; never stored or sent. */
         MailAIChatDraft: {
-            /** @description Plain text. */
             body: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            reply_to_message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            reply_to_message_id: number;
             subject: string;
-            /** @description Comma-separated recipient addresses. */
             to: string;
         };
         MailAIChatPreviewItem: {
             from: string;
             mailbox_address: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            message_id: number;
             /** Format: date-time */
             received_at: string;
             subject: string;
         };
-        /** @description `message` is required unless `confirm_action` is sent (field error under `message`). */
         MailAIChatRequest: {
-            /** @description Executes a previewed action instead of answering `message`. */
-            confirm_action?: components["schemas"]["MailAIChatConfirmAction"] | null;
+            confirm_action?: components["schemas"]["MailAIChatConfirmInput"] | null;
             history?: components["schemas"]["MailAIChatTurn"][];
-            /** @description Limits the copilot to one mailbox. */
-            mailbox_id?: components["schemas"]["PositiveID"] | null;
-            /** @description Trimmed; at most 4000 characters. */
+            mailbox_id?: number | null;
             message?: string;
         };
-        MailAIChatResponse: {
-            /** @constant */
-            code: 0;
-            data: components["schemas"]["MailAIChatResult"];
-            message: string;
-        };
-        /** @description At most one of `suggested_draft`, `action_preview`, and `action_applied` is present. */
         MailAIChatResult: {
             action_applied?: components["schemas"]["MailAIChatActionApplied"];
             action_preview?: components["schemas"]["MailAIChatActionPreview"];
@@ -5957,14 +5939,15 @@ export interface components {
             reply: string;
             suggested_draft?: components["schemas"]["MailAIChatDraft"];
         };
+        MailAIChatResultEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailAIChatResult"];
+            message: string;
+        };
         MailAIChatTurn: {
-            /** @description Trimmed and cut to 1000 characters. */
             content: string;
-            /**
-             * @description Case-insensitive.
-             * @enum {string}
-             */
-            role: "user" | "assistant";
+            role: string;
         };
         MailAppPassword: {
             /** Format: date-time */
@@ -6052,60 +6035,40 @@ export interface components {
             content_type?: string;
             filename: string;
         };
-        MailBotCardPreview: {
-            summary: string;
-            title: string;
-        };
-        /** @description A 24-hour `HH:MM` time. */
-        MailBotClockTime: string;
-        /**
-         * @description Which inbound mail triggers a bot notification.
-         * @enum {string}
-         */
-        MailBotFilterMode: "important_only" | "all" | "urgent_only" | "action_required";
-        MailBotSettings: {
-            /** @description Defaults to `true`. */
+        MailBotSettingsResponse: {
             dnd_enabled: boolean;
-            dnd_end: components["schemas"]["MailBotClockTime"];
-            dnd_start: components["schemas"]["MailBotClockTime"];
-            /** @description Defaults to `false`. */
+            dnd_end: string;
+            dnd_start: string;
             enabled: boolean;
-            evening_brief_time: components["schemas"]["MailBotClockTime"];
-            /** @description Scheme and host of the saved Feishu webhook with the path masked to its last four characters, such as `https://open.feishu.cn/.../****abcd`; empty when none is saved. */
+            evening_brief_time: string;
             feishu_webhook_masked: string;
-            filter_mode: components["schemas"]["MailBotFilterMode"];
+            filter_mode: string;
             has_feishu_secret: boolean;
             has_feishu_webhook: boolean;
             has_whatsapp_webhook: boolean;
             /** Format: date-time */
             last_brief_sent_at: string | null;
-            morning_brief_time: components["schemas"]["MailBotClockTime"];
-            /** @description IANA time zone for the do-not-disturb window and brief times; defaults to `Asia/Shanghai`. */
+            morning_brief_time: string;
             timezone: string;
-            /**
-             * Format: date-time
-             * @description Null until the member first saves settings.
-             */
+            /** Format: date-time */
             updated_at: string | null;
-            /** @description The saved WhatsApp webhook masked the same way; empty when none is saved. */
             whatsapp_webhook_masked: string;
         };
-        MailBotSettingsResponse: {
+        MailBotSettingsResponseEnvelope: {
             /** @constant */
             code: 0;
-            data: components["schemas"]["MailBotSettings"];
+            data: components["schemas"]["MailBotSettingsResponse"];
             message: string;
         };
-        MailBotTestResponse: {
+        MailBotTestResult: {
+            delivered: boolean;
+            preview_card: components["schemas"]["FeishuCardPreview"];
+        };
+        MailBotTestResultEnvelope: {
             /** @constant */
             code: 0;
             data: components["schemas"]["MailBotTestResult"];
             message: string;
-        };
-        MailBotTestResult: {
-            /** @description Whether the card was posted to the saved Feishu webhook. */
-            delivered: boolean;
-            preview_card: components["schemas"]["MailBotCardPreview"];
         };
         Mailbox: {
             access: components["schemas"]["MailboxAccess"];
@@ -6321,22 +6284,21 @@ export interface components {
          * @enum {string}
          */
         MailboxOrigin: "zmail" | "connected";
-        MailboxPendingMember: {
+        MailboxPendingMemberResponse: {
             /** Format: date-time */
             created_at: string;
-            /** @description Lowercased invitee email. */
             email: string;
-            granted_by: components["schemas"]["PositiveID"];
-            id: components["schemas"]["PositiveID"];
-            mailbox_id: components["schemas"]["PositiveID"];
-            permission: components["schemas"]["MailboxPermission"];
+            granted_by: number;
+            id: number;
+            mailbox_id: number;
+            permission: string;
             /** Format: date-time */
             updated_at: string;
         };
-        MailboxPendingMemberResponse: {
+        MailboxPendingMemberResponseEnvelope: {
             /** @constant */
             code: 0;
-            data: components["schemas"]["MailboxPendingMember"];
+            data: components["schemas"]["MailboxPendingMemberResponse"];
             message: string;
         };
         /**
@@ -6376,58 +6338,41 @@ export interface components {
             /** Format: date-time */
             generated_at: string;
             headline: string;
-            shared_mailbox_health: components["schemas"]["MailBriefingSharedMailboxHealth"][];
+            shared_mailbox_health: components["schemas"]["SharedMailboxHealthItem"][];
             stats: components["schemas"]["MailBriefingStats"];
             window_hours: number;
         };
         MailBriefingActionItem: {
-            /** @enum {string} */
-            category: "reply" | "deadline";
+            category: string;
             /** Format: date-time */
             due_at: string | null;
             from: string;
             mailbox_address: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            message_id: number;
             /** Format: date-time */
             received_at: string;
             subject: string;
             summary: string;
-            thread_id: components["schemas"]["PositiveID"];
+            thread_id: number;
         };
         MailBriefingBillItem: {
             from: string;
-            /** @enum {string} */
-            kind: "alert" | "bill";
+            kind: string;
             mailbox_address: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            message_id: components["schemas"]["PositiveID"];
+            mailbox_id: number;
+            message_id: number;
             /** Format: date-time */
             received_at: string;
             subject: string;
             summary: string;
-            thread_id: components["schemas"]["PositiveID"];
+            thread_id: number;
         };
-        MailBriefingResponse: {
+        MailBriefingEnvelope: {
             /** @constant */
             code: 0;
             data: components["schemas"]["MailBriefing"];
             message: string;
-        };
-        /** @description Reply health of one shared mailbox the caller can read. */
-        MailBriefingSharedMailboxHealth: {
-            display_name: string;
-            inbound_count: number;
-            mailbox_address: string;
-            mailbox_id: components["schemas"]["PositiveID"];
-            /** @description Zero when every thread is answered. */
-            oldest_unreplied_message_id: number;
-            oldest_unreplied_minutes: number;
-            /** @description Empty when every thread is answered. */
-            oldest_unreplied_subject: string;
-            /** @description Threads whose latest inbound message has waited more than 4 hours for a reply. */
-            overdue_count: number;
-            replied_count: number;
         };
         MailBriefingStats: {
             action_required_count: number;
@@ -8015,61 +7960,6 @@ export interface components {
             message: string;
             meta: components["schemas"]["PaginationMeta"];
         };
-        /** @description One request of the last 24 hours that answered 400 or above or took at least 2 seconds. */
-        OperatorHTTPAnomaly: {
-            /** @enum {string} */
-            actor_type: "anonymous" | "user";
-            client_ip: string;
-            /** Format: date-time */
-            created_at: string;
-            /** @description The last internal error recorded on the request, cut to 240 bytes; empty when none. */
-            detail: string;
-            /** @description The response's error code; otherwise `COMMON.RATE_LIMITED` for 429, `COMMON.INTERNAL` for 5xx, `COMMON.UNAUTHORIZED` for 401, `COMMON.FORBIDDEN` for 403, `COMMON.NOT_FOUND` for 404, or empty. Not limited to the `ErrorCode` enum. */
-            error_code: string;
-            /** @description Process-local identifier such as `anom-42`; it restarts with the process. */
-            id: string;
-            latency_ms: number;
-            method: string;
-            /** @description Reserved; currently always null. */
-            organization_id: number | null;
-            /** @description The matched route template, such as `/v1/emails/:message_id`, or the raw path when no route matched. */
-            path: string;
-            request_id: string;
-            status_code: number;
-            /** @description The signed-in user, when the request had one. */
-            user_id: number | null;
-        };
-        OperatorHTTPAnomalyPage: {
-            items: components["schemas"]["OperatorHTTPAnomaly"][];
-            meta: {
-                current_page: number;
-                last_page: number;
-                per_page: number;
-                total: number;
-            };
-            summary: components["schemas"]["OperatorHTTPAnomalySummary"];
-        };
-        /** @description The page sits in `data`, with its own `meta`; there is no top-level `meta` or `links`. */
-        OperatorHTTPAnomalyPageResponse: {
-            /** @constant */
-            code: 0;
-            data: components["schemas"]["OperatorHTTPAnomalyPage"];
-            message: string;
-        };
-        /** @description Counts over the whole 24-hour window, before `status_group` and `q`. */
-        OperatorHTTPAnomalySummary: {
-            client_errors_24h: number;
-            /**
-             * @description `critical` when any server error was recorded, else `degraded` when any 429 or slow request was, else `healthy`.
-             * @enum {string}
-             */
-            health_status: "healthy" | "degraded" | "critical";
-            /** @description 429 responses; also counted in `client_errors_24h`. */
-            rate_limited_24h: number;
-            server_errors_24h: number;
-            /** @description Requests of at least 2000 ms, whatever their status. */
-            slow_requests_24h: number;
-        };
         OperatorMailCounts: {
             /** @description Messages of the day with at least one `bounced` receipt. */
             bounced: number;
@@ -8405,57 +8295,48 @@ export interface components {
             message: string;
             meta: components["schemas"]["PaginationMeta"];
         };
-        OperatorPublicMailbox: {
-            address: string;
-            bounce_count: number;
-            complaint_count: number;
-            /** @description Recipients sent to in the last 24 hours, deleted messages included. */
-            daily_sent: number;
-            /** @description Empty when active. An operator's reason, `operator_manual_freeze`, `complaint_circuit_breaker`, or `bounce_circuit_breaker`. */
-            freeze_reason: string;
-            id: components["schemas"]["PositiveID"];
-            /** @description Empty when the owner no longer exists. */
-            owner_email: string;
-            /** @enum {string} */
-            status: "active" | "frozen";
-            /**
-             * Format: date-time
-             * @description When the freeze state last changed, otherwise when the mailbox last changed.
-             */
-            updated_at: string | null;
-            /** @description The owner's user id; null when the mailbox has no owner. */
-            user_id: components["schemas"]["PositiveID"] | null;
-        };
-        OperatorPublicMailboxFreezeRequest: {
-            /** @description Trimmed and cut to 255 bytes; empty stores `operator_manual_freeze`. */
-            reason?: string;
-        };
-        OperatorPublicMailboxFreezeState: {
-            mailbox_id: components["schemas"]["PositiveID"];
-            /** @enum {string} */
-            status: "active" | "frozen";
-        };
-        OperatorPublicMailboxFreezeStateResponse: {
-            /** @constant */
-            code: 0;
-            data: components["schemas"]["OperatorPublicMailboxFreezeState"];
-            message: string;
-        };
-        OperatorPublicMailboxPage: {
-            items: components["schemas"]["OperatorPublicMailbox"][];
-            meta: components["schemas"]["OperatorPublicMailboxPageMeta"];
-        };
-        OperatorPublicMailboxPageMeta: {
+        OperatorPageMeta: {
             current_page: number;
             last_page: number;
             per_page: number;
             total: number;
         };
-        OperatorPublicMailboxPageResponse: {
+        OperatorPublicMailboxAction: {
+            mailbox_id: number;
+            /** @enum {string} */
+            status: "active" | "frozen";
+        };
+        OperatorPublicMailboxActionEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorPublicMailboxAction"];
+            message: string;
+        };
+        OperatorPublicMailboxActionRequest: {
+            reason?: string;
+        };
+        OperatorPublicMailboxPage: {
+            items: components["schemas"]["OperatorPublicMailboxRow"][];
+            meta: components["schemas"]["OperatorPageMeta"];
+        };
+        OperatorPublicMailboxPageEnvelope: {
             /** @constant */
             code: 0;
             data: components["schemas"]["OperatorPublicMailboxPage"];
             message: string;
+        };
+        OperatorPublicMailboxRow: {
+            address: string;
+            bounce_count: number;
+            complaint_count: number;
+            daily_sent: number;
+            freeze_reason: string;
+            id: number;
+            owner_email: string;
+            status: string;
+            /** Format: date-time */
+            updated_at: string | null;
+            user_id: number | null;
         };
         OperatorSESAccount: {
             /** @description The account summary when `outcome` is `ok`, otherwise null. */
@@ -8982,47 +8863,37 @@ export interface components {
         PlatformAccountStatus: "invited" | "awaiting_confirmation" | "active" | "timed_out" | "needs_review" | "retired";
         /** Format: int64 */
         PositiveID: number;
-        PublicMailboxAvailability: {
-            /** @description The normalized address; empty when `local_part` is empty. */
+        PublicMailboxAvailabilityResponse: {
             address: string;
             domain: string;
             local_part: string;
-            /** @enum {string} */
-            status: "available" | "taken" | "reserved" | "invalid" | "too_short";
-            /** @description Free alternative addresses; empty unless `status` is `taken`, `reserved`, or `too_short`. */
+            status: string;
             suggestions: string[];
         };
-        PublicMailboxAvailabilityResponse: {
+        PublicMailboxAvailabilityResponseEnvelope: {
             /** @constant */
             code: 0;
-            data: components["schemas"]["PublicMailboxAvailability"];
+            data: components["schemas"]["PublicMailboxAvailabilityResponse"];
             message: string;
         };
-        PublicMailboxOptions: {
-            /** @description The caller's first live claimed address; empty when there is none. */
+        PublicMailboxOptionsResponse: {
             claimed_address: string;
-            /** @description The caller's claims, deleted ones included. */
             claimed_count: number;
-            claimed_mailbox_id: components["schemas"]["PositiveID"] | null;
-            claimed_organization_id: components["schemas"]["PositiveID"] | null;
+            claimed_mailbox_id: number | null;
+            claimed_organization_id: number | null;
             daily_send_limit: number;
-            /** @description Daily send limit during a public mailbox's first 7 days. */
             daily_send_limit_new: number;
-            /** @description Configured public domains; the first is the default. */
             domains: string[];
-            /** @description Whether a public mailbox can be claimed on this instance. */
             enabled: boolean;
-            /** @description Public mailboxes one user may claim across all organizations. */
             limit_per_user: number;
             max_recipients: number;
-            /** @description Recipients per message during a public mailbox's first 7 days. */
             max_recipients_new: number;
             min_local_length: number;
         };
-        PublicMailboxOptionsResponse: {
+        PublicMailboxOptionsResponseEnvelope: {
             /** @constant */
             code: 0;
-            data: components["schemas"]["PublicMailboxOptions"];
+            data: components["schemas"]["PublicMailboxOptionsResponse"];
             message: string;
         };
         ResendMemberWelcomeMailRequest: {
@@ -9035,6 +8906,17 @@ export interface components {
             mailbox_id: number;
             subject?: string;
             to?: string;
+        };
+        SendEmailRequest: {
+            from?: string;
+            html?: string;
+            subject?: string;
+            template?: string;
+            text?: string;
+            to: string | string[];
+            variables?: {
+                [key: string]: string;
+            };
         };
         /** @description Give `subject` with `text` or `html`, or give `template` and none of the three. */
         SendMailMessageRequest: {
@@ -9083,15 +8965,15 @@ export interface components {
         SetMailboxMemberRequest: {
             permission: components["schemas"]["MailboxPermission"];
         };
-        SetMailboxPendingMemberRequest: {
-            email: string;
-            permission: components["schemas"]["MailboxPermission"];
-        };
         SetMailboxTriageSettingRequest: {
             enabled: boolean;
         };
         SetMailboxWebhookSettingRequest: {
             enabled: boolean;
+        };
+        SetPendingMailboxMemberRequest: {
+            email: string;
+            permission: string;
         };
         Setting: {
             key: string;
@@ -9132,6 +9014,17 @@ export interface components {
         };
         /** @enum {string} */
         SettingVisibility: "public" | "private";
+        SharedMailboxHealthItem: {
+            display_name: string;
+            inbound_count: number;
+            mailbox_address: string;
+            mailbox_id: number;
+            oldest_unreplied_message_id: number;
+            oldest_unreplied_minutes: number;
+            oldest_unreplied_subject: string;
+            overdue_count: number;
+            replied_count: number;
+        };
         /** @description Give `provider` to bind a new account, or `connection_id` to reconnect one of the caller's own connections or a shared one they manage (its provider is then implied; a different `provider` is refused). Add `sharing` to bind a team account into a new shared connected mailbox. */
         StartExternalMailAuthorizationRequest: {
             /** @description How far back a new binding first reads; 14 when omitted. */
@@ -9141,11 +9034,7 @@ export interface components {
             sharing?: components["schemas"]["ExternalMailSharingRequest"];
         };
         TestMailBotSettingsRequest: {
-            /**
-             * @description Case-insensitive; absent or empty means `briefing`.
-             * @enum {string}
-             */
-            kind?: "briefing" | "new_mail" | "";
+            kind?: string;
         };
         /**
          * @description The most severe delivery event recorded for the message (see MAILBOXES.md, Delivery Events); null when none was recorded.
@@ -9296,28 +9185,18 @@ export interface components {
             template: string;
             variables?: components["schemas"]["MailTemplateVariables"];
         };
-        /** @description Every field is optional; surrounding whitespace is trimmed. */
         UpdateMailBotSettingsRequest: {
-            dnd_enabled?: boolean;
-            /** @description `HH:MM`; empty resets to `08:00`. */
-            dnd_end?: string;
-            /** @description `HH:MM`; empty resets to `23:00`. */
-            dnd_start?: string;
-            enabled?: boolean;
-            /** @description `HH:MM`; empty resets to `18:00`. */
-            evening_brief_time?: string;
-            /** @description Feishu bot signing secret; write-only. Empty clears it. */
-            feishu_secret?: string;
-            /** @description `https://open.feishu.cn/open-apis/bot/v2/hook/<token>` or the same path on `open.larksuite.com`, without query, fragment, credentials, or a port other than 443. Empty clears it; the masked value from a read keeps the saved webhook. */
-            feishu_webhook_url?: string;
-            /** @description Case-insensitive; empty resets to `important_only`. */
-            filter_mode?: components["schemas"]["MailBotFilterMode"] | "";
-            /** @description `HH:MM`; empty resets to `09:30`. */
-            morning_brief_time?: string;
-            /** @description IANA time zone such as `Asia/Shanghai` or `UTC`; empty resets to `Asia/Shanghai`. */
-            timezone?: string;
-            /** @description A public `https` URL; private, loopback, link-local, and internal host names are refused. Empty clears it; the masked value from a read keeps the saved webhook. */
-            whatsapp_webhook_url?: string;
+            dnd_enabled?: boolean | null;
+            dnd_end?: string | null;
+            dnd_start?: string | null;
+            enabled?: boolean | null;
+            evening_brief_time?: string | null;
+            feishu_secret?: string | null;
+            feishu_webhook_url?: string | null;
+            filter_mode?: string | null;
+            morning_brief_time?: string | null;
+            timezone?: string | null;
+            whatsapp_webhook_url?: string | null;
         };
         UpdateMailboxRequest: {
             /** @description The new display name; an empty string clears it. */
@@ -10086,8 +9965,6 @@ export interface components {
         AuditCursor: string;
         /** @description Session-bound CSRF token returned by the operator session endpoints. */
         CSRFToken: string;
-        /** @description Optional on `POST /v1/emails`; surrounding whitespace is trimmed. When present it names this message within the organization and the key's mode for 24 hours from the first message. A repeat with the same content returns that message; different content is `409 MAILBOX.IDEMPOTENCY_CONFLICT`. After 24 hours the key is released and names a new message. When absent or blank the server generates a unique `email:`-prefixed key, returned as `idempotency_key`. */
-        DirectEmailIdempotencyKey: string;
         /** @description Positive external mail connection identifier. */
         ExternalMailConnectionID: components["schemas"]["PositiveID"];
         /** @description Positive external mail tenant identifier. */
@@ -11281,25 +11158,23 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Optional on `POST /v1/emails`; surrounding whitespace is trimmed. When present it names this message within the organization and the key's mode for 24 hours from the first message. A repeat with the same content returns that message; different content is `409 MAILBOX.IDEMPOTENCY_CONFLICT`. After 24 hours the key is released and names a new message. When absent or blank the server generates a unique `email:`-prefixed key, returned as `idempotency_key`. */
-                "Idempotency-Key"?: components["parameters"]["DirectEmailIdempotencyKey"];
+                "Idempotency-Key"?: string;
                 /** @description Organization the API key acts in, verified against its owner's membership. Required for an unrestricted key (`400 ORGANIZATION.CONTEXT_REQUIRED` without it). A key bound to an organization acts there when the header is absent; a different value is `403 API_KEY.ORGANIZATION_MISMATCH`. */
                 "Organization-Id"?: components["parameters"]["APIKeyOrganizationContext"];
             };
             path?: never;
             cookie?: never;
         };
-        /** @description At most 512 KiB. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DirectEmailSendRequest"];
+                "application/json": components["schemas"]["SendEmailRequest"];
             };
         };
         responses: {
-            /** @description The `Idempotency-Key` already named a message of this key's mode in the last 24 hours with the same content; that message is returned and nothing is sent again. */
+            /** @description The original message is returned for an idempotent replay. */
             200: {
                 headers: {
-                    /** @description The message's path, `/v1/emails/{message_id}`. */
+                    /** @description The message's path, /v1/emails/{message_id}. */
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -11307,10 +11182,10 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionalMessageResponse"];
                 };
             };
-            /** @description The message is stored. It is `queued` (with `queued_reason` `send_limit` when the transactional lane is full) or, for a suppressed recipient, `suppressed`. A direct send has an empty `template` and empty `variables`. */
+            /** @description The message was accepted for transactional delivery. */
             202: {
                 headers: {
-                    /** @description The message's path, `/v1/emails/{message_id}`. */
+                    /** @description The message's path, /v1/emails/{message_id}. */
                     Location?: string;
                     [name: string]: unknown;
                 };
@@ -11320,25 +11195,9 @@ export interface operations {
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
-            /** @description The key lacks `mail:transactional` (`PERMISSION.DENIED`), is bound to another organization (`API_KEY.ORGANIZATION_MISMATCH`), or is restricted to other sending domains than the sender's, or the sender is on a shared domain and the key is restricted (`API_KEY.DOMAIN_NOT_ALLOWED`); the key's owner lacks the `api_keys` or `developer` grant (`ORGANIZATION.FEATURE_NOT_GRANTED`); or the sender domain is outside the owner's developer domains (`DEVELOPER.DOMAIN_NOT_ALLOWED`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or, in template mode, the organization has no template with this key (`MAILBOX.TEMPLATE_NOT_FOUND`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The `Idempotency-Key` named a message with different content in the last 24 hours (`MAILBOX.IDEMPOTENCY_CONFLICT`). */
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description This idempotency key already names a different request. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11348,35 +11207,9 @@ export interface operations {
                 };
             };
             413: components["responses"]["RequestTooLarge"];
-            /** @description `to` is missing, empty, or names more than one recipient, or, in direct mode, `from` is not one valid sender, `subject` is missing, longer than 998 characters, or contains a line break, or both `html` and `text` are blank (`COMMON.VALIDATION_FAILED`); the recipient is not one bare address or a simulator address has an unknown local part (`MAILBOX.MESSAGE_INVALID`); the `Idempotency-Key` is not 1 to 255 printable ASCII characters (`MAILBOX.IDEMPOTENCY_KEY_INVALID`); the sender domain is not a verified domain of the organization (`MAILBOX.DOMAIN_NOT_VERIFIED`); or, in template mode, any template error of `sendTransactionalMessage` (`MAILBOX.TEMPLATE_KIND_MISMATCH`, `MAILBOX.TEMPLATE_VARIABLES_MISSING`, `MAILBOX.MESSAGE_INVALID` for an undeclared variable). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The key sent more than its per-second limit (`COMMON.RATE_LIMITED`), the same recipient was sent to too often in this mode (`MAILBOX.RECIPIENT_RATE_LIMITED`; direct sends share one bucket per recipient, template sends follow `sendTransactionalMessage`), or the transactional lane is full and as many messages already wait as the lane allows (`MAILBOX.SEND_LIMIT_REACHED`, nothing is stored). The rate limits set `Retry-After`. */
-            429: {
-                headers: {
-                    /** @description Seconds until the limit has room; at least 1. Set for the two rate limits. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The instance has not enabled transactional mail (`MAILBOX.TRANSACTIONAL_DISABLED`), or the database or a dependency is unavailable (`COMMON.SERVICE_UNAVAILABLE`). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getEmail: {
@@ -12546,7 +12379,7 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
-    createMailAIChatReply: {
+    sendMailAIChatMessage: {
         parameters: {
             query?: never;
             header: {
@@ -12562,47 +12395,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The copilot reply. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailAIChatResponse"];
+                    "application/json": components["schemas"]["MailAIChatResultEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
-            /** @description The caller can see the mailbox but lacks the access the request needs, or can organize or send from none of the readable mailboxes (`PERMISSION.DENIED`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description `mailbox_id` or a confirmed item's mailbox is not visible to the caller, or a confirmed item is outside `mailbox_id` (`MAILBOX.NOT_FOUND`); a confirmed message is not in its mailbox (`MAILBOX.MESSAGE_NOT_FOUND`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             413: components["responses"]["RequestTooLarge"];
             422: components["responses"]["ValidationFailed"];
-            /** @description The per-user or per-organization copilot limit was reached (`COMMON.RATE_LIMITED`); see `Retry-After`. */
-            429: {
-                headers: {
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -12784,17 +12592,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's settings. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailBotSettingsResponse"];
+                    "application/json": components["schemas"]["MailBotSettingsResponseEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -12814,18 +12624,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The settings after the change. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailBotSettingsResponse"];
+                    "application/json": components["schemas"]["MailBotSettingsResponseEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
-            413: components["responses"]["RequestTooLarge"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
@@ -12846,44 +12657,27 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The card preview and whether it was delivered. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailBotTestResponse"];
+                    "application/json": components["schemas"]["MailBotTestResultEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
-            /** @description The per-user test limit or the mail briefing limit was reached (`COMMON.RATE_LIMITED`); see `Retry-After`. */
-            429: {
-                headers: {
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The Feishu webhook could not be reached, refused the card, or resolves to a non-public address (`MAILBOX.DELIVERY_FAILED`). */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
     getMailBriefing: {
         parameters: {
             query?: {
-                /** @description Lookback window in hours. */
                 window_hours?: number;
             };
             header: {
@@ -12895,28 +12689,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The briefing. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailBriefingResponse"];
+                    "application/json": components["schemas"]["MailBriefingEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
-            /** @description The per-user (15 per minute) or per-organization (90 per minute) briefing limit was reached (`COMMON.RATE_LIMITED`); see `Retry-After`. */
-            429: {
-                headers: {
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -17642,7 +17428,7 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
-    setMailboxPendingMember: {
+    setPendingMailboxMember: {
         parameters: {
             query?: never;
             header: {
@@ -17657,42 +17443,24 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetMailboxPendingMemberRequest"];
+                "application/json": components["schemas"]["SetPendingMailboxMemberRequest"];
             };
         };
         responses: {
-            /** @description The pending grant after the change. */
+            /** @description Success. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailboxPendingMemberResponse"];
+                    "application/json": components["schemas"]["MailboxPendingMemberResponseEnvelope"];
                 };
             };
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The mailbox is personal and has no members (`MAILBOX.ACCESS_CONFLICT`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            413: components["responses"]["RequestTooLarge"];
-            /** @description A field failed validation, or the email is not a valid address or the permission is unknown (`MAILBOX.ACCESS_INVALID`). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
-                };
-            };
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -18662,13 +18430,9 @@ export interface operations {
     listOperatorHTTPAnomalies: {
         parameters: {
             query?: {
-                /** @description One-based page number. */
                 page?: number;
-                /** @description Requested page size. */
                 per_page?: number;
-                /** @description Case-insensitive substring of the route path, request ID, error code, or status code; trimmed. */
                 q?: string;
-                /** @description `5xx` keeps status 500 and above, `429` only 429, `4xx` 400 to 499, and `slow` a latency of at least 2000 ms. Case-insensitive; defaults to `all`. */
                 status_group?: "all" | "5xx" | "429" | "4xx" | "slow";
             };
             header?: never;
@@ -18677,28 +18441,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of anomalies with the 24-hour summary. */
+            /** @description Success. */
             200: {
                 headers: {
-                    /** @description Operator responses are never cached. */
-                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorHTTPAnomalyPageResponse"];
+                    "application/json": components["schemas"]["HTTPAnomaliesPageEnvelope"];
                 };
             };
-            /** @description `status_group` is not a listed value, `page` or `per_page` is not an integer in range, or `q` is longer than 160 characters (`COMMON.INVALID_INPUT`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getOperatorMailMetrics: {
@@ -19440,11 +19195,8 @@ export interface operations {
             query?: {
                 /** @description One-based page number. */
                 page?: components["parameters"]["Page"];
-                /** @description Requested page size. */
-                per_page?: components["parameters"]["OperatorMailPerPage"];
-                /** @description Case-insensitive literal substring of the address or the owner's email. */
+                per_page?: number;
                 q?: string;
-                /** @description `frozen` lists only frozen mailboxes; `all` lists every one. Case-insensitive. */
                 status?: "frozen" | "all";
             };
             header?: never;
@@ -19453,15 +19205,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of public mailboxes, newest first. */
+            /** @description Success. */
             200: {
                 headers: {
-                    /** @description Operator responses are never cached. */
-                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorPublicMailboxPageResponse"];
+                    "application/json": components["schemas"]["OperatorPublicMailboxPageEnvelope"];
                 };
             };
             400: components["responses"]["InvalidInput"];
@@ -19474,8 +19224,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Must exactly equal one of `OPERATOR_ALLOWED_ORIGINS`; otherwise 403 OPERATOR.ORIGIN_REJECTED. */
-                Origin: components["parameters"]["OperatorOrigin"];
                 /** @description Session-bound CSRF token returned by the operator session endpoints. */
                 "X-CSRF-Token": components["parameters"]["CSRFToken"];
             };
@@ -19487,26 +19235,23 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["OperatorPublicMailboxFreezeRequest"];
+                "application/json": components["schemas"]["OperatorPublicMailboxActionRequest"];
             };
         };
         responses: {
-            /** @description The mailbox's freeze state after the change. */
+            /** @description Success. */
             200: {
                 headers: {
-                    /** @description Operator responses are never cached. */
-                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorPublicMailboxFreezeStateResponse"];
+                    "application/json": components["schemas"]["OperatorPublicMailboxActionEnvelope"];
                 };
             };
             400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
             404: components["responses"]["NotFound"];
-            413: components["responses"]["RequestTooLarge"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
@@ -19515,8 +19260,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Must exactly equal one of `OPERATOR_ALLOWED_ORIGINS`; otherwise 403 OPERATOR.ORIGIN_REJECTED. */
-                Origin: components["parameters"]["OperatorOrigin"];
                 /** @description Session-bound CSRF token returned by the operator session endpoints. */
                 "X-CSRF-Token": components["parameters"]["CSRFToken"];
             };
@@ -19526,23 +19269,26 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OperatorPublicMailboxActionRequest"];
+            };
+        };
         responses: {
-            /** @description The mailbox's freeze state after the change. */
+            /** @description Success. */
             200: {
                 headers: {
-                    /** @description Operator responses are never cached. */
-                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorPublicMailboxFreezeStateResponse"];
+                    "application/json": components["schemas"]["OperatorPublicMailboxActionEnvelope"];
                 };
             };
             400: components["responses"]["InvalidInput"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorForbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -21184,12 +20930,12 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
-    checkPublicMailboxAvailability: {
+    getPublicMailboxAvailability: {
         parameters: {
             query?: {
-                /** @description One of the configured public domains; absent or empty selects the first one. */
+                /** @description The configured primary public domain is used when omitted. */
                 domain?: string;
-                /** @description Desired local part; trimmed and lowercased. Absent or empty yields `invalid`. */
+                /** @description The local part to check. An empty value is reported as invalid. */
                 local_part?: string;
             };
             header?: never;
@@ -21198,25 +20944,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The availability of the address. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicMailboxAvailabilityResponse"];
+                    "application/json": components["schemas"]["PublicMailboxAvailabilityResponseEnvelope"];
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description No public domain is configured (`MAILBOX.DOMAINS_DISABLED`) or `domain` is not one of them (`MAILBOX.DOMAIN_NOT_FOUND`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
@@ -21237,7 +20975,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The claimed mailbox. */
+            /** @description Success. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -21249,16 +20987,8 @@ export interface operations {
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description No public domain is configured or the per-user limit is 0 (`MAILBOX.DOMAINS_DISABLED`), or `domain` is not a configured public domain (`MAILBOX.DOMAIN_NOT_FOUND`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The address is taken (`MAILBOX.ADDRESS_TAKEN`), the caller already holds the maximum number of public mailboxes (`MAILBOX.PUBLIC_LIMIT_REACHED`), or the organization holds the maximum number of mailboxes (`MAILBOX.LIMIT_REACHED`). */
+            404: components["responses"]["NotFound"];
+            /** @description The address is taken or the caller has reached the public mailbox limit. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21267,26 +20997,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            413: components["responses"]["RequestTooLarge"];
-            /** @description A field failed validation, the local part or display name is invalid or the local part is shorter than the configured minimum (`MAILBOX.ADDRESS_INVALID`), the local part is reserved (`MAILBOX.ADDRESS_RESERVED`), the public domain is connected but not verified (`MAILBOX.DOMAIN_NOT_VERIFIED`), or the caller's membership cannot be resolved (`MAILBOX.ACCESS_INVALID`). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"] | components["schemas"]["ErrorResponse"];
-                };
-            };
-            429: components["responses"]["RateLimited"];
-            /** @description Cloudflare refused the routing rule for the address (`MAILBOX.DOMAIN_PROVIDER_FAILED`). */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -21299,13 +21010,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The policy and the caller's claim state. */
+            /** @description Success. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicMailboxOptionsResponse"];
+                    "application/json": components["schemas"]["PublicMailboxOptionsResponseEnvelope"];
                 };
             };
             401: components["responses"]["Unauthorized"];

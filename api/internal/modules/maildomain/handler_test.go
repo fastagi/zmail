@@ -118,22 +118,22 @@ func TestMailDomainHandlerFunctionalFlow(t *testing.T) {
 		{http.MethodGet, "/v1/mail-zones", nil},
 		{http.MethodGet, "/v1/mail-zones/5", nil},
 	} {
-		stepReq := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
+		nextRequest := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
 		if tc.body != nil {
-			stepReq.Header.Set("Content-Type", "application/json")
+			nextRequest.Header.Set("Content-Type", "application/json")
 		}
-		stepRec := httptest.NewRecorder()
-		engine.ServeHTTP(stepRec, stepReq)
-		if stepRec.Code != http.StatusOK {
-			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, stepRec.Code, stepRec.Body.String())
+		actionRecorder := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder, nextRequest)
+		if actionRecorder.Code != http.StatusOK {
+			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, actionRecorder.Code, actionRecorder.Body.String())
 		}
 	}
 
 	for _, path := range []string{"/v1/mail-domains/1", "/v1/mail-zones/5"} {
-		stepRec := httptest.NewRecorder()
-		engine.ServeHTTP(stepRec, httptest.NewRequest(http.MethodDelete, path, nil))
-		if stepRec.Code != http.StatusNoContent {
-			t.Fatalf("DELETE %s: expected 204, got %d", path, stepRec.Code)
+		actionRecorder2 := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder2, httptest.NewRequest(http.MethodDelete, path, nil))
+		if actionRecorder2.Code != http.StatusNoContent {
+			t.Fatalf("DELETE %s: expected 204, got %d", path, actionRecorder2.Code)
 		}
 	}
 

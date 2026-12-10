@@ -282,8 +282,8 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 	if len(opts) > 0 {
 		resolvedOpts = opts[0]
 	}
-	if err = validateDraftReplyOptions(&resolvedOpts); err != nil {
-		return DraftOutput{}, err
+	if validateDraftReplyOptionsErr := validateDraftReplyOptions(&resolvedOpts); validateDraftReplyOptionsErr != nil {
+		return DraftOutput{}, validateDraftReplyOptionsErr
 	}
 	mailbox, message, err := s.inboundMessage(ctx, viewer, mailboxID, messageID, canSend)
 	if err != nil {

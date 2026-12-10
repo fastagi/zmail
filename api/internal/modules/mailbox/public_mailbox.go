@@ -250,15 +250,15 @@ func (s *service) CheckPublicMailboxAvailability(ctx context.Context, userID uin
 	case isPublicReservedLocalPart(localPart):
 		result.Status = PublicMailboxStatusReserved
 	default:
-		err = s.ensureAddressFree(ctx, address)
+		ensureAddressFreeErr := s.ensureAddressFree(ctx, address)
 		switch {
-		case err == nil:
+		case ensureAddressFreeErr == nil:
 			result.Status = PublicMailboxStatusAvailable
 			return result, nil
-		case errors.Is(err, ErrMailboxAddressTaken):
+		case errors.Is(ensureAddressFreeErr, ErrMailboxAddressTaken):
 			result.Status = PublicMailboxStatusTaken
 		default:
-			return nil, err
+			return nil, ensureAddressFreeErr
 		}
 	}
 	suggestions, err := s.suggestPublicAddresses(ctx, localPart, domainName, minLen)
@@ -368,8 +368,8 @@ func (s *service) ClaimPublicMailbox(ctx context.Context, viewer domain.Organiza
 	if err != nil {
 		return nil, err
 	}
-	if err = s.checkPublicClaimCap(ctx, viewer.UserID, limit); err != nil {
-		return nil, err
+	if checkPublicClaimCapErr := s.checkPublicClaimCap(ctx, viewer.UserID, limit); checkPublicClaimCapErr != nil {
+		return nil, checkPublicClaimCapErr
 	}
 	addressDomain, connected, err := s.mailboxDomainFor(ctx, viewer.OrganizationID, domainName)
 	if err != nil {
@@ -384,8 +384,8 @@ func (s *service) ClaimPublicMailbox(ctx context.Context, viewer domain.Organiza
 		Type:           domain.MailboxTypePersonal,
 		OwnerUserID:    &ownerID,
 	}
-	if err = s.ensureAddressFree(ctx, mailbox.Address); err != nil {
-		return nil, err
+	if ensureAddressFreeErr2 := s.ensureAddressFree(ctx, mailbox.Address); ensureAddressFreeErr2 != nil {
+		return nil, ensureAddressFreeErr2
 	}
 	if connected != nil && receives(connected) {
 		provider, worker, clientErr := s.domainClient(ctx, connected)

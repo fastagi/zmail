@@ -4,6 +4,11 @@ Part of the [Mailbox Contract](../MAILBOXES.md). Defines mailboxes, access contr
 
 ## Mailboxes
 
+Public mailbox discovery uses `GET /v1/public-mailbox/options` and
+`GET /v1/public-mailbox/availability?local_part=&domain=`. Both require a user session and work
+before organization selection. `POST /v1/public-mailbox/claim` also requires the organization
+context and manager scope, and creates a personal mailbox under the configured claim limits.
+
 `POST /v1/mailboxes`:
 
 ```json
@@ -112,6 +117,10 @@ touch mailboxes: the organization starter already refuses to delete an account t
 to an organization.
 
 ## Access
+
+`POST /v1/mailboxes/{mailbox_id}/pending-members` queues a shared mailbox grant for an invited
+email address. It uses the mailbox's organization and management scope. The grant remains pending
+until the matching user joins the organization.
 
 A mailbox has two independent dimensions. Its `type` says who may use it, and its `origin` says
 where its mail comes from:
@@ -884,6 +893,13 @@ today, oldest first, including days without mail. `N` defaults to 7 and is 1 to 
 neither. `received` counts inbound messages. Only mailboxes the caller may `view` are counted.
 
 ### Unified Inbox
+
+The organization-scoped `GET /v1/mail-briefing` summarizes readable mailboxes for a 1–168 hour
+window (24 hours by default). `POST /v1/mail-ai-chat` also limits searches and actions to the
+viewer's mailbox grants. Batch writes require explicit confirmation of a preview. Members can
+read or update their own bot preferences with `GET` or `PUT /v1/mail-bot-settings` and preview a
+test card with `POST /v1/mail-bot-settings/test`. Settings responses return masked webhook values
+and credential presence flags.
 
 `GET /v1/inbox-messages` lists the caller's mail across every mailbox of the organization they have
 `view` on, in one cursor-paged list. Owners and admins read nothing more through it than through the

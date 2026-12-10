@@ -35,7 +35,7 @@ type sesStoreRepository struct {
 	saves      int
 }
 
-//nolint:unparam // the fake implements the SES connection store interface
+//nolint:unparam // This in-memory implementation must match the repository interface.
 func (r *sesStoreRepository) findSESConnection(_ context.Context, org uint) (*SESConnection, error) {
 	if r.connection == nil || r.connection.OrganizationID != org {
 		return nil, nil
@@ -44,7 +44,7 @@ func (r *sesStoreRepository) findSESConnection(_ context.Context, org uint) (*SE
 	return &copied, nil
 }
 
-//nolint:unparam // the fake implements the SES connection store interface
+//nolint:unparam // This in-memory implementation must match the repository interface.
 func (r *sesStoreRepository) saveSESConnection(_ context.Context, c *SESConnection) error {
 	if r.connection != nil && r.connection.OrganizationID == c.OrganizationID {
 		c.ID = r.connection.ID
@@ -67,7 +67,7 @@ func (r *sesStoreRepository) deleteSESConnection(ctx context.Context, org uint, 
 	return nil
 }
 
-//nolint:unparam // the fake implements the SES connection store interface
+//nolint:unparam // This in-memory implementation must match the repository interface.
 func (r *sesStoreRepository) listSESBoundDomains(_ context.Context, org uint, id string) ([]SESBoundDomain, error) {
 	var bound []SESBoundDomain
 	for _, d := range r.domains.domains {

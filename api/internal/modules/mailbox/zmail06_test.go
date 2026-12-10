@@ -76,13 +76,13 @@ func TestZMAIL06PublicDomainCreationAndCapBypassesBlocked(t *testing.T) {
 			// 3. POST /mailbox-imports (dry_run and live) must reject shared/public domains BEFORE
 			// checking taken addresses (no existence oracle and no bypass of claim caps/blocklist).
 			for _, dryRun := range []bool{true, false} {
-				report, importErr := f.service.ImportMailboxes(ctx, viewer, []MailboxImportRow{
+				report, importMailboxesErr := f.service.ImportMailboxes(ctx, viewer, []MailboxImportRow{
 					{Address: "alice@zmail.im", DisplayName: "Taken", Members: "u700@people.test:send"},
 					{Address: "billing@zmail.im", DisplayName: "Billing", Members: "u700@people.test:send"},
 					{Address: "verify@zmail.ai", DisplayName: "Verify", Members: "u700@people.test:send"},
 				}, dryRun)
-				if importErr != nil {
-					t.Fatalf("ImportMailboxes(dryRun=%t): %v", dryRun, importErr)
+				if importMailboxesErr != nil {
+					t.Fatalf("ImportMailboxes(dryRun=%t): %v", dryRun, importMailboxesErr)
 				}
 				if report.Succeeded != 0 || report.Failed != 3 {
 					t.Fatalf("ImportMailboxes(dryRun=%t) succeeded=%d failed=%d; want 0, 3", dryRun, report.Succeeded, report.Failed)

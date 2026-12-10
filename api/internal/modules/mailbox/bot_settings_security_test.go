@@ -545,11 +545,11 @@ func TestBotSettingsWhatsAppWebhookEncryptedInPostgres(t *testing.T) {
 		EncryptedWhatsAppWebhook string `gorm:"column:encrypted_whatsapp_webhook"`
 		WhatsAppWebhookMasked    string `gorm:"column:whatsapp_webhook_masked"`
 	}
-	if err = db.Raw(
+	if operationErr := db.Raw(
 		`SELECT encrypted_whatsapp_webhook, whatsapp_webhook_masked FROM mail_bot_settings WHERE organization_id = ? AND user_id = ?`,
 		owner.OrganizationID, owner.UserID,
-	).Scan(&stored).Error; err != nil {
-		t.Fatalf("query mail_bot_settings: %v", err)
+	).Scan(&stored).Error; operationErr != nil {
+		t.Fatalf("query mail_bot_settings: %v", operationErr)
 	}
 	if stored.EncryptedWhatsAppWebhook == "" {
 		t.Fatalf("expected non-empty encrypted_whatsapp_webhook in PostgreSQL")

@@ -174,11 +174,11 @@ func (s *httpFeishuBotSender) SendCard(ctx context.Context, webhookURL, secret s
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxFeishuResponseBytes)) //nolint:errcheck // the status code decides; a short body only skips the error-code check
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxFeishuResponseBytes))
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("%w: HTTP %d", ErrMailBotWebhookFailed, resp.StatusCode)
 	}
-	if len(bytes.TrimSpace(body)) > 0 {
+	if readErr == nil && len(bytes.TrimSpace(body)) > 0 {
 		var status struct {
 			Code *int `json:"code"`
 		}

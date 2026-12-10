@@ -84,7 +84,7 @@ func (g *gmailMailSource) SendMail(ctx context.Context, token ExternalMailToken,
 		return mailtransport.Result{}, &mailtransport.Error{Code: failureOAuthUnavailable, Responded: false}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, gmailMaxErrorBytes)) //nolint:errcheck // status decides; the body only refines the provider id
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, gmailMaxErrorBytes))
 
 	if err := mapOAuthSendStatus(resp.StatusCode); err != nil {
 		return mailtransport.Result{}, err
@@ -92,10 +92,9 @@ func (g *gmailMailSource) SendMail(ctx context.Context, token ExternalMailToken,
 	var sent struct {
 		ID string `json:"id"`
 	}
-	_ = json.Unmarshal(body, &sent) //nolint:errcheck // an unreadable id falls back to the RFC Message-ID
-	providerID := sent.ID
-	if providerID == "" {
-		providerID = messageID
+	providerID := messageID
+	if readErr == nil && json.Unmarshal(body, &sent) == nil && sent.ID != "" {
+		providerID = sent.ID
 	}
 	return mailtransport.Result{MessageID: providerID, RFCMessageID: messageID}, nil
 }
@@ -152,7 +151,8 @@ func (s *outlookMailSource) SendMail(ctx context.Context, token ExternalMailToke
 		return mailtransport.Result{}, &mailtransport.Error{Code: failureOAuthUnavailable, Responded: false}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, gmailMaxErrorBytes)) //nolint:errcheck // best-effort drain; the status code decides
+	//nolint:errcheck // Graph reports delivery acceptance through the HTTP status, with no response data to read.
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, gmailMaxErrorBytes))
 
 	if err := mapOAuthSendStatus(resp.StatusCode); err != nil {
 		return mailtransport.Result{}, err

@@ -146,7 +146,7 @@ func appendSanitizedDraftNode(parent, src *html.Node, depth int) {
 		}
 		parent.AppendChild(clean)
 	default:
-		// Comments, doctypes, and raw or error nodes never reach a sanitized draft.
+		// Only text and allowlisted elements are copied into the draft.
 	}
 }
 

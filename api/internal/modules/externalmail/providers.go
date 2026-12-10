@@ -196,10 +196,11 @@ func NewProviderRegistry() *ProviderRegistry {
 		byDomain: make(map[string]string, 32),
 		fallback: fallback,
 	}
-	for _, s := range builtinStrategies() {
-		_ = reg.Register(s) //nolint:errcheck // built-in strategies have distinct, valid names
+	for _, strategy := range append(builtinStrategies(), fallback) {
+		if err := reg.Register(strategy); err != nil {
+			panic(err)
+		}
 	}
-	_ = reg.Register(fallback) //nolint:errcheck // the fallback name is fixed and distinct from the built-ins
 	return reg
 }
 

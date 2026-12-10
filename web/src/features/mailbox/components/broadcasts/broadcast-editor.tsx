@@ -41,6 +41,10 @@ import { ROUTES } from '@/constants/routes';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
+function scheduleMaxValue(): string {
+  return localDateTimeValue(Date.now() + maxScheduleAheadMs);
+}
+
 export function BroadcastEditor({
   broadcast,
   enabled,
@@ -56,8 +60,7 @@ export function BroadcastEditor({
 }) {
   const t = useT('mailbox');
   const editor = useBroadcastEditor({ broadcast, onBack, onSaved });
-  // Read the clock once on mount, not during render; the API enforces the exact limit on send.
-  const [scheduleMax] = useState(() => localDateTimeValue(Date.now() + maxScheduleAheadMs));
+  const [scheduleMax, setScheduleMax] = useState(scheduleMaxValue);
   const ids = {
     name: useId(),
     contentHeading: useId(),
@@ -394,6 +397,7 @@ export function BroadcastEditor({
                       max={scheduleMax}
                       aria-describedby={ids.atHint}
                       disabled={editor.pending}
+                      onFocus={() => setScheduleMax(scheduleMaxValue())}
                       onChange={event => editor.setScheduleAt(event.target.value)}
                     />
                   </div>

@@ -910,6 +910,7 @@ func (r *fakeRepository) PublicMailboxFreezeState(_ context.Context, mailboxID u
 			case domain.MailEventComplained:
 				complaints++
 			default:
+				// Other delivery events do not contribute to mailbox abuse counts.
 			}
 		}
 	}

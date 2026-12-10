@@ -53,11 +53,11 @@ func TestSESConnectionProbeSignsAndParses(t *testing.T) {
 	}
 
 	status, body = http.StatusNotFound, `{"message":"not found"}`
-	if _, err = probe.GetEmailIdentity(ctx, "missing.example.com"); !errors.Is(err, ErrSESResourceNotFound) {
-		t.Fatalf("missing identity: %v", err)
+	if _, getEmailIdentityErr := probe.GetEmailIdentity(ctx, "missing.example.com"); !errors.Is(getEmailIdentityErr, ErrSESResourceNotFound) {
+		t.Fatalf("missing identity: %v", getEmailIdentityErr)
 	}
-	if err = probe.GetConfigurationSet(ctx, "tracking"); !errors.Is(err, ErrSESResourceNotFound) {
-		t.Fatalf("missing configuration set: %v", err)
+	if getConfigurationSetErr := probe.GetConfigurationSet(ctx, "tracking"); !errors.Is(getConfigurationSetErr, ErrSESResourceNotFound) {
+		t.Fatalf("missing configuration set: %v", getConfigurationSetErr)
 	}
 	if gotPath != "/v2/email/configuration-sets/tracking" {
 		t.Fatalf("path = %s", gotPath)

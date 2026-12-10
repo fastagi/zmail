@@ -1,6 +1,8 @@
 package mailbox
 
-import "github.com/fastagi/zmail/api/internal/modules/mailbox/transactional"
+import (
+	"github.com/fastagi/zmail/api/internal/modules/mailbox/transactional"
+)
 
 type (
 	TransactionalMessagePO      = transactional.TransactionalMessagePO

@@ -107,8 +107,8 @@ func TestTakeOutboundProviderTurnSerializesConcurrentSendsPerOrganization(t *tes
 	turns := make(chan turn, sendCount)
 	for range sendCount {
 		go func() {
-			startWithSES, turnErr := repo.TakeOutboundProviderTurn(ctx, 1)
-			turns <- turn{startWithSES, turnErr}
+			startWithSES, takeOutboundProviderTurnErr := repo.TakeOutboundProviderTurn(ctx, 1)
+			turns <- turn{startWithSES, takeOutboundProviderTurnErr}
 		}()
 	}
 	var sesCount int

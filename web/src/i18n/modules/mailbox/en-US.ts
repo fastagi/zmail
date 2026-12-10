@@ -124,6 +124,7 @@ const messages = {
     subtitleMailboxes: '{mailboxes, plural, one {# mailbox} other {# mailboxes}}',
     showSidebar: 'Show mailboxes',
     readingPane: 'Reading pane',
+    resizeList: 'Resize message list',
     footer: {
       label: 'Mail pages',
       mail: 'Mail',

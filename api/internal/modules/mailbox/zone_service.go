@@ -652,8 +652,8 @@ func (s *service) EnableMailDomainReceiving(ctx context.Context, organizationID,
 	if mailDomain.DNSMode == domain.MailDomainDNSModeExternalDNSSES {
 		return s.enableExternalDNSReceiving(ctx, mailDomain)
 	}
-	if err = s.requireCloudflareDomains(); err != nil {
-		return nil, err
+	if requireCloudflareDomainsErr := s.requireCloudflareDomains(); requireCloudflareDomainsErr != nil {
+		return nil, requireCloudflareDomainsErr
 	}
 	pending, err := s.pendingZoneOf(ctx, mailDomain)
 	if err != nil {

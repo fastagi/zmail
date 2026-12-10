@@ -106,8 +106,8 @@ func TestZMAIL13RecipientFanOutCountsAgainstDailyQuotaPostgres(t *testing.T) {
 	}
 
 	// 3. Deleting the 15-recipient message must preserve its 15-recipient count in mail_deleted_sends.
-	if err = repo.DeleteMessage(ctx, box.ID, first.ID); err != nil {
-		t.Fatalf("DeleteMessage: %v", err)
+	if deleteMessageErr := repo.DeleteMessage(ctx, box.ID, first.ID); deleteMessageErr != nil {
+		t.Fatalf("DeleteMessage: %v", deleteMessageErr)
 	}
 	usedAfterDelete, err := repo.CountOutboundSince(ctx, 8, domain.SendLanePersonal, now.Add(-sendLimitWindow))
 	if err != nil {
@@ -118,12 +118,12 @@ func TestZMAIL13RecipientFanOutCountsAgainstDailyQuotaPostgres(t *testing.T) {
 	}
 
 	// 4. Waiting queue cap is recipient-weighted: 10 waiting + 15 new = 25 > 20 -> ErrMailSendLimitReached.
-	if _, _, err = svc.SendMessage(ctx, viewer, box.ID, SendInput{
+	if _, _, sendMessageErr := svc.SendMessage(ctx, viewer, box.ID, SendInput{
 		To:      makeRecipients("batch3_", 15),
 		Subject: "Over waiting cap",
 		Text:    "hello",
-	}); !errors.Is(err, ErrMailSendLimitReached) {
-		t.Fatalf("send over recipient-weighted waiting cap = %v; want ErrMailSendLimitReached", err)
+	}); !errors.Is(sendMessageErr, ErrMailSendLimitReached) {
+		t.Fatalf("send over recipient-weighted waiting cap = %v; want ErrMailSendLimitReached", sendMessageErr)
 	}
 
 	// 5. LeaseWaitingSends must not lease the 10-recipient waiting message when only 5 room remains.
@@ -294,8 +294,8 @@ func TestZMAIL13DirectSendsRacingWithScheduledWorkerDispatchPostgres(t *testing.
 		Origin:         domain.MailboxOriginZmail,
 		OwnerUserID:    &ownerID,
 	}
-	if err = repo.CreateMailbox(ctx, box, config.DefaultMailboxMaxPerOrganization); err != nil {
-		t.Fatalf("CreateMailbox: %v", err)
+	if createMailboxErr := repo.CreateMailbox(ctx, box, config.DefaultMailboxMaxPerOrganization); createMailboxErr != nil {
+		t.Fatalf("CreateMailbox: %v", createMailboxErr)
 	}
 
 	transport := &slowCountingTransport{delay: 25 * time.Millisecond}
@@ -325,13 +325,13 @@ func TestZMAIL13DirectSendsRacingWithScheduledWorkerDispatchPostgres(t *testing.
 	// Schedule 5 messages (equal to DailySendLimit=5) due at T+2m.
 	due := now.Add(2 * time.Minute)
 	for i := 0; i < 5; i++ {
-		if _, _, err = svc.SendMessage(ctx, viewer, box.ID, SendInput{
+		if _, _, sendMessageErr2 := svc.SendMessage(ctx, viewer, box.ID, SendInput{
 			To:          []string{fmt.Sprintf("sched%d@external.example", i)},
 			Subject:     fmt.Sprintf("Scheduled %d", i),
 			Text:        "hello",
 			ScheduledAt: &due,
-		}); err != nil {
-			t.Fatalf("schedule #%d: %v", i, err)
+		}); sendMessageErr2 != nil {
+			t.Fatalf("schedule #%d: %v", i, sendMessageErr2)
 		}
 	}
 
@@ -345,8 +345,8 @@ func TestZMAIL13DirectSendsRacingWithScheduledWorkerDispatchPostgres(t *testing.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if _, dispatchErr := svc.DispatchQueuedSends(ctx, 25); dispatchErr != nil {
-			errs <- fmt.Errorf("DispatchQueuedSends: %w", dispatchErr)
+		if _, dispatchQueuedSendsErr := svc.DispatchQueuedSends(ctx, 25); dispatchQueuedSendsErr != nil {
+			errs <- fmt.Errorf("DispatchQueuedSends: %w", dispatchQueuedSendsErr)
 		}
 	}()
 	// Small stagger so DispatchQueuedSends leases m1..m5 and enters deliver(m1) while direct sends hit.

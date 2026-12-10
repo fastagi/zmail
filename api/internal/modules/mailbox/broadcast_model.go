@@ -1,6 +1,8 @@
 package mailbox
 
-import "time"
+import (
+	"time"
+)
 
 // MailBroadcastPO is the persistent object for one broadcast.
 type MailBroadcastPO struct {

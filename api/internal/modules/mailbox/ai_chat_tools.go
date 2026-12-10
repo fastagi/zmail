@@ -184,7 +184,10 @@ func (b *viewerMailToolBackend) ReadThread(ctx context.Context, input mcp.ReadTh
 	}
 	var thread []*domain.MailMessage
 	if b.svc.organize != nil {
-		thread, _ = b.svc.organize.ThreadMessages(ctx, mailboxID, threadOrMsgID, b.viewer.MembershipID) //nolint:errcheck // an empty thread falls back to the single message below
+		messages, threadErr := b.svc.organize.ThreadMessages(ctx, mailboxID, threadOrMsgID, b.viewer.MembershipID)
+		if threadErr == nil {
+			thread = messages
+		}
 	}
 	if len(thread) == 0 {
 		msg, findErr := b.svc.repo.FindMessage(ctx, mailboxID, threadOrMsgID)
