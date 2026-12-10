@@ -41,6 +41,22 @@ The baseline captured on 2026-07-16 with Next.js 16.2.9 is:
 | `/console` | 925,000 | 884,030 | 268,755 |
 | `/console/organizations/[organizationId]` | 1,070,000 | 1,023,736 | 305,892 |
 
+On 2026-11-25 the core UI replaced native selects, including the theme selector, with the shadcn
+`Select` and `DropdownMenu` primitives for consistent keyboard, focus, and styling behavior across
+mailbox surfaces. That shared client dependency raised the reviewed budgets; the global maximum
+moved from 1,070,000 to 1,150,000 raw bytes. The measurement on 2026-12-10 with the same build is:
+
+| Route | Budget, raw bytes | Measured raw bytes | Measured gzip bytes |
+|---|---:|---:|---:|
+| `/` | 700,000 | 648,957 | 201,377 |
+| `/login` | 900,000 | 835,630 | 260,848 |
+| `/register` | 900,000 | 840,483 | 262,701 |
+| `/console` | 1,000,000 | 948,994 | 293,946 |
+| `/console/organizations/[organizationId]` | 1,120,000 | 1,075,388 | 328,318 |
+
+The largest unnamed route, `/console/mailboxes`, measured 1,142,600 raw bytes under the 1,150,000
+global maximum.
+
 Run the supported tools from `web/`:
 
 ```bash

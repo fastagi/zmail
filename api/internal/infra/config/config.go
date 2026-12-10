@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/fastagi/zmail/api/pkg/env"
 )
@@ -330,147 +328,9 @@ type WebhookConfig struct {
 	AllowPrivateTargets bool
 }
 
-// RuntimeScope selects which configuration domains a CLI workload validates
-// and retains so background workers and jobs sharing one ConfigMap do not
-// require unrelated capability or starter secrets.
-type RuntimeScope string
-
-const (
-	RuntimeScopeFull         RuntimeScope = "full"
-	RuntimeScopeDatabase     RuntimeScope = "database"
-	RuntimeScopeNotification RuntimeScope = "notification"
-	RuntimeScopeWebhook      RuntimeScope = "webhook"
-	RuntimeScopeAsset        RuntimeScope = "asset"
-)
-
 // Load loads configuration from environment variables
 func Load() (*Config, error) {
 	return LoadRuntime(RuntimeScopeFull)
-}
-
-// LoadDatabaseRuntime loads the typed startup snapshot and validates only the
-// database, queue, and session-lifecycle settings so migration, workflow, and
-// session-retention jobs do not need unrelated API or starter secrets.
-func LoadDatabaseRuntime() (*Config, error) {
-	return LoadRuntime(RuntimeScopeDatabase)
-}
-
-// LoadRuntime loads the typed startup snapshot for a specific workload scope,
-// validating only the capabilities that workload owns and clearing unrelated
-// shared ConfigMap toggles so component wiring never requires unrelated secrets.
-func LoadRuntime(scope RuntimeScope) (*Config, error) {
-	cfg, err := loadConfig()
-	if err != nil {
-		return nil, err
-	}
-
-	switch scope {
-	case RuntimeScopeFull:
-		if err := validate(cfg); err != nil {
-			return nil, err
-		}
-	case RuntimeScopeDatabase:
-		if err := validateBaseRuntime(cfg); err != nil {
-			return nil, err
-		}
-		clearAuthSecrets(cfg)
-	case RuntimeScopeNotification:
-		if err := validateBaseRuntime(cfg); err != nil {
-			return nil, err
-		}
-		if err := validateEmailConfig(cfg.Email, cfg.App.Env); err != nil {
-			return nil, err
-		}
-		clearAuthSecrets(cfg)
-		cfg.ObjectStorage = ObjectStorageConfig{Driver: "disabled"}
-		cfg.R2 = R2Config{}
-		cfg.AI = AIConfig{}
-		cfg.AITriage = AITriageConfig{}
-		cfg.Webhook = WebhookConfig{}
-		cfg.Asset = AssetConfig{}
-		cfg.Operator = OperatorConfig{}
-		cfg.Mailbox = MailboxConfig{}
-		cfg.ExternalMail = ExternalMailConfig{}
-		if cfg.Starters.Selected(StarterNotification) {
-			cfg.Starters.Optional = []string{StarterNotification}
-		} else {
-			cfg.Starters.Optional = nil
-		}
-	case RuntimeScopeWebhook:
-		if err := validateBaseRuntime(cfg); err != nil {
-			return nil, err
-		}
-		webhookSelected := cfg.Starters.Selected(StarterWebhook)
-		if err := validateWebhookConfig(cfg, webhookSelected); err != nil {
-			return nil, err
-		}
-		clearAuthSecrets(cfg)
-		cfg.ObjectStorage = ObjectStorageConfig{Driver: "disabled"}
-		cfg.R2 = R2Config{}
-		cfg.Email = EmailConfig{}
-		cfg.WebPush = WebPushConfig{}
-		cfg.AI = AIConfig{}
-		cfg.AITriage = AITriageConfig{}
-		cfg.Asset = AssetConfig{}
-		cfg.Operator = OperatorConfig{}
-		cfg.Mailbox = MailboxConfig{}
-		cfg.ExternalMail = ExternalMailConfig{}
-		if webhookSelected {
-			cfg.Starters.Optional = []string{StarterOrganization, StarterWebhook}
-		} else {
-			cfg.Starters.Optional = nil
-		}
-	case RuntimeScopeAsset:
-		if err := validateBaseRuntime(cfg); err != nil {
-			return nil, err
-		}
-		assetSelected := cfg.Starters.Selected(StarterAsset)
-		if err := validateObjectStorageConfig(cfg, assetSelected); err != nil {
-			return nil, err
-		}
-		if err := validateAssetConfig(
-			cfg.Asset,
-			assetSelected,
-			assetSelected && strings.TrimSpace(cfg.ObjectStorage.Driver) == "local",
-		); err != nil {
-			return nil, err
-		}
-		clearAuthSecrets(cfg)
-		cfg.Email = EmailConfig{}
-		cfg.WebPush = WebPushConfig{}
-		cfg.AI = AIConfig{}
-		cfg.AITriage = AITriageConfig{}
-		cfg.Webhook = WebhookConfig{}
-		cfg.Operator = OperatorConfig{}
-		cfg.Mailbox = MailboxConfig{}
-		cfg.ExternalMail = ExternalMailConfig{}
-		if assetSelected {
-			cfg.Starters.Optional = []string{StarterAsset}
-		} else {
-			cfg.Starters.Optional = nil
-		}
-	default:
-		return nil, fmt.Errorf("unknown runtime config scope %q", scope)
-	}
-
-	GlobalConfig = cfg
-	return cfg, nil
-}
-
-func validateBaseRuntime(cfg *Config) error {
-	if err := cfg.ValidateDatabase(); err != nil {
-		return err
-	}
-	if err := validateSessionLifecycleConfig(cfg.Authentication); err != nil {
-		return err
-	}
-	return validateQueueConfig(cfg.Queue, cfg.Database.Enabled)
-}
-
-func clearAuthSecrets(cfg *Config) {
-	cfg.Authentication.TOTPEncryptionKey = ""
-	cfg.Authentication.GoogleClientID = ""
-	cfg.Authentication.GoogleClientSecret = ""
 }
 
 func loadConfig() (*Config, error) {
@@ -1062,47 +922,6 @@ func validate(cfg *Config) error {
 	return nil
 }
 
-func validateAIConfig(aiConfig AIConfig, production bool) error {
-	if !aiConfig.Enabled {
-		return nil
-	}
-	if aiConfig.RequestTimeout <= 0 || aiConfig.RequestTimeout > 15*time.Minute {
-		return fmt.Errorf("AI_REQUEST_TIMEOUT must be greater than 0 and no more than 15m")
-	}
-	if aiConfig.MaxInputBytes < 1024 || aiConfig.MaxInputBytes > 16*1024*1024 {
-		return fmt.Errorf("AI_MAX_INPUT_BYTES must be between 1024 and 16777216")
-	}
-	if aiConfig.MaxResponseBytes < 1024 || aiConfig.MaxResponseBytes > 32*1024*1024 {
-		return fmt.Errorf("AI_MAX_RESPONSE_BYTES must be between 1024 and 33554432")
-	}
-	if aiConfig.MaxStreamEventBytes < 1024 || aiConfig.MaxStreamEventBytes > 4*1024*1024 {
-		return fmt.Errorf("AI_MAX_STREAM_EVENT_BYTES must be between 1024 and 4194304")
-	}
-	if int64(aiConfig.MaxStreamEventBytes) > aiConfig.MaxResponseBytes {
-		return fmt.Errorf("AI_MAX_STREAM_EVENT_BYTES must not exceed AI_MAX_RESPONSE_BYTES")
-	}
-	provider := strings.ToLower(strings.TrimSpace(aiConfig.DefaultProvider))
-	if !validAIIdentifier(provider, 64) {
-		return fmt.Errorf("AI_DEFAULT_PROVIDER must be a valid provider identifier")
-	}
-	if !validAIIdentifier(strings.TrimSpace(aiConfig.DefaultModel), 256) {
-		return fmt.Errorf("AI_DEFAULT_MODEL must be an explicit valid provider model identifier when AI is enabled")
-	}
-	return validateSelectedAIProvider(provider, aiConfig, production, "AI_DEFAULT_PROVIDER")
-}
-
-func validAIIdentifier(value string, maxBytes int) bool {
-	if value == "" || len(value) > maxBytes || !utf8.ValidString(value) {
-		return false
-	}
-	for _, char := range value {
-		if unicode.IsSpace(char) || unicode.IsControl(char) {
-			return false
-		}
-	}
-	return true
-}
-
 func defaultObjectStorageDriver(optionalStarters []string, production bool) string {
 	if slices.Contains(optionalStarters, StarterAsset) && !production {
 		return "local"
@@ -1334,6 +1153,62 @@ func loadAITriageConfig() AITriageConfig {
 		Provider: provider,
 		Model:    strings.TrimSpace(env.Get("AI_TRIAGE_MODEL", "")),
 		DailyCap: env.GetInt("AI_TRIAGE_DAILY_CAP", DefaultAITriageDailyCap),
+	}
+}
+
+// loadMailboxConfig reads the mailbox starter settings from the environment.
+func loadMailboxConfig() MailboxConfig {
+	return MailboxConfig{
+		Domain:                  env.Get("MAILBOX_DOMAIN", ""),
+		PublicDomains:           env.GetSlice("MAILBOX_PUBLIC_DOMAINS", []string{}),
+		PublicLimitPerUser:      env.GetInt("MAILBOX_PUBLIC_LIMIT_PER_USER", DefaultMailboxPublicLimitPerUser),
+		PublicMinLocalLen:       env.GetInt("MAILBOX_PUBLIC_MIN_LOCAL_LEN", DefaultMailboxPublicMinLocalLen),
+		PublicDailySendLimitNew: env.GetInt("MAILBOX_PUBLIC_DAILY_SEND_NEW", DefaultMailboxPublicDailySendLimitNew),
+		PublicDailySendLimit:    env.GetInt("MAILBOX_PUBLIC_DAILY_SEND", DefaultMailboxPublicDailySendLimit),
+		PublicMaxRecipientsNew:  env.GetInt("MAILBOX_PUBLIC_MAX_RECIPIENTS_NEW", DefaultMailboxPublicMaxRecipientsNew),
+		PublicMaxRecipients:     env.GetInt("MAILBOX_PUBLIC_MAX_RECIPIENTS", DefaultMailboxPublicMaxRecipients),
+		Provider:                env.Get("MAILBOX_PROVIDER", ""),
+		CloudflareAccountID:     env.Get("MAILBOX_CLOUDFLARE_ACCOUNT_ID", ""),
+		CloudflareAPIToken:      env.Get("MAILBOX_CLOUDFLARE_API_TOKEN", ""),
+		SESRegion:               env.Get("MAILBOX_SES_REGION", ""),
+		SESAccessKeyID:          env.Get("MAILBOX_SES_ACCESS_KEY_ID", ""),
+		SESSecretAccessKey:      env.Get("MAILBOX_SES_SECRET_ACCESS_KEY", ""),
+		SESSessionToken:         env.Get("MAILBOX_SES_SESSION_TOKEN", ""),
+		SESConfigurationSet:     env.Get("MAILBOX_SES_CONFIGURATION_SET", ""),
+		SESEndpoint:             env.Get("MAILBOX_SES_ENDPOINT", ""),
+		SESSNSTopicARN:          env.Get("MAILBOX_SES_SNS_TOPIC_ARN", ""),
+		RequestTimeout:          env.GetDuration("MAILBOX_REQUEST_TIMEOUT", DefaultMailboxRequestTimeout),
+		InboundSecret:           env.Get("MAILBOX_INBOUND_SECRET", ""),
+		DailySendLimit:          env.GetInt("MAILBOX_DAILY_SEND_LIMIT", DefaultMailboxDailySendLimit),
+
+		DailyBroadcastLimit:           env.GetInt("MAILBOX_DAILY_BROADCAST_LIMIT", 0),
+		DailyTransactionalLimit:       env.GetInt("MAILBOX_DAILY_TRANSACTIONAL_LIMIT", 0),
+		NewOrganizationDailySendLimit: env.GetInt("MAILBOX_NEW_ORGANIZATION_DAILY_SEND_LIMIT", 0),
+		NewOrganizationPeriod:         env.GetDuration("MAILBOX_NEW_ORGANIZATION_PERIOD", DefaultMailboxNewOrganizationPeriod),
+		PublicURL:                     env.Get("MAILBOX_PUBLIC_URL", ""),
+		CustomDomainsEnabled:          env.GetBool("MAILBOX_CUSTOM_DOMAINS_ENABLED", false),
+		CloudflareEmailWorker:         env.Get("MAILBOX_CLOUDFLARE_EMAIL_WORKER", ""),
+
+		MaxZonesPerOrganization: env.GetInt("MAILBOX_MAX_ZONES_PER_ORGANIZATION", DefaultMailboxMaxZonesPerOrganization),
+		SESOwnDNSEnabled:        env.GetBool("MAILBOX_SES_OWN_DNS_ENABLED", false),
+		SESInboundBucket:        env.Get("MAILBOX_SES_INBOUND_BUCKET", ""),
+		SESInboundPrefix:        env.Get("MAILBOX_SES_INBOUND_PREFIX", ""),
+		SESInboundQueueURL:      env.Get("MAILBOX_SES_INBOUND_QUEUE_URL", ""),
+		DNSResolvers:            env.GetSlice("MAILBOX_DNS_RESOLVERS", []string{}),
+		MaxPerOrganization:      env.GetInt("MAILBOX_MAX_PER_ORGANIZATION", DefaultMailboxMaxPerOrganization),
+
+		TransactionalEnabled:            env.GetBool("MAILBOX_TRANSACTIONAL_ENABLED", false),
+		SecretEncryptionKey:             env.Get("MAILBOX_SECRET_ENCRYPTION_KEY", ""),
+		SimulatorDomain:                 env.Get("MAILBOX_SIMULATOR_DOMAIN", DefaultMailboxSimulatorDomain),
+		TransactionalRecipientPerMinute: env.GetInt("MAILBOX_TRANSACTIONAL_RECIPIENT_PER_MINUTE", DefaultMailboxTransactionalRecipientPerMinute),
+		TransactionalKeyPerSecond:       env.GetInt("MAILBOX_TRANSACTIONAL_KEY_PER_SECOND", DefaultMailboxTransactionalKeyPerSecond),
+
+		AppPasswordPepper:    env.Get("MAIL_APP_PASSWORD_PEPPER", ""),
+		ClientIMAPHost:       env.Get("MAIL_GATEWAY_PUBLIC_IMAP_HOST", DefaultMailClientIMAPHost),
+		ClientIMAPPort:       env.GetInt("MAIL_GATEWAY_PUBLIC_IMAP_PORT", DefaultMailClientIMAPPort),
+		ClientSMTPHost:       env.Get("MAIL_GATEWAY_PUBLIC_SMTP_HOST", DefaultMailClientSMTPHost),
+		ClientSMTPPort:       env.GetInt("MAIL_GATEWAY_PUBLIC_SMTP_PORT", DefaultMailClientSMTPPort),
+		ClientSubmissionPort: env.GetInt("MAIL_GATEWAY_PUBLIC_SUBMISSION_PORT", DefaultMailClientSubmissionPort),
 	}
 }
 

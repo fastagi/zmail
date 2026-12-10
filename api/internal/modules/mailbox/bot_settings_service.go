@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"slices"
@@ -227,8 +228,8 @@ func (s *service) UpdateMailBotSettings(
 			next.Timezone = tz
 		}
 	}
-	if err := invalid.orNil(); err != nil {
-		return domain.MailBotSettings{}, err
+	if orNilErr := invalid.orNil(); orNilErr != nil {
+		return domain.MailBotSettings{}, orNilErr
 	}
 
 	saved, err := store.SaveMailBotSettings(ctx, next, s.now().UTC())
@@ -260,8 +261,8 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 		invalid.add("kind", "must be briefing or new_mail")
 		return MailBotTestResult{}, invalid
 	}
-	if err := s.takeBotTest(ctx, viewer); err != nil {
-		return MailBotTestResult{}, err
+	if takeBotTestErr := s.takeBotTest(ctx, viewer); takeBotTestErr != nil {
+		return MailBotTestResult{}, takeBotTestErr
 	}
 
 	settings, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
@@ -309,7 +310,9 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 
 	if normalizedKind == "briefing" {
 		settings.LastBriefSentAt = &now
-		_, _ = store.SaveMailBotSettings(ctx, settings, now)
+		if _, saveErr := store.SaveMailBotSettings(ctx, settings, now); saveErr != nil {
+			slog.WarnContext(ctx, "could not record delivery of the mail bot test briefing")
+		}
 	}
 	return MailBotTestResult{Delivered: true, PreviewCard: preview}, nil
 }

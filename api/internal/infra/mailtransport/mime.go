@@ -217,8 +217,8 @@ func writeBodyPart(mixedWriter *multipart.Writer, textBody, htmlBody string) err
 			return fmt.Errorf("create multipart/alternative part: %w", err)
 		}
 		var altBuf bytes.Buffer
-		if err := writeAlternativeParts(&altBuf, altBoundary, textBody, htmlBody); err != nil {
-			return err
+		if writeAlternativePartsErr := writeAlternativeParts(&altBuf, altBoundary, textBody, htmlBody); writeAlternativePartsErr != nil {
+			return writeAlternativePartsErr
 		}
 		_, err = part.Write(altBuf.Bytes())
 		return err
@@ -231,8 +231,8 @@ func writeBodyPart(mixedWriter *multipart.Writer, textBody, htmlBody string) err
 			return fmt.Errorf("create html part: %w", err)
 		}
 		var qp bytes.Buffer
-		if err := writeQuotedPrintable(&qp, htmlBody); err != nil {
-			return err
+		if writeQuotedPrintableErr := writeQuotedPrintable(&qp, htmlBody); writeQuotedPrintableErr != nil {
+			return writeQuotedPrintableErr
 		}
 		_, err = part.Write(qp.Bytes())
 		return err
@@ -245,8 +245,8 @@ func writeBodyPart(mixedWriter *multipart.Writer, textBody, htmlBody string) err
 			return fmt.Errorf("create plain text part: %w", err)
 		}
 		var qp bytes.Buffer
-		if err := writeQuotedPrintable(&qp, textBody); err != nil {
-			return err
+		if writeQuotedPrintableErr2 := writeQuotedPrintable(&qp, textBody); writeQuotedPrintableErr2 != nil {
+			return writeQuotedPrintableErr2
 		}
 		_, err = part.Write(qp.Bytes())
 		return err
@@ -267,11 +267,11 @@ func writeAlternativeParts(buf *bytes.Buffer, boundary, textBody, htmlBody strin
 		return fmt.Errorf("create alternative text part: %w", err)
 	}
 	var textQP bytes.Buffer
-	if err := writeQuotedPrintable(&textQP, textBody); err != nil {
-		return err
+	if writeQuotedPrintableErr3 := writeQuotedPrintable(&textQP, textBody); writeQuotedPrintableErr3 != nil {
+		return writeQuotedPrintableErr3
 	}
-	if _, err := textPart.Write(textQP.Bytes()); err != nil {
-		return err
+	if _, writeErr := textPart.Write(textQP.Bytes()); writeErr != nil {
+		return writeErr
 	}
 
 	htmlHeader := make(textproto.MIMEHeader)

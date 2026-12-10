@@ -307,7 +307,9 @@ func respondTransactionalError(c *gin.Context, message string, err error) {
 	}
 	var validation interface{ ValidationFields() map[string][]string }
 	var missing interface{ MissingVariableNames() []string }
-	var fields interface{ FieldErrors() (error, map[string][]string) }
+	var fields interface {
+		FieldErrors() (map[string][]string, error)
+	}
 	switch {
 	case errors.As(err, &validation):
 		respondFields(c, domain.CodeValidationFailed, "Validation failed", validation.ValidationFields())
@@ -319,7 +321,7 @@ func respondTransactionalError(c *gin.Context, message string, err error) {
 		}
 		respondFields(c, domain.CodeMailTemplateVariablesMissing, "Template variables are missing", named)
 	case errors.As(err, &fields):
-		inner, fieldMap := fields.FieldErrors()
+		fieldMap, inner := fields.FieldErrors()
 		if errors.Is(inner, domain.ErrMailMessageInvalid) {
 			respondFields(c, domain.CodeMailMessageInvalid, "Mail message is invalid", fieldMap)
 			return

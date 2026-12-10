@@ -296,18 +296,18 @@ func (po *MailMessagePO) toDomain() *domain.MailMessage {
 		return nil
 	}
 	message := &domain.MailMessage{
-		ID:          po.ID,
-		MailboxID:   po.MailboxID,
-		Direction:   domain.MailDirection(po.Direction),
-		Status:      domain.MailStatus(po.Status),
-		FromAddress: po.FromAddress,
-		FromName:    po.FromName,
-		To:          decodeAddresses(po.ToAddresses),
-		Cc:          decodeAddresses(po.CcAddresses),
-		Bcc:         decodeAddresses(po.BccAddresses),
-		Subject:     po.Subject,
-		TextBody:    po.TextBody,
-		HTMLBody:    po.HTMLBody,
+		ID:               po.ID,
+		MailboxID:        po.MailboxID,
+		Direction:        domain.MailDirection(po.Direction),
+		Status:           domain.MailStatus(po.Status),
+		FromAddress:      po.FromAddress,
+		FromName:         po.FromName,
+		To:               decodeAddresses(po.ToAddresses),
+		Cc:               decodeAddresses(po.CcAddresses),
+		Bcc:              decodeAddresses(po.BccAddresses),
+		Subject:          po.Subject,
+		TextBody:         po.TextBody,
+		HTMLBody:         po.HTMLBody,
 		MessageID:        po.MessageID,
 		InReplyTo:        po.InReplyTo,
 		FailureCode:      po.FailureCode,
@@ -375,10 +375,10 @@ func newMailMessagePO(message *domain.MailMessage) *MailMessagePO {
 		ToAddresses: encodeAddresses(message.To),
 		CcAddresses: encodeAddresses(message.Cc),
 		// A blind copy is never stored beside cc.
-		BccAddresses: encodeAddresses(message.Bcc),
-		Subject:      message.Subject,
-		TextBody:     message.TextBody,
-		HTMLBody:     message.HTMLBody,
+		BccAddresses:     encodeAddresses(message.Bcc),
+		Subject:          message.Subject,
+		TextBody:         message.TextBody,
+		HTMLBody:         message.HTMLBody,
 		MessageID:        message.MessageID,
 		InReplyTo:        message.InReplyTo,
 		FailureCode:      message.FailureCode,
@@ -569,109 +569,8 @@ type MailTemplatePO struct {
 	UpdatedAt           time.Time
 }
 
-// variableDefinitionPO is one stored variable declaration of a transactional template.
-type variableDefinitionPO struct {
-	Name     string `json:"name"`
-	Secret   bool   `json:"secret"`
-	Required bool   `json:"required"`
-}
-
 func (MailTemplatePO) TableName() string {
 	return "mail_templates"
-}
-
-func (po *MailTemplatePO) toDomain() *domain.MailTemplate {
-	samples := map[string]string{}
-	if po.SampleVariables != "" {
-		if err := json.Unmarshal([]byte(po.SampleVariables), &samples); err != nil {
-			samples = map[string]string{}
-		}
-	}
-	var stored []variableDefinitionPO
-	if po.VariableDefinitions != "" {
-		if err := json.Unmarshal([]byte(po.VariableDefinitions), &stored); err != nil {
-			stored = nil
-		}
-	}
-	variables := make([]domain.TransactionalVariable, 0, len(stored))
-	for _, variable := range stored {
-		variables = append(variables, domain.TransactionalVariable(variable))
-	}
-	kind := domain.MailTemplateKind(po.Kind)
-	if kind == "" {
-		kind = domain.MailTemplateStandard
-	}
-	return &domain.MailTemplate{
-		ID:              po.ID,
-		OrganizationID:  po.OrganizationID,
-		Name:            po.Name,
-		Subject:         po.Subject,
-		HTMLBody:        po.HTMLBody,
-		TextBody:        po.TextBody,
-		SampleVariables: samples,
-		Design:          stringOrEmpty(po.Design),
-		Kind:            kind,
-		Key:             stringOrEmpty(po.TemplateKey),
-		FromAddress:     stringOrEmpty(po.FromAddress),
-		FromName:        po.FromName,
-		Variables:       variables,
-		CreatedBy:       po.CreatedBy,
-		CreatedAt:       po.CreatedAt,
-		UpdatedAt:       po.UpdatedAt,
-	}
-}
-
-func newMailTemplatePO(template *domain.MailTemplate) *MailTemplatePO {
-	samples := template.SampleVariables
-	if samples == nil {
-		samples = map[string]string{}
-	}
-	encoded, err := json.Marshal(samples)
-	if err != nil {
-		encoded = []byte("{}")
-	}
-	kind := template.Kind
-	if kind == "" {
-		kind = domain.MailTemplateStandard
-	}
-	stored := make([]variableDefinitionPO, 0, len(template.Variables))
-	for _, variable := range template.Variables {
-		stored = append(stored, variableDefinitionPO(variable))
-	}
-	definitions, err := json.Marshal(stored)
-	if err != nil {
-		definitions = []byte("[]")
-	}
-	return &MailTemplatePO{
-		ID:                  template.ID,
-		OrganizationID:      template.OrganizationID,
-		Name:                template.Name,
-		Subject:             template.Subject,
-		HTMLBody:            template.HTMLBody,
-		TextBody:            template.TextBody,
-		SampleVariables:     string(encoded),
-		Design:              nullableString(template.Design),
-		Kind:                string(kind),
-		TemplateKey:         nullableString(template.Key),
-		FromAddress:         nullableString(template.FromAddress),
-		FromName:            template.FromName,
-		VariableDefinitions: string(definitions),
-		CreatedBy:           template.CreatedBy,
-	}
-}
-
-func stringOrEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
-func nullableString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
 }
 
 // MailContactPO is the persistent object for one contact.
@@ -690,45 +589,6 @@ type MailContactPO struct {
 
 func (MailContactPO) TableName() string {
 	return "mail_contacts"
-}
-
-// decodeProperties reads a stored jsonb object of strings; anything else reads as empty.
-func decodeProperties(encoded string) map[string]string {
-	properties := map[string]string{}
-	if encoded != "" {
-		if err := json.Unmarshal([]byte(encoded), &properties); err != nil || properties == nil {
-			properties = map[string]string{}
-		}
-	}
-	return properties
-}
-
-func (po *MailContactPO) toDomain() *domain.MailContact {
-	properties := decodeProperties(po.Properties)
-	return &domain.MailContact{
-		ID:             po.ID,
-		OrganizationID: po.OrganizationID,
-		Email:          po.Email,
-		FirstName:      po.FirstName,
-		LastName:       po.LastName,
-		Properties:     properties,
-		Status:         domain.MailContactStatus(po.Status),
-		StatusReason:   po.StatusReason,
-		ListIDs:        []uint{},
-		CreatedAt:      po.CreatedAt,
-		UpdatedAt:      po.UpdatedAt,
-	}
-}
-
-func encodeProperties(properties map[string]string) string {
-	if properties == nil {
-		properties = map[string]string{}
-	}
-	encoded, err := json.Marshal(properties)
-	if err != nil {
-		return "{}"
-	}
-	return string(encoded)
 }
 
 // MailContactListPO is the persistent object for one list.
@@ -753,127 +613,4 @@ type MailContactListMemberPO struct {
 
 func (MailContactListMemberPO) TableName() string {
 	return "mail_contact_list_members"
-}
-
-// MailBroadcastPO is the persistent object for one broadcast.
-type MailBroadcastPO struct {
-	ID               uint       `gorm:"primaryKey"`
-	OrganizationID   uint       `gorm:"not null;index:idx_mail_broadcasts_listing,priority:1"`
-	Name             string     `gorm:"size:100;not null"`
-	MailboxID        uint       `gorm:"not null"`
-	TemplateID       uint       `gorm:"not null"`
-	ListID           uint       `gorm:"not null"`
-	UnsubscribeLabel string     `gorm:"size:50;not null;default:''"`
-	Variables        string     `gorm:"type:jsonb;not null;default:'{}'"`
-	Status           string     `gorm:"size:16;not null;default:'draft';index:idx_mail_broadcasts_due,priority:1"`
-	Subject          string     `gorm:"size:998;not null;default:''"`
-	HTMLBody         string     `gorm:"column:html_body;type:text;not null;default:''"`
-	TextBody         string     `gorm:"type:text;not null;default:''"`
-	ScheduledAt      *time.Time `gorm:"index:idx_mail_broadcasts_due,priority:2"`
-	StartedAt        *time.Time
-	FinishedAt       *time.Time
-	StopReason       string `gorm:"size:64;not null;default:''"`
-	TestPercent      int    `gorm:"type:smallint;not null;default:0"`
-	TestWaitMinutes  int    `gorm:"not null;default:30"`
-	CurrentWave      int    `gorm:"type:smallint;not null;default:1"`
-	ResumeAt         *time.Time
-	SafetyOverride   bool `gorm:"not null;default:false"`
-	CreatedBy        uint `gorm:"not null"`
-	// StartedBy is who sent or scheduled the broadcast; null for a draft.
-	StartedBy *uint
-	// NoticeState is the last state its starter was told about; NoticeCount counts the notices.
-	NoticeState string `gorm:"size:32;not null;default:''"`
-	NoticeCount int    `gorm:"not null;default:0"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-func (MailBroadcastPO) TableName() string {
-	return "mail_broadcasts"
-}
-
-func (po *MailBroadcastPO) toDomain() *domain.MailBroadcast {
-	return &domain.MailBroadcast{
-		ID:               po.ID,
-		OrganizationID:   po.OrganizationID,
-		Name:             po.Name,
-		MailboxID:        po.MailboxID,
-		TemplateID:       po.TemplateID,
-		ListID:           po.ListID,
-		UnsubscribeLabel: po.UnsubscribeLabel,
-		Variables:        decodeProperties(po.Variables),
-		Status:           domain.MailBroadcastStatus(po.Status),
-		Subject:          po.Subject,
-		HTMLBody:         po.HTMLBody,
-		TextBody:         po.TextBody,
-		ScheduledAt:      po.ScheduledAt,
-		StartedAt:        po.StartedAt,
-		FinishedAt:       po.FinishedAt,
-		StopReason:       po.StopReason,
-		TestPercent:      po.TestPercent,
-		TestWaitMinutes:  po.TestWaitMinutes,
-		CurrentWave:      po.CurrentWave,
-		ResumeAt:         po.ResumeAt,
-		SafetyOverride:   po.SafetyOverride,
-		CreatedBy:        po.CreatedBy,
-		StartedBy:        derefUint(po.StartedBy),
-		CreatedAt:        po.CreatedAt,
-		UpdatedAt:        po.UpdatedAt,
-	}
-}
-
-func derefUint(value *uint) uint {
-	if value == nil {
-		return 0
-	}
-	return *value
-}
-
-// MailBroadcastRecipientPO is the persistent object for one recipient of a broadcast.
-type MailBroadcastRecipientPO struct {
-	ID          uint   `gorm:"primaryKey"`
-	BroadcastID uint   `gorm:"not null;uniqueIndex:idx_mail_broadcast_recipients_contact,priority:1"`
-	ContactID   uint   `gorm:"not null;uniqueIndex:idx_mail_broadcast_recipients_contact,priority:2"`
-	Email       string `gorm:"size:320;not null"`
-	Status      string `gorm:"size:16;not null;default:'pending'"`
-	MessageID   *uint
-	FailureCode string `gorm:"size:120;not null;default:''"`
-	Wave        int    `gorm:"type:smallint;not null;default:1"`
-	LeaseUntil  *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-func (MailBroadcastRecipientPO) TableName() string {
-	return "mail_broadcast_recipients"
-}
-
-func (po *MailBroadcastRecipientPO) toDomain() *domain.MailBroadcastRecipient {
-	recipient := &domain.MailBroadcastRecipient{
-		ID:          po.ID,
-		BroadcastID: po.BroadcastID,
-		ContactID:   po.ContactID,
-		Email:       po.Email,
-		Status:      domain.MailRecipientStatus(po.Status),
-		FailureCode: po.FailureCode,
-		UpdatedAt:   po.UpdatedAt,
-	}
-	if po.MessageID != nil {
-		recipient.MessageID = *po.MessageID
-	}
-	return recipient
-}
-
-func derefPendingEmail(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
-func optionalPendingEmail(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
 }

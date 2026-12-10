@@ -47,11 +47,11 @@ import {
 } from '@/features/mailbox/components/compose-draft-store';
 import { type ComposeDraft } from '@/features/mailbox/components/compose-drafts';
 import { ComposeErrorAlert } from '@/features/mailbox/components/compose-error-alert';
+import { ComposeRecipientFields } from '@/features/mailbox/components/compose-recipient-fields';
 import {
   ComposeWindowShell,
   type ComposeWindowMode,
 } from '@/features/mailbox/components/compose-window-shell';
-import { RecipientChipsInput } from '@/features/mailbox/components/recipient-chips-input';
 import { ScheduleSendMenu } from '@/features/mailbox/components/schedule-send-menu';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
@@ -683,59 +683,25 @@ export function ComposeDialog({
             </Select>
           </div>
         ) : null}
-        <div className="space-y-2">
-          <Label htmlFor="mail-compose-to">{t('compose.to')}</Label>
-          <RecipientChipsInput
-            ref={toInput}
-            id="mail-compose-to"
-            name="to"
-            value={to}
-            disabled={send.isPending}
-            placeholder={t('compose.toPlaceholder')}
-            ariaDescribedBy="mail-compose-recipients-hint"
-            className={inline ? 'min-h-10' : undefined}
-            suggest={suggest}
-            suggestionsLabel={t('compose.recipientSuggestions')}
-            removeLabel={address => t('compose.removeRecipient', { address })}
-            invalidChipLabel={address => t('compose.invalidRecipientChip', { address })}
-            errorText={
-              badTo.length > 0
-                ? t('compose.invalidRecipients', { addresses: badTo.join(', ') })
-                : undefined
-            }
-            onChange={next => {
-              setBadTo([]);
-              setTo(next);
-            }}
-          />
-          <p id="mail-compose-recipients-hint" className="text-xs text-muted-foreground">
-            {t('compose.recipientsHint')}
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="mail-compose-cc">{t('compose.cc')}</Label>
-          <RecipientChipsInput
-            ref={ccInput}
-            id="mail-compose-cc"
-            name="cc"
-            value={cc}
-            disabled={send.isPending}
-            className={inline ? 'min-h-10' : undefined}
-            suggest={suggest}
-            suggestionsLabel={t('compose.recipientSuggestions')}
-            removeLabel={address => t('compose.removeRecipient', { address })}
-            invalidChipLabel={address => t('compose.invalidRecipientChip', { address })}
-            errorText={
-              badCc.length > 0
-                ? t('compose.invalidRecipients', { addresses: badCc.join(', ') })
-                : undefined
-            }
-            onChange={next => {
-              setBadCc([]);
-              setCc(next);
-            }}
-          />
-        </div>
+        <ComposeRecipientFields
+          toRef={toInput}
+          ccRef={ccInput}
+          to={to}
+          cc={cc}
+          badTo={badTo}
+          badCc={badCc}
+          disabled={send.isPending}
+          inline={inline}
+          suggest={suggest}
+          onChangeTo={next => {
+            setBadTo([]);
+            setTo(next);
+          }}
+          onChangeCc={next => {
+            setBadCc([]);
+            setCc(next);
+          }}
+        />
         <ComposeContentFields
           isReplyOrForward={isReplyOrForward}
           templates={templates.data}

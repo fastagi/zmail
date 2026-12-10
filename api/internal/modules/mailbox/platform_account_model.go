@@ -20,10 +20,6 @@ func uintText(id uint) string {
 	return roster.UintText(id)
 }
 
-func optionalIDText(id *uint) string {
-	return roster.OptionalIDText(id)
-}
-
 func optionalText(value string) *string {
 	return roster.OptionalText(value)
 }

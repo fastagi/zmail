@@ -639,14 +639,7 @@ func (h *Handler) ReceiveSESDeliveryEvent(c *gin.Context) {
 		response.HandleError(c, "Failed to record SES delivery event", err)
 		return
 	}
-	response.Success(c, SESDeliveryEventResponse{
-		Type:       result.Type,
-		Confirmed:  result.Confirmed,
-		EventType:  result.EventType,
-		Recorded:   result.Recorded,
-		Duplicates: result.Duplicates,
-		Unmatched:  result.Unmatched,
-	})
+	response.Success(c, SESDeliveryEventResponse(result))
 }
 
 func mailboxScope(c *gin.Context) (viewer domain.OrganizationContext, mailboxID uint, ok bool) {

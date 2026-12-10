@@ -98,9 +98,7 @@ func (h *Handler) ConnectSESConnection(c *gin.Context) {
 	if !handler.BindJSON(c, &req) {
 		return
 	}
-	row, err := h.domains.ConnectSESConnection(c.Request.Context(), org.OrganizationID, org.UserID, SESConnectionInput{
-		AccessKeyID: req.AccessKeyID, SecretAccessKey: req.SecretAccessKey, Region: req.Region, ConfigurationSet: req.ConfigurationSet,
-	})
+	row, err := h.domains.ConnectSESConnection(c.Request.Context(), org.OrganizationID, org.UserID, SESConnectionInput(req))
 	if err != nil {
 		respondSESConnectionError(c, "Failed to connect Amazon SES", err)
 		return

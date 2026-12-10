@@ -195,10 +195,7 @@ func (h *Handler) CreateReplyDraft(c *gin.Context) {
 			}
 		}
 	}
-	draft, err := h.triage.DraftReply(c.Request.Context(), viewer, mailboxID, messageID, DraftReplyOptions{
-		Tone:         req.Tone,
-		Instructions: req.Instructions,
-	})
+	draft, err := h.triage.DraftReply(c.Request.Context(), viewer, mailboxID, messageID, DraftReplyOptions(req))
 	if err != nil {
 		respondOrganizeError(c, "Failed to draft a reply", err)
 		return

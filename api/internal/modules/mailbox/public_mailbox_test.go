@@ -29,7 +29,7 @@ type publicMailboxFakeRepo struct {
 }
 
 var (
-	_ publicMailboxStore              = (*publicMailboxFakeRepo)(nil)
+	_ publicMailboxStore                = (*publicMailboxFakeRepo)(nil)
 	_ domain.MailboxDirectoryRepository = (*publicMailboxFakeRepo)(nil)
 )
 
@@ -519,14 +519,14 @@ func TestSharedDomainOutboundAntiAbuseGuardrails(t *testing.T) {
 	sharedBox.CreatedAt = f.now.Add(-8 * 24 * time.Hour)
 	f.service.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())
 	sixRecipients := SendInput{
-		To: []string{"a@ex.com", "b@ex.com", "c@ex.com", "d@ex.com", "e@ex.com", "f@ex.com"},
+		To:      []string{"a@ex.com", "b@ex.com", "c@ex.com", "d@ex.com", "e@ex.com", "f@ex.com"},
 		Subject: "Hi", Text: "Hello",
 	}
 	if _, _, err := f.service.SendMessage(t.Context(), viewer, sharedBox.ID, sixRecipients); !errors.Is(err, ErrMailMessageInvalid) {
 		t.Fatalf("mature shared mailbox 6 recipients = %v; want ErrMailMessageInvalid", err)
 	}
 	fiveRecipients := SendInput{
-		To: []string{"a@ex.com", "b@ex.com", "c@ex.com", "d@ex.com", "e@ex.com"},
+		To:      []string{"a@ex.com", "b@ex.com", "c@ex.com", "d@ex.com", "e@ex.com"},
 		Subject: "Hi", Text: "Hello",
 	}
 	if _, _, err := f.service.SendMessage(t.Context(), viewer, sharedBox.ID, fiveRecipients); err != nil {

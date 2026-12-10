@@ -428,6 +428,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a direct or templated transactional email
+         * @description The key needs mail:transactional. Send to one recipient. Use a template key and variables, or supply from, subject, and HTML or text for a direct message. Omit Idempotency-Key to generate a fresh request key.
+         */
+        post: operations["sendEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/emails/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one email with its transactional delivery events
+         * @description The key must hold the `mail:transactional` scope; test keys are accepted. A member's key requires the `developer` grant (`403 ORGANIZATION.FEATURE_NOT_GRANTED`). A live key reads only live messages and a test key only test messages; a message of the other mode, of another organization, or from a sender domain outside the key owner's developer scope or the key's `sending_domains` is `404 MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`.
+         */
+        get: operations["getEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/external-mail-authorizations": {
         parameters: {
             query?: never;
@@ -866,6 +906,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail-ai-chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the mail copilot or confirm a previewed mailbox action
+         * @description The viewer's mailbox grants constrain searches and actions. A proposed write requires a separate confirmation.
+         */
+        post: operations["sendMailAIChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mail-app-password-directory": {
         parameters: {
             query?: never;
@@ -945,6 +1005,61 @@ export interface paths {
          * @description Takes effect at once; open mail app sessions end within 60 seconds. Another member's password, or one already revoked, is `404 MAILBOX.APP_PASSWORD_NOT_FOUND`.
          */
         delete: operations["revokeMailAppPassword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-bot-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the current member's mail bot preferences
+         * @description Webhook secrets and complete webhook URLs are omitted from responses.
+         */
+        get: operations["getMailBotSettings"];
+        /** Update the current member's mail bot preferences */
+        put: operations["updateMailBotSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-bot-settings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview and optionally deliver a test bot card */
+        post: operations["testMailBotSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarize recent mail across the viewer's readable mailboxes */
+        get: operations["getMailBriefing"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2491,6 +2606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mailboxes/{mailbox_id}/pending-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a shared mailbox grant for an invited email address */
+        post: operations["setPendingMailboxMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mailboxes/{mailbox_id}/role-assignment": {
         parameters: {
             query?: never;
@@ -2937,6 +3069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/http-anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded HTTP anomalies and health counts
+         * @description Requires the operator mail-metrics or manage capability.
+         */
+        get: operations["listOperatorHTTPAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/mail-metrics": {
         parameters: {
             query?: never;
@@ -3351,6 +3503,66 @@ export interface paths {
          * @description Needs `mail_content:read`, which no scope includes; a grant gets it only through the explicit content add-on. Only an outbound message created by a broadcast of the same organization is readable. The access record (viewer, organization, message, reason, time) is stored before the body is loaded, in the same transaction; if it cannot be stored the response is `503` and carries no body. Returns plain text only; an HTML-only message is converted to readable text without fetching anything. Never HTML, images, attachments, or recipients.
          */
         post: operations["readOperatorBroadcastContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/public-mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List public-domain mailboxes with abuse and delivery counts
+         * @description Requires the operator mail-metrics or manage capability.
+         */
+        get: operations["listOperatorPublicMailboxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/public-mailboxes/{mailbox_id}/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze a public-domain mailbox
+         * @description Requires the operator manage capability.
+         */
+        post: operations["freezeOperatorPublicMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/public-mailboxes/{mailbox_id}/unfreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unfreeze a public-domain mailbox
+         * @description Requires the operator manage capability.
+         */
+        post: operations["unfreezeOperatorPublicMailbox"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4013,6 +4225,57 @@ export interface paths {
          * @description Follows the listing's visibility; an account the caller may not see is `404 MAILBOX.PLATFORM_ACCOUNT_NOT_FOUND`.
          */
         get: operations["listPlatformAccountEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public-mailbox/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check availability of a public mailbox address */
+        get: operations["getPublicMailboxAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public-mailbox/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim a personal mailbox on a public domain */
+        post: operations["claimPublicMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public-mailbox/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get public mailbox policy and the current user's claims */
+        get: operations["getPublicMailboxOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4907,6 +5170,11 @@ export interface components {
             /** @description The login. The bound account is derived from it, never named by the caller; the lowercased username when it contains `@`, otherwise `username@host`. */
             username: string;
         };
+        ClaimPublicMailboxRequest: {
+            display_name?: string;
+            domain?: string;
+            local_part: string;
+        };
         CompleteExternalMailAuthorizationRequest: {
             code: string;
             state: string;
@@ -5015,7 +5283,7 @@ export interface components {
          * @description Stable dotted code used for client behavior.
          * @enum {string}
          */
-        ErrorCode: "COMMON.INTERNAL" | "COMMON.NOT_FOUND" | "COMMON.CONFLICT" | "COMMON.INVALID_INPUT" | "COMMON.VALIDATION_FAILED" | "COMMON.RATE_LIMITED" | "COMMON.REQUEST_TOO_LARGE" | "COMMON.TIMEOUT" | "COMMON.SERVICE_UNAVAILABLE" | "AUTH.UNAUTHORIZED" | "AUTH.FORBIDDEN" | "AUTH.INVALID_CREDENTIALS" | "AUTH.ACCOUNT_DISABLED" | "AUTH.PASSWORD_RESET_TOKEN_INVALID" | "AUTH.PASSWORD_RESET_TOKEN_EXPIRED" | "AUTH.REGISTRATION_EMAIL_CODE_REQUIRED" | "AUTH.REGISTRATION_EMAIL_CODE_INVALID" | "AUTH.REGISTRATION_EMAIL_CODE_EXPIRED" | "AUTH.TOTP_REQUIRED" | "AUTH.TOTP_INVALID" | "AUTH.TOTP_ALREADY_ENABLED" | "AUTH.TOTP_NOT_ENABLED" | "AUTH.GOOGLE_NOT_CONFIGURED" | "AUTH.GOOGLE_STATE_INVALID" | "AUTH.GOOGLE_EMAIL_UNVERIFIED" | "AUTH.GOOGLE_REGISTRATION_CLOSED" | "AUTH.GOOGLE_SIGN_IN_FAILED" | "USER.NOT_FOUND" | "USER.EMAIL_ALREADY_EXISTS" | "USER.USERNAME_ALREADY_EXISTS" | "API_KEY.NOT_FOUND" | "API_KEY.INVALID" | "API_KEY.EXPIRED" | "API_KEY.REVOKED" | "API_KEY.ORGANIZATION_MISMATCH" | "API_KEY.DOMAIN_NOT_ALLOWED" | "DEVELOPER.DOMAIN_NOT_ALLOWED" | "ORGANIZATION.NOT_FOUND" | "ORGANIZATION.CONTEXT_REQUIRED" | "ORGANIZATION.CONTEXT_INVALID" | "ORGANIZATION.SUSPENDED" | "ORGANIZATION.SLUG_ALREADY_EXISTS" | "ORGANIZATION.OWNERSHIP_TRANSFER_REQUIRED" | "ORGANIZATION.OWNERSHIP_TRANSFER_TARGET_INVALID" | "ORGANIZATION.MEMBERSHIP_EXIT_REQUIRED" | "ORGANIZATION.MEMBER_NOT_FOUND" | "ORGANIZATION.INVITATION.NOT_FOUND" | "ORGANIZATION.INVITATION.INVALID" | "ORGANIZATION.INVITATION.EXPIRED" | "ORGANIZATION.INVITATION.EMAIL_MISMATCH" | "ORGANIZATION.INVITATION.ALREADY_PENDING" | "ORGANIZATION.MEMBER_ALREADY_EXISTS" | "ORGANIZATION.FEATURE_NOT_GRANTED" | "ORGANIZATION.MEMBER_FEATURES_FIXED" | "PERMISSION.DENIED" | "PERMISSION.UNKNOWN" | "PERMISSION.ROLE_NOT_FOUND" | "PERMISSION.ROLE_SLUG_ALREADY_EXISTS" | "NOTIFICATION.NOT_FOUND" | "NOTIFICATION.IDEMPOTENCY_CONFLICT" | "NOTIFICATION.INVALID_CHANNEL" | "NOTIFICATION.WEB_PUSH_DISABLED" | "NOTIFICATION.WEB_PUSH_ENDPOINT_INVALID" | "NOTIFICATION.WEB_PUSH_KEYS_INVALID" | "NOTIFICATION.WEB_PUSH_SUBSCRIPTION_NOT_FOUND" | "ASSET.NOT_FOUND" | "ASSET.NOT_READY" | "ASSET.IDEMPOTENCY_CONFLICT" | "ASSET.CLEANUP_REQUIRED" | "ASSET.UPLOAD_EXPIRED" | "ASSET.SIZE_EXCEEDED" | "ASSET.INVALID_MEDIA_TYPE" | "SETTING.NOT_FOUND" | "SETTING.INVALID_VALUE" | "SETTING.VERSION_CONFLICT" | "SETTING.PRECONDITION_REQUIRED" | "USAGE.METRIC_NOT_FOUND" | "USAGE.INVALID_EVENT" | "USAGE.EVENT_OUTSIDE_WINDOW" | "USAGE.IDEMPOTENCY_CONFLICT" | "USAGE.QUOTA_EXCEEDED" | "USAGE.QUOTA_VERSION_CONFLICT" | "USAGE.PRECONDITION_REQUIRED" | "WEBHOOK.ENDPOINT_NOT_FOUND" | "WEBHOOK.DELIVERY_NOT_FOUND" | "WEBHOOK.INVALID_EVENT_TYPE" | "WEBHOOK.INVALID_TARGET" | "WEBHOOK.IDEMPOTENCY_CONFLICT" | "WEBHOOK.ENDPOINT_VERSION_CONFLICT" | "WEBHOOK.PRECONDITION_REQUIRED" | "WEBHOOK.REPLAY_NOT_ALLOWED" | "OPERATOR.FORBIDDEN" | "OPERATOR.CAPABILITY_REQUIRED" | "OPERATOR.ORIGIN_REJECTED" | "OPERATOR.CSRF_REJECTED" | "OPERATOR.TARGET_PROTECTED" | "OPERATOR.CONTENT_NOT_ELIGIBLE" | "MAILBOX.NOT_FOUND" | "MAILBOX.ADDRESS_TAKEN" | "MAILBOX.ADDRESS_INVALID" | "MAILBOX.ADDRESS_RESERVED" | "MAILBOX.LIMIT_REACHED" | "MAILBOX.IMPORT_DUPLICATE_ROW" | "MAILBOX.IMPORT_MEMBER_NOT_FOUND" | "MAILBOX.IMPORT_EMAIL_INVALID" | "MAILBOX.IMPORT_ROLE_INVALID" | "MAILBOX.IMPORT_DOMAIN_REQUIRED" | "MAILBOX.ACCESS_INVALID" | "MAILBOX.ACCESS_CONFLICT" | "MAILBOX.MESSAGE_NOT_FOUND" | "MAILBOX.MESSAGE_INVALID" | "MAILBOX.SEND_LIMIT_REACHED" | "MAILBOX.SENDING_PAUSED" | "MAILBOX.DELIVERY_FAILED" | "MAILBOX.SENDER_NOT_CONFIGURED" | "MAILBOX.INBOUND_DISABLED" | "MAILBOX.INBOUND_SIGNATURE_INVALID" | "MAILBOX.INBOUND_UNPARSEABLE" | "MAILBOX.INBOUND_TOO_LARGE" | "MAILBOX.RECIPIENT_NOT_FOUND" | "MAILBOX.IDEMPOTENCY_CONFLICT" | "MAILBOX.IDEMPOTENCY_KEY_INVALID" | "MAILBOX.SEND_IN_PROGRESS" | "MAILBOX.DELIVERY_EVENT_INVALID" | "MAILBOX.TEMPLATE_NOT_FOUND" | "MAILBOX.DRAFT_NOT_FOUND" | "MAILBOX.DRAFT_LIMIT_REACHED" | "MAILBOX.ASSIGNMENT_UNAVAILABLE" | "MAILBOX.NOTE_NOT_FOUND" | "MAILBOX.NOTE_LIMIT_REACHED" | "MAILBOX.TEMPLATE_INVALID" | "MAILBOX.TEMPLATE_NAME_TAKEN" | "MAILBOX.TEMPLATE_LIMIT_REACHED" | "MAILBOX.TEMPLATE_VARIABLES_MISSING" | "MAILBOX.TEMPLATE_KEY_TAKEN" | "MAILBOX.TEMPLATE_KIND_IMMUTABLE" | "MAILBOX.TEMPLATE_KIND_MISMATCH" | "MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND" | "MAILBOX.RECIPIENT_RATE_LIMITED" | "MAILBOX.TRANSACTIONAL_DISABLED" | "MAILBOX.PROVIDER_NOT_CONFIGURED" | "MAILBOX.CONTACT_NOT_FOUND" | "MAILBOX.CONTACT_EXISTS" | "MAILBOX.CONTACT_INVALID" | "MAILBOX.CONTACT_LIMIT_REACHED" | "MAILBOX.CONTACT_LIST_NOT_FOUND" | "MAILBOX.CONTACT_LIST_NAME_TAKEN" | "MAILBOX.CONTACT_LIST_LIMIT_REACHED" | "MAILBOX.CONTACT_IMPORT_INVALID" | "MAILBOX.BROADCAST_NOT_FOUND" | "MAILBOX.BROADCAST_INVALID" | "MAILBOX.BROADCAST_NOT_EDITABLE" | "MAILBOX.BROADCAST_NO_RECIPIENTS" | "MAILBOX.BROADCAST_DISABLED" | "MAILBOX.UNSUBSCRIBE_INVALID" | "MAILBOX.DOMAIN_NOT_FOUND" | "MAILBOX.DOMAIN_INVALID" | "MAILBOX.DOMAIN_TAKEN" | "MAILBOX.DOMAIN_LIMIT_REACHED" | "MAILBOX.DOMAIN_ZONE_NOT_FOUND" | "MAILBOX.DOMAIN_IN_USE" | "MAILBOX.DOMAIN_NOT_VERIFIED" | "MAILBOX.DOMAINS_DISABLED" | "MAILBOX.DOMAIN_PROVIDER_FAILED" | "MAILBOX.SES_CONNECTION_NOT_FOUND" | "MAILBOX.SES_CONNECTION_IN_USE" | "MAILBOX.SES_CREDENTIALS_REJECTED" | "MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND" | "MAILBOX.SES_IDENTITY_NOT_VERIFIED" | "MAILBOX.SES_PROVIDER_FAILED" | "MAILBOX.FOLDER_NOT_FOUND" | "MAILBOX.LABEL_NOT_FOUND" | "MAILBOX.FOLDER_NAME_TAKEN" | "MAILBOX.LABEL_NAME_TAKEN" | "MAILBOX.FOLDER_LIMIT_REACHED" | "MAILBOX.LABEL_LIMIT_REACHED" | "MAILBOX.SEARCH_TOO_BROAD" | "MAILBOX.PLATFORM_ACCOUNT_NOT_FOUND" | "MAILBOX.PLATFORM_ACCOUNT_TAKEN" | "MAILBOX.WELCOME_NOT_ELIGIBLE" | "MAILBOX.WELCOME_DISABLED" | "MAILBOX.WELCOME_RESEND_LIMITED" | "MAILBOX.ROLE_NOT_FOUND" | "MAILBOX.ROLE_NAME_TAKEN" | "MAILBOX.ROLE_LIMIT_REACHED" | "MAILBOX.ZONE_NOT_FOUND" | "MAILBOX.ZONE_PENDING" | "MAILBOX.ZONE_IN_USE" | "MAILBOX.ZONE_STILL_DELEGATED" | "MAILBOX.ZONE_LIMIT_REACHED" | "MAILBOX.DNS_RECORD_NOT_FOUND" | "MAILBOX.DNS_RECORD_INVALID" | "MAILBOX.DNS_RECORD_LOCKED" | "MAILBOX.DNS_RECORD_REJECTED" | "MAILBOX.TRIAGE_UNAVAILABLE" | "MAILBOX.TRIAGE_MODEL_FAILED" | "MAILBOX.EXTERNAL_CONNECTION_NOT_FOUND" | "MAILBOX.EXTERNAL_AUTHORIZATION_NOT_FOUND" | "MAILBOX.EXTERNAL_AUTHORIZATION_INVALID" | "MAILBOX.EXTERNAL_AUTHORIZATION_FAILED" | "MAILBOX.EXTERNAL_ACCOUNT_MISMATCH" | "MAILBOX.EXTERNAL_ACCOUNT_TAKEN" | "MAILBOX.EXTERNAL_CONNECTION_LIMIT" | "MAILBOX.EXTERNAL_PROVIDER_UNAVAILABLE" | "MAILBOX.EXTERNAL_SERVER_UNREACHABLE" | "MAILBOX.EXTERNAL_CONNECTION_NOT_REVOKED" | "MAILBOX.AGENT_GRANT_NOT_FOUND" | "MAILBOX.AGENT_GRANT_INVALID" | "MAILBOX.AGENT_GRANT_LIMIT" | "MAILBOX.AGENT_GRANT_EXISTS" | "MAILBOX.APP_PASSWORD_NOT_FOUND" | "MAILBOX.APP_PASSWORD_LIMIT_REACHED" | "MAILBOX.MAIL_CLIENT_ACCESS_DISABLED";
+        ErrorCode: "COMMON.INTERNAL" | "COMMON.NOT_FOUND" | "COMMON.CONFLICT" | "COMMON.INVALID_INPUT" | "COMMON.VALIDATION_FAILED" | "COMMON.RATE_LIMITED" | "COMMON.REQUEST_TOO_LARGE" | "COMMON.TIMEOUT" | "COMMON.SERVICE_UNAVAILABLE" | "AUTH.UNAUTHORIZED" | "AUTH.FORBIDDEN" | "AUTH.INVALID_CREDENTIALS" | "AUTH.ACCOUNT_DISABLED" | "AUTH.PASSWORD_RESET_TOKEN_INVALID" | "AUTH.PASSWORD_RESET_TOKEN_EXPIRED" | "AUTH.REGISTRATION_EMAIL_CODE_REQUIRED" | "AUTH.REGISTRATION_EMAIL_CODE_INVALID" | "AUTH.REGISTRATION_EMAIL_CODE_EXPIRED" | "AUTH.TOTP_REQUIRED" | "AUTH.TOTP_INVALID" | "AUTH.TOTP_ALREADY_ENABLED" | "AUTH.TOTP_NOT_ENABLED" | "AUTH.GOOGLE_NOT_CONFIGURED" | "AUTH.GOOGLE_STATE_INVALID" | "AUTH.GOOGLE_EMAIL_UNVERIFIED" | "AUTH.GOOGLE_REGISTRATION_CLOSED" | "AUTH.GOOGLE_SIGN_IN_FAILED" | "USER.NOT_FOUND" | "USER.EMAIL_ALREADY_EXISTS" | "USER.USERNAME_ALREADY_EXISTS" | "API_KEY.NOT_FOUND" | "API_KEY.INVALID" | "API_KEY.EXPIRED" | "API_KEY.REVOKED" | "API_KEY.ORGANIZATION_MISMATCH" | "API_KEY.DOMAIN_NOT_ALLOWED" | "DEVELOPER.DOMAIN_NOT_ALLOWED" | "ORGANIZATION.NOT_FOUND" | "ORGANIZATION.CONTEXT_REQUIRED" | "ORGANIZATION.CONTEXT_INVALID" | "ORGANIZATION.SUSPENDED" | "ORGANIZATION.SLUG_ALREADY_EXISTS" | "ORGANIZATION.OWNERSHIP_TRANSFER_REQUIRED" | "ORGANIZATION.OWNERSHIP_TRANSFER_TARGET_INVALID" | "ORGANIZATION.MEMBERSHIP_EXIT_REQUIRED" | "ORGANIZATION.MEMBER_NOT_FOUND" | "ORGANIZATION.INVITATION.NOT_FOUND" | "ORGANIZATION.INVITATION.INVALID" | "ORGANIZATION.INVITATION.EXPIRED" | "ORGANIZATION.INVITATION.EMAIL_MISMATCH" | "ORGANIZATION.INVITATION.ALREADY_PENDING" | "ORGANIZATION.MEMBER_ALREADY_EXISTS" | "ORGANIZATION.FEATURE_NOT_GRANTED" | "ORGANIZATION.MEMBER_FEATURES_FIXED" | "PERMISSION.DENIED" | "PERMISSION.UNKNOWN" | "PERMISSION.ROLE_NOT_FOUND" | "PERMISSION.ROLE_SLUG_ALREADY_EXISTS" | "NOTIFICATION.NOT_FOUND" | "NOTIFICATION.IDEMPOTENCY_CONFLICT" | "NOTIFICATION.INVALID_CHANNEL" | "NOTIFICATION.WEB_PUSH_DISABLED" | "NOTIFICATION.WEB_PUSH_ENDPOINT_INVALID" | "NOTIFICATION.WEB_PUSH_KEYS_INVALID" | "NOTIFICATION.WEB_PUSH_SUBSCRIPTION_NOT_FOUND" | "ASSET.NOT_FOUND" | "ASSET.NOT_READY" | "ASSET.IDEMPOTENCY_CONFLICT" | "ASSET.CLEANUP_REQUIRED" | "ASSET.UPLOAD_EXPIRED" | "ASSET.SIZE_EXCEEDED" | "ASSET.INVALID_MEDIA_TYPE" | "SETTING.NOT_FOUND" | "SETTING.INVALID_VALUE" | "SETTING.VERSION_CONFLICT" | "SETTING.PRECONDITION_REQUIRED" | "USAGE.METRIC_NOT_FOUND" | "USAGE.INVALID_EVENT" | "USAGE.EVENT_OUTSIDE_WINDOW" | "USAGE.IDEMPOTENCY_CONFLICT" | "USAGE.QUOTA_EXCEEDED" | "USAGE.QUOTA_VERSION_CONFLICT" | "USAGE.PRECONDITION_REQUIRED" | "WEBHOOK.ENDPOINT_NOT_FOUND" | "WEBHOOK.DELIVERY_NOT_FOUND" | "WEBHOOK.INVALID_EVENT_TYPE" | "WEBHOOK.INVALID_TARGET" | "WEBHOOK.IDEMPOTENCY_CONFLICT" | "WEBHOOK.ENDPOINT_VERSION_CONFLICT" | "WEBHOOK.PRECONDITION_REQUIRED" | "WEBHOOK.REPLAY_NOT_ALLOWED" | "OPERATOR.FORBIDDEN" | "OPERATOR.CAPABILITY_REQUIRED" | "OPERATOR.ORIGIN_REJECTED" | "OPERATOR.CSRF_REJECTED" | "OPERATOR.TARGET_PROTECTED" | "OPERATOR.CONTENT_NOT_ELIGIBLE" | "MAILBOX.NOT_FOUND" | "MAILBOX.ADDRESS_TAKEN" | "MAILBOX.ADDRESS_INVALID" | "MAILBOX.ADDRESS_RESERVED" | "MAILBOX.LIMIT_REACHED" | "MAILBOX.PUBLIC_LIMIT_REACHED" | "MAILBOX.IMPORT_DUPLICATE_ROW" | "MAILBOX.IMPORT_MEMBER_NOT_FOUND" | "MAILBOX.IMPORT_EMAIL_INVALID" | "MAILBOX.IMPORT_ROLE_INVALID" | "MAILBOX.IMPORT_DOMAIN_REQUIRED" | "MAILBOX.ACCESS_INVALID" | "MAILBOX.ACCESS_CONFLICT" | "MAILBOX.MESSAGE_NOT_FOUND" | "MAILBOX.MESSAGE_INVALID" | "MAILBOX.SEND_LIMIT_REACHED" | "MAILBOX.SENDING_PAUSED" | "MAILBOX.DELIVERY_FAILED" | "MAILBOX.SENDER_NOT_CONFIGURED" | "MAILBOX.INBOUND_DISABLED" | "MAILBOX.INBOUND_SIGNATURE_INVALID" | "MAILBOX.INBOUND_UNPARSEABLE" | "MAILBOX.INBOUND_TOO_LARGE" | "MAILBOX.RECIPIENT_NOT_FOUND" | "MAILBOX.IDEMPOTENCY_CONFLICT" | "MAILBOX.IDEMPOTENCY_KEY_INVALID" | "MAILBOX.SEND_IN_PROGRESS" | "MAILBOX.DELIVERY_EVENT_INVALID" | "MAILBOX.TEMPLATE_NOT_FOUND" | "MAILBOX.DRAFT_NOT_FOUND" | "MAILBOX.DRAFT_LIMIT_REACHED" | "MAILBOX.ASSIGNMENT_UNAVAILABLE" | "MAILBOX.NOTE_NOT_FOUND" | "MAILBOX.NOTE_LIMIT_REACHED" | "MAILBOX.TEMPLATE_INVALID" | "MAILBOX.TEMPLATE_NAME_TAKEN" | "MAILBOX.TEMPLATE_LIMIT_REACHED" | "MAILBOX.TEMPLATE_VARIABLES_MISSING" | "MAILBOX.TEMPLATE_KEY_TAKEN" | "MAILBOX.TEMPLATE_KIND_IMMUTABLE" | "MAILBOX.TEMPLATE_KIND_MISMATCH" | "MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND" | "MAILBOX.RECIPIENT_RATE_LIMITED" | "MAILBOX.TRANSACTIONAL_DISABLED" | "MAILBOX.PROVIDER_NOT_CONFIGURED" | "MAILBOX.CONTACT_NOT_FOUND" | "MAILBOX.CONTACT_EXISTS" | "MAILBOX.CONTACT_INVALID" | "MAILBOX.CONTACT_LIMIT_REACHED" | "MAILBOX.CONTACT_LIST_NOT_FOUND" | "MAILBOX.CONTACT_LIST_NAME_TAKEN" | "MAILBOX.CONTACT_LIST_LIMIT_REACHED" | "MAILBOX.CONTACT_IMPORT_INVALID" | "MAILBOX.BROADCAST_NOT_FOUND" | "MAILBOX.BROADCAST_INVALID" | "MAILBOX.BROADCAST_NOT_EDITABLE" | "MAILBOX.BROADCAST_NO_RECIPIENTS" | "MAILBOX.BROADCAST_DISABLED" | "MAILBOX.UNSUBSCRIBE_INVALID" | "MAILBOX.DOMAIN_NOT_FOUND" | "MAILBOX.DOMAIN_INVALID" | "MAILBOX.DOMAIN_TAKEN" | "MAILBOX.DOMAIN_LIMIT_REACHED" | "MAILBOX.DOMAIN_ZONE_NOT_FOUND" | "MAILBOX.DOMAIN_IN_USE" | "MAILBOX.DOMAIN_NOT_VERIFIED" | "MAILBOX.DOMAINS_DISABLED" | "MAILBOX.DOMAIN_PROVIDER_FAILED" | "MAILBOX.SES_CONNECTION_NOT_FOUND" | "MAILBOX.SES_CONNECTION_IN_USE" | "MAILBOX.SES_CREDENTIALS_REJECTED" | "MAILBOX.SES_CONFIGURATION_SET_NOT_FOUND" | "MAILBOX.SES_IDENTITY_NOT_VERIFIED" | "MAILBOX.SES_PROVIDER_FAILED" | "MAILBOX.FOLDER_NOT_FOUND" | "MAILBOX.LABEL_NOT_FOUND" | "MAILBOX.FOLDER_NAME_TAKEN" | "MAILBOX.LABEL_NAME_TAKEN" | "MAILBOX.FOLDER_LIMIT_REACHED" | "MAILBOX.LABEL_LIMIT_REACHED" | "MAILBOX.SEARCH_TOO_BROAD" | "MAILBOX.PLATFORM_ACCOUNT_NOT_FOUND" | "MAILBOX.PLATFORM_ACCOUNT_TAKEN" | "MAILBOX.WELCOME_NOT_ELIGIBLE" | "MAILBOX.WELCOME_DISABLED" | "MAILBOX.WELCOME_RESEND_LIMITED" | "MAILBOX.ROLE_NOT_FOUND" | "MAILBOX.ROLE_NAME_TAKEN" | "MAILBOX.ROLE_LIMIT_REACHED" | "MAILBOX.ZONE_NOT_FOUND" | "MAILBOX.ZONE_PENDING" | "MAILBOX.ZONE_IN_USE" | "MAILBOX.ZONE_STILL_DELEGATED" | "MAILBOX.ZONE_LIMIT_REACHED" | "MAILBOX.DNS_RECORD_NOT_FOUND" | "MAILBOX.DNS_RECORD_INVALID" | "MAILBOX.DNS_RECORD_LOCKED" | "MAILBOX.DNS_RECORD_REJECTED" | "MAILBOX.TRIAGE_UNAVAILABLE" | "MAILBOX.TRIAGE_MODEL_FAILED" | "MAILBOX.EXTERNAL_CONNECTION_NOT_FOUND" | "MAILBOX.EXTERNAL_AUTHORIZATION_NOT_FOUND" | "MAILBOX.EXTERNAL_AUTHORIZATION_INVALID" | "MAILBOX.EXTERNAL_AUTHORIZATION_FAILED" | "MAILBOX.EXTERNAL_ACCOUNT_MISMATCH" | "MAILBOX.EXTERNAL_ACCOUNT_TAKEN" | "MAILBOX.EXTERNAL_CONNECTION_LIMIT" | "MAILBOX.EXTERNAL_PROVIDER_UNAVAILABLE" | "MAILBOX.EXTERNAL_SERVER_UNREACHABLE" | "MAILBOX.EXTERNAL_CONNECTION_NOT_REVOKED" | "MAILBOX.AGENT_GRANT_NOT_FOUND" | "MAILBOX.AGENT_GRANT_INVALID" | "MAILBOX.AGENT_GRANT_LIMIT" | "MAILBOX.AGENT_GRANT_EXISTS" | "MAILBOX.APP_PASSWORD_NOT_FOUND" | "MAILBOX.APP_PASSWORD_LIMIT_REACHED" | "MAILBOX.MAIL_CLIENT_ACCESS_DISABLED";
         ErrorResponse: {
             code: number;
             error?: string;
@@ -5282,6 +5550,10 @@ export interface components {
             data: components["schemas"]["ExternalMailTenant"];
             message: string;
         };
+        FeishuCardPreview: {
+            summary: string;
+            title: string;
+        };
         FieldErrors: {
             [key: string]: string[];
         };
@@ -5357,6 +5629,40 @@ export interface components {
         };
         /** @enum {string} */
         HealthStatus: "up" | "degraded" | "down";
+        HTTPAnomaliesPage: {
+            items: components["schemas"]["HTTPAnomaly"][];
+            meta: components["schemas"]["OperatorPageMeta"];
+            summary: components["schemas"]["HTTPAnomalySummary"];
+        };
+        HTTPAnomaliesPageEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["HTTPAnomaliesPage"];
+            message: string;
+        };
+        HTTPAnomaly: {
+            actor_type: string;
+            client_ip: string;
+            /** Format: date-time */
+            created_at: string;
+            detail: string;
+            error_code: string;
+            id: string;
+            latency_ms: number;
+            method: string;
+            organization_id: number | null;
+            path: string;
+            request_id: string;
+            status_code: number;
+            user_id: number | null;
+        };
+        HTTPAnomalySummary: {
+            client_errors_24h: number;
+            health_status: string;
+            rate_limited_24h: number;
+            server_errors_24h: number;
+            slow_requests_24h: number;
+        };
         InboundMailMessage: {
             duplicate: boolean;
             id: components["schemas"]["PositiveID"];
@@ -5574,6 +5880,75 @@ export interface components {
             data: components["schemas"]["MailAgentGrant"];
             message: string;
         };
+        MailAIChatActionApplied: {
+            applied_count: number;
+            type: string;
+        };
+        MailAIChatActionPreview: {
+            count: number;
+            items: components["schemas"]["MailAIChatPreviewItem"][];
+            summary: string;
+            type: string;
+        };
+        MailAIChatActionTarget: {
+            mailbox_id: number;
+            message_id: number;
+        };
+        MailAIChatCitation: {
+            from: string;
+            mailbox_address: string;
+            mailbox_id: number;
+            message_id: number;
+            /** Format: date-time */
+            received_at: string;
+            snippet: string;
+            subject: string;
+            thread_id: number;
+        };
+        MailAIChatConfirmInput: {
+            items: components["schemas"]["MailAIChatActionTarget"][];
+            type: string;
+        };
+        MailAIChatDraft: {
+            body: string;
+            mailbox_id: number;
+            reply_to_message_id: number;
+            subject: string;
+            to: string;
+        };
+        MailAIChatPreviewItem: {
+            from: string;
+            mailbox_address: string;
+            mailbox_id: number;
+            message_id: number;
+            /** Format: date-time */
+            received_at: string;
+            subject: string;
+        };
+        MailAIChatRequest: {
+            confirm_action?: components["schemas"]["MailAIChatConfirmInput"] | null;
+            history?: components["schemas"]["MailAIChatTurn"][];
+            mailbox_id?: number | null;
+            message?: string;
+        };
+        MailAIChatResult: {
+            action_applied?: components["schemas"]["MailAIChatActionApplied"];
+            action_preview?: components["schemas"]["MailAIChatActionPreview"];
+            ai_powered: boolean;
+            citations: components["schemas"]["MailAIChatCitation"][];
+            reply: string;
+            suggested_draft?: components["schemas"]["MailAIChatDraft"];
+        };
+        MailAIChatResultEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailAIChatResult"];
+            message: string;
+        };
+        MailAIChatTurn: {
+            content: string;
+            role: string;
+        };
         MailAppPassword: {
             /** Format: date-time */
             created_at: string;
@@ -5659,6 +6034,41 @@ export interface components {
             /** @description Media type; `application/octet-stream` when absent or unusable. */
             content_type?: string;
             filename: string;
+        };
+        MailBotSettingsResponse: {
+            dnd_enabled: boolean;
+            dnd_end: string;
+            dnd_start: string;
+            enabled: boolean;
+            evening_brief_time: string;
+            feishu_webhook_masked: string;
+            filter_mode: string;
+            has_feishu_secret: boolean;
+            has_feishu_webhook: boolean;
+            has_whatsapp_webhook: boolean;
+            /** Format: date-time */
+            last_brief_sent_at: string | null;
+            morning_brief_time: string;
+            timezone: string;
+            /** Format: date-time */
+            updated_at: string | null;
+            whatsapp_webhook_masked: string;
+        };
+        MailBotSettingsResponseEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailBotSettingsResponse"];
+            message: string;
+        };
+        MailBotTestResult: {
+            delivered: boolean;
+            preview_card: components["schemas"]["FeishuCardPreview"];
+        };
+        MailBotTestResultEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailBotTestResult"];
+            message: string;
         };
         Mailbox: {
             access: components["schemas"]["MailboxAccess"];
@@ -5874,6 +6284,23 @@ export interface components {
          * @enum {string}
          */
         MailboxOrigin: "zmail" | "connected";
+        MailboxPendingMemberResponse: {
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            granted_by: number;
+            id: number;
+            mailbox_id: number;
+            permission: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MailboxPendingMemberResponseEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailboxPendingMemberResponse"];
+            message: string;
+        };
         /**
          * @description Each level includes the previous one.
          * @enum {string}
@@ -5904,6 +6331,56 @@ export interface components {
          * @enum {string}
          */
         MailboxType: "personal" | "shared";
+        MailBriefing: {
+            action_required: components["schemas"]["MailBriefingActionItem"][];
+            ai_powered: boolean;
+            bills_and_alerts: components["schemas"]["MailBriefingBillItem"][];
+            /** Format: date-time */
+            generated_at: string;
+            headline: string;
+            shared_mailbox_health: components["schemas"]["SharedMailboxHealthItem"][];
+            stats: components["schemas"]["MailBriefingStats"];
+            window_hours: number;
+        };
+        MailBriefingActionItem: {
+            category: string;
+            /** Format: date-time */
+            due_at: string | null;
+            from: string;
+            mailbox_address: string;
+            mailbox_id: number;
+            message_id: number;
+            /** Format: date-time */
+            received_at: string;
+            subject: string;
+            summary: string;
+            thread_id: number;
+        };
+        MailBriefingBillItem: {
+            from: string;
+            kind: string;
+            mailbox_address: string;
+            mailbox_id: number;
+            message_id: number;
+            /** Format: date-time */
+            received_at: string;
+            subject: string;
+            summary: string;
+            thread_id: number;
+        };
+        MailBriefingEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailBriefing"];
+            message: string;
+        };
+        MailBriefingStats: {
+            action_required_count: number;
+            bills_and_alerts_count: number;
+            noise_filtered_count: number;
+            overdue_shared_count: number;
+            unread_total: number;
+        };
         MailBroadcast: {
             counts: components["schemas"]["MailBroadcastCounts"];
             /** Format: date-time */
@@ -7818,6 +8295,49 @@ export interface components {
             message: string;
             meta: components["schemas"]["PaginationMeta"];
         };
+        OperatorPageMeta: {
+            current_page: number;
+            last_page: number;
+            per_page: number;
+            total: number;
+        };
+        OperatorPublicMailboxAction: {
+            mailbox_id: number;
+            /** @enum {string} */
+            status: "active" | "frozen";
+        };
+        OperatorPublicMailboxActionEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorPublicMailboxAction"];
+            message: string;
+        };
+        OperatorPublicMailboxActionRequest: {
+            reason?: string;
+        };
+        OperatorPublicMailboxPage: {
+            items: components["schemas"]["OperatorPublicMailboxRow"][];
+            meta: components["schemas"]["OperatorPageMeta"];
+        };
+        OperatorPublicMailboxPageEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["OperatorPublicMailboxPage"];
+            message: string;
+        };
+        OperatorPublicMailboxRow: {
+            address: string;
+            bounce_count: number;
+            complaint_count: number;
+            daily_sent: number;
+            freeze_reason: string;
+            id: number;
+            owner_email: string;
+            status: string;
+            /** Format: date-time */
+            updated_at: string | null;
+            user_id: number | null;
+        };
         OperatorSESAccount: {
             /** @description The account summary when `outcome` is `ok`, otherwise null. */
             account: components["schemas"]["OperatorSESAccountSummary"] | null;
@@ -8343,6 +8863,39 @@ export interface components {
         PlatformAccountStatus: "invited" | "awaiting_confirmation" | "active" | "timed_out" | "needs_review" | "retired";
         /** Format: int64 */
         PositiveID: number;
+        PublicMailboxAvailabilityResponse: {
+            address: string;
+            domain: string;
+            local_part: string;
+            status: string;
+            suggestions: string[];
+        };
+        PublicMailboxAvailabilityResponseEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["PublicMailboxAvailabilityResponse"];
+            message: string;
+        };
+        PublicMailboxOptionsResponse: {
+            claimed_address: string;
+            claimed_count: number;
+            claimed_mailbox_id: number | null;
+            claimed_organization_id: number | null;
+            daily_send_limit: number;
+            daily_send_limit_new: number;
+            domains: string[];
+            enabled: boolean;
+            limit_per_user: number;
+            max_recipients: number;
+            max_recipients_new: number;
+            min_local_length: number;
+        };
+        PublicMailboxOptionsResponseEnvelope: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["PublicMailboxOptionsResponse"];
+            message: string;
+        };
         ResendMemberWelcomeMailRequest: {
             mailbox_id: number;
         };
@@ -8353,6 +8906,17 @@ export interface components {
             mailbox_id: number;
             subject?: string;
             to?: string;
+        };
+        SendEmailRequest: {
+            from?: string;
+            html?: string;
+            subject?: string;
+            template?: string;
+            text?: string;
+            to: string | string[];
+            variables?: {
+                [key: string]: string;
+            };
         };
         /** @description Give `subject` with `text` or `html`, or give `template` and none of the three. */
         SendMailMessageRequest: {
@@ -8407,6 +8971,10 @@ export interface components {
         SetMailboxWebhookSettingRequest: {
             enabled: boolean;
         };
+        SetPendingMailboxMemberRequest: {
+            email: string;
+            permission: string;
+        };
         Setting: {
             key: string;
             kind: components["schemas"]["SettingKind"];
@@ -8446,6 +9014,17 @@ export interface components {
         };
         /** @enum {string} */
         SettingVisibility: "public" | "private";
+        SharedMailboxHealthItem: {
+            display_name: string;
+            inbound_count: number;
+            mailbox_address: string;
+            mailbox_id: number;
+            oldest_unreplied_message_id: number;
+            oldest_unreplied_minutes: number;
+            oldest_unreplied_subject: string;
+            overdue_count: number;
+            replied_count: number;
+        };
         /** @description Give `provider` to bind a new account, or `connection_id` to reconnect one of the caller's own connections or a shared one they manage (its provider is then implied; a different `provider` is refused). Add `sharing` to bind a team account into a new shared connected mailbox. */
         StartExternalMailAuthorizationRequest: {
             /** @description How far back a new binding first reads; 14 when omitted. */
@@ -8453,6 +9032,9 @@ export interface components {
             connection_id?: components["schemas"]["PositiveID"];
             provider?: components["schemas"]["ExternalMailConnectorID"];
             sharing?: components["schemas"]["ExternalMailSharingRequest"];
+        };
+        TestMailBotSettingsRequest: {
+            kind?: string;
         };
         /**
          * @description The most severe delivery event recorded for the message (see MAILBOXES.md, Delivery Events); null when none was recorded.
@@ -8602,6 +9184,19 @@ export interface components {
             /** @description The `key` of a transactional template of the organization. */
             template: string;
             variables?: components["schemas"]["MailTemplateVariables"];
+        };
+        UpdateMailBotSettingsRequest: {
+            dnd_enabled?: boolean | null;
+            dnd_end?: string | null;
+            dnd_start?: string | null;
+            enabled?: boolean | null;
+            evening_brief_time?: string | null;
+            feishu_secret?: string | null;
+            feishu_webhook_url?: string | null;
+            filter_mode?: string | null;
+            morning_brief_time?: string | null;
+            timezone?: string | null;
+            whatsapp_webhook_url?: string | null;
         };
         UpdateMailboxRequest: {
             /** @description The new display name; an empty string clears it. */
@@ -10559,6 +11154,111 @@ export interface operations {
             };
         };
     };
+    sendEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+                /** @description Organization the API key acts in, verified against its owner's membership. Required for an unrestricted key (`400 ORGANIZATION.CONTEXT_REQUIRED` without it). A key bound to an organization acts there when the header is absent; a different value is `403 API_KEY.ORGANIZATION_MISMATCH`. */
+                "Organization-Id"?: components["parameters"]["APIKeyOrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description The original message is returned for an idempotent replay. */
+            200: {
+                headers: {
+                    /** @description The message's path, /v1/emails/{message_id}. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionalMessageResponse"];
+                };
+            };
+            /** @description The message was accepted for transactional delivery. */
+            202: {
+                headers: {
+                    /** @description The message's path, /v1/emails/{message_id}. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionalMessageResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description This idempotency key already names a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["RequestTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the API key acts in, verified against its owner's membership. Required for an unrestricted key (`400 ORGANIZATION.CONTEXT_REQUIRED` without it). A key bound to an organization acts there when the header is absent; a different value is `403 API_KEY.ORGANIZATION_MISMATCH`. */
+                "Organization-Id"?: components["parameters"]["APIKeyOrganizationContext"];
+            };
+            path: {
+                /** @description Positive transactional message identifier. */
+                message_id: components["parameters"]["TransactionalMessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The message with up to 50 events, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionalMessageResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The key lacks `mail:transactional` (`PERMISSION.DENIED`), is bound to another organization (`API_KEY.ORGANIZATION_MISMATCH`), or its owner lacks the `api_keys` or `developer` grant (`ORGANIZATION.FEATURE_NOT_GRANTED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key's owner is not a member of the organization (`ORGANIZATION.NOT_FOUND`), or no message of this organization, mode, and allowed sender domain scope has the id (`MAILBOX.TRANSACTIONAL_MESSAGE_NOT_FOUND`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     startExternalMailAuthorization: {
         parameters: {
             query?: never;
@@ -11679,6 +12379,41 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    sendMailAIChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAIChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAIChatResultEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["RequestTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     listMailAppPasswordDirectory: {
         parameters: {
             query?: {
@@ -11842,6 +12577,132 @@ export interface operations {
             400: components["responses"]["OrganizationContextInvalid"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getMailBotSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBotSettingsResponseEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateMailBotSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMailBotSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBotSettingsResponseEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    testMailBotSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TestMailBotSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBotTestResultEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getMailBriefing: {
+        parameters: {
+            query?: {
+                window_hours?: number;
+            };
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBriefingEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -16567,6 +17428,42 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    setPendingMailboxMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPendingMailboxMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxPendingMemberResponseEnvelope"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     setMailboxRoleAssignment: {
         parameters: {
             query?: never;
@@ -17530,6 +18427,35 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    listOperatorHTTPAnomalies: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                q?: string;
+                status_group?: "all" | "5xx" | "429" | "4xx" | "slow";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPAnomaliesPageEnvelope"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getOperatorMailMetrics: {
         parameters: {
             query?: {
@@ -18260,6 +19186,108 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["OperatorContentForbidden"];
             404: components["responses"]["OperatorMessageNotFound"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listOperatorPublicMailboxes: {
+        parameters: {
+            query?: {
+                /** @description One-based page number. */
+                page?: components["parameters"]["Page"];
+                per_page?: number;
+                q?: string;
+                status?: "frozen" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPublicMailboxPageEnvelope"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    freezeOperatorPublicMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound CSRF token returned by the operator session endpoints. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OperatorPublicMailboxActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPublicMailboxActionEnvelope"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    unfreezeOperatorPublicMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Session-bound CSRF token returned by the operator session endpoints. */
+                "X-CSRF-Token": components["parameters"]["CSRFToken"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OperatorPublicMailboxActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPublicMailboxActionEnvelope"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OperatorForbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
         };
@@ -19899,6 +20927,99 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getPublicMailboxAvailability: {
+        parameters: {
+            query?: {
+                /** @description The configured primary public domain is used when omitted. */
+                domain?: string;
+                /** @description The local part to check. An empty value is reported as invalid. */
+                local_part?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMailboxAvailabilityResponseEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    claimPublicMailbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimPublicMailboxRequest"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The address is taken or the caller has reached the public mailbox limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getPublicMailboxOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMailboxOptionsResponseEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

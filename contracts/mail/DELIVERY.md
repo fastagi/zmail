@@ -271,6 +271,11 @@ the mailbox.
 
 ### Sending
 
+`POST /v1/emails` uses the same transactional scope and lane. It accepts one address as a string
+or a single-element array, and accepts either a template key with variables or a direct sender,
+subject, and body. If the caller omits `Idempotency-Key`, the server assigns a fresh key. The
+`Location` header targets `GET /v1/emails/{message_id}`.
+
 The `mail:broadcast:work` worker sends each recipient as an ordinary outbound message from the
 broadcast's mailbox, so the organization's broadcast lane limit, delivery events, the log, and
 webhooks apply to it.

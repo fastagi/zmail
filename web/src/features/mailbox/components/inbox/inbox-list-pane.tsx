@@ -66,6 +66,7 @@ const WebPushBanner = lazy(async () => ({
 }));
 
 export function InboxListPane({
+  id,
   organizationId,
   title,
   subtitle,
@@ -113,6 +114,7 @@ export function InboxListPane({
   copilotOpen = false,
   onToggleCopilot,
 }: {
+  id: string;
   organizationId: number;
   title: string;
   subtitle: string | undefined;
@@ -267,10 +269,11 @@ export function InboxListPane({
 
   return (
     <section
+      id={id}
       aria-label={title}
       className={cn(
         'my-2.5 ml-2.5 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface shadow-sm max-lg:mr-2.5 md:ml-0',
-        'lg:w-[380px] lg:flex-none lg:rounded-r-none lg:border-y-0 xl:w-[470px]',
+        'lg:w-[var(--inbox-list-width,380px)] lg:max-w-[var(--inbox-list-max)] lg:flex-none lg:rounded-r-none lg:border-y-0 lg:border-r-0 xl:w-[var(--inbox-list-width,470px)]',
         openItem && 'max-lg:hidden'
       )}
     >

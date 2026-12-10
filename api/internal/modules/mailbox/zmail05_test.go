@@ -105,7 +105,7 @@ func TestZMAIL05ScheduledSendsEnforcePublicLimitsBurstFreezeAndQueueCaps(t *test
 	svc.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())
 	for i := 0; i < 2; i++ {
 		at := now
-		if _, err := repo.CreateMessage(ctx, &domain.MailMessage{
+		if _, createMessageErr := repo.CreateMessage(ctx, &domain.MailMessage{
 			MailboxID:       pubBox.ID,
 			Direction:       domain.MailDirectionOutbound,
 			Status:          domain.MailStatusSent,
@@ -114,8 +114,8 @@ func TestZMAIL05ScheduledSendsEnforcePublicLimitsBurstFreezeAndQueueCaps(t *test
 			To:              []string{"other@external.example"},
 			SendAttemptedAt: &at,
 			CreatedAt:       at,
-		}); err != nil {
-			t.Fatalf("seed outbound %d: %v", i, err)
+		}); createMessageErr != nil {
+			t.Fatalf("seed outbound %d: %v", i, createMessageErr)
 		}
 	}
 	now = now.Add(10 * time.Minute)
@@ -430,34 +430,34 @@ func TestZMAIL05CircuitBreakerPersistsAfterDeletingComplainedMessagePostgres(t *
 	if err != nil {
 		t.Fatalf("SendMessage: %v", err)
 	}
-	if _, _, err := repo.AddMessageEvents(ctx, sentMsg.ID, []domain.MailEvent{{
+	if _, _, addMessageEventsErr := repo.AddMessageEvents(ctx, sentMsg.ID, []domain.MailEvent{{
 		MessageID:  sentMsg.ID,
 		Type:       domain.MailEventComplained,
 		Recipient:  "v1@external.example",
 		OccurredAt: now,
-	}}); err != nil {
-		t.Fatalf("AddMessageEvents: %v", err)
+	}}); addMessageEventsErr != nil {
+		t.Fatalf("AddMessageEvents: %v", addMessageEventsErr)
 	}
-	if err := repo.DeleteMessage(ctx, pub.ID, sentMsg.ID); err != nil {
-		t.Fatalf("DeleteMessage: %v", err)
+	if deleteMessageErr := repo.DeleteMessage(ctx, pub.ID, sentMsg.ID); deleteMessageErr != nil {
+		t.Fatalf("DeleteMessage: %v", deleteMessageErr)
 	}
 
 	// Circuit breaker must remain tripped on direct and scheduled sends after deletion.
-	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+	if _, _, sendMessageErr := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
 		To:      []string{"v3@external.example"},
 		Subject: "After delete",
 		Text:    "hello",
-	}); !errors.Is(err, ErrMailSendLimitReached) {
-		t.Fatalf("direct send after deleting complained message = %v; want ErrMailSendLimitReached", err)
+	}); !errors.Is(sendMessageErr, ErrMailSendLimitReached) {
+		t.Fatalf("direct send after deleting complained message = %v; want ErrMailSendLimitReached", sendMessageErr)
 	}
 	due := now.Add(2 * time.Minute)
-	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+	if _, _, sendMessageErr2 := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
 		To:          []string{"v4@external.example"},
 		Subject:     "Scheduled after delete",
 		Text:        "hello",
 		ScheduledAt: &due,
-	}); !errors.Is(err, ErrMailSendLimitReached) {
-		t.Fatalf("scheduled send after deleting complained message = %v; want ErrMailSendLimitReached", err)
+	}); !errors.Is(sendMessageErr2, ErrMailSendLimitReached) {
+		t.Fatalf("scheduled send after deleting complained message = %v; want ErrMailSendLimitReached", sendMessageErr2)
 	}
 
 	// Operator console must still show frozen, complaint_count=1, and daily_sent=2.
@@ -533,19 +533,19 @@ func TestZMAIL05UnfreezeClearsPriorIncidentButRetripsOnNewAbusePostgres(t *testi
 	if err != nil {
 		t.Fatalf("msg1: %v", err)
 	}
-	if _, _, err := repo.AddMessageEvents(ctx, msg1.ID, []domain.MailEvent{{
+	if _, _, addMessageEventsErr2 := repo.AddMessageEvents(ctx, msg1.ID, []domain.MailEvent{{
 		MessageID:  msg1.ID,
 		Type:       domain.MailEventComplained,
 		Recipient:  "a@external.example",
 		OccurredAt: now,
-	}}); err != nil {
-		t.Fatalf("AddMessageEvents #1: %v", err)
+	}}); addMessageEventsErr2 != nil {
+		t.Fatalf("AddMessageEvents #1: %v", addMessageEventsErr2)
 	}
 
 	// Operator unfreezes at T1 = T0 + 1m.
 	now = now.Add(time.Minute)
-	if err := repo.setPublicMailboxFreeze(ctx, pub.ID, false, "", now); err != nil {
-		t.Fatalf("setPublicMailboxFreeze(unfreeze): %v", err)
+	if setPublicMailboxFreezeErr := repo.setPublicMailboxFreeze(ctx, pub.ID, false, "", now); setPublicMailboxFreezeErr != nil {
+		t.Fatalf("setPublicMailboxFreeze(unfreeze): %v", setPublicMailboxFreezeErr)
 	}
 	svc.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())
 
@@ -561,21 +561,21 @@ func TestZMAIL05UnfreezeClearsPriorIncidentButRetripsOnNewAbusePostgres(t *testi
 
 	// Incident 2 at T2 = T1 + 1m: a NEW complaint arrives after unfreeze and MUST re-trip the breaker.
 	now = now.Add(time.Minute)
-	if _, _, err := repo.AddMessageEvents(ctx, msg2.ID, []domain.MailEvent{{
+	if _, _, addMessageEventsErr3 := repo.AddMessageEvents(ctx, msg2.ID, []domain.MailEvent{{
 		MessageID:  msg2.ID,
 		Type:       domain.MailEventComplained,
 		Recipient:  "b@external.example",
 		OccurredAt: now,
-	}}); err != nil {
-		t.Fatalf("AddMessageEvents #2: %v", err)
+	}}); addMessageEventsErr3 != nil {
+		t.Fatalf("AddMessageEvents #2: %v", addMessageEventsErr3)
 	}
 
-	if _, _, err := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
+	if _, _, sendMessageErr3 := svc.SendMessage(ctx, viewer, pub.ID, SendInput{
 		To:      []string{"c@external.example"},
 		Subject: "Third",
 		Text:    "hello",
-	}); !errors.Is(err, ErrMailSendLimitReached) {
-		t.Fatalf("send after post-unfreeze complaint = %v; want ErrMailSendLimitReached", err)
+	}); !errors.Is(sendMessageErr3, ErrMailSendLimitReached) {
+		t.Fatalf("send after post-unfreeze complaint = %v; want ErrMailSendLimitReached", sendMessageErr3)
 	}
 
 	rows, err := repo.listOperatorPublicMailboxes(ctx, now.Add(-24*time.Hour), "retrip@zmail.im")

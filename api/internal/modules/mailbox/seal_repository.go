@@ -15,11 +15,6 @@ import (
 const unsealedMessage = `NOT EXISTS (SELECT 1 FROM mailboxes AS seal WHERE seal.id = mail_messages.mailbox_id
 	AND seal.sealed_before IS NOT NULL AND mail_messages.created_at < seal.sealed_before)`
 
-// unsealedBroadcast keeps the mail_broadcasts rows created at or after their sender mailbox's seal
-// boundary.
-const unsealedBroadcast = `NOT EXISTS (SELECT 1 FROM mailboxes AS seal WHERE seal.id = mail_broadcasts.mailbox_id
-	AND seal.sealed_before IS NOT NULL AND mail_broadcasts.created_at < seal.sealed_before)`
-
 // MarkOwnerLeft sets owner_left_at on the user's live Zmail personal mailboxes in the organization
 // and returns them; a connected personal mailbox is the user's own account and never awaits a
 // handover. A repeated departure records the later time, so the boundary is the latest one.

@@ -25,14 +25,14 @@ var (
 )
 
 type (
-	TriageExample = triage.Example
-	TriageInput   = triage.Input
-	TriageOutput  = triage.Output
-	DraftMessage  = triage.DraftMessage
-	DraftTemplate = triage.DraftTemplate
-	DraftInput    = triage.DraftInput
-	DraftBasis    = triage.DraftBasis
-	DraftOutput   = triage.DraftOutput
+	TriageExample       = triage.Example
+	TriageInput         = triage.Input
+	TriageOutput        = triage.Output
+	DraftMessage        = triage.DraftMessage
+	DraftTemplate       = triage.DraftTemplate
+	DraftInput          = triage.DraftInput
+	DraftBasis          = triage.DraftBasis
+	DraftOutput         = triage.DraftOutput
 	TriageModel         = triage.Model
 	disabledTriageModel = triage.DisabledModel
 )

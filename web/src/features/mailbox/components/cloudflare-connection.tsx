@@ -369,7 +369,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
           <div className="border-t pt-3">
             {confirm ? (
               <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-                <p className="text-xs text-destructive">{t('domain.cfDisconnectImpact')}</p>
+                <p className="text-xs text-error">{t('domain.cfDisconnectImpact')}</p>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"

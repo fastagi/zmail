@@ -11,13 +11,13 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[4]
-EXPECTED_GLOBAL_BUDGET = 1_070_000
+EXPECTED_GLOBAL_BUDGET = 1_150_000
 EXPECTED_ROUTE_BUDGETS = {
-    "/": 600_000,
+    "/": 700_000,
     "/login": 900_000,
     "/register": 900_000,
-    "/console": 925_000,
-    "/console/organizations/[organizationId]": 1_070_000,
+    "/console": 1_000_000,
+    "/console/organizations/[organizationId]": 1_120_000,
 }
 
 
@@ -138,10 +138,9 @@ def main() -> int:
             "const supportedThemes = ['light', 'dark', 'system'] as const",
             "useSyncExternalStore",
             "getServerHydrationSnapshot",
-            "<select",
+            "<Select value={selectedTheme} onValueChange={setTheme}>",
             'data-performance-interaction="theme-selector"',
-            "value={selectedTheme}",
-            "setTheme(event.currentTarget.value)",
+            '<SelectItem value="system">',
         ),
     )
     require_absent(
@@ -194,11 +193,12 @@ def main() -> int:
         failures,
         "web/src/test/theme-toggle.test.tsx",
         (
-            "native three-state selector",
+            "shadcn three-state selector",
             "hydrates a persisted theme",
             "onRecoverableError",
             "getByRole('combobox'",
-            "queryByRole('button')",
+            "getByRole('option', { name: 'Dark' })",
+            "toHaveBeenCalledWith('dark')",
         ),
     )
     require_all(

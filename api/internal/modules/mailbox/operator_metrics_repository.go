@@ -163,19 +163,19 @@ type outboundFilter struct {
 }
 
 type platformOutboundRow struct {
-	ID              uint
-	OrganizationID  uint
-	MailboxID       uint
-	MailboxAddress  string
-	FromAddress     string
-	Subject         string
+	ID               uint
+	OrganizationID   uint
+	MailboxID        uint
+	MailboxAddress   string
+	FromAddress      string
+	Subject          string
 	Status           string
 	FailureCode      string
 	LastEvent        string
 	OutboundProvider string
 	CreatedAt        time.Time
-	SendAttemptedAt *time.Time
-	BroadcastID     *uint
+	SendAttemptedAt  *time.Time
+	BroadcastID      *uint
 }
 
 // platformOutbound lists one UTC day of counted messages, newest first. It selects metadata only:
