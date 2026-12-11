@@ -97,6 +97,10 @@ run_step() {
     if [ -z "$slug" ]; then
         slug="command"
     fi
+    # Labels carry every package path; keep the file name well under NAME_MAX and stable.
+    if [ "${#slug}" -gt 60 ]; then
+        slug="${slug:0:60}-$(printf '%s' "$label" | cksum | cut -d' ' -f1)"
+    fi
     log_file="$LOG_DIR/$(printf '%02d' "$COMMAND_INDEX")-${slug}.log"
 
     "$@" >"$log_file" 2>&1
