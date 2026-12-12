@@ -246,10 +246,6 @@
   [data-slot='button']:active:not(:disabled) {
     transform: scale(0.97);
   }
-
-  .console-sidebar-material [data-sidebar='menu-button'][data-active='true'] {
-    box-shadow: inset 2px 0 var(--brand);
-  }
 }
 
 @keyframes page-materialize {

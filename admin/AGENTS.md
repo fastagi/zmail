@@ -97,7 +97,7 @@ This is a static browser client, not a BFF:
 
 - Use the configured shadcn/ui New York primitives and semantic tokens before
   adding a new visual system.
-- Keep the FastBuild brand accent Rhine blue. Green is reserved for explicit
+- Keep the brand accent neutral (near-black on light, near-white on dark). Green is reserved for explicit
   success state and must not become the logo, navigation, selection, or focus
   color.
 - Compose the console shell from `SidebarProvider`, `Sidebar`, and

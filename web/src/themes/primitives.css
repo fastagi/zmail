@@ -20,35 +20,35 @@
   --neutral-950: oklch(0.1 0 0);
   --neutral-1000: oklch(0 0 0);
 
-  /* v2 warm neutrals (paper / ink), light */
+  /* v2 neutrals (paper / ink), light */
   --paper-0: #FFFFFF;
-  --paper-50: #FBFAF7;
-  --paper-100: #F7F5F0;
-  --paper-150: #F3F1EC;
-  --paper-200: #F2F0EB;
-  --paper-250: #F1EEE8;
-  --paper-300: #EFEDE7;
-  --paper-400: #ECE9E3;
-  --paper-500: #B9B4AA;
-  --ink-400: #8E8A81;
-  --ink-500: #77736A;
-  --ink-550: #6F6B62;
-  --ink-700: #3A3833;
-  --ink-900: #16150F;
+  --paper-50: #FAFAFA;
+  --paper-100: #F5F5F5;
+  --paper-150: #F2F2F2;
+  --paper-200: #F0F0F0;
+  --paper-250: #EEEEEE;
+  --paper-300: #EBEBEB;
+  --paper-400: #E5E5E5;
+  --paper-500: #B4B4B4;
+  --ink-400: #8C8C8C;
+  --ink-500: #737373;
+  --ink-550: #686868;
+  --ink-700: #383838;
+  --ink-900: #171717;
 
-  /* v2 warm neutrals (night), dark */
-  --night-950: #12110E;
-  --night-900: #1A1915;
-  --night-850: #1F1E1A;
-  --night-825: #211F1B;
-  --night-800: #25231F;
-  --night-750: #2A2823;
-  --night-600: #4A4740;
-  --night-500: #6F6B62;
-  --night-450: #949086;
-  --night-400: #9A968C;
-  --night-300: #C9C6BE;
-  --night-100: #EDEBE5;
+  /* v2 neutrals (night), dark */
+  --night-950: #111111;
+  --night-900: #191919;
+  --night-850: #1E1E1E;
+  --night-825: #202020;
+  --night-800: #242424;
+  --night-750: #292929;
+  --night-600: #474747;
+  --night-500: #6B6B6B;
+  --night-450: #919191;
+  --night-400: #999999;
+  --night-300: #C7C7C7;
+  --night-100: #EDEDED;
 
   /* v2 brand (indigo) */
   --indigo-50: #EEF1FD;

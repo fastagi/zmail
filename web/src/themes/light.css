@@ -65,9 +65,9 @@
   --border-strong: var(--paper-500);
 
   /* Brand / Primary */
-  --brand-main: var(--indigo-600);
-  --brand-subtle: var(--indigo-50);
-  --brand-strong: var(--indigo-700);
+  --brand-main: var(--ink-900);
+  --brand-subtle: var(--paper-150);
+  --brand-strong: var(--ink-900);
 
   /* State Colors */
   --success: var(--green-700);
@@ -87,12 +87,12 @@
 
   /* Others */
   --radius: 0.625rem;
-  --shadow-color: oklch(0.2 0.01 95);
+  --shadow-color: oklch(0.2 0 0);
 
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--indigo-700);
+  --primary-deeper: var(--ink-900);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.1);
   --secondary-deeper: var(--border-main);

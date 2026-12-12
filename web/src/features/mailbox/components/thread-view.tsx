@@ -405,10 +405,7 @@ function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpan
       type="button"
       aria-expanded={false}
       aria-label={t('thread.expand', { sender: senderName(message) })}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-md border border-border-subtle px-4 py-2.5 text-left text-sm transition-colors focus-ring hover:bg-row-hover',
-        message.direction === 'outbound' && 'border-l-2 border-l-primary/60'
-      )}
+      className="flex w-full items-center gap-3 rounded-md border border-border-subtle px-4 py-2.5 text-left text-sm transition-colors focus-ring hover:bg-row-hover"
       onClick={onExpand}
     >
       {/* Who and the start of what they said on one line, as a mail client lists a thread. */}
@@ -470,11 +467,7 @@ function MessageCard({
 
   return (
     <div
-      className={cn(
-        article ? 'space-y-4' : 'space-y-3 rounded-md border p-4',
-        message.direction === 'outbound' && 'border-l-2 border-l-primary/60',
-        message.direction === 'outbound' && article && 'pl-4'
-      )}
+      className={article ? 'space-y-4' : 'space-y-3 rounded-md border p-4'}
     >
       {article ? (
         <SenderLine message={message} reader={reader} />

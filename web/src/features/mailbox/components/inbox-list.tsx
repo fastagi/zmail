@@ -39,6 +39,10 @@ import {
 } from '@/features/mailbox/components/inbox/use-inbox-actions';
 import { SnoozeMenu } from '@/features/mailbox/components/snooze-menu';
 import { InboxSearchBar } from '@/features/mailbox/components/inbox-search-bar';
+import {
+  InboxTabIndicator,
+  useTabIndicator,
+} from '@/features/mailbox/components/inbox/inbox-tab-indicator';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { CopyAddressButton } from '@/features/mailbox/components/copy-address-button';
 import { LabelDot } from '@/features/mailbox/components/mailbox-sidebar';
@@ -170,16 +174,15 @@ export function InboxListHeader({
     else onUnreadChange(false);
   };
   const current: ListTab = assignment ?? (attachments ? 'attachments' : unread ? 'unread' : 'all');
+  const { listRef: tabListRef, indicator } = useTabIndicator([current, unreadCount]);
   const tab = (value: ListTab, label: string, count?: number) => (
     <button
       type="button"
       role="tab"
       aria-selected={current === value}
       className={cn(
-        '-mb-px shrink-0 border-b-2 pb-2.5 whitespace-nowrap transition-colors focus-ring motion-reduce:transition-none',
-        current === value
-          ? 'border-text-main font-semibold text-text-main'
-          : 'border-transparent text-text-muted hover:text-text-main'
+        'shrink-0 pb-2.5 whitespace-nowrap transition-colors focus-ring motion-reduce:transition-none',
+        current === value ? 'font-semibold text-text-main' : 'text-text-muted hover:text-text-main'
       )}
       onClick={() => selectTab(value)}
     >
@@ -215,7 +218,7 @@ export function InboxListHeader({
             className={cn(
               'min-w-0 leading-tight font-semibold tracking-[-0.01em]',
               mailboxSelected
-                ? 'break-all rounded-md bg-blue-50 px-2 py-1 font-sans text-[13px] leading-[18px] font-medium tracking-normal text-blue-800 dark:bg-blue-950 dark:text-blue-200'
+                ? 'break-all rounded-md bg-row-selected px-2 py-1 font-sans text-[13px] leading-[18px] font-medium tracking-normal text-text-main'
                 : 'truncate font-serif text-[28px]'
             )}
           >
@@ -301,10 +304,12 @@ export function InboxListHeader({
         searchRef={searchRef}
       />
       <div
+        ref={tabListRef}
         role="tablist"
         aria-label={t('inbox.tabs.label')}
-        className="mt-3.5 flex gap-[18px] overflow-x-auto border-b border-border-subtle [scrollbar-width:none]"
+        className="relative mt-3.5 flex gap-[18px] overflow-x-auto border-b border-border-subtle [scrollbar-width:none]"
       >
+        <InboxTabIndicator indicator={indicator} />
         {tab('all', t('inbox.tabs.all'))}
         {tab('unread', t('inbox.tabs.unread'), unreadCount)}
         {onAttachmentsChange ? tab('attachments', t('inbox.tabs.attachments')) : null}
@@ -475,15 +480,7 @@ export function InboxList({
                 className={cn(
                   'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
                   showMailbox && 'pb-6',
-                  unread &&
-                    'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-brand',
-                  checked
-                    ? 'bg-brand-subtle'
-                    : selected
-                      ? 'bg-row-selected'
-                      : unread
-                        ? 'bg-bg-surface/70 hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
-                        : 'hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+                  checked ? 'bg-brand-subtle' : selected ? 'bg-row-selected' : 'hover:bg-row-hover'
                 )}
                 onClick={() => onOpen(item)}
                 onKeyDown={event => keyDown(event, item)}
@@ -691,7 +688,7 @@ export function InboxList({
                   title={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   aria-label={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   onClick={() => onFilterMailbox(item.mailbox_id)}
-                  className="absolute bottom-1 left-[44px] inline-flex h-5 max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-md px-1.5 text-[11px] text-text-muted focus-ring hover:bg-blue-50 hover:text-blue-800 focus-visible:text-blue-800 motion-safe:transition-colors dark:hover:bg-blue-950 dark:hover:text-blue-200 dark:focus-visible:text-blue-200"
+                  className="absolute bottom-1 left-[44px] inline-flex h-5 max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-md px-1.5 text-[11px] text-text-muted focus-ring hover:bg-row-selected hover:text-text-main focus-visible:text-text-main motion-safe:transition-colors"
                 >
                   <Inbox className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.mailbox_address}</span>
