@@ -3,7 +3,6 @@
 import {
   Fragment,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +39,10 @@ import {
 } from '@/features/mailbox/components/inbox/use-inbox-actions';
 import { SnoozeMenu } from '@/features/mailbox/components/snooze-menu';
 import { InboxSearchBar } from '@/features/mailbox/components/inbox-search-bar';
+import {
+  InboxTabIndicator,
+  useTabIndicator,
+} from '@/features/mailbox/components/inbox/inbox-tab-indicator';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { CopyAddressButton } from '@/features/mailbox/components/copy-address-button';
 import { LabelDot } from '@/features/mailbox/components/mailbox-sidebar';
@@ -171,21 +174,7 @@ export function InboxListHeader({
     else onUnreadChange(false);
   };
   const current: ListTab = assignment ?? (attachments ? 'attachments' : unread ? 'unread' : 'all');
-  const tabListRef = useRef<HTMLDivElement | null>(null);
-  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const list = tabListRef.current;
-    if (!list) return;
-    const measure = () => {
-      const active = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      setIndicator(active ? { left: active.offsetLeft, width: active.offsetWidth } : null);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [current, unreadCount]);
+  const { listRef: tabListRef, indicator } = useTabIndicator([current, unreadCount]);
   const tab = (value: ListTab, label: string, count?: number) => (
     <button
       type="button"
@@ -320,13 +309,7 @@ export function InboxListHeader({
         aria-label={t('inbox.tabs.label')}
         className="relative mt-3.5 flex gap-[18px] overflow-x-auto border-b border-border-subtle [scrollbar-width:none]"
       >
-        {indicator ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-text-main transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
-          />
-        ) : null}
+        <InboxTabIndicator indicator={indicator} />
         {tab('all', t('inbox.tabs.all'))}
         {tab('unread', t('inbox.tabs.unread'), unreadCount)}
         {onAttachmentsChange ? tab('attachments', t('inbox.tabs.attachments')) : null}
@@ -497,11 +480,7 @@ export function InboxList({
                 className={cn(
                   'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
                   showMailbox && 'pb-6',
-                  checked
-                    ? 'bg-brand-subtle'
-                    : selected
-                      ? 'bg-row-selected'
-                      : 'hover:bg-row-hover'
+                  checked ? 'bg-brand-subtle' : selected ? 'bg-row-selected' : 'hover:bg-row-hover'
                 )}
                 onClick={() => onOpen(item)}
                 onKeyDown={event => keyDown(event, item)}
