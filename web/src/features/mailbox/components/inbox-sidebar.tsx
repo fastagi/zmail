@@ -249,7 +249,7 @@ export function InboxSidebar({
           aria-label={rail ? t('actions.compose') : undefined}
           title={rail ? t('actions.compose') : undefined}
           className={cn(
-            'mx-1 mb-3.5 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-transparent bg-brand px-3 text-left font-medium text-white shadow-sm transition-all focus-ring hover:bg-brand/90 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
+            'mx-1 mb-3 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-border-main bg-bg-surface px-3 text-left font-medium text-text-main transition-[background-color,transform] duration-150 focus-ring hover:bg-row-hover active:scale-[0.98] active:bg-row-selected motion-reduce:transition-none motion-reduce:active:scale-100',
             rail && 'justify-center px-0 lg:justify-start lg:px-3'
           )}
           onClick={onCompose}
@@ -259,7 +259,7 @@ export function InboxSidebar({
           <Kbd
             aria-hidden="true"
             className={cn(
-              'border-white/25 bg-white/15 text-white',
+              'ml-auto',
               rail && 'hidden lg:inline-flex'
             )}
           >
@@ -275,7 +275,7 @@ export function InboxSidebar({
           aria-label={rail ? t('briefing.sidebarButton') : undefined}
           title={rail ? t('briefing.sidebarButton') : undefined}
           className={cn(
-            'mx-1 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-[8px] border border-brand/25 bg-brand/5 px-3 text-left text-xs font-medium text-brand transition-colors focus-ring hover:bg-brand/10',
+            'mx-1 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-[8px] px-3 text-left text-xs font-medium text-text-subtle transition-colors focus-ring hover:bg-nav-hover hover:text-text-main',
             rail && 'justify-center px-0 lg:justify-start lg:px-3'
           )}
           onClick={onBriefing}

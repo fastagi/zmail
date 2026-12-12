@@ -247,7 +247,7 @@ function QuickFilterChip({
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-5 whitespace-nowrap transition-colors focus-ring motion-reduce:transition-none',
         active
-          ? 'border-blue-200 bg-blue-50 font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/70 dark:text-blue-200'
+          ? 'border-border-main bg-row-selected font-medium text-text-main'
           : 'border-border-main bg-bg-surface text-text-muted hover:border-border-strong hover:bg-row-hover hover:text-text-main'
       )}
     >

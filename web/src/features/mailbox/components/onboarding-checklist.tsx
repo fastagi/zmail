@@ -356,7 +356,7 @@ function GuideStep({
           open ? 'mt-px size-5' : 'size-4.5 text-[10px]',
           state === 'done' && 'border-transparent bg-success-subtle text-success',
           state === 'skipped' && 'border-dashed text-text-muted',
-          state === 'current' && 'border-brand bg-brand text-white',
+          state === 'current' && 'border-brand bg-brand text-text-on-brand',
           state === 'waiting' && 'border-warning text-warning',
           state === 'upcoming' && 'text-text-muted'
         )}

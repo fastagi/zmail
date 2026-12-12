@@ -218,7 +218,7 @@ export function InboxBriefingDialog({
 
               <section className="space-y-2" aria-label={t('briefing.sections.billsAlerts')}>
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-main uppercase">
-                  <CreditCard className="size-3.5 text-blue-500" aria-hidden="true" />
+                  <CreditCard className="size-3.5 text-text-subtle" aria-hidden="true" />
                   {t('briefing.sections.billsAlerts')}
                 </h3>
                 {data.bills_and_alerts.length === 0 ? (
@@ -385,7 +385,7 @@ function KpiStat({
       : tone === 'amber'
         ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
         : tone === 'blue'
-          ? 'border-blue-500/25 bg-blue-500/5 text-blue-700 dark:text-blue-300'
+          ? 'border-border-main bg-row-selected text-text-main'
           : 'border-border-subtle bg-bg-surface text-text-main';
   return (
     <div className={cn('rounded-xl border px-3 py-2.5', toneClass)}>

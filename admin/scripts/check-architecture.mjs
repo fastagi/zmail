@@ -160,8 +160,8 @@ for (const marker of [
 }
 const tokenStyles = await read('src/styles/tokens.css');
 for (const marker of [
-  '--brand: oklch(0.5 0.2 250)',
-  '--brand: oklch(0.65 0.15 250)',
+  '--brand: oklch(0.205 0 0)',
+  '--brand: oklch(0.922 0 0)',
   '--sidebar-accent: var(--brand-subtle)',
 ]) {
   if (!tokenStyles.includes(marker)) {

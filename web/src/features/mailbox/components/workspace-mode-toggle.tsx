@@ -102,10 +102,17 @@ export function WorkspaceModeToggle({
       data-slot="workspace-mode-toggle"
       data-mode={activeMode}
       className={cn(
-        'inline-flex items-center rounded-lg border border-border/80 bg-muted/70 p-0.5 dark:border-border/60 dark:bg-muted/40',
+        'relative inline-grid grid-cols-2 items-center rounded-lg border border-border/80 bg-muted/70 p-0.5 dark:border-border/60 dark:bg-muted/40',
         className
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-background shadow-xs ring-1 ring-border/50 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:bg-card dark:ring-border/70',
+          activeMode === 'work' && 'translate-x-full'
+        )}
+      />
       {MODE_OPTIONS.map(({ value: optionValue, defaultLabel, Icon }, index) => {
         const isSelected = activeMode === optionValue;
         const label =
@@ -128,10 +135,10 @@ export function WorkspaceModeToggle({
             onClick={() => selectMode(optionValue)}
             onKeyDown={event => handleKeyDown(event, index)}
             className={cn(
-              'inline-flex flex-row items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+              'relative inline-flex flex-row items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
               isSelected
-                ? 'bg-background text-foreground shadow-xs ring-1 ring-border/50 dark:bg-card dark:text-foreground dark:ring-border/70'
+                ? 'text-foreground'
                 : 'text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground'
             )}
           >

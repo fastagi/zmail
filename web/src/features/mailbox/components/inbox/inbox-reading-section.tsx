@@ -85,7 +85,7 @@ export function InboxReadingSection({
         <div className="flex h-full min-h-48 flex-col items-center justify-center gap-5 px-6 text-center">
           <span
             aria-hidden="true"
-            className="h-28 w-40 bg-[url('/inbox-letters.svg')] bg-contain bg-center bg-no-repeat motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300 dark:brightness-75"
+            className="h-28 w-40 bg-[url('/inbox-letters.svg')] bg-contain bg-center bg-no-repeat opacity-80 grayscale motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300 dark:brightness-75"
           />
           <p className="text-sm text-text-muted">{t('list.readerEmpty')}</p>
         </div>

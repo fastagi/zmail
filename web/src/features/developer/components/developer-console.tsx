@@ -169,8 +169,7 @@ function DeveloperTabs({
                   'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
                   'lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-lg lg:px-3 lg:py-2 lg:font-normal',
                   'lg:hover:bg-accent/50 lg:hover:text-foreground',
-                  'lg:data-[state=active]:bg-accent lg:data-[state=active]:font-medium lg:data-[state=active]:text-foreground lg:data-[state=active]:shadow-none lg:data-[state=active]:ring-0',
-                  'lg:before:absolute lg:before:inset-y-1.5 lg:before:left-0 lg:before:w-0.5 lg:before:rounded-full lg:before:bg-transparent lg:data-[state=active]:before:bg-primary'
+                  'lg:data-[state=active]:bg-accent lg:data-[state=active]:font-medium lg:data-[state=active]:text-foreground lg:data-[state=active]:shadow-none lg:data-[state=active]:ring-0'
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />

@@ -92,7 +92,7 @@ export default function ConnectedMailboxes({
               'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-[8px] pr-3 pl-3 text-left text-[12.5px] transition-colors focus-ring motion-reduce:transition-none',
               rail && 'justify-center px-0 lg:justify-start lg:px-3',
               selected
-                ? 'bg-blue-50 font-semibold text-blue-800 dark:bg-blue-950/65 dark:text-blue-200'
+                ? 'bg-nav-selected font-semibold text-text-main'
                 : 'text-text-subtle hover:bg-nav-hover'
             )}
             onClick={() => onBox(mailbox.id)}

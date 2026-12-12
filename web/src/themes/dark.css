@@ -57,7 +57,7 @@
   --text-muted: var(--night-400);
   /* Timestamps and counts are small text: 4.5:1 on every surface and selected row (WCAG 1.4.3). */
   --text-faint: var(--night-450);
-  --text-on-brand: var(--paper-0);
+  --text-on-brand: var(--night-950);
 
   /* Borders & Dividers */
   --border-main: var(--night-750);
@@ -65,9 +65,9 @@
   --border-strong: var(--night-600);
 
   /* Brand / Primary */
-  --brand-main: var(--indigo-400);
-  --brand-subtle: var(--indigo-950);
-  --brand-strong: var(--indigo-300);
+  --brand-main: var(--night-100);
+  --brand-subtle: var(--night-800);
+  --brand-strong: var(--night-100);
 
   /* State Colors */
   --success: var(--green-500);
@@ -91,7 +91,7 @@
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--indigo-300);
+  --primary-deeper: var(--night-100);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.15);
   --secondary-deeper: var(--border-main);
