@@ -285,7 +285,7 @@ function GuideFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="animate-enter mb-10 rounded-xl border border-border-subtle bg-bg-surface p-5"
+      className="animate-enter mb-10 rounded-2xl bg-bg-surface shadow-card p-5"
     >
       <div>
         <div>

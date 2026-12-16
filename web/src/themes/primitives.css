@@ -50,6 +50,49 @@
   --night-300: #C9C6BE;
   --night-100: #EDEBE5;
 
+  /* v3 affect neutrals (cool grey ink on white cards over a grey tray), light */
+  --aui-0: #FFFFFF;
+  --aui-25: #FAFAFA;
+  --aui-50: #F7F7F8;
+  --aui-75: #F4F4F5;
+  --aui-100: #F0F0F0;
+  --aui-150: #ECECEC;
+  --aui-200: #E6E6E8;
+  --aui-300: #D9D9D9;
+  --aui-350: #D4D4D8;
+  --aui-400: #B4B4BB;
+  --aui-600: #666666;
+  --aui-650: #5E5E5E;
+  --aui-800: #404040;
+  --aui-900: #171717;
+
+  /* v3 affect neutrals, dark */
+  --aui-d-950: #111113;
+  --aui-d-900: #19191B;
+  --aui-d-850: #1E1E21;
+  --aui-d-825: #222225;
+  --aui-d-800: #26262A;
+  --aui-d-750: #2A2A2E;
+  --aui-d-650: #3A3A40;
+  --aui-d-550: #4E4E55;
+  --aui-d-450: #9A9AA1;
+  --aui-d-400: #A1A1A6;
+  --aui-d-300: #C8C8CC;
+  --aui-d-100: #EDEDED;
+
+  /* v3 brand / focus (affect blue) */
+  --azure-50: #EAF2FF;
+  --azure-300: #8CB6FF;
+  --azure-400: #4D8DFF;
+  --azure-600: #0060E2;
+  --azure-700: #004FB8;
+  --azure-950: #13203A;
+
+  /* v3 state ink for light surfaces: 4.5:1 on the grey tray */
+  --danger-700: #C4320A;
+  --success-800: #17703F;
+  --warning-800: #9A4A12;
+
   /* v2 brand (indigo) */
   --indigo-50: #EEF1FD;
   --indigo-300: #A9B5F6;
@@ -108,6 +151,9 @@
   --motion-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
   --motion-slow: 400ms cubic-bezier(0.22, 1, 0.36, 1);
   --motion-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* affect: colour/shadow changes at 160ms, presses and entrances on a soft out-curve */
+  --motion-affect: 160ms ease;
+  --ease-affect: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Easing Functions */
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);

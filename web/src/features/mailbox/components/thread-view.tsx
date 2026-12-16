@@ -98,7 +98,7 @@ function ReaderSubject({ subject, layout }: { subject: string; layout: ReaderLay
   // The mailbox is a label after the subject, as a mail client tags a thread.
   return (
     <header className="mb-[14px] flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <h2 className="min-w-0 font-serif text-[30px] leading-[1.25] font-semibold tracking-[-0.01em] break-words">
+      <h2 className="min-w-0 text-[24px] leading-[1.3] font-semibold tracking-[-0.02em] break-words">
         {subject || t('list.noSubject')}
       </h2>
       {layout.kicker ? (

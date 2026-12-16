@@ -79,16 +79,16 @@ export default async function ConsoleHomePage() {
               {/* The whole tile is the link: one target, no separate "Open" button. */}
               <Link
                 href={href}
-                className="group flex h-full items-start gap-3 rounded-xl border border-border-subtle bg-bg-surface p-4 transition-colors duration-150 hover:border-border hover:bg-row-hover focus-ring motion-reduce:transition-none"
+                className="group flex h-full items-start gap-3 rounded-2xl bg-bg-surface p-4 shadow-card transition-[box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-card-hover active:scale-[0.99] focus-ring motion-reduce:transition-none"
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-tray text-text-main shadow-[inset_0_0_0_1px_var(--edge-card)]"
                 >
-                  <Icon className="size-[18px]" />
+                  <Icon className="size-[18px]" strokeWidth={1.75} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-text-main">{title}</span>
+                  <span className="block text-sm font-medium tracking-[-0.01em] text-text-main">{title}</span>
                   <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-text-muted">
                     {description}
                   </span>

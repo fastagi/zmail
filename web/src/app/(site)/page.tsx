@@ -82,7 +82,7 @@ export default async function HomePage() {
                 {t('preview.update')}
               </label>
             </div>
-            <div className="grid overflow-hidden rounded-xl border border-border bg-bg-surface shadow-sm">
+            <div className="grid overflow-hidden rounded-2xl bg-bg-surface shadow-card shadow-sm">
               <div
                 className={`${previewPanelClass} group-has-[#preview-update:checked]:invisible group-has-[#preview-update:checked]:opacity-0`}
               >

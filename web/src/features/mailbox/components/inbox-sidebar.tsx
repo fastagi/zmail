@@ -249,7 +249,7 @@ export function InboxSidebar({
           aria-label={rail ? t('actions.compose') : undefined}
           title={rail ? t('actions.compose') : undefined}
           className={cn(
-            'mx-1 mb-3.5 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-transparent bg-brand px-3 text-left font-medium text-white shadow-sm transition-all focus-ring hover:bg-brand/90 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
+            'affect-primary mx-1 mb-3.5 flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-[13.5px] font-medium tracking-[-0.01em] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-ring active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
             rail && 'justify-center px-0 lg:justify-start lg:px-3'
           )}
           onClick={onCompose}
@@ -259,7 +259,7 @@ export function InboxSidebar({
           <Kbd
             aria-hidden="true"
             className={cn(
-              'border-white/25 bg-white/15 text-white',
+              'border-current/20 bg-current/10 text-current opacity-70',
               rail && 'hidden lg:inline-flex'
             )}
           >
@@ -275,7 +275,7 @@ export function InboxSidebar({
           aria-label={rail ? t('briefing.sidebarButton') : undefined}
           title={rail ? t('briefing.sidebarButton') : undefined}
           className={cn(
-            'mx-1 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-[8px] border border-brand/25 bg-brand/5 px-3 text-left text-xs font-medium text-brand transition-colors focus-ring hover:bg-brand/10',
+            'mx-1 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-[10px] bg-bg-surface px-3 text-left text-xs font-medium text-text-main shadow-card transition-[box-shadow,transform] duration-150 focus-ring hover:shadow-card-hover active:scale-[0.98]',
             rail && 'justify-center px-0 lg:justify-start lg:px-3'
           )}
           onClick={onBriefing}
@@ -616,10 +616,10 @@ export function InboxSidebar({
 /** A view or role row: 32px, radius 8px; the rail centers its icon or dot. */
 function navRowClass(selected: boolean, rail: boolean): string {
   return cn(
-    'flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-[8px] px-3 text-left transition-colors focus-ring motion-reduce:transition-none',
+    'flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left transition-[background-color,color,box-shadow] duration-150 focus-ring motion-reduce:transition-none',
     selected
-      ? 'bg-nav-selected font-semibold text-text-main'
-      : 'text-text-subtle hover:bg-nav-hover',
+      ? 'bg-nav-selected font-medium text-text-main shadow-card'
+      : 'text-text-muted hover:bg-nav-hover hover:text-text-main',
     rail && 'justify-center px-0 lg:justify-start lg:px-3'
   );
 }

@@ -243,7 +243,7 @@ export function InlineQuickReply({
 
     return (
       <div data-inline-quick-reply="expanded" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
-        <div className="rounded-2xl border border-border-main bg-bg-surface shadow-sm transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
+        <div className="rounded-2xl bg-bg-surface shadow-card shadow-sm transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
           <div className="flex items-start justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
             <div className="min-w-0 flex-1 text-xs text-text-muted">
               <div className="flex items-center gap-1.5">

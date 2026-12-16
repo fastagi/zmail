@@ -15,7 +15,7 @@
   --popover-foreground: var(--text-main);
 
   --primary: var(--text-main);
-  --primary-foreground: var(--night-950);
+  --primary-foreground: var(--aui-d-950);
 
   --secondary: var(--nav-selected);
   --secondary-foreground: var(--text-main);
@@ -36,38 +36,38 @@
   /* --- Semantic Design Tokens --- */
 
   /* Surfaces & Backgrounds (Dark Mode mapping) */
-  --bg-canvas: var(--night-950);
-  --bg-surface: var(--night-900);
-  --bg-subtle: var(--night-850);
+  --bg-canvas: var(--aui-d-950);
+  --bg-surface: var(--aui-d-900);
+  --bg-subtle: var(--aui-d-850);
 
   --surface-1: var(--bg-canvas);
   --surface-2: var(--bg-surface);
   --surface-3: var(--bg-subtle);
 
   /* Interactive rows, navigation, avatars */
-  --row-hover: var(--night-850);
-  --row-selected: var(--night-800);
-  --nav-hover: var(--night-850);
-  --nav-selected: var(--night-750);
-  --avatar-bg: var(--night-800);
+  --row-hover: var(--aui-d-825);
+  --row-selected: var(--aui-d-800);
+  --nav-hover: var(--aui-d-825);
+  --nav-selected: var(--aui-d-800);
+  --avatar-bg: var(--aui-d-800);
 
   /* Text & Foregrounds */
-  --text-main: var(--night-100);
-  --text-subtle: var(--night-300);
-  --text-muted: var(--night-400);
+  --text-main: var(--aui-d-100);
+  --text-subtle: var(--aui-d-300);
+  --text-muted: var(--aui-d-400);
   /* Timestamps and counts are small text: 4.5:1 on every surface and selected row (WCAG 1.4.3). */
-  --text-faint: var(--night-450);
-  --text-on-brand: var(--paper-0);
+  --text-faint: var(--aui-d-450);
+  --text-on-brand: var(--aui-0);
 
   /* Borders & Dividers */
-  --border-main: var(--night-750);
-  --border-subtle: var(--night-825);
-  --border-strong: var(--night-600);
+  --border-main: var(--aui-d-750);
+  --border-subtle: var(--aui-d-825);
+  --border-strong: var(--aui-d-650);
 
   /* Brand / Primary */
-  --brand-main: var(--indigo-400);
-  --brand-subtle: var(--indigo-950);
-  --brand-strong: var(--indigo-300);
+  --brand-main: var(--azure-400);
+  --brand-subtle: var(--azure-950);
+  --brand-strong: var(--azure-300);
 
   /* State Colors */
   --success: var(--green-500);
@@ -88,10 +88,33 @@
   /* Others */
   --shadow-color: oklch(0 0 0);
 
+  /* Affect surfaces (dark): the primary button inverts to a light pill. */
+  --focus-ring: rgb(77 141 255 / 0.8);
+  --edge-card: var(--aui-d-750);
+  --edge-card-hover: var(--aui-d-650);
+  --edge-field: var(--aui-d-750);
+  --edge-field-hover: var(--aui-d-650);
+  --edge-field-focus: var(--aui-d-550);
+  --tray: var(--aui-d-950);
+  --tray-strong: var(--aui-d-800);
+  --scrim: rgb(0 0 0 / 0.5);
+  --aff-card: 0 0 0 1px var(--edge-card), 0 1px 2px rgb(0 0 0 / 0.3);
+  --aff-card-hover: 0 0 0 1px var(--edge-card-hover), 0 2px 8px -1px rgb(0 0 0 / 0.45);
+  --aff-field: 0 0 0 1px var(--edge-field), 0 1px 2px rgb(0 0 0 / 0.3);
+  --aff-field-hover: 0 0 0 1px var(--edge-field-hover), 0 1px 2px rgb(0 0 0 / 0.3);
+  --aff-field-focus: 0 0 0 1px var(--edge-field-focus), 0 0 0 4px rgb(255 255 255 / 0.04);
+  --aff-popover: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 10px -4px rgb(0 0 0 / 0.4);
+  --aff-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 56px -12px rgb(0 0 0 / 0.7), 0 6px 16px -6px rgb(0 0 0 / 0.4);
+  --btn-primary-fill: linear-gradient(#F4F4F5, #E4E4E7);
+  --btn-primary-fill-hover: linear-gradient(#FFFFFF, #ECECEF);
+  --btn-primary-edge: linear-gradient(#FFFFFF, #D4D4D8);
+  --btn-primary-ink: #121213;
+  --btn-primary-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 4px rgb(0 0 0 / 0.3);
+
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--indigo-300);
+  --primary-deeper: var(--azure-300);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.15);
   --secondary-deeper: var(--border-main);

@@ -111,7 +111,7 @@ export function TeamSetupCard({ className }: { className?: string }) {
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-lg border bg-card p-6 text-left shadow-xs sm:p-8', className)}
+      className={cn('rounded-xl bg-card shadow-card p-6 text-left shadow-xs sm:p-8', className)}
     >
       {queryClient ? (
         <QueryAwarePersonalHero

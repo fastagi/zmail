@@ -100,7 +100,7 @@ export function MailboxSwitcher({
           aria-label={
             selected ? t('switcher.label', { address: selected.address }) : t('switcher.none')
           }
-          className="flex w-full items-center gap-2.5 rounded-lg border bg-background px-2.5 py-2 text-left shadow-xs transition-colors focus-ring hover:bg-accent"
+          className="flex w-full items-center gap-2.5 rounded-xl bg-background shadow-card px-2.5 py-2 text-left shadow-xs transition-colors focus-ring hover:bg-accent"
         >
           {selected ? <MailboxAvatar mailbox={selected} /> : null}
           <span className="min-w-0 flex-1">

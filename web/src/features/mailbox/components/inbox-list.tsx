@@ -216,7 +216,7 @@ export function InboxListHeader({
               'min-w-0 leading-tight font-semibold tracking-[-0.01em]',
               mailboxSelected
                 ? 'break-all rounded-md bg-blue-50 px-2 py-1 font-sans text-[13px] leading-[18px] font-medium tracking-normal text-blue-800 dark:bg-blue-950 dark:text-blue-200'
-                : 'truncate font-serif text-[28px]'
+                : 'truncate text-[22px] font-semibold tracking-[-0.02em]'
             )}
           >
             {title}
@@ -476,7 +476,7 @@ export function InboxList({
                   'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
                   showMailbox && 'pb-6',
                   unread &&
-                    'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-brand',
+                    'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-text-main',
                   checked
                     ? 'bg-brand-subtle'
                     : selected

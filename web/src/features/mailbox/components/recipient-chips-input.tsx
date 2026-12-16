@@ -233,7 +233,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
             innerRef.current?.focus();
           }}
           className={cn(
-            'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm shadow-xs transition-all hover:border-border-strong focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 dark:bg-input/10',
+            'flex min-h-9 w-full flex-wrap items-center gap-1.5 affect-field rounded-[10px] border bg-bg-surface px-2.5 py-1.5 text-[13.5px] dark:bg-input/10',
             controlA11y.isInvalid &&
               'border-destructive focus-within:border-destructive focus-within:ring-destructive/20',
             disabled && 'cursor-not-allowed opacity-50',
