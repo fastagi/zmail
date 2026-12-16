@@ -89,18 +89,22 @@ export interface ReaderLayout {
   kicker?: string;
 }
 
-/** The subject of an open message or thread, sized for the layout. */
+/** An open message or thread's subject, sized for the layout, and a shared thread's status. */
 function ReaderSubject({
   subject,
   layout,
-  meta,
+  reader,
+  threadId,
 }: {
   subject: string;
   layout: ReaderLayout;
-  /** The thread's status and assignee, shown in the line under the subject. */
-  meta?: ReactNode;
+  reader: ReaderProps;
+  threadId: number;
 }) {
   const t = useT('mailbox');
+  const meta = reader.shared ? (
+    <ThreadAssignment mailboxId={reader.mailboxId} threadId={threadId} canSend={reader.canSend} />
+  ) : null;
   if (layout.variant !== 'article') {
     return (
       <>
@@ -188,15 +192,8 @@ export function ThreadView({
             <ReaderSubject
               subject={(revealed.get(newest.id) ?? newest).subject}
               layout={layout}
-              meta={
-                reader.shared ? (
-                  <ThreadAssignment
-                    mailboxId={reader.mailboxId}
-                    threadId={threadId}
-                    canSend={reader.canSend}
-                  />
-                ) : undefined
-              }
+              reader={reader}
+              threadId={threadId}
             />
             <ol aria-label={t('thread.label')} className="space-y-2">
               {messages.map((message, index) => {
@@ -267,15 +264,8 @@ export function MessageDetail({
           <ReaderSubject
             subject={(revealed.get(message.id) ?? message).subject}
             layout={layout}
-            meta={
-              reader.shared ? (
-                <ThreadAssignment
-                  mailboxId={reader.mailboxId}
-                  threadId={message.thread_id}
-                  canSend={reader.canSend}
-                />
-              ) : undefined
-            }
+            reader={reader}
+            threadId={message.thread_id}
           />
           <MessageCard
             key={message.id}
