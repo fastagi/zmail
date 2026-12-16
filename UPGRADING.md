@@ -11,6 +11,27 @@ has an impact level:
 Newest changes come first. Merge the upstream branch, run `make check`, then work through the
 entries in order.
 
+## Unreleased — Web console visual language
+
+### Low — Theme tokens, depth utilities, and primitive variants
+
+The Web half moved to an AffectUI-inspired, ink-on-white look. The API, the contracts, and the mock
+BFF are unchanged and there is no migration. A fork that customizes `web/src/themes/` or styles its
+own components with the depth utilities should review:
+
+- Depth has three levels. `--aff-card` (`shadow-card`) is one 7% hairline (`--edge-card`; a 7% white
+  edge in dark mode), `--aff-field`, `--aff-field-hover`, and `--aff-field-focus` are single 9%,
+  14%, and 45% edges with no focus glow, and only `--aff-popover`, `--aff-dialog`, and the new
+  `--aff-tooltip` cast a shadow. Do not nest one `shadow-card` surface in another; group content in
+  a panel with spacing, `bg-well`, or a `bg-divider` rule.
+- New tokens and utilities: `--aff-pill` (`shadow-pill`, for a selected nav item or segmented tab),
+  `shadow-hairline`, `--well` (`bg-well`), `--divider` (`bg-divider`), `--btn-primary-edge-hover`,
+  and `.affect-outline` for outline buttons. `--btn-primary-shadow` is one 1px drop.
+- The `--edge-*` tokens are translucent (`rgb(0 0 0 / …)`) instead of solid hex, so an edge reads
+  the same on any surface.
+- New variants: `ghost` on `SelectTrigger` and on `Textarea`. `Alert` uses `bg-well` by default and
+  `bg-error-subtle` for `destructive`.
+
 ## Unreleased — Resuming a test wave paused during its wait
 
 ### Low — No deploy order
