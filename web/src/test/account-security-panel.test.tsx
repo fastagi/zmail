@@ -120,7 +120,7 @@ describe('AccountSecurityPanel', () => {
       expect(inputs.current).toHaveAccessibleDescription('The current password is incorrect.')
     );
     expect(inputs.current).toHaveAttribute('aria-invalid', 'true');
-    expect(inputs.current).toHaveFocus();
+    await waitFor(() => expect(inputs.current).toHaveFocus());
     expectCleared(inputs);
     expect(mocks.reset).not.toHaveBeenCalled();
     expect(mocks.replace).not.toHaveBeenCalled();
