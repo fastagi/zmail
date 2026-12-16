@@ -1,6 +1,6 @@
 module github.com/fastagi/zmail/api
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.47.1
@@ -29,8 +29,8 @@ require (
 	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.62.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
 	gopkg.in/yaml.v3 v3.0.1
