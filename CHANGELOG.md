@@ -6,6 +6,8 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+## v0.28.0 — 2026-12-16
+
 ### Added
 
 - **Amazon SES account status.** The SES card on the Admin Console's Mail providers page shows
@@ -129,6 +131,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   background: `POST /v1/mail-domains` and `/setups` return at once with `setting_up: true`, and the
   console reads the domain again every 3 seconds until the records appear. Before, the console's
   5-second upstream timeout cancelled the setup halfway.
+
+### Security
+
+- Go 1.26.12 replaces Go 1.26.11 (`api/go.mod` and the digest-pinned API builder image), closing
+  five standard-library advisories (GO-2026-7037, -7039, -7049, -7051, -7052); `golang.org/x/net`
+  0.64.0 closes GO-2026-7052 there too, and `golang.org/x/crypto` moves to 0.60.0 with it.
 
 ### Added (earlier)
 
