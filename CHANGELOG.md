@@ -6,6 +6,15 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+## v0.28.1 — 2026-12-16
+
+### Security
+
+- **vite advisory GHSA-p4f5-76q4-ffq7.** Web's test toolchain moves from vite 7.3.7 to 7.3.8 and
+  the Admin Console's build moves from vite 8.3.4 to 8.3.7, both pinned through the
+  `pnpm-workspace.yaml` overrides, so the release dependency scan passes. No runtime or API change.
+  The v0.28.0 tag was never published: its release run stopped on this advisory.
+
 ## v0.28.0 — 2026-12-16
 
 ### Added
