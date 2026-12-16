@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Forward, Maximize2, Reply, ReplyAll, Send, X } from 'lucide-react';
+import { Forward, Maximize2, Reply, ReplyAll, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -243,8 +243,8 @@ export function InlineQuickReply({
 
     return (
       <div data-inline-quick-reply="expanded" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
-        <div className="rounded-2xl border border-border-main bg-bg-surface shadow-sm transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
-          <div className="flex items-start justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
+        <div className="rounded-[14px] bg-bg-surface px-1.5 pt-1 pb-1.5 shadow-hairline transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
+          <div className="flex items-start justify-between gap-2 px-2 pt-1.5 pb-1">
             <div className="min-w-0 flex-1 text-xs text-text-muted">
               <div className="flex items-center gap-1.5">
                 {mode === 'replyAll' ? (
@@ -291,7 +291,7 @@ export function InlineQuickReply({
           </div>
 
           {canDraft ? (
-            <div className="border-b border-border-subtle bg-bg-canvas/50 px-4 py-2.5">
+            <div className="px-2 py-1.5">
               <AiReplyIntentBar
                 disabled={aiDraft.isPending || sendMail.isPending}
                 activeTone={activeTone}
@@ -312,7 +312,7 @@ export function InlineQuickReply({
             </div>
           ) : null}
 
-          <div className="p-3">
+          <div className="px-1">
             <Textarea
               ref={textareaRef}
               value={body}
@@ -322,31 +322,43 @@ export function InlineQuickReply({
                 aiDraft.isPending ? t('triage.draft.generating') : t('quickReply.placeholder')
               }
               disabled={sendMail.isPending}
-              className="min-h-[96px] border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-0"
+              variant="ghost"
+              className="min-h-[88px] px-1 py-2 text-[13.5px] md:text-[13.5px]"
               onChange={event => setBody(event.target.value)}
               onKeyDown={handleKeyDown}
             />
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-4 py-2.5">
-            <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 px-1 pt-1.5 pb-0.5">
+            <Button
+              type="button"
+              size="sm"
+              className="h-[30px] px-3 text-[12.5px]"
+              disabled={body.trim() === '' || sendMail.isPending}
+              onClick={() => void handleSend()}
+            >
+              <span>{sendMail.isPending ? t('quickReply.sending') : t('quickReply.send')}</span>
+            </Button>
+            {canDraft ? (
               <Button
                 type="button"
                 size="sm"
-                className="rounded-full px-4"
-                disabled={body.trim() === '' || sendMail.isPending}
-                onClick={() => void handleSend()}
+                variant="ghost"
+                className="h-[30px] px-2.5 text-[12.5px]"
+                disabled={aiDraft.isPending || sendMail.isPending}
+                onClick={() => handleGenerateAiDraft({})}
               >
-                <Send className="size-3.5" aria-hidden="true" />
-                <span>{sendMail.isPending ? t('quickReply.sending') : t('quickReply.send')}</span>
+                <Sparkles className="size-[13px]" aria-hidden="true" />
+                <span>{t('quickReply.draftWithAi')}</span>
               </Button>
-              <span className="hidden text-[11px] text-text-faint sm:inline">
-                {t('quickReply.shortcutHint')}
-              </span>
-            </div>
+            ) : null}
+            <span className="ml-auto hidden text-[11.5px] text-text-muted sm:inline">
+              {t('quickReply.shortcutHint')}
+            </span>
             <Button
               type="button"
               size="sm"
               variant="ghost"
+              className="h-[30px] px-2.5 text-[12.5px]"
               disabled={sendMail.isPending}
               onClick={discard}
             >

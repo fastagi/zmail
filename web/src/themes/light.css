@@ -15,7 +15,7 @@
   --popover-foreground: var(--text-main);
 
   --primary: var(--text-main);
-  --primary-foreground: var(--paper-0);
+  --primary-foreground: var(--aui-0);
 
   --secondary: var(--nav-selected);
   --secondary-foreground: var(--text-main);
@@ -36,47 +36,47 @@
   /* --- Semantic Design Tokens --- */
 
   /* Surfaces & Backgrounds */
-  --bg-canvas: var(--paper-50);
-  --bg-surface: var(--paper-0);
-  --bg-subtle: var(--paper-50);
+  --bg-canvas: var(--aui-75);
+  --bg-surface: var(--aui-0);
+  --bg-subtle: var(--aui-100);
 
   --surface-1: var(--bg-canvas);
   --surface-2: var(--bg-surface);
   --surface-3: var(--bg-subtle);
 
   /* Interactive rows, navigation, avatars */
-  --row-hover: var(--paper-100);
-  --row-selected: var(--paper-150);
-  --nav-hover: var(--paper-200);
-  --nav-selected: var(--paper-300);
-  --avatar-bg: var(--paper-250);
+  --row-hover: var(--aui-50);
+  --row-selected: var(--aui-100);
+  --nav-hover: var(--aui-150);
+  --nav-selected: var(--aui-0);
+  --avatar-bg: var(--aui-150);
 
   /* Text & Foregrounds */
-  --text-main: var(--ink-900);
-  --text-subtle: var(--ink-700);
-  --text-muted: var(--ink-500);
+  --text-main: var(--aui-900);
+  --text-subtle: var(--aui-800);
+  --text-muted: var(--aui-650);
   /* Timestamps and counts are small text: 4.5:1 on every surface and selected row (WCAG 1.4.3). */
-  --text-faint: var(--ink-550);
-  --text-on-brand: var(--paper-0);
+  --text-faint: var(--aui-600);
+  --text-on-brand: var(--aui-0);
 
   /* Borders & Dividers */
-  --border-main: var(--paper-400);
-  --border-subtle: var(--paper-150);
-  --border-strong: var(--paper-500);
+  --border-main: var(--aui-200);
+  --border-subtle: var(--aui-150);
+  --border-strong: var(--aui-350);
 
   /* Brand / Primary */
-  --brand-main: var(--indigo-600);
-  --brand-subtle: var(--indigo-50);
-  --brand-strong: var(--indigo-700);
+  --brand-main: var(--azure-600);
+  --brand-subtle: var(--azure-50);
+  --brand-strong: var(--azure-700);
 
   /* State Colors */
-  --success: var(--green-700);
+  --success: var(--success-800);
   --success-subtle: oklch(from var(--success) l c h / 0.1);
 
-  --warning: var(--rust-600);
+  --warning: var(--warning-800);
   --warning-subtle: oklch(from var(--warning) l c h / 0.1);
 
-  --error: var(--red-500);
+  --error: var(--danger-700);
   --error-subtle: oklch(from var(--error) l c h / 0.1);
 
   --info: var(--sky-700);
@@ -86,13 +86,42 @@
   --highlight-subtle: oklch(from var(--highlight) l c h / 0.1);
 
   /* Others */
-  --radius: 0.625rem;
-  --shadow-color: oklch(0.2 0.01 95);
+  --radius: 0.75rem;
+  --shadow-color: oklch(0.2 0 0);
+
+  /* Affect depth (three levels): flat inside the panel; a 7% hairline on panels and fields;
+     real shadows only on floating layers (menus, popovers, dialogs, tooltips). */
+  --focus-ring: rgb(0 96 226 / 0.7);
+  --edge-card: rgb(0 0 0 / 0.07);
+  --edge-card-hover: rgb(0 0 0 / 0.12);
+  --edge-field: rgb(0 0 0 / 0.09);
+  --edge-field-hover: rgb(0 0 0 / 0.14);
+  --edge-field-focus: rgb(0 0 0 / 0.45);
+  --divider: #F0F0F1;
+  --well: #F7F7F8;
+  --tray: var(--aui-100);
+  --tray-strong: #E6E6E6;
+  --scrim: rgb(0 0 0 / 0.18);
+  --aff-card: 0 0 0 1px var(--edge-card);
+  --aff-card-hover: 0 0 0 1px var(--edge-card-hover);
+  --aff-field: 0 0 0 1px var(--edge-field);
+  --aff-field-hover: 0 0 0 1px var(--edge-field-hover);
+  --aff-field-focus: 0 0 0 1px var(--edge-field-focus);
+  --aff-pill: 0 1px 1px rgb(0 0 0 / 0.05);
+  --aff-popover: 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 4px 10px -4px rgb(0 0 0 / 0.06);
+  --aff-dialog: 0 0 0 1px rgb(0 0 0 / 0.04), 0 24px 56px -12px rgb(0 0 0 / 0.28), 0 6px 16px -6px rgb(0 0 0 / 0.08);
+  --aff-tooltip: 0 6px 16px -4px rgb(0 0 0 / 0.25);
+  --btn-primary-fill: linear-gradient(#323137, #201E25);
+  --btn-primary-fill-hover: linear-gradient(#3C3B42, #29272F);
+  --btn-primary-edge: linear-gradient(#56545C, #31303A 45%, #18171B);
+  --btn-primary-edge-hover: linear-gradient(#5E5C64, #3A3942 45%, #1E1D22);
+  --btn-primary-ink: #FFFFFF;
+  --btn-primary-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
 
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--indigo-700);
+  --primary-deeper: var(--azure-700);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.1);
   --secondary-deeper: var(--border-main);

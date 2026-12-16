@@ -256,7 +256,7 @@ export function ExternalConnectDialog({
                           key={preset.id}
                           type="button"
                           onClick={() => handleSelectPreset(preset)}
-                          className="flex flex-col items-start gap-1 rounded-lg border border-border-main bg-bg-surface p-2 text-left transition-colors focus-ring hover:bg-nav-hover motion-reduce:transition-none"
+                          className="flex flex-col items-start gap-1 rounded-xl bg-well p-2 text-left transition-colors focus-ring hover:bg-nav-hover motion-reduce:transition-none"
                         >
                           <div className="flex w-full items-center justify-between gap-1">
                             <span

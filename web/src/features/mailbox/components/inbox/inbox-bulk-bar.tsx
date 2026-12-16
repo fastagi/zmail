@@ -47,7 +47,7 @@ export function InboxBulkBar({
     <div
       role="toolbar"
       aria-label={t('inbox.bulk.toolbarLabel', { count: selectedItems.length })}
-      className="mx-3 mb-2 flex shrink-0 items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-blue-50/90 px-2.5 py-1.5 text-xs shadow-xs dark:border-blue-800/80 dark:bg-blue-950/70"
+      className="mx-3 mb-2 flex shrink-0 items-center gap-1.5 rounded-[10px] border border-blue-200/80 bg-blue-50/90 px-2.5 py-1.5 text-xs dark:border-blue-800/80 dark:bg-blue-950/70"
     >
       <Checkbox
         aria-label={allSelected ? t('inbox.bulk.clear') : t('inbox.bulk.selectAll')}

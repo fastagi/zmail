@@ -17,27 +17,27 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/utils';
 
 const buttonVariants = cva(
-  'inline-flex flex-row! flex-nowrap! items-center justify-center gap-2 whitespace-nowrap! rounded-md text-sm font-medium focus-ring shrink-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+  'inline-flex flex-row! flex-nowrap! items-center justify-center gap-2 whitespace-nowrap! rounded-md text-sm font-medium leading-none tracking-[-0.01em] focus-ring shrink-0 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-40',
   {
     variants: {
       variant: {
-        default:
-          'bg-primary text-primary-foreground shadow-button-primary button-lighting hover:brightness-110 active:brightness-95',
+        default: 'affect-primary',
         destructive:
-          'bg-destructive text-white shadow-button-destructive button-destructive-lighting hover:bg-destructive/90 focus-visible:ring-destructive/30',
+          'border border-transparent bg-[#d92d20] text-white shadow-[0_1px_2px_rgb(180_35_24/0.25)] hover:bg-[#c4260f] dark:bg-[#e5484d] dark:hover:bg-[#ec5d5e]',
         outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
-        secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary-deeper',
-        ghost: 'hover:bg-secondary/80 hover:text-accent-foreground dark:hover:bg-accent/50',
-        link: 'text-muted-foreground underline-offset-4 hover:text-primary hover:underline',
+          'affect-outline bg-bg-surface text-text-main hover:bg-[#fafafa] dark:hover:bg-[#1f1f22]',
+        secondary:
+          'bg-tray text-text-main hover:bg-tray-strong dark:bg-[#222225] dark:hover:bg-[#2a2a2e]',
+        ghost: 'text-text-subtle hover:bg-tray hover:text-text-main dark:hover:bg-[#26262a]',
+        link: 'text-muted-foreground underline-offset-4 hover:text-text-main hover:underline',
       },
       size: {
-        xs: 'h-7 px-2 text-xs',
-        sm: 'h-8 px-3 text-xs',
-        default: 'h-9 px-4',
-        lg: 'h-10 px-6',
-        xl: 'h-11 px-8 text-base',
-        '2xl': 'h-12 px-10 text-lg',
+        xs: 'h-7 px-2.5 text-xs gap-1.5',
+        sm: 'h-8 px-3 text-[13px] gap-1.5',
+        default: 'h-9 px-3.5 text-[13.5px]',
+        lg: 'h-10 px-4 text-sm',
+        xl: 'h-12 px-5 text-[15px] gap-2.5',
+        '2xl': 'h-12 px-6 text-base gap-2.5',
       },
       isIcon: {
         true: 'aspect-square p-0',
@@ -128,13 +128,13 @@ function Button({
   const resolvedClassName = cn(
     buttonVariants({ variant, size, isIcon, className }),
     noScale ? 'interactive-no-scale' : 'interactive',
-    size === 'xs' || size === 'sm'
-      ? 'rounded-md'
-      : size === 'lg' || size === 'xl'
-        ? 'rounded-xl'
-        : size === '2xl'
-          ? 'rounded-2xl'
-          : 'rounded-lg',
+    size === 'xs'
+      ? 'rounded-lg'
+      : size === 'sm'
+        ? 'rounded-[10px]'
+        : size === 'xl' || size === '2xl'
+          ? 'rounded-[14px]'
+          : 'rounded-xl',
     loading && 'relative'
   );
 

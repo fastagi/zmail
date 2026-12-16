@@ -36,7 +36,7 @@ function SimplePersonalModeHero({
 }) {
   const t = useT('organization');
   return (
-    <div className="rounded-lg border border-primary/25 bg-primary/5 p-4 sm:p-5">
+    <div className="rounded-xl bg-well p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
           <Mail className="size-5" aria-hidden="true" />
@@ -111,7 +111,7 @@ export function TeamSetupCard({ className }: { className?: string }) {
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-lg border bg-card p-6 text-left shadow-xs sm:p-8', className)}
+      className={cn('rounded-[14px] bg-card shadow-hairline p-6 text-left sm:p-8', className)}
     >
       {queryClient ? (
         <QueryAwarePersonalHero

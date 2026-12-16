@@ -50,7 +50,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200",
+      "fixed inset-0 z-50 bg-[var(--scrim)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:duration-180 data-[state=closed]:duration-200",
       className
     )}
     {...props}
@@ -61,7 +61,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 // At least 1rem of backdrop shows on every side at any viewport size, so a dialog never touches
 // the window edge; content taller than the viewport scrolls inside DialogBody.
 const dialogContentVariants = cva(
-  "fixed left-[50%] top-[50%] z-50 flex w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border border-border/60 bg-background p-6 shadow-premium duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-xl",
+  "fixed left-[50%] top-[50%] z-50 flex w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 bg-bg-surface p-6 shadow-dialog affect-dialog rounded-[20px]",
   {
     variants: {
       size: {
@@ -103,7 +103,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       {!hideCloseButton && (
-        <DialogPrimitive.Close className="absolute right-3 top-3 flex size-7 cursor-pointer items-center justify-center rounded-full bg-muted/50 text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50">
+        <DialogPrimitive.Close className="absolute right-3 top-3 flex size-8 cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground hover:bg-tray hover:text-foreground active:scale-[0.94] focus-ring disabled:cursor-not-allowed disabled:opacity-50">
           <X className="size-4" />
           <span className="sr-only">{closeLabel ?? <CloseLabel />}</span>
         </DialogPrimitive.Close>
@@ -133,7 +133,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3",
+      "-mx-6 -mb-6 mt-1 flex flex-col-reverse gap-2 rounded-b-[20px] border-t border-border-subtle bg-tray/70 px-6 py-3 sm:flex-row sm:justify-end sm:gap-2",
       className
     )}
     {...props}
@@ -162,7 +162,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight text-foreground",
+      "text-[16px] font-semibold leading-snug tracking-[-0.01em] text-foreground",
       className
     )}
     {...props}
@@ -176,7 +176,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-muted-foreground leading-relaxed", className)}
+    className={cn("text-[13.5px] text-muted-foreground leading-5", className)}
     {...props}
   />
 ))

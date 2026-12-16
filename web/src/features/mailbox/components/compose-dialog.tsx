@@ -770,7 +770,7 @@ export function ComposeDialog({
         className="mx-auto h-full w-full max-w-3xl space-y-5 overflow-y-auto px-4 pt-5 sm:px-8"
       >
         <header className="border-b pb-4">
-          <h1 className="font-serif text-2xl font-semibold">{defaultTitle}</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">{defaultTitle}</h1>
           {!fromOptions && (
             <p className="mt-1 text-sm text-muted-foreground">
               {t('compose.description', { address: from.address })}

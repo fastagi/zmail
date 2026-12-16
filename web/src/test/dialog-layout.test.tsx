@@ -22,7 +22,7 @@ describe('dialog layout', () => {
       expect(classes).toContain('w-[calc(100%-2rem)]');
       expect(classes).not.toContain('w-full');
       expect(classes).toContain('max-h-[calc(100dvh-2rem)]');
-      expect(classes).toContain('rounded-xl');
+      expect(classes).toContain('rounded-[20px]');
     }
   );
 

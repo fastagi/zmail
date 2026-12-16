@@ -84,13 +84,18 @@ export function OrganizationSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           noScale
-          className="max-w-[11rem] justify-between md:max-w-[15rem]"
+          className="max-w-[11rem] justify-between gap-[7px] rounded-[9px] pr-2 pl-1 text-text-main md:max-w-[15rem]"
           aria-label={t('nav.organizations')}
         >
-          <Building2 className="size-4" aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className="flex size-[22px] shrink-0 items-center justify-center rounded-md bg-[#EEF0F3] text-[10.5px] font-semibold text-text-subtle dark:bg-white/[0.08]"
+          >
+            {selected?.name ? initialsOf(selected.name) : <Building2 className="size-3.5" />}
+          </span>
           <span className="hidden min-w-0 flex-1 truncate text-left sm:block">
             {selected?.name ?? t('nav.organizations')}
           </span>
@@ -131,4 +136,15 @@ export function OrganizationSwitcher() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** Up to two initials of the organization's name, for its tile in the header. */
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map(part => Array.from(part)[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 }

@@ -14,12 +14,14 @@ import { cn } from "@/utils"
 import { FormControlError, useFormControlA11y } from "./form-control"
 
 const textareaVariants = cva(
-  "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex min-h-[80px] w-full rounded-lg px-3 py-2 text-base shadow-xs transition-all disabled:cursor-not-allowed disabled:opacity-50 md:text-sm input-depth focus-border resize-none",
+  "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex min-h-[80px] w-full rounded-[10px] px-3 py-2 text-base transition-all disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-border resize-none",
   {
     variants: {
       variant: {
-        outline: "border border-border bg-background hover:border-border-strong focus-visible:border-primary dark:bg-input/10",
-        filled: "border border-transparent bg-muted/30 hover:bg-muted/50 focus-visible:bg-background focus-visible:border-primary focus-visible:shadow-sm",
+        outline: "affect-field border bg-bg-surface placeholder:text-[#b5b5b5] dark:placeholder:text-[#5c5c63]",
+        filled: "border border-transparent bg-tray hover:bg-tray-strong focus-visible:bg-bg-surface focus-visible:shadow-field-focus aria-invalid:shadow-[0_0_0_1px_var(--destructive)]",
+        /** No edge of its own: for a field that sits inside a box that already draws one. */
+        ghost: "border border-transparent bg-transparent",
       },
       error: {
         true: "border-destructive focus-visible:border-destructive text-error placeholder:text-muted-foreground",

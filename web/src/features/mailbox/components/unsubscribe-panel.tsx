@@ -34,7 +34,7 @@ export function UnsubscribePanel({ token }: { token: string }) {
   const done = state === 'done';
   const invalid = state === 'invalid';
   return (
-    <section className="w-full max-w-md space-y-5 rounded-lg border bg-card p-8 text-center shadow-sm">
+    <section className="w-full max-w-md space-y-5 rounded-2xl bg-card p-8 text-center shadow-hairline">
       <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
         {done ? (
           <CheckCircle2 className="size-6" aria-hidden="true" />

@@ -172,7 +172,7 @@ export function MessageListPane({
           <Button
             type="button"
             size="xs"
-            className="rounded-full shadow-md"
+            className="rounded-full shadow-popover"
             icon={<ArrowUp className="size-3.5" />}
             onClick={showNew}
           >

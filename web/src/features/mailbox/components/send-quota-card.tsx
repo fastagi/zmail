@@ -36,7 +36,7 @@ export function SendQuotaCard({
   return (
     <section
       aria-labelledby={titleId}
-      className="mx-1 rounded-[10px] border border-border-main bg-bg-surface px-3 py-2.5 text-xs leading-[1.6] text-text-muted"
+      className="mx-1 rounded-xl bg-[#EDEDEF] px-3 py-2.5 text-xs leading-[1.6] text-text-muted dark:bg-white/[0.04]"
     >
       <h2 id={titleId} className="font-normal text-text-subtle">
         {t('quota.title')}

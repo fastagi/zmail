@@ -126,7 +126,7 @@ export function SnoozeMenu({
         align="end"
         side="bottom"
         onClick={event => event.stopPropagation()}
-        className="w-72 rounded-xl border-border bg-popover p-1.5 shadow-lg"
+        className="w-72 rounded-xl bg-popover p-1.5"
       >
         <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
           <Clock className="size-3.5" aria-hidden="true" />

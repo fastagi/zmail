@@ -113,18 +113,32 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   /* Theme-aware Shadows */
-  --shadow-sm: 0 1px 2px 0 oklch(from var(--shadow-color) l c h / 0.05);
+  --shadow-sm: 0 1px 2px 0 oklch(from var(--shadow-color) l c h / 0.04);
   --shadow: 0 1px 3px 0 oklch(from var(--shadow-color) l c h / 0.1), 0 1px 2px -1px oklch(from var(--shadow-color) l c h / 0.1);
   --shadow-md: 0 4px 6px -1px oklch(from var(--shadow-color) l c h / 0.1), 0 2px 4px -2px oklch(from var(--shadow-color) l c h / 0.1);
   --shadow-lg: 0 10px 15px -3px oklch(from var(--shadow-color) l c h / 0.1), 0 4px 6px -4px oklch(from var(--shadow-color) l c h / 0.1);
   --shadow-xl: 0 20px 25px -5px oklch(from var(--shadow-color) l c h / 0.1), 0 8px 10px -6px oklch(from var(--shadow-color) l c h / 0.1);
   --shadow-2xl: 0 25px 50px -12px oklch(from var(--shadow-color) l c h / 0.25);
   --shadow-inner: inset 0 2px 4px 0 oklch(from var(--shadow-color) l c h / 0.05);
-  --shadow-premium: 0 10px 30px -5px rgba(0, 0, 0, 0.1), 0 5px 15px -5px rgba(0, 0, 0, 0.04);
-  --shadow-tooltip: 0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
+  --shadow-premium: var(--aff-popover);
+  --shadow-tooltip: var(--aff-tooltip);
   --shadow-button: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 1px 3px 0 rgba(0, 0, 0, 0.1);
   --shadow-button-primary: 0 4px 12px -2px oklch(from var(--primary) l c h / 0.3), 0 2px 4px -1px oklch(from var(--primary) l c h / 0.1);
   --shadow-button-destructive: 0 4px 12px -2px oklch(from var(--destructive) l c h / 0.3), 0 2px 4px -1px oklch(from var(--destructive) l c h / 0.1);
+  --shadow-card: var(--aff-card);
+  --shadow-card-hover: var(--aff-card-hover);
+  --shadow-field: var(--aff-field);
+  --shadow-field-hover: var(--aff-field-hover);
+  --shadow-field-focus: var(--aff-field-focus);
+  --shadow-popover: var(--aff-popover);
+  --shadow-dialog: var(--aff-dialog);
+  --shadow-pill: var(--aff-pill);
+  --shadow-hairline: var(--aff-card);
+  --color-well: var(--well);
+  --color-divider: var(--divider);
+  --color-tray: var(--tray);
+  --color-tray-strong: var(--tray-strong);
+  --ease-affect: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow-input: inset 0 1px 2px 0 oklch(0 0 0 / 0.05);
   --shadow-input-focus: 0 0 0 3px oklch(from var(--primary) l c h / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.05);
   --glass-blur: 8px;
@@ -148,6 +162,12 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.006em;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.015em;
   }
 
   /* Custom Scrollbar - Minimalist Design */
@@ -252,6 +272,19 @@
   @keyframes float-out-left { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.95) translateX(4px); } }
   @keyframes float-out-right { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.95) translateX(-4px); } }
 
+  @keyframes affect-nudge {
+    0%, 100% { transform: translateX(0); }
+    30% { transform: translateX(-3px); }
+    65% { transform: translateX(2px); }
+  }
+  @keyframes affect-dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes affect-dialog-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: scale(0.98); }
+  }
   @keyframes zmail-fade-up {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
@@ -267,13 +300,78 @@
 }
 
 @layer utilities {
+  /* Affect focus: a 2px blue outline offset from the control, never a glow. */
   .focus-ring {
-    @apply outline-hidden ring-offset-background focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-0 aria-invalid:ring-destructive aria-invalid:border-destructive transition-all;
+    outline: none;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 160ms;
+    transition-timing-function: ease;
+  }
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .focus-ring[aria-invalid="true"] {
+    border-color: var(--destructive);
   }
 
-  /* Border-only focus for inputs */
+  /* Border-only focus for inputs: the edge darkens one step instead of growing a ring. */
   .focus-border {
-    @apply outline-hidden focus-visible:border-primary aria-invalid:border-destructive transition-all duration-200;
+    @apply outline-hidden aria-invalid:border-destructive;
+    transition: box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+  }
+
+  /* Affect field: an edge drawn as a shadow that firms on hover and darkens on focus. */
+  .affect-field {
+    border-color: transparent !important;
+    box-shadow: var(--aff-field);
+    transition: box-shadow 160ms ease, background-color 160ms ease;
+  }
+  .affect-field:hover {
+    box-shadow: var(--aff-field-hover);
+  }
+  .affect-field:focus-visible,
+  .affect-field:focus-within,
+  .affect-field[data-state="open"] {
+    box-shadow: var(--aff-field-focus);
+  }
+  .affect-field[aria-invalid="true"],
+  .affect-field:has([aria-invalid="true"]) {
+    box-shadow: 0 0 0 1px var(--destructive);
+    animation: affect-nudge 320ms var(--ease-affect);
+  }
+
+  /* Affect primary: a dark gradient pill with a lit top edge (inverted in dark mode). */
+  .affect-primary {
+    color: var(--btn-primary-ink);
+    border: 1px solid transparent;
+    background: var(--btn-primary-fill) padding-box, var(--btn-primary-edge) border-box;
+    box-shadow: var(--btn-primary-shadow);
+  }
+  .affect-primary:hover:not(:disabled) {
+    background: var(--btn-primary-fill-hover) padding-box, var(--btn-primary-edge-hover) border-box;
+  }
+
+  .affect-card {
+    background: var(--card);
+    box-shadow: var(--aff-card);
+    transition: box-shadow 160ms ease;
+  }
+
+  /* White inset card on a grey tray: footers and actions sit on the tray. */
+  .affect-tray {
+    background: var(--tray);
+    padding: 4px;
+    border-radius: 20px;
+    box-shadow: var(--aff-card);
+  }
+
+  /* Outline control: a single hairline that firms on hover. */
+  .affect-outline {
+    box-shadow: var(--aff-field);
+  }
+  .affect-outline:hover:not(:disabled) {
+    box-shadow: var(--aff-field-hover);
   }
 
   .button-lighting {
@@ -306,19 +404,25 @@
   }
 
   .interactive {
-    @apply transition-all duration-300 ease-spring cursor-pointer select-none;
-    @apply disabled:pointer-events-none disabled:opacity-50;
-    @apply active:scale-95 active:brightness-90 active:duration-100;
+    @apply cursor-pointer select-none disabled:pointer-events-none disabled:opacity-40;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-affect);
     backface-visibility: hidden;
-    transform: translateZ(0); 
+  }
+  .interactive:active:not(:disabled):not([data-loading]) {
+    transform: scale(0.97);
   }
 
   .interactive-subtle {
-    @apply transition-all duration-300 ease-spring cursor-pointer select-none;
-    @apply disabled:pointer-events-none disabled:opacity-50;
-    @apply active:scale-[0.98] active:brightness-95 active:duration-100;
+    @apply cursor-pointer select-none disabled:pointer-events-none disabled:opacity-40;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-affect);
     backface-visibility: hidden;
-    transform: translateZ(0);
+  }
+  .interactive-subtle:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   .interactive-bg {
@@ -326,11 +430,21 @@
   }
 
   .interactive-no-scale {
-    @apply transition-all duration-300 ease-spring cursor-pointer select-none;
-    @apply disabled:pointer-events-none disabled:opacity-50;
-    @apply active:brightness-90 active:duration-100;
+    @apply cursor-pointer select-none disabled:pointer-events-none disabled:opacity-40;
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 160ms;
+    transition-timing-function: ease;
     backface-visibility: hidden;
-    transform: translateZ(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .interactive:active:not(:disabled),
+    .interactive-subtle:active:not(:disabled) {
+      transform: none;
+    }
+    .affect-field[aria-invalid="true"] {
+      animation: none;
+    }
   }
 
   .glass-panel {
@@ -355,7 +469,20 @@
 
   /* UTILS */
   .animate-enter {
-    animation: zmail-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: zmail-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .affect-dialog[data-state="open"] {
+    animation: affect-dialog-in 260ms var(--ease-affect) both;
+  }
+  .affect-dialog[data-state="closed"] {
+    animation: affect-dialog-out 150ms ease-in both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .affect-dialog[data-state="open"],
+    .affect-dialog[data-state="closed"] {
+      animation-duration: 1ms;
+    }
   }
 
   .animate-fade {

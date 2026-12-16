@@ -285,40 +285,41 @@ function GuideFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="animate-enter mb-10 rounded-xl border border-border-subtle bg-bg-surface p-5"
+      className="animate-enter mb-10 rounded-[14px] px-5 pt-[18px] pb-4 shadow-hairline"
     >
-      <div>
-        <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id={titleId} className="text-base font-semibold">
-              {title}
-            </h2>
-            <p className="text-sm text-text-muted tabular-nums">
-              {t('home.setup.progress', { done, total })}
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.015em]">
+          {title}
+        </h2>
+        <div className="flex items-center gap-2.5">
+          {/* One segment per step: the bar reads as the list below it, not as a percentage. */}
           <div
-            className="mt-3 h-0.5 overflow-hidden rounded-full bg-muted"
+            className="flex gap-[3px]"
             role="progressbar"
             aria-labelledby={titleId}
             aria-valuemin={0}
             aria-valuemax={total}
             aria-valuenow={done}
           >
-            <div
-              className="h-full rounded-full bg-brand transition-[width] duration-500"
-              style={{ width: `${(done / total) * 100}%` }}
-            />
+            {Array.from({ length: total }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  'h-1 w-[18px] rounded-full transition-colors duration-300',
+                  index < done ? 'bg-text-main' : 'bg-[#E3E3E6] dark:bg-white/10'
+                )}
+              />
+            ))}
           </div>
-          {/* Finished steps are a row of ticks; only the step to do now opens up. */}
-          <ol
-            aria-labelledby={titleId}
-            className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"
-          >
-            {children}
-          </ol>
+          <p className="text-[12.5px] text-text-muted tabular-nums">
+            {t('home.setup.progress', { done, total })}
+          </p>
         </div>
       </div>
+      {/* Finished steps stay as a struck-through row; only the step to do now opens up. */}
+      <ol aria-labelledby={titleId} className="mt-4 flex flex-col gap-1 text-[13.5px]">
+        {children}
+      </ol>
     </section>
   );
 }
@@ -344,27 +345,28 @@ function GuideStep({
       data-step={step}
       data-state={state}
       className={cn(
-        'flex gap-2 text-sm',
-        open ? 'basis-full rounded-lg bg-brand-subtle/50 p-3' : 'items-center',
-        state === 'waiting' && 'bg-muted/50'
+        'flex gap-3 px-2.5',
+        open ? 'rounded-[10px] bg-well pt-3 pb-3.5' : 'min-h-8 items-center py-1.5'
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          'flex shrink-0 items-center justify-center rounded-full border text-xs',
-          open ? 'mt-px size-5' : 'size-4.5 text-[10px]',
-          state === 'done' && 'border-transparent bg-success-subtle text-success',
-          state === 'skipped' && 'border-dashed text-text-muted',
-          state === 'current' && 'border-brand bg-brand text-white',
-          state === 'waiting' && 'border-warning text-warning',
-          state === 'upcoming' && 'text-text-muted'
+          'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]',
+          state === 'done' && 'bg-text-main text-bg-surface',
+          state === 'skipped' &&
+            'border-[1.5px] border-dashed border-border-strong text-text-muted',
+          state === 'current' &&
+            'font-semibold text-text-main shadow-[inset_0_0_0_1.5px_var(--text-main)]',
+          state === 'waiting' && 'text-warning shadow-[inset_0_0_0_1.5px_var(--warning)]',
+          state === 'upcoming' &&
+            'font-medium text-text-muted shadow-[inset_0_0_0_1.5px_var(--border-strong)]'
         )}
       >
         {state === 'done' ? (
-          <Check className={open ? 'size-3.5' : 'size-3'} />
+          <Check className="size-3" strokeWidth={3} />
         ) : state === 'waiting' ? (
-          <Clock className="size-3.5" />
+          <Clock className="size-3" />
         ) : (
           index + 1
         )}
@@ -373,9 +375,9 @@ function GuideStep({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span
             className={cn(
-              'font-medium',
-              (state === 'done' || state === 'skipped') && 'text-text-muted',
-              state === 'upcoming' && 'text-foreground/80'
+              open ? 'font-medium tracking-[-0.01em]' : 'text-text-subtle',
+              (state === 'done' || state === 'skipped') &&
+                'text-text-muted line-through decoration-[#C9C9CE] dark:decoration-white/20'
             )}
           >
             {label}
@@ -393,7 +395,7 @@ function GuideStep({
 }
 
 function StepHint({ children }: { children: ReactNode }) {
-  return <p className="mt-1 max-w-2xl text-text-muted">{children}</p>;
+  return <p className="mt-1 max-w-[620px] leading-5 text-text-muted">{children}</p>;
 }
 
 function StepNote({ children }: { children: ReactNode }) {
@@ -412,7 +414,7 @@ function StepStatus({ busy, children }: { busy: boolean; children: ReactNode }) 
 }
 
 function StepActions({ children }: { children: ReactNode }) {
-  return <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>;
+  return <div className="mt-3 flex flex-wrap items-center gap-1.5">{children}</div>;
 }
 
 /** The organization's own domain furthest along the way to verified, and where it stands. */

@@ -33,19 +33,22 @@ export function GreetingClock() {
     hour: '2-digit',
     minute: '2-digit',
   });
+  const date = now?.toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 
   return (
-    <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-      {t(`greeting.${greetingKey}`, { name })}
-      {time ? (
-        <>
-          {' '}
-          <span className="ml-2 align-middle text-sm font-normal text-text-faint tabular-nums">
-            {time}
-          </span>
-        </>
-      ) : null}
-    </h1>
+    <>
+      {/* The date line holds its height before the first tick, so the greeting does not jump. */}
+      <p className="min-h-[19px] text-[12.5px] text-text-muted tabular-nums" aria-hidden={!now}>
+        {date && time ? `${date} · ${time}` : null}
+      </p>
+      <h1 className="mt-1.5 text-2xl leading-[1.2] font-semibold tracking-[-0.03em] md:text-[28px]">
+        {t(`greeting.${greetingKey}`, { name })}
+      </h1>
+    </>
   );
 }
 

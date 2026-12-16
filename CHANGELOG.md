@@ -105,6 +105,14 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Changed
 
+- **The Web console in an AffectUI-inspired visual language.** Monochrome ink-on-white panels on a
+  grey tray, Inter with tight tracking, a dark gradient primary button (a light one in dark mode), a
+  0.97 press scale, and a 2px blue focus outline. Depth has three levels: content inside the white
+  panel is flat (spacing, a light well, or a 1px divider), panels and fields carry one 7% hairline,
+  and only menus, popovers, dialogs, and tooltips cast a shadow. The console home gains a ⌘K page
+  palette, `G`-then-letter shortcuts, and a stepped setup guide; the inbox reader shows status,
+  assignee, and mailbox on one line, and the inline reply is one box with Send, Draft with AI, and
+  the ⌘↵ hint. Web only: no API or contract change and no migration.
 - **Deleting a message moves it to the trash.** `DELETE /v1/mailboxes/{mailbox_id}/messages/{message_id}`
   trashes a message (needs `send`); only a message already in the trash is deleted for good (needs
   `organize`), as is everything in the trash on `POST .../trash-purges`.

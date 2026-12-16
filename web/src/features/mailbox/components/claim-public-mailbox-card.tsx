@@ -212,7 +212,7 @@ export function ClaimPublicMailboxCard({
     variant === 'hero'
       ? 'rounded-lg border border-primary/25 bg-primary/5 p-4 sm:p-5'
       : variant === 'card'
-        ? 'rounded-xl border border-primary/20 bg-card p-5 text-left shadow-xs sm:p-6'
+        ? 'rounded-[14px] bg-card p-5 text-left shadow-hairline sm:p-6'
         : 'text-left';
 
   if (isAlreadyClaimed) {

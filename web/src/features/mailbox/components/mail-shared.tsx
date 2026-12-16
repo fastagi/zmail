@@ -138,7 +138,7 @@ export function useDateTimeFormat(timeZone?: string): Intl.DateTimeFormat {
 
 /** Native select styled like the text inputs; it keeps the platform's keyboard behavior. */
 export const nativeSelectClassName =
-  'h-9 min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-border disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30';
+  'affect-field h-9 min-w-0 rounded-[10px] bg-bg-surface px-3 text-sm focus-border disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30';
 
 export function useRelativeTimeFormat(): Intl.RelativeTimeFormat {
   const locale = useLocale();

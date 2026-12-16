@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRight, FileText, Inbox, KeyRound, Mail, Megaphone, Users } from 'lucide-react';
+import { FileText, Inbox, KeyRound, Mail, Megaphone, Users } from 'lucide-react';
 
 import { ROUTES } from '@/constants/routes';
 import { LazyOnboardingChecklist } from '@/features/mailbox/components/onboarding-checklist-lazy';
@@ -22,81 +22,90 @@ export default async function ConsoleHomePage() {
       title: t('home.quickLinks.mailboxes.title'),
       description: t('home.quickLinks.mailboxes.description'),
       href: ROUTES.CONSOLE.MAILBOXES,
+      goKey: 'M',
       icon: Mail,
     },
     {
       title: t('home.quickLinks.emails.title'),
       description: t('home.quickLinks.emails.description'),
       href: ROUTES.CONSOLE.EMAILS,
+      goKey: 'E',
       icon: Inbox,
     },
     {
       title: t('home.quickLinks.broadcasts.title'),
       description: t('home.quickLinks.broadcasts.description'),
       href: ROUTES.CONSOLE.MAIL_BROADCASTS,
+      goKey: 'B',
       icon: Megaphone,
     },
     {
       title: t('home.quickLinks.contacts.title'),
       description: t('home.quickLinks.contacts.description'),
       href: ROUTES.CONSOLE.MAIL_CONTACTS,
+      goKey: 'C',
       icon: Users,
     },
     {
       title: t('home.quickLinks.templates.title'),
       description: t('home.quickLinks.templates.description'),
       href: ROUTES.CONSOLE.MAIL_TEMPLATES,
+      goKey: 'T',
       icon: FileText,
     },
     {
       title: t('home.quickLinks.apiAccess.title'),
       description: t('home.quickLinks.apiAccess.description'),
       href: ROUTES.CONSOLE.SETTINGS,
+      goKey: 'K',
       icon: KeyRound,
     },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto w-full max-w-[944px] px-4 py-8 md:px-8 md:pt-11 md:pb-10">
       {/* The way back to the site lives at the sidebar's foot; the header only greets. */}
-      <header className="mb-8">
+      <header className="mb-7">
         <GreetingClock />
-        <p className="mt-1.5 text-sm text-text-muted">{t('home.welcomeDescription')}</p>
+        <p className="mt-1.5 text-sm leading-[21px] text-text-muted">{t('home.welcomeDescription')}</p>
       </header>
 
       <LazyOnboardingChecklist />
 
       <section aria-labelledby="console-shortcuts">
-        <h2
-          id="console-shortcuts"
-          className="mb-3 text-xs font-medium tracking-wide text-text-muted uppercase"
-        >
-          {t('home.shortcuts')}
-        </h2>
-        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {quickLinks.map(({ title, description, href, icon: Icon }, index) => (
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <h2 id="console-shortcuts" className="text-[13px] font-semibold text-text-subtle">
+            {t('home.shortcuts')}
+          </h2>
+          <p className="hidden text-xs text-text-muted md:block">{t('home.shortcutsHint')}</p>
+        </div>
+        {/* Flat rows on the panel: spacing groups them, a fill marks the one under the pointer. */}
+        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          {quickLinks.map(({ title, description, href, goKey, icon: Icon }, index) => (
             <li key={href} className="animate-enter" style={{ animationDelay: `${index * 30}ms` }}>
-              {/* The whole tile is the link: one target, no separate "Open" button. */}
+              {/* The whole row is the link: one target, no separate "Open" button. */}
               <Link
                 href={href}
-                className="group flex h-full items-start gap-3 rounded-xl border border-border-subtle bg-bg-surface p-4 transition-colors duration-150 hover:border-border hover:bg-row-hover focus-ring motion-reduce:transition-none"
+                aria-keyshortcuts={`G ${goKey}`}
+                className="group -m-0.5 flex h-full items-start gap-3 rounded-xl p-3 transition-colors duration-150 hover:bg-well focus-ring motion-reduce:transition-none"
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand"
+                  className="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-tray text-text-main dark:bg-white/[0.06]"
                 >
-                  <Icon className="size-[18px]" />
+                  <Icon className="size-[17px]" strokeWidth={1.75} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-text-main">{title}</span>
-                  <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-text-muted">
+                  <span className="flex items-center justify-between gap-2 text-sm font-medium tracking-[-0.012em] text-text-main">
+                    {title}
+                    <span aria-hidden="true" className="text-[11.5px] font-normal text-text-faint">
+                      {goKey}
+                    </span>
+                  </span>
+                  <span className="mt-[3px] line-clamp-2 block text-[12.5px] leading-[18px] text-text-muted">
                     {description}
                   </span>
                 </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-text-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-text-muted motion-reduce:transition-none"
-                />
               </Link>
             </li>
           ))}

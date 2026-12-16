@@ -191,7 +191,7 @@ export function DatePicker({
             aria-invalid={controlA11y.ariaInvalid}
             aria-required={required || undefined}
             className={cn(
-              'flex h-9 w-full items-center justify-between rounded-lg border border-border bg-background px-3 py-1 text-left text-sm font-normal shadow-xs transition-all input-depth hover:border-border-strong focus:border-primary focus:outline-hidden',
+              'affect-field flex h-9 w-full items-center justify-between rounded-[10px] bg-bg-surface px-3 py-1 text-left text-sm font-normal focus:outline-hidden',
               !selectedDate && 'text-muted-foreground',
               controlA11y.isInvalid &&
                 'border-destructive text-error focus:border-destructive',
@@ -271,7 +271,7 @@ export function DatePicker({
             </button>
             <button
               type="button"
-              className="rounded-lg bg-primary px-6 py-1.5 text-xs font-bold text-primary-foreground shadow-button-primary transition-all hover:brightness-110 focus-ring"
+              className="rounded-lg bg-primary px-6 py-1.5 text-xs font-bold text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.14)] transition-all hover:brightness-110 focus-ring"
               onClick={() => setOpen(false)}
             >
               {t('confirm')}

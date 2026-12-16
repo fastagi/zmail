@@ -173,7 +173,7 @@ export function InboxBriefingDialog({
                     {t('briefing.sections.actionEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-border-subtle rounded-xl border border-border-main bg-bg-surface">
+                  <div className="divide-y divide-divider rounded-xl bg-well">
                     {data.action_required.map(item => (
                       <button
                         key={`${item.mailbox_id}-${item.message_id}`}
@@ -226,7 +226,7 @@ export function InboxBriefingDialog({
                     {t('briefing.sections.billsEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-border-subtle rounded-xl border border-border-main bg-bg-surface">
+                  <div className="divide-y divide-divider rounded-xl bg-well">
                     {data.bills_and_alerts.map(item => (
                       <button
                         key={`${item.mailbox_id}-${item.message_id}`}
@@ -272,7 +272,7 @@ export function InboxBriefingDialog({
                     {t('briefing.sections.sharedEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-border-subtle rounded-xl border border-border-main bg-bg-surface">
+                  <div className="divide-y divide-divider rounded-xl bg-well">
                     {data.shared_mailbox_health.map(row => {
                       const hasOverdue = row.overdue_count > 0;
                       return (
