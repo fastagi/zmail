@@ -256,15 +256,12 @@ export function InboxSidebar({
         >
           <PenLine className="size-[15px] shrink-0" aria-hidden="true" />
           <span className={label}>{t('actions.compose')}</span>
-          <Kbd
+          <span
             aria-hidden="true"
-            className={cn(
-              'border-current/20 bg-current/10 text-current opacity-70',
-              rail && 'hidden lg:inline-flex'
-            )}
+            className={cn('ml-auto text-[11.5px] font-normal opacity-50', rail && 'hidden lg:inline')}
           >
             C
-          </Kbd>
+          </span>
         </button>
       ) : null}
 
@@ -275,7 +272,7 @@ export function InboxSidebar({
           aria-label={rail ? t('briefing.sidebarButton') : undefined}
           title={rail ? t('briefing.sidebarButton') : undefined}
           className={cn(
-            'mx-1 mb-2 flex h-8 shrink-0 items-center gap-2 rounded-[10px] bg-bg-surface px-3 text-left text-xs font-medium text-text-main shadow-card transition-[box-shadow,transform] duration-150 focus-ring hover:shadow-card-hover active:scale-[0.98]',
+            'mx-1 mb-2 flex h-[30px] shrink-0 items-center gap-2.5 rounded-[9px] px-3 text-left text-[13px] text-text-subtle transition-[background-color,color,transform] duration-150 focus-ring hover:bg-nav-hover hover:text-text-main active:scale-[0.98]',
             rail && 'justify-center px-0 lg:justify-start lg:px-3'
           )}
           onClick={onBriefing}
@@ -618,7 +615,7 @@ function navRowClass(selected: boolean, rail: boolean): string {
   return cn(
     'flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left transition-[background-color,color,box-shadow] duration-150 focus-ring motion-reduce:transition-none',
     selected
-      ? 'bg-nav-selected font-medium text-text-main shadow-card'
+      ? 'bg-nav-selected font-medium text-text-main shadow-pill'
       : 'text-text-muted hover:bg-nav-hover hover:text-text-main',
     rail && 'justify-center px-0 lg:justify-start lg:px-3'
   );

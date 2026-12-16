@@ -45,6 +45,16 @@ import { useIsPersonalMode, type WorkspaceMode } from '@/features/mailbox/stores
 import type { MemberFeature } from '@/features/organization/types';
 
 import type { ConsoleNavItem } from './_components/console-mobile-nav';
+import {
+  ConsoleSearchTrigger,
+  useConsoleShortcuts,
+  type ConsoleJumpTarget,
+} from './_components/console-shortcuts';
+
+const ConsoleSearchDialog = lazy(async () => {
+  const search = await import('./_components/console-search-dialog');
+  return { default: search.ConsoleSearchDialog };
+});
 
 const OrganizationSwitcher = lazy(async () => {
   const organizationFeature =
@@ -76,6 +86,8 @@ interface NavItem {
   feature?: MemberFeature;
   /** Kept visible in Personal Mode; all other main nav items are B2B-only. */
   personalVisible?: boolean;
+  /** The letter pressed after `G` to go here; matches the console home's "Go to" tiles. */
+  goKey?: string;
 }
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
@@ -137,29 +149,34 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           {
             titleKey: 'nav.emails' as const,
             href: ROUTES.CONSOLE.EMAILS,
+            goKey: 'E',
             icon: Send,
           },
           {
             titleKey: 'nav.mailboxes' as const,
             href: ROUTES.CONSOLE.MAILBOXES,
+            goKey: 'M',
             icon: Mail,
             personalVisible: true,
           },
           {
             titleKey: 'nav.mailBroadcasts' as const,
             href: ROUTES.CONSOLE.MAIL_BROADCASTS,
+            goKey: 'B',
             icon: Megaphone,
             feature: 'broadcasts' as const,
           },
           {
             titleKey: 'nav.mailContacts' as const,
             href: ROUTES.CONSOLE.MAIL_CONTACTS,
+            goKey: 'C',
             icon: Users,
             feature: 'contacts' as const,
           },
           {
             titleKey: 'nav.mailTemplates' as const,
             href: ROUTES.CONSOLE.MAIL_TEMPLATES,
+            goKey: 'T',
             icon: FileText,
             feature: 'templates' as const,
           },
@@ -185,6 +202,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       titleKey: 'nav.settings',
       href: ROUTES.CONSOLE.SETTINGS,
       icon: Settings,
+      goKey: 'K',
     },
   ];
 
@@ -196,6 +214,24 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     personal: t('common.workspaceMode.personal'),
     work: t('common.workspaceMode.work'),
   };
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoaded, setSearchLoaded] = useState(false);
+  const openSearch = () => {
+    setSearchLoaded(true);
+    setSearchOpen(true);
+  };
+  const jumpTargets: ConsoleJumpTarget[] = [...mainNavItems, ...secondaryNavItems].map(item => ({
+    href: item.href,
+    label: t(item.titleKey),
+    key: item.goKey,
+  }));
+  // The inbox owns ⌘K and single-letter keys, so the console keyboard stays off there.
+  useConsoleShortcuts({
+    enabled: !compactNav,
+    targets: jumpTargets,
+    onOpenSearch: openSearch,
+    onGo: href => router.push(href),
+  });
   const handleWorkspaceModeChange = (mode: WorkspaceMode) => {
     if (mode === 'personal' && !isNavigationItemActive(pathname, ROUTES.CONSOLE.MAILBOXES)) {
       router.push(ROUTES.CONSOLE.MAILBOXES);
@@ -225,8 +261,9 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           </Button>
           <Link href={ROUTES.SITE.HOME} className="flex items-center gap-2.5 group">
             <Logo className="h-7 w-7 text-primary transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-active:scale-95" />
-            <span className="hidden text-[15px] font-semibold tracking-[-0.02em] sm:inline">Zmail</span>
+            <span className="hidden text-[14.5px] font-semibold tracking-[-0.02em] sm:inline">Zmail</span>
           </Link>
+          <span aria-hidden="true" className="hidden h-4 w-px bg-[#DCDCE0] sm:block dark:bg-white/10" />
           {organizationEnabled ? (
             <Suspense
               fallback={<div className="h-8 w-9 rounded-md border bg-muted" aria-hidden="true" />}
@@ -250,6 +287,13 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {!compactNav ? (
+            <ConsoleSearchTrigger
+              label={t('console.search.trigger')}
+              onOpen={openSearch}
+              className="mr-1 hidden lg:flex"
+            />
+          ) : null}
           <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>
@@ -274,7 +318,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
                 variant="ghost"
                 isIcon
                 noScale
-                className="h-8 w-8 rounded-full overflow-hidden shadow-[0_0_0_1px_var(--edge-field)] hover:shadow-[0_0_0_1px_var(--edge-field-hover),0_0_0_4px_rgb(0_0_0/0.04)] transition-shadow"
+                className="h-8 w-8 rounded-full overflow-hidden shadow-[0_0_0_1px_var(--edge-field)] hover:shadow-[0_0_0_1px_var(--edge-field-hover)] transition-shadow"
               >
                 <Avatar className="h-full w-full">
                   <AvatarFallback aria-hidden="true" className="bg-bg-surface text-[11px] font-semibold text-text-main">
@@ -300,7 +344,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
               <DropdownMenuItem asChild className="rounded-lg cursor-pointer">
                 <Link href={ROUTES.CONSOLE.SETTINGS}>{t('nav.settings')}</Link>
               </DropdownMenuItem>
-              <div className="h-px bg-border/50 my-1" />
+              <div className="-mx-1 my-1 h-px bg-divider" />
               <DropdownMenuItem
                 className="rounded-lg cursor-pointer text-error focus:bg-destructive/10"
                 onSelect={event => {
@@ -318,6 +362,17 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           </DropdownMenu>
         </div>
       </header>
+
+      {searchLoaded ? (
+        <Suspense fallback={null}>
+          <ConsoleSearchDialog
+            open={searchOpen}
+            onOpenChange={setSearchOpen}
+            targets={jumpTargets}
+            onGo={href => router.push(href)}
+          />
+        </Suspense>
+      ) : null}
 
       {mobileNavLoaded ? (
         <Suspense fallback={null}>
@@ -348,7 +403,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           >
             <div className="flex flex-1 flex-col overflow-x-hidden overflow-y-auto py-2">
               {!compactNav ? (
-                <div className="px-2 pb-2">
+                <div className="px-2.5 pb-3.5">
                   <WorkspaceModeToggle
                     size="sm"
                     className="w-full"
@@ -358,7 +413,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
                   />
                 </div>
               ) : null}
-              <nav className="grid items-start gap-0.5 px-2 text-sm">
+              <nav className="grid items-start gap-px px-2.5 text-sm">
                 {mainNavItems.map(item => {
                   const IconComponent = item.icon;
                   const isActive = isNavigationItemActive(pathname, item.href);
@@ -371,7 +426,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
                       className={cn(
                         'group flex h-8 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
                         isActive
-                          ? 'bg-nav-selected font-medium text-text-main shadow-card'
+                          ? 'bg-nav-selected font-medium text-text-main shadow-pill'
                           : 'text-text-muted hover:bg-nav-hover hover:text-text-main'
                       )}
                     >
@@ -396,7 +451,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
                       className={cn(
                         'flex h-8 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] transition-[background-color,color,box-shadow] duration-150',
                         isActive
-                          ? 'bg-nav-selected font-medium text-text-main shadow-card'
+                          ? 'bg-nav-selected font-medium text-text-main shadow-pill'
                           : 'text-text-muted hover:bg-nav-hover hover:text-text-main'
                       )}
                     >

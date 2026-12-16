@@ -69,7 +69,7 @@ export default async function HomePage() {
             <div className="relative mb-3 grid grid-cols-2 rounded-lg bg-muted p-1">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-background shadow-sm motion-safe:transition-transform motion-safe:duration-200 group-has-[#preview-update:checked]:translate-x-full"
+                className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-background shadow-pill motion-safe:transition-transform motion-safe:duration-200 group-has-[#preview-update:checked]:translate-x-full"
               />
               <label className={previewTabClass}>
                 <input type="radio" className="sr-only" name="mail-preview" defaultChecked />
@@ -82,7 +82,7 @@ export default async function HomePage() {
                 {t('preview.update')}
               </label>
             </div>
-            <div className="grid overflow-hidden rounded-2xl bg-bg-surface shadow-card shadow-sm">
+            <div className="grid overflow-hidden rounded-2xl bg-bg-surface shadow-hairline">
               <div
                 className={`${previewPanelClass} group-has-[#preview-update:checked]:invisible group-has-[#preview-update:checked]:opacity-0`}
               >

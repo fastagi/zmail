@@ -55,7 +55,7 @@ export function MailboxRow({
         flat ? 'pl-3' : 'pl-[29px]',
         rail && 'justify-center px-0 lg:justify-start lg:px-3',
         selected
-          ? 'bg-bg-surface font-medium text-text-main shadow-card dark:bg-[#26262a]'
+          ? 'bg-nav-selected font-medium text-text-main shadow-pill'
           : 'text-text-subtle hover:bg-nav-hover',
         className
       )}

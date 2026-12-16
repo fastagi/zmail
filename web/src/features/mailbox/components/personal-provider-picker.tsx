@@ -398,7 +398,7 @@ export function PersonalProviderPicker({
                     className={cn(
                       'group flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                       isHighlighted
-                        ? 'border-primary bg-primary/5 shadow-xs dark:bg-primary/10'
+                        ? 'border-primary bg-primary/5 dark:bg-primary/10'
                         : 'border-border/80 bg-background hover:border-border-strong hover:bg-muted/40 dark:bg-card/60 dark:hover:bg-muted/30'
                     )}
                   >

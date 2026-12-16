@@ -41,12 +41,13 @@ export function ThemeToggle() {
   return (
     <Select value={selectedTheme} onValueChange={setTheme}>
       <SelectTrigger
+        variant="ghost"
         aria-label={t('toggleTheme')}
         title={t('toggleTheme')}
         data-performance-interaction="theme-selector"
-        className="size-9 justify-center px-0 [&>svg:last-child]:hidden"
+        className="size-[30px] justify-center rounded-[9px] px-0 text-text-muted [&>svg:last-child]:hidden"
       >
-        <ThemeIcon className="size-[1.2rem]" aria-hidden="true" />
+        <ThemeIcon className="size-4 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
         <span className="sr-only">
           <SelectValue />
         </span>

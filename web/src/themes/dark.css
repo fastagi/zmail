@@ -88,28 +88,33 @@
   /* Others */
   --shadow-color: oklch(0 0 0);
 
-  /* Affect surfaces (dark): the primary button inverts to a light pill. */
+  /* Affect depth (dark): the hairline becomes a 7% white edge; the primary button inverts to a light pill. */
   --focus-ring: rgb(77 141 255 / 0.8);
-  --edge-card: var(--aui-d-750);
-  --edge-card-hover: var(--aui-d-650);
-  --edge-field: var(--aui-d-750);
-  --edge-field-hover: var(--aui-d-650);
-  --edge-field-focus: var(--aui-d-550);
+  --edge-card: rgb(255 255 255 / 0.07);
+  --edge-card-hover: rgb(255 255 255 / 0.12);
+  --edge-field: rgb(255 255 255 / 0.1);
+  --edge-field-hover: rgb(255 255 255 / 0.16);
+  --edge-field-focus: rgb(255 255 255 / 0.45);
+  --divider: rgb(255 255 255 / 0.06);
+  --well: rgb(255 255 255 / 0.035);
   --tray: var(--aui-d-950);
   --tray-strong: var(--aui-d-800);
   --scrim: rgb(0 0 0 / 0.5);
-  --aff-card: 0 0 0 1px var(--edge-card), 0 1px 2px rgb(0 0 0 / 0.3);
-  --aff-card-hover: 0 0 0 1px var(--edge-card-hover), 0 2px 8px -1px rgb(0 0 0 / 0.45);
-  --aff-field: 0 0 0 1px var(--edge-field), 0 1px 2px rgb(0 0 0 / 0.3);
-  --aff-field-hover: 0 0 0 1px var(--edge-field-hover), 0 1px 2px rgb(0 0 0 / 0.3);
-  --aff-field-focus: 0 0 0 1px var(--edge-field-focus), 0 0 0 4px rgb(255 255 255 / 0.04);
+  --aff-card: 0 0 0 1px var(--edge-card);
+  --aff-card-hover: 0 0 0 1px var(--edge-card-hover);
+  --aff-field: 0 0 0 1px var(--edge-field);
+  --aff-field-hover: 0 0 0 1px var(--edge-field-hover);
+  --aff-field-focus: 0 0 0 1px var(--edge-field-focus);
+  --aff-pill: 0 0 0 1px rgb(255 255 255 / 0.05);
   --aff-popover: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 10px -4px rgb(0 0 0 / 0.4);
   --aff-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 56px -12px rgb(0 0 0 / 0.7), 0 6px 16px -6px rgb(0 0 0 / 0.4);
+  --aff-tooltip: 0 0 0 1px rgb(255 255 255 / 0.08), 0 6px 16px -4px rgb(0 0 0 / 0.5);
   --btn-primary-fill: linear-gradient(#F4F4F5, #E4E4E7);
   --btn-primary-fill-hover: linear-gradient(#FFFFFF, #ECECEF);
   --btn-primary-edge: linear-gradient(#FFFFFF, #D4D4D8);
+  --btn-primary-edge-hover: linear-gradient(#FFFFFF, #DCDCE0);
   --btn-primary-ink: #121213;
-  --btn-primary-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 4px rgb(0 0 0 / 0.3);
+  --btn-primary-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);

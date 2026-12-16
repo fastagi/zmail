@@ -19,7 +19,9 @@ const textareaVariants = cva(
     variants: {
       variant: {
         outline: "affect-field border bg-bg-surface placeholder:text-[#b5b5b5] dark:placeholder:text-[#5c5c63]",
-        filled: "border border-transparent bg-tray hover:bg-tray-strong focus-visible:bg-bg-surface focus-visible:shadow-field-focus",
+        filled: "border border-transparent bg-tray hover:bg-tray-strong focus-visible:bg-bg-surface focus-visible:shadow-field-focus aria-invalid:shadow-[0_0_0_1px_var(--destructive)]",
+        /** No edge of its own: for a field that sits inside a box that already draws one. */
+        ghost: "border border-transparent bg-transparent",
       },
       error: {
         true: "border-destructive focus-visible:border-destructive text-error placeholder:text-muted-foreground",

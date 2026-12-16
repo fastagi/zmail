@@ -23,9 +23,9 @@ const buttonVariants = cva(
       variant: {
         default: 'affect-primary',
         destructive:
-          'border border-transparent bg-[#d92d20] text-white shadow-[0_0_0_1px_#b42318,0_2px_4px_rgb(0_0_0/0.1),inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-[#c4260f] dark:bg-[#e5484d] dark:hover:bg-[#ec5d5e]',
+          'border border-transparent bg-[#d92d20] text-white shadow-[0_1px_2px_rgb(180_35_24/0.25)] hover:bg-[#c4260f] dark:bg-[#e5484d] dark:hover:bg-[#ec5d5e]',
         outline:
-          'bg-bg-surface text-text-main shadow-[0_0_0_1px_var(--edge-field),0_1px_2px_rgb(0_0_0/0.06)] hover:bg-[#fafafa] hover:shadow-[0_0_0_1px_var(--edge-field-hover),0_1px_2px_rgb(0_0_0/0.06)] dark:hover:bg-[#1f1f22]',
+          'affect-outline bg-bg-surface text-text-main hover:bg-[#fafafa] dark:hover:bg-[#1f1f22]',
         secondary:
           'bg-tray text-text-main hover:bg-tray-strong dark:bg-[#222225] dark:hover:bg-[#2a2a2e]',
         ghost: 'text-text-subtle hover:bg-tray hover:text-text-main dark:hover:bg-[#26262a]',

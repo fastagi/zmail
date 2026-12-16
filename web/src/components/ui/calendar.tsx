@@ -157,7 +157,7 @@ export function Calendar({
           [UI.MonthCaption]: 'flex h-8 items-center justify-center px-16',
           [UI.Dropdowns]: 'flex items-center justify-center gap-1',
           [UI.DropdownRoot]:
-            'relative inline-flex h-8 items-center rounded-md border border-border bg-background shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20',
+            'affect-field relative inline-flex h-8 items-center rounded-md bg-background',
           [UI.Dropdown]:
             'absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0',
           [UI.CaptionLabel]:
@@ -179,7 +179,7 @@ export function Calendar({
           [UI.DayButton]:
             'inline-flex size-8 items-center justify-center rounded-md font-medium transition-colors hover:bg-muted focus-ring disabled:pointer-events-none',
           [SelectionState.selected]:
-            'rounded-md bg-primary text-primary-foreground shadow-button-primary [&>button]:font-semibold [&>button]:hover:bg-primary',
+            'rounded-md bg-primary text-primary-foreground [&>button]:font-semibold [&>button]:hover:bg-primary',
           [DayFlag.today]:
             'rounded-md bg-accent text-accent-foreground after:absolute after:bottom-1 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-primary',
           [DayFlag.outside]: 'text-muted-foreground opacity-45',

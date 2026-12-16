@@ -47,6 +47,7 @@ const selectTriggerVariants = cva(
       variant: {
         outline: "affect-field border bg-bg-surface",
         filled: "border-transparent bg-tray hover:bg-tray-strong focus:bg-bg-surface",
+        ghost: "border border-transparent bg-transparent hover:bg-nav-hover data-[state=open]:bg-nav-hover focus-ring",
       },
     },
     defaultVariants: {

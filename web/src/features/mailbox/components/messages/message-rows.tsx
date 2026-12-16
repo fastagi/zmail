@@ -273,7 +273,7 @@ export function MessageRows({
                   {formatter.format(new Date(row.created_at))}
                 </time>
               </button>
-              <span className="absolute top-2 right-2 flex gap-0.5 rounded-md bg-background/95 opacity-0 shadow-xs transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+              <span className="absolute top-2 right-2 flex gap-0.5 rounded-md bg-bg-surface opacity-0 shadow-popover transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 {mailbox.access.send && !inTrash && (view.kind !== 'archive' || q) ? (
                   <QuickAction
                     label={t('list.archiveRow', { subject })}

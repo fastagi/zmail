@@ -102,7 +102,7 @@ export function WorkspaceModeToggle({
       data-slot="workspace-mode-toggle"
       data-mode={activeMode}
       className={cn(
-        'inline-flex items-center rounded-lg border border-border/80 bg-muted/70 p-0.5 dark:border-border/60 dark:bg-muted/40',
+        'inline-flex items-center gap-0.5 rounded-[11px] bg-[#E9E9EB] p-0.5 dark:bg-white/[0.06]',
         className
       )}
     >
@@ -128,11 +128,11 @@ export function WorkspaceModeToggle({
             onClick={() => selectMode(optionValue)}
             onKeyDown={event => handleKeyDown(event, index)}
             className={cn(
-              'inline-flex flex-row items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
+              'focus-ring inline-flex flex-1 flex-row items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] font-medium transition-all select-none',
+              size === 'sm' ? 'h-[26px] px-2.5 text-[12.5px]' : 'h-8 px-3 text-sm',
               isSelected
-                ? 'bg-background text-foreground shadow-xs ring-1 ring-border/50 dark:bg-card dark:text-foreground dark:ring-border/70'
-                : 'text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground'
+                ? 'bg-bg-surface text-text-main shadow-pill'
+                : 'text-text-muted hover:text-text-main'
             )}
           >
             <Icon className={cn('shrink-0', size === 'sm' ? 'size-3.5' : 'size-4')} aria-hidden="true" />

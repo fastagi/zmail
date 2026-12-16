@@ -2594,6 +2594,7 @@ const messages = {
     send: 'Send',
     sending: 'Sending…',
     shortcutHint: '⌘↵ to send',
+    draftWithAi: 'Draft with AI',
     discard: 'Close quick reply',
     discarded: 'Reply discarded',
     replacedByAi: 'The AI draft replaced what you wrote',

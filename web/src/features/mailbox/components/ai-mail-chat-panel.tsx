@@ -153,7 +153,7 @@ export function AiMailChatPanel({
     <aside
       aria-label={t('copilot.title')}
       data-ai-copilot-panel=""
-      className="my-2.5 mr-2.5 flex min-h-0 w-full flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface shadow-sm max-lg:fixed max-lg:inset-2.5 max-lg:z-40 max-lg:m-0 max-lg:w-auto lg:w-[350px] lg:flex-none xl:w-[380px]"
+      className="my-2.5 mr-2.5 flex min-h-0 w-full flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface max-lg:fixed max-lg:inset-2.5 max-lg:z-40 max-lg:m-0 max-lg:w-auto lg:w-[350px] lg:flex-none xl:w-[380px]"
     >
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
         <div className="min-w-0 flex-1">

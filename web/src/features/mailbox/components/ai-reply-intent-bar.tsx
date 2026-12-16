@@ -81,10 +81,10 @@ export function AiReplyIntentBar({
               aria-pressed={isActive}
               onClick={() => triggerTone(tone)}
               className={cn(
-                'inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50',
+                'inline-flex h-6 items-center rounded-full px-2.5 text-[11.5px] font-medium transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50',
                 isActive
-                  ? 'border-brand/40 bg-brand/10 text-brand'
-                  : 'border-border-subtle bg-bg-canvas text-text-subtle hover:border-border-main hover:bg-nav-hover hover:text-text-main'
+                  ? 'bg-brand/10 text-brand'
+                  : 'bg-tray text-text-subtle hover:bg-tray-strong hover:text-text-main dark:bg-white/[0.06] dark:hover:bg-white/[0.1]'
               )}
             >
               {t(`triage.draft.tones.${tone}`)}

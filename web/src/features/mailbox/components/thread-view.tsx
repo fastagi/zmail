@@ -90,22 +90,41 @@ export interface ReaderLayout {
 }
 
 /** The subject of an open message or thread, sized for the layout. */
-function ReaderSubject({ subject, layout }: { subject: string; layout: ReaderLayout }) {
+function ReaderSubject({
+  subject,
+  layout,
+  meta,
+}: {
+  subject: string;
+  layout: ReaderLayout;
+  /** The thread's status and assignee, shown in the line under the subject. */
+  meta?: ReactNode;
+}) {
   const t = useT('mailbox');
   if (layout.variant !== 'article') {
-    return <h3 className="text-lg font-semibold break-words">{subject || t('list.noSubject')}</h3>;
+    return (
+      <>
+        <h3 className="text-lg font-semibold break-words">{subject || t('list.noSubject')}</h3>
+        {meta}
+      </>
+    );
   }
-  // The mailbox is a label after the subject, as a mail client tags a thread.
+  // One quiet line under the subject: status, assignee and the mailbox, separated by dots.
   return (
-    <header className="mb-[14px] flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <h2 className="min-w-0 text-[24px] leading-[1.3] font-semibold tracking-[-0.02em] break-words">
+    <header className="mb-[14px]">
+      <h2 className="min-w-0 text-[22px] leading-7 font-semibold tracking-[-0.025em] break-words">
         {subject || t('list.noSubject')}
       </h2>
-      {layout.kicker ? (
-        <p className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] bg-row-selected px-2 py-0.5 text-xs text-text-subtle">
-          <Inbox className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{layout.kicker}</span>
-        </p>
+      {meta || layout.kicker ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-text-muted">
+          {layout.kicker ? (
+            <p className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+              <Inbox className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 truncate">{layout.kicker}</span>
+            </p>
+          ) : null}
+          {meta}
+        </div>
       ) : null}
     </header>
   );
@@ -166,14 +185,19 @@ export function ThreadView({
         return (
           <article className={variant === 'article' ? articleClassName : 'space-y-4'}>
             {variant === 'article' ? null : <ReaderToolbar reader={reader} />}
-            <ReaderSubject subject={(revealed.get(newest.id) ?? newest).subject} layout={layout} />
-            {reader.shared ? (
-              <ThreadAssignment
-                mailboxId={reader.mailboxId}
-                threadId={threadId}
-                canSend={reader.canSend}
-              />
-            ) : null}
+            <ReaderSubject
+              subject={(revealed.get(newest.id) ?? newest).subject}
+              layout={layout}
+              meta={
+                reader.shared ? (
+                  <ThreadAssignment
+                    mailboxId={reader.mailboxId}
+                    threadId={threadId}
+                    canSend={reader.canSend}
+                  />
+                ) : undefined
+              }
+            />
             <ol aria-label={t('thread.label')} className="space-y-2">
               {messages.map((message, index) => {
                 // A long thread keeps its first message and the one before the newest; the ones
@@ -240,14 +264,19 @@ export function MessageDetail({
       {(message: MailMessage) => (
         <article className={variant === 'article' ? articleClassName : 'space-y-4'}>
           {variant === 'article' ? null : <ReaderToolbar reader={reader} />}
-          <ReaderSubject subject={(revealed.get(message.id) ?? message).subject} layout={layout} />
-          {reader.shared ? (
-            <ThreadAssignment
-              mailboxId={reader.mailboxId}
-              threadId={message.thread_id}
-              canSend={reader.canSend}
-            />
-          ) : null}
+          <ReaderSubject
+            subject={(revealed.get(message.id) ?? message).subject}
+            layout={layout}
+            meta={
+              reader.shared ? (
+                <ThreadAssignment
+                  mailboxId={reader.mailboxId}
+                  threadId={message.thread_id}
+                  canSend={reader.canSend}
+                />
+              ) : undefined
+            }
+          />
           <MessageCard
             key={message.id}
             message={message}

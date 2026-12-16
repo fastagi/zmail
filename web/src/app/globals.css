@@ -121,7 +121,7 @@
   --shadow-2xl: 0 25px 50px -12px oklch(from var(--shadow-color) l c h / 0.25);
   --shadow-inner: inset 0 2px 4px 0 oklch(from var(--shadow-color) l c h / 0.05);
   --shadow-premium: var(--aff-popover);
-  --shadow-tooltip: 0 0 0 1px rgb(0 0 0 / 0.08), 0 6px 16px -4px rgb(0 0 0 / 0.2);
+  --shadow-tooltip: var(--aff-tooltip);
   --shadow-button: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 1px 3px 0 rgba(0, 0, 0, 0.1);
   --shadow-button-primary: 0 4px 12px -2px oklch(from var(--primary) l c h / 0.3), 0 2px 4px -1px oklch(from var(--primary) l c h / 0.1);
   --shadow-button-destructive: 0 4px 12px -2px oklch(from var(--destructive) l c h / 0.3), 0 2px 4px -1px oklch(from var(--destructive) l c h / 0.1);
@@ -132,6 +132,10 @@
   --shadow-field-focus: var(--aff-field-focus);
   --shadow-popover: var(--aff-popover);
   --shadow-dialog: var(--aff-dialog);
+  --shadow-pill: var(--aff-pill);
+  --shadow-hairline: var(--aff-card);
+  --color-well: var(--well);
+  --color-divider: var(--divider);
   --color-tray: var(--tray);
   --color-tray-strong: var(--tray-strong);
   --ease-affect: cubic-bezier(0.22, 1, 0.36, 1);
@@ -333,7 +337,7 @@
   }
   .affect-field[aria-invalid="true"],
   .affect-field:has([aria-invalid="true"]) {
-    box-shadow: 0 0 0 1px var(--destructive), 0 0 0 4px oklch(from var(--destructive) l c h / 0.1);
+    box-shadow: 0 0 0 1px var(--destructive);
     animation: affect-nudge 320ms var(--ease-affect);
   }
 
@@ -345,7 +349,7 @@
     box-shadow: var(--btn-primary-shadow);
   }
   .affect-primary:hover:not(:disabled) {
-    background: var(--btn-primary-fill-hover) padding-box, var(--btn-primary-edge) border-box;
+    background: var(--btn-primary-fill-hover) padding-box, var(--btn-primary-edge-hover) border-box;
   }
 
   .affect-card {
@@ -359,7 +363,15 @@
     background: var(--tray);
     padding: 4px;
     border-radius: 20px;
-    box-shadow: 0 0 0 1px var(--edge-card);
+    box-shadow: var(--aff-card);
+  }
+
+  /* Outline control: a single hairline that firms on hover. */
+  .affect-outline {
+    box-shadow: var(--aff-field);
+  }
+  .affect-outline:hover:not(:disabled) {
+    box-shadow: var(--aff-field-hover);
   }
 
   .button-lighting {

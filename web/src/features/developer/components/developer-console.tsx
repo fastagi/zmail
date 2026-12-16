@@ -166,7 +166,7 @@ function DeveloperTabs({
                 className={cn(
                   'relative h-8 flex-none justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium',
                   'text-muted-foreground hover:text-foreground',
-                  'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
+                  'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-pill',
                   'lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-lg lg:px-3 lg:py-2 lg:font-normal',
                   'lg:hover:bg-accent/50 lg:hover:text-foreground',
                   'lg:data-[state=active]:bg-accent lg:data-[state=active]:font-medium lg:data-[state=active]:text-foreground lg:data-[state=active]:shadow-none lg:data-[state=active]:ring-0',

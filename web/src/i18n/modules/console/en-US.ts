@@ -4,6 +4,14 @@ const messages = {
   returnToSite: 'Return to site',
   navigation: 'Console navigation',
   openNavigation: 'Open navigation menu',
+  search: {
+    trigger: 'Search or jump to…',
+    title: 'Jump to',
+    description: 'Type the name of a console page, then press Enter to go there.',
+    label: 'Search console pages',
+    placeholder: 'Jump to a page…',
+    empty: 'No page matches.',
+  },
   greeting: {
     hello: 'Hello, {name}',
     late: 'Up late, {name}',
@@ -22,6 +30,7 @@ const messages = {
   },
   home: {
     shortcuts: 'Go to',
+    shortcutsHint: 'Press G then a letter',
     defaultUser: 'there',
     welcomeDescription:
       "Send and receive your organization's mail, manage contacts and templates, and broadcast product updates.",

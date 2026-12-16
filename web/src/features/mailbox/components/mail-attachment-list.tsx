@@ -76,7 +76,7 @@ export default function MailAttachmentList({ message }: { message: MailMessage }
                 disabled={pending !== null}
                 aria-label={t('message.download', { name: attachment.filename })}
                 title={attachment.filename}
-                className="group flex w-full items-center gap-2.5 rounded-xl bg-bg-surface shadow-card py-2 pr-2.5 pl-2 text-left transition-colors hover:border-border hover:bg-row-hover focus-ring disabled:opacity-70"
+                className="group flex w-full items-center gap-2.5 rounded-[10px] bg-bg-surface py-2 pr-2.5 pl-2 text-left shadow-hairline transition-colors hover:bg-row-hover focus-ring disabled:opacity-70"
                 onClick={() => void download(attachment)}
               >
                 <span

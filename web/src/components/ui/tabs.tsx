@@ -60,7 +60,7 @@ function TabsTrigger({
       className={cn(
         "inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-[9px] border border-transparent px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-all focus-ring interactive-subtle",
         "text-muted-foreground hover:text-foreground",
-        "data-[state=active]:bg-bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-card dark:data-[state=active]:bg-[#2a2a2e]",
+        "data-[state=active]:bg-bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-pill dark:data-[state=active]:bg-[#2a2a2e]",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className

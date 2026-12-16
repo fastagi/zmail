@@ -179,7 +179,7 @@ export function MailBotSettingsDialog({
             />
           ) : (
             <>
-              <div className="flex items-start justify-between gap-4 rounded-2xl bg-bg-surface shadow-card p-3.5">
+              <div className="flex items-start justify-between gap-4 rounded-xl bg-well p-3.5">
                 <div className="space-y-0.5">
                   <Label htmlFor={`${idPrefix}-enabled`} className="text-sm font-medium">
                     {t('botSettings.enabledLabel')}

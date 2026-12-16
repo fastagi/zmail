@@ -302,7 +302,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
             id={listId}
             role="listbox"
             aria-label={suggestionsLabel}
-            className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover py-1 text-sm shadow-md"
+            className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl bg-popover py-1 text-sm shadow-popover"
           >
             {suggestions.map((person, index) => (
               <li

@@ -2465,6 +2465,7 @@ const messages = {
     send: '发送',
     sending: '正在发送…',
     shortcutHint: '⌘↵ 发送',
+    draftWithAi: '用 AI 起草',
     discard: '收起快捷回复',
     discarded: '已丢弃这条回复',
     replacedByAi: 'AI 草稿替换了你写的内容',

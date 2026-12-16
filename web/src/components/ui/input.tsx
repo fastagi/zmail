@@ -21,7 +21,7 @@ const inputVariants = cva(
     variants: {
       variant: {
         outline: "affect-field border bg-bg-surface placeholder:text-[#b5b5b5] dark:placeholder:text-[#5c5c63]",
-        filled: "border border-transparent bg-tray hover:bg-tray-strong focus-visible:bg-bg-surface focus-visible:shadow-field-focus",
+        filled: "border border-transparent bg-tray hover:bg-tray-strong focus-visible:bg-bg-surface focus-visible:shadow-field-focus aria-invalid:shadow-[0_0_0_1px_var(--destructive)]",
       },
       error: {
         true: "border-destructive focus-visible:border-destructive text-error placeholder:text-muted-foreground",
@@ -220,7 +220,7 @@ function ColorPicker({
         />
         <div
           aria-hidden="true"
-          className="size-5 rounded-full border border-border-strong/20 shadow-sm shrink-0"
+          className="size-5 rounded-full shrink-0 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)]"
           style={{ backgroundColor: color }}
         />
         <span aria-hidden="true" className="text-sm font-medium font-mono uppercase tracking-wider text-foreground/80 first-letter:uppercase">

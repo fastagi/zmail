@@ -62,7 +62,7 @@ export function ComposeWindowShell({
         data-state={isMinimized ? 'minimized' : 'open'}
         data-compose-mode={windowMode}
         className={cn(
-          'fixed z-50 flex flex-col overflow-hidden border border-border/80 bg-background shadow-2xl',
+          'fixed z-50 flex flex-col overflow-hidden bg-bg-surface shadow-dialog',
           windowMode === 'docked' &&
             'right-5 bottom-0 max-h-[82vh] w-[560px] max-w-[calc(100vw-2rem)] rounded-t-xl',
           windowMode === 'minimized' &&

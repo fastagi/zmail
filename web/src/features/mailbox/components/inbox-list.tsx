@@ -473,7 +473,7 @@ export function InboxList({
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
-                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[10px] px-3 py-2 transition-[background-color,box-shadow] duration-[120ms] focus-ring motion-reduce:transition-none',
+                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[11px] px-3 py-2 transition-[background-color] duration-[120ms] focus-ring motion-reduce:transition-none',
                   showMailbox && 'pb-6',
                   unread &&
                     'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-text-main',
@@ -481,9 +481,7 @@ export function InboxList({
                     ? 'bg-brand-subtle'
                     : selected
                       ? 'bg-row-selected'
-                      : unread
-                        ? 'bg-bg-surface/70 hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
-                        : 'hover:bg-row-hover hover:shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
+                      : 'hover:bg-row-hover'
                 )}
                 onClick={() => onOpen(item)}
                 onKeyDown={event => keyDown(event, item)}
@@ -530,13 +528,13 @@ export function InboxList({
                         title={t('inbox.sourceTitle', {
                           name: displayExternalProviderLabel(item.source, item.mailbox_address),
                         })}
-                        className="shrink-0 rounded-full border border-border px-[6px] text-[11px] text-text-muted"
+                        className="shrink-0 text-[11.5px] text-text-faint"
                       >
                         {displayExternalProviderLabel(item.source, item.mailbox_address)}
                       </span>
                     ) : null}
                     {role ? (
-                      <span className="flex min-w-0 shrink items-center gap-1 rounded-full bg-row-selected px-[7px] text-[11px] text-text-muted group-aria-selected:bg-bg-surface">
+                      <span className="flex min-w-0 shrink items-center gap-1 text-[11.5px] text-text-faint">
                         <LabelDot color={role.color} className="size-1.5" />
                         <span className="truncate">{role.name}</span>
                       </span>

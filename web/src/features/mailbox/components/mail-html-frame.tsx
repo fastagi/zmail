@@ -29,7 +29,7 @@ export function MailHtmlFrame({ html, title }: { html: string; title: string }) 
       srcDoc={frameContentPolicy + safeHtml}
       title={title}
       referrerPolicy="no-referrer"
-      className="animate-fade h-[min(70vh,40rem)] w-full rounded-md border bg-white"
+      className="animate-fade h-[min(70vh,40rem)] w-full bg-white dark:rounded-lg"
     />
   );
 }

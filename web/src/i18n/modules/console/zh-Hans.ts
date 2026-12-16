@@ -7,6 +7,14 @@ const messages = {
   returnToSite: '返回站点',
   navigation: '控制台导航',
   openNavigation: '打开导航菜单',
+  search: {
+    trigger: '搜索或跳转…',
+    title: '跳转到',
+    description: '输入控制台页面名称，按回车前往。',
+    label: '搜索控制台页面',
+    placeholder: '跳转到页面…',
+    empty: '没有匹配的页面。',
+  },
   greeting: {
     hello: '你好，{name}',
     late: '夜深了，{name}',
@@ -24,6 +32,7 @@ const messages = {
   },
   home: {
     shortcuts: '快速前往',
+    shortcutsHint: '按 G 再按字母',
     defaultUser: '朋友',
     welcomeDescription: '在这里收发组织邮件、管理联系人和模板，并向联系人群发产品更新。',
     open: '打开',
