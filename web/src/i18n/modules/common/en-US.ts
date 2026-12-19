@@ -45,9 +45,9 @@ const messages = {
   themeDark: 'Dark',
   themeSystem: 'System',
   workspaceMode: {
-    label: 'Workspace mode',
-    personal: 'Personal',
-    work: 'Work',
+    label: 'Console view',
+    personal: 'Simple',
+    work: 'Full',
   },
 } as const;
 

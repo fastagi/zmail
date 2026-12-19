@@ -173,7 +173,7 @@ describe('console navigation', () => {
 
     expect(screen.getByRole('link', { name: 'Mailboxes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Workspace mode' })).toHaveAttribute(
+    expect(screen.getByRole('radiogroup', { name: 'Console view' })).toHaveAttribute(
       'data-mode',
       'personal'
     );

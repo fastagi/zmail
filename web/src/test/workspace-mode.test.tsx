@@ -91,11 +91,11 @@ describe('WorkspaceModeToggle', () => {
   it('renders an accessible radiogroup and switches between Work and Personal on click', () => {
     render(<WorkspaceModeToggle />);
 
-    const group = screen.getByRole('radiogroup', { name: 'Workspace mode' });
+    const group = screen.getByRole('radiogroup', { name: 'Console view' });
     expect(group).toHaveAttribute('data-mode', 'work');
 
-    const personalRadio = screen.getByRole('radio', { name: 'Personal' });
-    const workRadio = screen.getByRole('radio', { name: 'Work' });
+    const personalRadio = screen.getByRole('radio', { name: 'Simple' });
+    const workRadio = screen.getByRole('radio', { name: 'Full' });
 
     expect(workRadio).toHaveAttribute('aria-checked', 'true');
     expect(personalRadio).toHaveAttribute('aria-checked', 'false');
@@ -118,7 +118,7 @@ describe('WorkspaceModeToggle', () => {
     const onChange = vi.fn();
     render(<WorkspaceModeToggle value="work" onChange={onChange} />);
 
-    const workRadio = screen.getByRole('radio', { name: 'Work' });
+    const workRadio = screen.getByRole('radio', { name: 'Full' });
     fireEvent.keyDown(workRadio, { key: 'ArrowLeft' });
 
     expect(onChange).toHaveBeenCalledWith('personal');

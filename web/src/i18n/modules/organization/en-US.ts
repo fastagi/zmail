@@ -21,10 +21,10 @@ const messages = {
   emptyDescription:
     'Create the first organization to start managing members and organization-owned resources.',
   setup: {
-    personalTitle: 'Personal Email Mode',
+    personalTitle: 'Just your own mail',
     personalDescription:
       'Take over up to 30 personal mailboxes (Gmail, Outlook, 163, QQ, iCloud) in one unified inbox — no team setup needed.',
-    personalSubmit: 'Start in Personal Mode',
+    personalSubmit: 'Start with the simple view',
     orTeam: 'Or set up a team workspace',
     title: 'Name your team',
     description: "Your team owns its mailboxes and members. Next you'll create its first address.",
@@ -59,7 +59,7 @@ const messages = {
     copyAddress: 'Copy {address}',
     addressCopied: 'Copied {address}',
     copyAddressFailed: 'Could not copy address',
-    orConnectOnly: 'Skip for now — just enter Personal Mode',
+    orConnectOnly: 'Skip for now — open the simple view',
     errorTaken: 'That address was just taken. Pick another name or suggestion.',
     errorReserved: 'This address is reserved. Please pick another name.',
     errorInvalid: 'Please enter a valid address prefix.',
