@@ -6,6 +6,10 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+### Added
+
+- **Demo inbox for local development:** with `MOCK_DEMO_INBOX=true`, the development mock gives an organization's first mailbox six labelled demo messages, some already read, one starred and one with a CSV attachment, so the inbox can be checked against the design without a real API.
+
 ### Changed
 
 - **Console view names.** The console toggle formerly labelled Personal / Work now reads

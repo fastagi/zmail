@@ -39,6 +39,7 @@ const defaultDependencies: MockMailboxStoreDependencies = {
     mockOrganizationStore.membershipIdOf(organizationId, userId),
   memberEmails: organizationId => mockOrganizationStore.memberEmails(organizationId),
   rosterInviter: mockOrganizationStore,
+  demoInbox: process.env.MOCK_DEMO_INBOX === 'true',
 };
 
 /**
