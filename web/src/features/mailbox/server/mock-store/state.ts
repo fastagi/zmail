@@ -1,3 +1,4 @@
+import { serverEnv } from '@/config/server-env';
 import { MAIL_TRASH_RETENTION_DAYS, MAILBOX_MAX_MEMBERS } from '@/features/mailbox/schemas';
 import type {
   MailMessage,
@@ -39,7 +40,7 @@ const defaultDependencies: MockMailboxStoreDependencies = {
     mockOrganizationStore.membershipIdOf(organizationId, userId),
   memberEmails: organizationId => mockOrganizationStore.memberEmails(organizationId),
   rosterInviter: mockOrganizationStore,
-  demoInbox: process.env.MOCK_DEMO_INBOX === 'true',
+  demoInbox: serverEnv.MOCK_DEMO_INBOX,
 };
 
 /**

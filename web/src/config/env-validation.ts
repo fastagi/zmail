@@ -93,5 +93,6 @@ export const serverEnvSchema = z.object({
   // Mirrors the API's AUTH_REGISTRATION_ENABLED so the console hides sign-up when it is closed.
   AUTH_REGISTRATION_ENABLED: booleanEnv.default(true),
   MOCK_BFF_ENABLED: booleanEnv.default(false),
+  MOCK_DEMO_INBOX: booleanEnv.default(false),
   SESSION_SECRET: optionalString(z.string().min(32)),
 });
