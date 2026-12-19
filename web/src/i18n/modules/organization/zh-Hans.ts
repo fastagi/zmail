@@ -22,10 +22,10 @@ const messages = {
   emptyTitle: '还没有组织',
   emptyDescription: '创建第一个组织后，即可开始管理成员和组织级资源。',
   setup: {
-    personalTitle: '个人邮箱模式（一键开启）',
+    personalTitle: '只收发自己的邮件',
     personalDescription:
       '直接接管你的 Gmail、Outlook、163、QQ、iCloud 等最多 30 个个人邮箱，统一收发管理，无需创建企业团队。',
-    personalSubmit: '开启个人模式并接入邮箱',
+    personalSubmit: '用简洁视图开始并接入邮箱',
     orTeam: '或者，创建企业团队空间',
     title: '给你的团队起个名字',
     description: '邮箱和成员都归团队所有，接下来就为它开第一个邮箱地址。',
@@ -59,7 +59,7 @@ const messages = {
     copyAddress: '复制 {address}',
     addressCopied: '已复制 {address}',
     copyAddressFailed: '复制邮箱地址失败',
-    orConnectOnly: '暂不领取，直接进入个人模式',
+    orConnectOnly: '暂不领取，直接进入简洁视图',
     errorTaken: '这个地址刚刚被领走了，请换一个名字或点击推荐。',
     errorReserved: '这个地址为系统保留，请换一个名字。',
     errorInvalid: '请输入有效的邮箱前缀。',

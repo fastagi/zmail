@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Building2, User } from 'lucide-react';
+import { Inbox, LayoutGrid } from 'lucide-react';
 
 import {
   useWorkspaceModeStore,
@@ -29,16 +29,16 @@ export interface WorkspaceModeToggleProps {
 const MODE_OPTIONS: ReadonlyArray<{
   value: WorkspaceMode;
   defaultLabel: string;
-  Icon: typeof User;
+  Icon: typeof Inbox;
 }> = [
-  { value: 'personal', defaultLabel: 'Personal', Icon: User },
-  { value: 'work', defaultLabel: 'Work', Icon: Building2 },
+  { value: 'personal', defaultLabel: 'Simple', Icon: Inbox },
+  { value: 'work', defaultLabel: 'Full', Icon: LayoutGrid },
 ];
 
 export function WorkspaceModeToggle({
   value,
   onChange,
-  ariaLabel = 'Workspace mode',
+  ariaLabel = 'Console view',
   labels,
   size = 'default',
   className,

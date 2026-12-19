@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 
+/**
+ * A browser-local console view, not a data boundary: both values show the same organization,
+ * mailboxes, and permissions. The UI calls them "Simple" (`personal`, management sections hidden)
+ * and "Full" (`work`). The stored ids stay so saved preferences keep working.
+ */
 export type WorkspaceMode = 'personal' | 'work';
 
 export const WORKSPACE_MODE_STORAGE_KEY = 'zmail.workspace_mode';

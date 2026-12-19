@@ -6,6 +6,13 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+### Changed
+
+- **Console view names.** The console toggle formerly labelled Personal / Work now reads
+  Simple / Full under "Console view", in English and Chinese, with matching onboarding buttons.
+  It only hides or shows management sections for the same organization and was never a data
+  boundary; the stored `zmail.workspace_mode` values are unchanged.
+
 ## v0.28.1 — 2026-12-16
 
 ### Security

@@ -48,9 +48,9 @@ const messages = {
   themeDark: '深色',
   themeSystem: '跟随系统',
   workspaceMode: {
-    label: '工作区模式',
-    personal: '个人',
-    work: '企业',
+    label: '控制台视图',
+    personal: '简洁',
+    work: '完整',
   },
 } as const satisfies LocaleMessageShape<CommonMessages>;
 
