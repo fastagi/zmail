@@ -70,7 +70,6 @@ export function MailZoneNameservers({
 }) {
   const t = useT('mailbox');
   const name = { zone: zone.name };
-  const open = matchingRegistrar(zone.original_name_servers);
 
   return (
     <div className="space-y-4 rounded-md border bg-muted/30 p-3">
@@ -78,21 +77,7 @@ export function MailZoneNameservers({
         <h4 className="text-sm font-semibold">{t('domain.nameserversTitle', name)}</h4>
         <p className="text-sm text-muted-foreground">{t('domain.nameserversDescription', name)}</p>
       </div>
-      <ul aria-label={t('domain.nameserversLabel')} className="space-y-1">
-        {zone.name_servers.map(server => (
-          <li
-            key={server}
-            className="flex w-fit max-w-full items-center gap-1 rounded-md border bg-background px-2 py-1 font-mono text-sm"
-          >
-            <span className="min-w-0 break-all">{server}</span>
-            <CopyButton
-              value={server}
-              label={t('domain.copyNameServer', { server })}
-              copiedLabel={t('domain.copied')}
-            />
-          </li>
-        ))}
-      </ul>
+      <NameServerList servers={zone.name_servers} />
       <div className="space-y-1">
         <h5 id={`mail-zone-${zone.id}-next`} className="text-sm font-medium">
           {t('domain.nameserversNextTitle')}
@@ -132,30 +117,63 @@ export function MailZoneNameservers({
         </div>
       ) : null}
 
-      <div className="space-y-2">
-        <h5 className="text-sm font-medium">{t('domain.registrarsTitle')}</h5>
-        <div className="divide-y rounded-md border bg-background">
-          {registrars.map(registrar => (
-            <details key={registrar.key} open={registrar.key === open} className="group px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium focus-ring">
-                {t(`domain.registrar${registrar.key}`)}
-              </summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>{t(`domain.registrar${registrar.key}Step1`)}</li>
-                <li>{t(`domain.registrar${registrar.key}Step2`, name)}</li>
-                <li>{t(`domain.registrar${registrar.key}Step3`)}</li>
-              </ol>
-            </details>
-          ))}
-        </div>
-      </div>
+      <RegistrarGuides zone={zone} />
 
       <ImportedRecords zone={zone} />
     </div>
   );
 }
 
-function ImportedRecords({ zone }: { zone: MailZone }) {
+/** The two name servers to set at the registrar, each with a copy button. */
+export function NameServerList({ servers }: { servers: readonly string[] }) {
+  const t = useT('mailbox');
+  return (
+    <ul aria-label={t('domain.nameserversLabel')} className="space-y-1">
+      {servers.map(server => (
+        <li
+          key={server}
+          className="flex w-fit max-w-full items-center gap-1 rounded-md border bg-background px-2 py-1 font-mono text-sm"
+        >
+          <span className="min-w-0 break-all">{server}</span>
+          <CopyButton
+            value={server}
+            label={t('domain.copyNameServer', { server })}
+            copiedLabel={t('domain.copied')}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How to change name servers at each registrar; the domain's own one starts open. */
+export function RegistrarGuides({ zone }: { zone: MailZone }) {
+  const t = useT('mailbox');
+  const name = { zone: zone.name };
+  const open = matchingRegistrar(zone.original_name_servers);
+  return (
+    <div className="space-y-2">
+      <h5 className="text-sm font-medium">{t('domain.registrarsTitle')}</h5>
+      <div className="divide-y rounded-md border bg-background">
+        {registrars.map(registrar => (
+          <details key={registrar.key} open={registrar.key === open} className="group px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium focus-ring">
+              {t(`domain.registrar${registrar.key}`)}
+            </summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>{t(`domain.registrar${registrar.key}Step1`)}</li>
+              <li>{t(`domain.registrar${registrar.key}Step2`, name)}</li>
+              <li>{t(`domain.registrar${registrar.key}Step3`)}</li>
+            </ol>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What Cloudflare copied from the domain's DNS before the name servers change. */
+export function ImportedRecords({ zone }: { zone: MailZone }) {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   const records = useListDnsRecords(organizationId, zone.id);

@@ -80,7 +80,6 @@ const messages = {
       progress: '{done} of {total} done',
       state: {
         done: 'Done',
-        skipped: 'Skipped',
         waiting: 'In progress',
       },
       team: {
@@ -94,9 +93,6 @@ const messages = {
         hint: 'Mail from @your-company.com earns more trust than a shared address. Zmail sets up the mail records; you change the name servers at your registrar once, which usually takes effect within a few hours.',
         action: 'Connect domain',
         view: 'See progress',
-        skip: 'Just for me — use @{shared}',
-        skipped: 'Using @{shared} for now.',
-        undoSkip: 'Connect a domain instead',
         pendingZone:
           'Waiting for the name servers of {zone} to change at your registrar. Zmail checks every 10 minutes and finishes the rest by itself.',
         settingUp: 'Setting up the mail records for {domain}. This takes about a minute.',

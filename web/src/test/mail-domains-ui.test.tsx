@@ -562,7 +562,7 @@ describe('organization mail domains', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Connect' }).closest('form')!);
 
     expect(
-      await screen.findByText('Review the choice above, then press Connect again.')
+      await screen.findByText(/Another service receives mail for this domain, so “Send only” is chosen/u)
     ).toBeInTheDocument();
     expect(state.connect.mutateAsync).not.toHaveBeenCalled();
   });

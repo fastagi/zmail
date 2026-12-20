@@ -71,8 +71,11 @@ function ConsoleNavigation() {
   const router = useRouter();
   const t = useT();
   const user = useAuthStore.use.user();
-  const spaces = useSpaces(isWebFeatureEnabled('organization'));
-  useEnsurePersonalSpace(spaces);
+  const chosen = useSpaces(isWebFeatureEnabled('organization'));
+  useEnsurePersonalSpace(chosen);
+  // Only the personal space has the accounts page, so its menu shows before the address says so.
+  const onAccounts = isNavigationItemActive(pathname, ROUTES.CONSOLE.ACCOUNTS);
+  const spaces = onAccounts && chosen.personal ? { ...chosen, active: chosen.personal } : chosen;
   const memberFeatures = useChosenMemberFeatures(
     isWebFeatureEnabled('organization') && isWebFeatureEnabled('mailbox')
   );
@@ -94,7 +97,7 @@ function ConsoleNavigation() {
   const misplaced =
     inPersonal && isTeamPath(pathname)
       ? ROUTES.CONSOLE.MAILBOXES
-      : active && !inPersonal && isNavigationItemActive(pathname, ROUTES.CONSOLE.ACCOUNTS)
+      : onAccounts && chosen.active && chosen.active.kind !== 'personal'
         ? pathname
         : null;
   useEffect(() => {
@@ -116,10 +119,7 @@ function ConsoleNavigation() {
     setSearchOpen(true);
   };
   const jumpItems = inPersonal
-    ? [
-        ...team.main.filter(item => isPersonalPath(item.href)),
-        ...account,
-      ]
+    ? [...team.main.filter(item => isPersonalPath(item.href)), ...account]
     : [...team.main, ...team.outreach, ...team.manage, ...account];
   const jumpTargets: ConsoleJumpTarget[] = jumpItems.map(item => ({
     href: item.href,

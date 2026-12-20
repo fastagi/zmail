@@ -73,6 +73,18 @@ describe('organization admin area', () => {
     expect(state.notFound).toHaveBeenCalled();
   });
 
+  it('a member reaches the mail setup, which says whom to ask', () => {
+    state.role = 'member';
+    state.pathname = '/console/admin/setup';
+    renderWithMessages(
+      <AdminShell>
+        <p>ask an admin</p>
+      </AdminShell>
+    );
+    expect(screen.getByText('ask an admin')).toBeInTheDocument();
+    expect(state.notFound).not.toHaveBeenCalled();
+  });
+
   it('owners and admins see the page', () => {
     for (const role of ['owner', 'admin']) {
       state.role = role;

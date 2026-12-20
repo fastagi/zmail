@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   pathname: '/console/emails',
   search: '',
   organizations: [] as unknown[] | undefined,
+  failed: false,
   replace: vi.fn(),
   push: vi.fn(),
   ensure: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/config/features', () => ({
 vi.mock('@/features/organization/hooks/use-organizations', () => ({
   useOrganizations: () => ({
     data: state.organizations ? { items: state.organizations } : undefined,
+    isPending: !state.organizations && !state.failed,
   }),
   useEnsurePersonalOrganization: () => ({ mutate: state.ensure, isIdle: true }),
 }));
@@ -138,10 +140,23 @@ describe('console navigation', () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
+  it('guesses no menu while the spaces load, and keeps the team pages when they cannot', () => {
+    state.organizations = undefined;
+    const view = render(layoutTree());
+    expect(sidebar().queryByRole('link', { name: 'Delivery log' })).not.toBeInTheDocument();
+
+    state.failed = true;
+    view.rerender(layoutTree());
+    expect(sidebar().getByRole('link', { name: 'Delivery log' })).toBeInTheDocument();
+    state.failed = false;
+  });
+
   it('opens the accounts page in the personal space even when a team was active', () => {
     state.pathname = '/console/accounts';
     render(layoutTree());
     expect(state.replace).toHaveBeenCalledWith('/console/accounts?org=1');
+    // The personal menu is there at once, without waiting for the new address.
+    expect(screen.queryByRole('link', { name: 'Delivery log' })).not.toBeInTheDocument();
   });
 
   it('switches between the personal space and the teams from one menu', () => {
