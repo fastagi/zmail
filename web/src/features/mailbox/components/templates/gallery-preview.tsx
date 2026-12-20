@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type KeyboardEvent } from 'react';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { PageNote } from '@/components/common/page';
@@ -45,6 +46,7 @@ export function GalleryPreview({
   content,
   brand,
   hasBrand,
+  apiHref,
   previous,
   next,
   onMove,
@@ -57,6 +59,8 @@ export function GalleryPreview({
   content: TemplateContent;
   brand: TemplateBrand;
   hasBrand: boolean;
+  /** Where a transactional template becomes one of the team's; null without the right to add it. */
+  apiHref: string | null;
   previous: TemplateEntry | undefined;
   next: TemplateEntry | undefined;
   onMove: (entry: TemplateEntry) => void;
@@ -66,6 +70,7 @@ export function GalleryPreview({
   onClosed: () => void;
 }) {
   const t = useT('mailbox');
+  const transactional = entry.kind === 'transactional';
   const [device, setDevice] = useState(startingDevice);
   const [dark, setDark] = useState(false);
 
@@ -208,12 +213,13 @@ export function GalleryPreview({
                     </div>
                   ))}
                 </dl>
-                {'first_name' in content.samples ? (
+                {entry.uses.includes('broadcast') && 'first_name' in content.samples ? (
                   <p className="mt-3 text-[13px] leading-[19px] text-text-muted">
                     {t('templates.gallery.variablesHint')}
                   </p>
                 ) : null}
               </div>
+              {transactional ? <PageNote>{t('templates.gallery.apiNotice')}</PageNote> : null}
               {content.note ? <PageNote>{content.note}</PageNote> : null}
               {entry.uses.includes('broadcast') ? (
                 <PageNote>{t('templates.gallery.adsNotice')}</PageNote>
@@ -221,9 +227,19 @@ export function GalleryPreview({
             </div>
           </div>
           <div className="flex flex-col gap-2 border-t border-divider p-4 lg:border-l">
-            <Button type="button" className="w-full max-sm:h-11" onClick={onUse}>
-              {t('templates.gallery.use')}
-            </Button>
+            {!transactional ? (
+              <Button type="button" className="w-full max-sm:h-11" onClick={onUse}>
+                {t('templates.gallery.use')}
+              </Button>
+            ) : apiHref ? (
+              <Button asChild className="w-full max-sm:h-11">
+                <Link href={apiHref}>{t('templates.gallery.useWithApi')}</Link>
+              </Button>
+            ) : (
+              <p className="text-[13px] leading-[19px] text-text-muted">
+                {t('templates.gallery.askToAdd')}
+              </p>
+            )}
             <Button
               type="button"
               variant="outline"

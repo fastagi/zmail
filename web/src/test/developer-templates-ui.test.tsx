@@ -4,8 +4,12 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeveloperConsole } from '@/features/developer';
+import type { MailTemplateInput } from '@/features/mailbox/types';
+import { templateCatalog } from '@/features/mailbox/utils/template-gallery/catalog';
+import { templateFallbacks } from '@/features/mailbox/utils/template-render';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
+import { locales } from '@/i18n/locales';
 import { messages } from '@/i18n/modules';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -78,6 +82,8 @@ vi.mock('@/features/api-key/services/api-key-service', () => ({
     revoke: vi.fn(),
   },
 }));
+
+const transactionalEntries = templateCatalog.filter(entry => entry.kind === 'transactional');
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -184,6 +190,71 @@ describe('developer console', () => {
     expect(
       screen.getByText('Only owners, admins, and developers can change transactional templates.')
     ).toBeInTheDocument();
+  });
+
+  it.each(transactionalEntries)(
+    'prefills the dialog with $slug, and what it saves meets the contract',
+    async entry => {
+      state.templates.data = [];
+      state.save.mutateAsync.mockResolvedValue(template());
+      for (const language of locales) {
+        window.sessionStorage.clear();
+        state.save.mutateAsync.mockClear();
+        state.search = `org=1&tab=templates&starter=${entry.slug}&lang=${language}`;
+        const view = renderConsole();
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByLabelText('Key')).toHaveValue(entry.slug);
+        expect(state.replace).toHaveBeenLastCalledWith(
+          '/console/developers?org=1&tab=templates&mode=live',
+          { scroll: false }
+        );
+        fireEvent.change(within(dialog).getByLabelText('Sender local part'), {
+          target: { value: 'no-reply' },
+        });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(state.save.mutateAsync).toHaveBeenCalledOnce());
+        const [{ input }] = state.save.mutateAsync.mock.calls[0] as [{ input: MailTemplateInput }];
+        // The rules of "Transactional templates" in contracts/mail/DELIVERY.md.
+        expect(input.kind).toBe('transactional');
+        expect(input.key).toMatch(/^[a-z][a-z0-9-]{0,63}$/u);
+        expect(input.from_address).toBe('no-reply@acme.example');
+        expect(input.design).toBeNull();
+        const uses = templateFallbacks({
+          subject: input.subject,
+          html: input.html ?? '',
+          text: input.text ?? '',
+        });
+        const declared = [...(input.variable_definitions ?? [])];
+        expect(declared.map(item => item.name).sort()).toEqual(uses?.map(use => use.name));
+        for (const { name, secret, required } of declared) {
+          expect({ secret, required }).toEqual(entry.definitions?.[name]);
+          if (secret) expect(required).toBe(true);
+          expect(uses?.find(use => use.name === name)?.fallback === null).toBe(required);
+          expect(input.sample_variables?.[name]).toBeTruthy();
+        }
+        view.unmount();
+      }
+    }
+  );
+
+  it('asks before a library template replaces an unfinished one', async () => {
+    state.search = 'org=1&tab=templates';
+    const first = renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'New template' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Half done' } });
+    first.unmount();
+
+    state.search = 'org=1&tab=templates&starter=signup-code';
+    const second = renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep mine' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Half done');
+    second.unmount();
+
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace it' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Sign-up code');
+    // `signup-code` is taken by the team's own template.
+    expect(screen.getByLabelText('Key')).toHaveValue('signup-code-2');
   });
 
   it('a developer writes templates only from domains in their scope', async () => {

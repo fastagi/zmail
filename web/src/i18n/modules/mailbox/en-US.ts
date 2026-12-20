@@ -1429,6 +1429,10 @@ const messages = {
     askForTemplate: 'Ask an owner or admin to add one.',
     createMailbox: 'Create a mailbox',
     testAskForMailbox: 'Ask an admin for a mailbox you can send from.',
+    more: 'More',
+    copyApiExample: 'Copy API example',
+    apiExampleCopied: 'API example copied',
+    apiExampleCopyFailed: 'Could not copy. Check that your browser allows it.',
     gallery: {
       title: 'Template library',
       description: 'Pick an email, make it yours, and send it.',
@@ -1458,6 +1462,9 @@ const messages = {
       variables: 'Filled in when you send',
       variablesHint: 'Contact names are filled in for you.',
       use: 'Use template',
+      useWithApi: 'Use with the API',
+      apiNotice: 'For mail your app sends, such as codes and receipts. Needs a verified domain.',
+      askToAdd: 'Ask an admin or a developer on your team to add this one.',
       adsNotice:
         'Sending ads? Make sure recipients agreed to receive them, and follow the subject rules where they live. In mainland China, start the subject with “AD” or “广告”.',
       previous: 'Previous template',

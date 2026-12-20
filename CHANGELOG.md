@@ -18,11 +18,11 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 - **Pricing page.** `/pricing` says what Zmail costs today, and the home page compares the hosted
   service with running it yourself.
 - **Template library.** The templates page offers ready-made emails in English and Chinese, replacing
-  the three starters: nine to use today, with seven more for app mail in the catalogue until the
-  developer page can open them. A team sets its name, logo, button color, and address once
+  the three starters. Seven are for mail an app sends, such as codes and receipts, and open on the
+  developer page with their variables declared. A team sets its name, logo, button color, and address once
   per browser, previews a template on a desktop, on a phone, and in the dark, and starts an unsaved
-  copy in the editor. A saved template opens straight in a new broadcast, and a test send goes to the
-  signed-in person by default.
+  copy in the editor. A saved template opens straight in a new broadcast or copies as an API example,
+  and a test send goes to the signed-in person by default.
 
 ### Changed
 

@@ -6,8 +6,10 @@ import {
   AlertCircle,
   ArrowLeft,
   Code2,
+  Copy,
   LayoutTemplate,
   Megaphone,
+  MoreHorizontal,
   Save,
   Send,
   Trash2,
@@ -16,6 +18,12 @@ import {
 import { PageHeader, PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -137,15 +145,30 @@ export function TemplateEditor({
           )}
         >
           {editor.savedId !== null ? (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={editor.saving}
-              icon={<Trash2 className="size-4" />}
-              onClick={() => editor.setDeleting(true)}
-            >
-              {t('templates.delete')}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={editor.saving}
+                  icon={<MoreHorizontal className="size-4" />}
+                >
+                  {t('templates.more')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {organization.features.api_keys && !editor.dirty ? (
+                  <DropdownMenuItem onSelect={() => void editor.copyApiExample()}>
+                    <Copy className="size-4" aria-hidden="true" />
+                    {t('templates.copyApiExample')}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem variant="destructive" onSelect={() => editor.setDeleting(true)}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  {t('templates.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           <Button
             type="button"

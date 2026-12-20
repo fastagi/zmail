@@ -303,6 +303,12 @@ const messages = {
     saved: 'Template saved',
     sent24h: '{count} sent in the last 24 hours',
   },
+  starter: {
+    title: 'Replace your unfinished template?',
+    description: 'You have a new template that is not saved yet. “{name}” would replace it.',
+    keep: 'Keep mine',
+    replace: 'Replace it',
+  },
   dialog: {
     createTitle: 'New transactional template',
     editTitle: 'Edit transactional template',

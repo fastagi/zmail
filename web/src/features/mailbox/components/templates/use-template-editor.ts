@@ -24,6 +24,7 @@ import {
   type MailboxErrorKey,
 } from '@/features/mailbox/utils/mailbox-error';
 import { emptyDesign, type TemplateDesign } from '@/features/mailbox/utils/template-design';
+import { apiExample } from '@/features/mailbox/utils/template-gallery/api-example';
 import { freeTemplateName } from '@/features/mailbox/utils/template-gallery/apply-brand';
 import { renderTemplate, templateVariables } from '@/features/mailbox/utils/template-render';
 import { useT } from '@/i18n';
@@ -159,7 +160,26 @@ export function useTemplateEditor({
     setTesting(true);
   };
 
+  const copyApiExample = async () => {
+    if (savedId === null) return;
+    const sender = (mailboxes.data ?? []).find(mailbox => mailbox.access.send);
+    try {
+      await navigator.clipboard.writeText(
+        apiExample({
+          from: sender?.address,
+          templateId: savedId,
+          variables: variables ?? [],
+          samples: draft.samples,
+        })
+      );
+      toast.success(t('templates.apiExampleCopied'));
+    } catch {
+      toast.error(t('templates.apiExampleCopyFailed'));
+    }
+  };
+
   return {
+    copyApiExample,
     leave: leaveGuard.leave,
     stay: leaveGuard.stay,
     draft,

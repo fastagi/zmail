@@ -293,6 +293,12 @@ const messages = {
     saved: '模板已保存',
     sent24h: '近 24 小时发送 {count} 封',
   },
+  starter: {
+    title: '替换还没保存的模板？',
+    description: '你有一个新模板还没保存，使用「{name}」会替换它。',
+    keep: '保留我的',
+    replace: '替换',
+  },
   dialog: {
     createTitle: '新建事务模板',
     editTitle: '编辑事务模板',

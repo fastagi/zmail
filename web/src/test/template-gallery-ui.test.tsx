@@ -60,14 +60,14 @@ describe('template library', () => {
     expect(await screen.findByText('No templates yet')).toBeInTheDocument();
   });
 
-  it('filters by category in the address and hides what has no way to be used yet', async () => {
+  it('filters by category in the address', async () => {
     renderPage();
-    expect(await screen.findByText('9 templates')).toBeInTheDocument();
+    expect(await screen.findByText('16 templates')).toBeInTheDocument();
     const categories = screen.getByRole('group', { name: 'Category' });
-    expect(within(categories).queryByRole('button', { name: 'Account' })).toBeNull();
-    expect(within(categories).queryByRole('button', { name: 'Billing' })).toBeNull();
-    expect(screen.queryByText(/Use with the API|Saved replies/u)).toBeNull();
-
+    fireEvent.click(within(categories).getByRole('button', { name: 'Account' }));
+    expect(await screen.findByText('4 templates')).toBeInTheDocument();
+    fireEvent.click(within(categories).getByRole('button', { name: 'Billing' }));
+    expect(await screen.findByText('3 templates')).toBeInTheDocument();
     fireEvent.click(within(categories).getByRole('button', { name: 'Replies' }));
     expect(await screen.findByText('3 templates')).toHaveAttribute('role', 'status');
     expect(window.location.search).toBe('?org=1&view=gallery&category=reply');
@@ -79,7 +79,7 @@ describe('template library', () => {
 
   it('searches both languages and clears the filters', async () => {
     renderPage();
-    await screen.findByText('9 templates');
+    await screen.findByText('16 templates');
     const search = screen.getByRole('searchbox', { name: 'Search the library' });
     fireEvent.change(search, { target: { value: '面试' } });
     expect(screen.getByText('1 template')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('template library', () => {
     fireEvent.change(search, { target: { value: 'nothing like it' } });
     expect(screen.getByText('No templates match.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getByText('9 templates')).toBeInTheDocument();
+    expect(screen.getByText('16 templates')).toBeInTheDocument();
   });
 
   it('keeps the template language apart from the interface language', async () => {
@@ -119,14 +119,14 @@ describe('template library', () => {
   });
 
   it('moves with the arrow keys and gives the focus back to the card', async () => {
-    const card = await openPreview('Welcome');
-    const dialog = screen.getByRole('dialog', { name: 'Welcome' });
+    const card = await openPreview('Sign-up code');
+    const dialog = screen.getByRole('dialog', { name: 'Sign-up code' });
     expect(within(dialog).getByRole('button', { name: 'Previous template' })).toBeDisabled();
     fireEvent.keyDown(dialog, { key: 'ArrowLeft' });
-    expect(screen.getByRole('dialog', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Sign-up code' })).toBeInTheDocument();
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
-    expect(await screen.findByRole('dialog', { name: 'Product update' })).toBeInTheDocument();
-    expect(window.location.search).toContain('template=product-update');
+    expect(await screen.findByRole('dialog', { name: 'Password reset' })).toBeInTheDocument();
+    expect(window.location.search).toContain('template=password-reset');
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -134,12 +134,44 @@ describe('template library', () => {
     await waitFor(() => expect(card).toHaveFocus());
   });
 
-  it.each(['no-such-template', 'signup-code'])('says %s is not in the library', async slug => {
-    window.history.replaceState(null, '', `${page}?org=1&view=gallery&template=${slug}`);
+  it('says an unknown template is not in the library', async () => {
+    window.history.replaceState(null, '', `${page}?org=1&view=gallery&template=no-such-template`);
     renderPage();
     expect(await screen.findByText('This template is not in the library.')).toBeInTheDocument();
-    expect(await screen.findByText('9 templates')).toBeInTheDocument();
+    expect(await screen.findByText('16 templates')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('takes a transactional template to the developer page', async () => {
+    window.history.replaceState(null, '', `${page}?org=1&view=gallery&lang=zh-Hans`);
+    await openPreview('注册验证码');
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Needs a verified domain/u)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Use template' })).toBeNull();
+    expect(within(dialog).getByRole('link', { name: 'Use with the API' })).toHaveAttribute(
+      'href',
+      '/console/developers?org=1&tab=templates&starter=signup-code&lang=zh-Hans'
+    );
+  });
+
+  it('tells a member without developer access whom to ask', async () => {
+    inTeam(1, 'Acme', {
+      role: 'member',
+      features: {
+        broadcasts: true,
+        contacts: true,
+        templates: true,
+        api_keys: true,
+        mail_clients: true,
+        developer: false,
+      },
+    });
+    await openPreview('Payment receipt');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('Ask an admin or a developer on your team to add this one.')
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: 'Use with the API' })).toBeNull();
   });
 
   it('opens again after the library could not load', async () => {
@@ -150,12 +182,12 @@ describe('template library', () => {
     expect(await screen.findByText(/Could not open the library/u)).toBeInTheDocument();
     load.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('9 templates')).toBeInTheDocument();
+    expect(await screen.findByText('16 templates')).toBeInTheDocument();
   });
 
   it('checks the brand, keeps it for this team only, and shows it in every template', async () => {
     const view = renderPage();
-    await screen.findByText('9 templates');
+    await screen.findByText('16 templates');
     fireEvent.click(screen.getByRole('button', { name: 'Set up brand' }));
     const dialog = screen.getByRole('dialog', { name: 'Your brand' });
     const type = (label: string, value: string) =>
@@ -208,7 +240,7 @@ describe('template library', () => {
       },
     });
     renderPage();
-    await screen.findByText('9 templates');
+    await screen.findByText('16 templates');
     fireEvent.click(screen.getByRole('button', { name: 'Set up brand' }));
     fireEvent.change(screen.getByLabelText('Brand name'), { target: { value: 'Atlas' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save brand' }));
@@ -247,10 +279,12 @@ describe('template library', () => {
   });
 });
 
-function inTeam(id: number, name: string) {
+function inTeam(id: number, name: string, overrides: Record<string, unknown> = {}) {
   const at = '2026-11-16T10:00:00Z';
   state.organizations.data = {
-    items: [{ id, name, slug: 'team', role: 'owner', created_at: at, updated_at: at }],
+    items: [
+      { id, name, slug: 'team', role: 'owner', created_at: at, updated_at: at, ...overrides },
+    ],
   };
 }
 

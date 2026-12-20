@@ -1373,6 +1373,10 @@ const messages = {
     askForTemplate: '请联系所有者或管理员添加。',
     createMailbox: '创建邮箱',
     testAskForMailbox: '请联系管理员分配可以发信的邮箱。',
+    more: '更多',
+    copyApiExample: '复制 API 示例',
+    apiExampleCopied: 'API 示例已复制',
+    apiExampleCopyFailed: '复制失败，请检查浏览器是否允许。',
     gallery: {
       title: '模板库',
       description: '选一封邮件，改成你的，然后发送。',
@@ -1402,6 +1406,9 @@ const messages = {
       variables: '发送时填写',
       variablesHint: '联系人姓名会自动填入。',
       use: '使用模板',
+      useWithApi: '用于 API',
+      apiNotice: '用于你的应用自动发送的邮件，例如验证码和收据。需要已验证的域名。',
+      askToAdd: '请团队的管理员或开发者添加这个模板。',
       adsNotice:
         '发送广告前，请确认对方同意接收，并遵守当地的标题要求。在中国大陆，标题最前面需注明「广告」或「AD」。',
       previous: '上一个模板',

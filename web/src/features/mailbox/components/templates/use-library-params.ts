@@ -4,8 +4,10 @@ import { useCallback } from 'react';
 import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 
-import { libraryCategories } from '@/features/mailbox/utils/template-gallery/catalog';
-import type { TemplateCategory } from '@/features/mailbox/utils/template-gallery/types';
+import {
+  templateCategories,
+  type TemplateCategory,
+} from '@/features/mailbox/utils/template-gallery/types';
 import { locales, type Locale } from '@/i18n';
 
 const VIEW_PARAM = 'view';
@@ -48,8 +50,7 @@ export function useLibraryParams() {
 
   return {
     open: params.get(VIEW_PARAM) === LIBRARY_VIEW,
-    category: (libraryCategories.find(category => category === categoryParam) ??
-      null) as TemplateCategory | null,
+    category: templateCategories.find(category => category === categoryParam) ?? null,
     language: locales.find(locale => locale === languageParam) ?? interfaceLanguage,
     template: params.get(TEMPLATE_PARAM),
     openLibrary: useCallback(() => writeParams({ [VIEW_PARAM]: LIBRARY_VIEW }, 'push'), []),

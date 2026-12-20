@@ -494,17 +494,45 @@ describe('mail templates console', () => {
     expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
   });
 
+  it('copies an API example with the saved template, and only with the API keys grant', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const view = renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    openMore();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy API example' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('API example copied'));
+    const body = JSON.parse(writeText.mock.calls[0]?.[0] as string) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(['from', 'to', 'template']);
+    expect(body.to).toEqual(['recipient@example.com']);
+    expect(body.template).toMatchObject({ id: 4 });
+    vi.unstubAllGlobals();
+    view.unmount();
+
+    asMember({ api_keys: false });
+    renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    openMore();
+    expect(screen.getByRole('menuitem', { name: 'Delete template' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Copy API example' })).toBeNull();
+  });
+
   it('deletes a template after confirmation and returns to the list', async () => {
     state.remove.mutateAsync.mockResolvedValue(undefined);
     renderTemplates();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete template' }));
+    openMore();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete template' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(state.remove.mutateAsync).toHaveBeenCalledWith(4));
     expect(toast.success).toHaveBeenCalledWith('Template deleted');
     expect(await screen.findByRole('button', { name: 'New template' })).toBeInTheDocument();
   });
 });
+
+function openMore() {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'More' }), { key: 'Enter' });
+}
 
 async function startFromLibrary(name: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Browse templates' }));
