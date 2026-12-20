@@ -116,6 +116,8 @@ export function SavedRepliesMenu({
     const at = hint ? next.body.indexOf(hint, next.start) : next.end;
     box.focus();
     box.setSelectionRange(at, hint ? at + hint.length : at);
+    // Selecting does not scroll; bring the detail to fill in, or the cursor, near the middle.
+    box.scrollTop = (box.scrollHeight * at) / next.body.length - box.clientHeight / 2;
     toast(t('templates.replies.inserted'), {
       id: toastId,
       action: {
@@ -185,6 +187,7 @@ export function SavedRepliesMenu({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        collisionPadding={12}
         aria-label={t('templates.replies.title')}
         className="w-80 max-w-[calc(100vw-2rem)] p-2"
         onCloseAutoFocus={event => {

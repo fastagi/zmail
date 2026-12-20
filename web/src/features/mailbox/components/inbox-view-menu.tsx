@@ -73,13 +73,13 @@ export function InboxViewMenu({
   };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <h1 className="min-w-0 text-[22px] leading-tight font-semibold tracking-[-0.025em]">
+      <h1 className="-ml-1.5 min-w-0 text-[22px] leading-tight font-semibold tracking-[-0.025em]">
         <PopoverTrigger asChild>
           <button
             ref={triggerRef}
             type="button"
             data-view-menu=""
-            className="-ml-1.5 flex max-w-full items-center gap-1 rounded-lg px-1.5 text-left transition-colors focus-ring hover:bg-nav-hover"
+            className="flex max-w-full items-center gap-1 rounded-lg px-1.5 text-left transition-colors focus-ring hover:bg-nav-hover"
           >
             <span className="truncate">{title}</span>
             <ChevronDown className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -115,7 +115,10 @@ export function InboxViewMenu({
                   </Badge>
                 ) : null}
                 {count ? (
-                  <span aria-hidden="true" className="shrink-0 text-xs text-text-muted tabular-nums">
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 text-xs text-text-muted tabular-nums"
+                  >
                     {count}
                   </span>
                 ) : null}
