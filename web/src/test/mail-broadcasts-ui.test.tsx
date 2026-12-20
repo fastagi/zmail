@@ -302,6 +302,124 @@ describe('mail broadcasts console', () => {
     });
   });
 
+  describe('for a member with the broadcasts grant', () => {
+    it('picks a template instead of writing one it could not save', async () => {
+      asMember({ templates: false });
+      state.save.mutateAsync.mockResolvedValue(broadcast({ id: 11 }));
+      renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+      expect(screen.queryByRole('radio', { name: 'Write it here' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Browse templates' })).toBeNull();
+      expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() =>
+        expect(state.save.mutateAsync).toHaveBeenCalledWith({
+          input: expect.objectContaining({ template_id: 3 }),
+        })
+      );
+      expect(state.saveTemplate.mutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('asks for a template when there is none and it cannot write one', () => {
+      asMember({ templates: false });
+      state.templates.data = [];
+      renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+      expect(screen.getByText(/Ask an owner or admin to add one/u)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    });
+
+    it('writes in place with the templates grant', () => {
+      asMember({});
+      renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'New broadcast' }));
+      expect(screen.getByRole('radio', { name: 'Write it here' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      );
+    });
+
+    it('sends a draft from a mailbox it may send from', async () => {
+      asMember({});
+      state.send.mutateAsync.mockResolvedValue(broadcast({ id: 8, status: 'sending' }));
+      renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'Open Draft idea' }));
+      expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send now' }));
+      await waitFor(() =>
+        expect(state.send.mutateAsync).toHaveBeenCalledWith({ broadcastId: 8, input: {} })
+      );
+    });
+
+    it.each([
+      ['sending', 'Pause'],
+      ['paused', 'Resume'],
+    ])('controls a %s broadcast it could send, and no other', (status, action) => {
+      asMember({});
+      state.broadcast.data = broadcast({ id: 9, name: 'Launch', status });
+      const view = renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'Open Launch' }));
+      expect(screen.getByRole('button', { name: action })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Cancel broadcast' })).toBeInTheDocument();
+      view.unmount();
+
+      withoutSend();
+      renderBroadcasts();
+      fireEvent.click(screen.getByRole('button', { name: 'Open Launch' }));
+      expect(screen.queryByRole('button', { name: action })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Cancel broadcast' })).toBeNull();
+    });
+  });
+
+  it('says why a draft from a mailbox without send access cannot go out', () => {
+    withoutSend();
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Draft idea' }));
+    expect(screen.getByText(/You cannot send from this broadcast's mailbox/u)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+  });
+
+  it('lets an owner stop, but not resume, a broadcast without access to its mailbox', () => {
+    withoutSend();
+    state.broadcast.data = broadcast({ id: 9, name: 'Launch', status: 'paused' });
+    renderBroadcasts();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Launch' }));
+    expect(screen.getByRole('button', { name: 'Cancel broadcast' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
+  describe('opened with a template', () => {
+    it('starts a new broadcast with it chosen and lists what to fill in', () => {
+      state.searchParams = new URLSearchParams('org=1&template=3');
+      renderBroadcasts();
+      expect(screen.getByRole('heading', { level: 1, name: 'New broadcast' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Use a template' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      );
+      expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
+      expect(screen.getByRole('textbox', { name: 'code' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Browse templates' })).toHaveAttribute(
+        'href',
+        '/console/mail-templates?org=1&view=gallery'
+      );
+    });
+
+    it.each(['77', 'x'])('asks for another one when %s is not there', async id => {
+      state.searchParams = new URLSearchParams(`org=1&template=${id}`);
+      renderBroadcasts();
+      const gone = 'This template is no longer available. Choose another one.';
+      expect(screen.getByText(gone)).toBeInTheDocument();
+      expect(screen.getByLabelText('Template')).not.toHaveTextContent('Newsletter');
+      chooseOption(screen.getByLabelText('Template'), 'Newsletter');
+      expect(screen.queryByText(gone)).toBeNull();
+      expect(screen.getByLabelText('Template')).toHaveTextContent('Newsletter');
+    });
+  });
+
   it('reuses the template it created when saving the broadcast failed', async () => {
     state.saveTemplate.mutateAsync.mockResolvedValue({ id: 21 });
     state.save.mutateAsync
@@ -922,6 +1040,37 @@ function recipient(overrides: Record<string, unknown> = {}) {
     updated_at: now(),
     ...overrides,
   };
+}
+
+function asMember(features: Record<string, boolean>) {
+  state.organizations.data = page([
+    {
+      id: 1,
+      name: 'Acme',
+      slug: 'acme',
+      role: 'member',
+      features: {
+        broadcasts: true,
+        contacts: true,
+        templates: true,
+        api_keys: true,
+        mail_clients: true,
+        developer: false,
+        ...features,
+      },
+      created_at: now(),
+      updated_at: now(),
+    },
+  ]);
+}
+
+/** The caller still reads the sender mailbox, but may not send from it; another one it may. */
+function withoutSend() {
+  const [mailbox] = state.mailboxes.data as { id: number; address: string; access: object }[];
+  state.mailboxes.data = [
+    { ...mailbox, access: { ...mailbox!.access, send: false } },
+    { ...mailbox, id: 5, address: 'other@mail.example.com' },
+  ];
 }
 
 function page(items: unknown[]) {

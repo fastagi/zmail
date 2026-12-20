@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { FileText, Plus, Search } from 'lucide-react';
+import { FileText, LayoutTemplate, Plus, Search } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,9 +22,11 @@ import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/u
 import { useT } from '@/i18n';
 
 export function TemplateList({
+  onBrowse,
   onCreate,
   onOpen,
 }: {
+  onBrowse: () => void;
   onCreate: () => void;
   onOpen: (templateId: number) => void;
 }) {
@@ -33,13 +35,13 @@ export function TemplateList({
   const formatter = useDateTimeFormat();
   const [query, setQuery] = useState('');
 
-  const create = (
-    <Button type="button" icon={<Plus className="size-4" />} onClick={onCreate}>
-      {t('templates.new')}
+  const browse = (
+    <Button type="button" icon={<LayoutTemplate className="size-4" />} onClick={onBrowse}>
+      {t('templates.browse')}
     </Button>
   );
 
-  // The empty state carries the create button itself, so the page never shows it twice.
+  // The empty state carries the actions itself, so the page never shows them twice.
   const header = (action: ReactNode) => (
     <MailPageHeader title={t('templates.title')} description={t('templates.description')}>
       {action}
@@ -75,7 +77,14 @@ export function TemplateList({
           icon={<FileText className="size-5" />}
           title={t('templates.emptyTitle')}
           description={t('templates.emptyDescription')}
-          action={create}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="outline" onClick={onCreate}>
+                {t('templates.startBlank')}
+              </Button>
+              {browse}
+            </div>
+          }
         />
       </>
     );
@@ -91,7 +100,19 @@ export function TemplateList({
 
   return (
     <>
-      {header(create)}
+      {header(
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            icon={<Plus className="size-4" />}
+            onClick={onCreate}
+          >
+            {t('templates.new')}
+          </Button>
+          {browse}
+        </>
+      )}
       <div className="relative sm:max-w-80">
         <Search
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"

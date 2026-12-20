@@ -5,34 +5,42 @@ import { toast } from 'sonner';
 
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import {
+  draftFromLibrary,
   draftOf,
   inputOf,
   sameDraft,
-  useStarterPhrases,
   validDraft,
   withDesign,
   type Draft,
+  type LibraryStart,
 } from '@/features/mailbox/components/templates/template-draft';
 import { useLeaveGuard } from '@/features/mailbox/hooks/use-leave-guard';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
-import { useSaveMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
+import { useMailTemplates, useSaveMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
+import { MAIL_TEMPLATE_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailTemplate } from '@/features/mailbox/types';
-import { resolveMailboxErrorKey, type MailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
-import { emptyDesign, type TemplateDesign } from '@/features/mailbox/utils/template-design';
-import { renderTemplate, templateVariables } from '@/features/mailbox/utils/template-render';
 import {
-  starterContent,
-  starterDesign,
-  type TemplateStarter,
-} from '@/features/mailbox/utils/template-starters';
+  resolveMailboxErrorKey,
+  type MailboxErrorKey,
+} from '@/features/mailbox/utils/mailbox-error';
+import { emptyDesign, type TemplateDesign } from '@/features/mailbox/utils/template-design';
+import { freeTemplateName } from '@/features/mailbox/utils/template-gallery/apply-brand';
+import { renderTemplate, templateVariables } from '@/features/mailbox/utils/template-render';
 import { useT } from '@/i18n';
+
+/** Saving has two answers of its own, which say what to do about a name and the team's limit. */
+export type TemplateEditorErrorKey =
+  MailboxErrorKey | 'templates.nameSuggested' | 'templates.limitReached';
 
 export function useTemplateEditor({
   template,
+  start = null,
   onBack,
   onSaved,
 }: {
   template: MailTemplate | null;
+  /** A library template to start a new one from; the draft counts as unsaved work. */
+  start?: LibraryStart | null;
   onBack: () => void;
   onSaved?: (templateId: number) => void;
 }) {
@@ -40,11 +48,14 @@ export function useTemplateEditor({
   const organizationId = useMailOrganizationId();
   const mailboxes = useMailboxes(organizationId);
   const save = useSaveMailTemplate(organizationId);
-  const phrases = useStarterPhrases();
-  const [draft, setDraft] = useState<Draft>(() => draftOf(template));
+  const templates = useMailTemplates(organizationId, 'standard');
+  const takenNames = () => (templates.data ?? []).map(item => item.name);
+  const [draft, setDraft] = useState<Draft>(() =>
+    start ? draftFromLibrary(start, takenNames()) : draftOf(template)
+  );
   const [saved, setSaved] = useState<Draft>(() => draftOf(template));
   const [savedId, setSavedId] = useState<number | null>(template?.id ?? null);
-  const [errorKey, setErrorKey] = useState<MailboxErrorKey | null>(null);
+  const [errorKey, setErrorKey] = useState<TemplateEditorErrorKey | null>(null);
   const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -99,27 +110,6 @@ export function useTemplateEditor({
     else setSwitching(mode);
   };
 
-  const applyStarter = (starter: TemplateStarter) => {
-    if (visual) {
-      const content = starterDesign(starter, phrases);
-      setErrorKey(null);
-      setDraft(current =>
-        withDesign(
-          { ...current, subject: content.subject, samples: { ...content.sample_variables } },
-          content.design
-        )
-      );
-      return;
-    }
-    const content = starterContent(starter, phrases);
-    update({
-      subject: content.subject,
-      html: content.html ?? '',
-      text: content.text ?? '',
-      samples: { ...(content.sample_variables ?? {}) },
-    });
-  };
-
   const persist = async (): Promise<number | null> => {
     if (!validDraft(draft, variables)) {
       setErrorKey('errors.templateInvalid');
@@ -138,7 +128,19 @@ export function useTemplateEditor({
       onSaved?.(stored.id);
       return stored.id;
     } catch (failure) {
-      setErrorKey(resolveMailboxErrorKey(failure));
+      const key = resolveMailboxErrorKey(failure);
+      if (key === 'errors.templateNameTaken' && savedId === null) {
+        // The list may not have the name yet, or it belongs to a developer template.
+        const name = freeTemplateName(
+          draft.name,
+          [...takenNames(), draft.name],
+          MAIL_TEMPLATE_NAME_MAX_LENGTH
+        );
+        setDraft(current => ({ ...current, name }));
+        setErrorKey('templates.nameSuggested');
+      } else {
+        setErrorKey(key === 'errors.templateLimitReached' ? 'templates.limitReached' : key);
+      }
       return null;
     }
   };
@@ -184,7 +186,6 @@ export function useTemplateEditor({
     updateDesign,
     switchTo,
     requestMode,
-    applyStarter,
     submit,
     openTest,
   };

@@ -58,7 +58,11 @@ export function BroadcastPreview({
           <TabsTrigger value="text">{t('templates.previewText')}</TabsTrigger>
         </TabsList>
         <TabsContent value="html" className="pt-2">
-          <MailHtmlFrame html={rendered.html} title={t('broadcasts.previewTitle')} />
+          <MailHtmlFrame
+            html={rendered.html}
+            title={t('broadcasts.previewTitle')}
+            allowRemoteImages
+          />
         </TabsContent>
         <TabsContent value="text" className="pt-2">
           {rendered.text ? (

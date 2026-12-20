@@ -15,6 +15,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   The migration marks existing unshared "Personal" organizations.
 - **Archive view.** `GET /v1/inbox-messages` takes `view=archive`: archived inbound mail of every mailbox
   the caller reads.
+- **Template library.** The templates page offers ready-made emails in English and Chinese, replacing
+  the three starters: nine to use today, with seven more for app mail in the catalogue until the
+  developer page can open them. A team sets its name, logo, button color, and address once
+  per browser, previews a template on a desktop, on a phone, and in the dark, and starts an unsaved
+  copy in the editor. A saved template opens straight in a new broadcast, and a test send goes to the
+  signed-in person by default.
 
 ### Changed
 
@@ -27,6 +33,10 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Fixed
 
+- **Broadcasts for members.** A member with the broadcasts grant can now send, schedule, pause,
+  resume, and cancel in the Web, as the API already allowed, from any mailbox they may send from.
+  Without the templates grant the editor offers a saved template instead of writing in place, which
+  failed on saving.
 - **Own-DNS domains in the Web.** Connecting a domain whose DNS stays at the organization's own host
   no longer shows an error after it succeeded: the Web now reads the ownership (`verification`)
   record and `relative_name` the API lists, and the contract documents both.

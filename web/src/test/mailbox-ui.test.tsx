@@ -722,6 +722,8 @@ describe('mailbox workspace', () => {
     expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('srcdoc')).toContain('<p id="from-sender">Hi</p>');
     expect(frame.getAttribute('srcdoc')).toContain("default-src 'none'");
+    // Received mail never loads images from the network: that would report it was opened.
+    expect(frame.getAttribute('srcdoc')).toContain('img-src data:;');
     expect(frame.hasAttribute('src')).toBe(false);
     // The frame keeps a fixed height that grows with the window, and scrolls inside: sizing it to
     // the content would need the sandbox loosened.

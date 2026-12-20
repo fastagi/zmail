@@ -29,6 +29,9 @@ import {
   localDateTimeValue,
   maxScheduleAheadMs,
 } from '@/features/mailbox/components/broadcasts/broadcast-shared';
+import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { TEMPLATE_LIBRARY_QUERY } from '@/features/mailbox/components/templates/use-library-params';
+import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import { useBroadcastEditor } from '@/features/mailbox/components/broadcasts/use-broadcast-editor';
 import {
   MAIL_BROADCAST_LABEL_MAX_LENGTH,
@@ -40,6 +43,9 @@ import {
 import type { MailBroadcast } from '@/features/mailbox/types';
 import { ROUTES } from '@/constants/routes';
 import { useT } from '@/i18n';
+import { cn } from '@/utils';
+
+const textLinkClassName = 'font-medium text-text-main underline-offset-4 hover:underline';
 
 function scheduleMaxValue(): string {
   return localDateTimeValue(Date.now() + maxScheduleAheadMs);
@@ -47,19 +53,31 @@ function scheduleMaxValue(): string {
 
 export function BroadcastEditor({
   broadcast,
+  requestedTemplate,
   enabled,
-  canManage,
+  canWrite,
   onBack,
   onSaved,
 }: {
   broadcast: MailBroadcast | null;
+  /** The template the address asked for; null when it named none that can exist. */
+  requestedTemplate?: number | null;
   enabled: boolean;
-  canManage: boolean;
+  /** Whether the member may write content here, which saves it as a template. */
+  canWrite: boolean;
   onBack: () => void;
   onSaved: (broadcastId: number) => void;
 }) {
   const t = useT('mailbox');
-  const editor = useBroadcastEditor({ broadcast, onBack, onSaved });
+  const editor = useBroadcastEditor({
+    broadcast,
+    requestedTemplate,
+    canWrite,
+    onBack,
+    onSaved,
+  });
+  const organizationId = useMailOrganizationId();
+  const libraryHref = `${mailOrganizationHref(ROUTES.CONSOLE.MAIL_TEMPLATES, organizationId)}&${TEMPLATE_LIBRARY_QUERY}`;
   const [scheduleMax, setScheduleMax] = useState(scheduleMaxValue);
   const ids = {
     name: useId(),
@@ -138,14 +156,14 @@ export function BroadcastEditor({
           <Button
             type="submit"
             form={ids.form}
-            variant={canManage ? 'outline' : 'default'}
+            variant={editor.canSend ? 'outline' : 'default'}
             loading={editor.saving && editor.confirm === null}
             disabled={(!editor.dirty && editor.savedId !== null) || !editor.ready || editor.pending}
             icon={<Save className="size-4" />}
           >
             {t('broadcasts.save')}
           </Button>
-          {canManage ? (
+          {editor.canSend ? (
             <Button
               type="button"
               loading={(editor.saving || editor.sending) && editor.confirm === 'send'}
@@ -174,20 +192,22 @@ export function BroadcastEditor({
               <h2 id={ids.contentHeading} className="text-[15px] font-semibold text-text-main">
                 {t('broadcasts.content')}
               </h2>
-              <ToggleGroup
-                type="single"
-                size="sm"
-                variant="outline"
-                value={editor.mode}
-                disabled={editor.pending}
-                aria-label={t('broadcasts.contentSource')}
-                onValueChange={value => {
-                  if (value === 'write' || value === 'template') editor.setMode(value);
-                }}
-              >
-                <ToggleGroupItem value="write">{t('broadcasts.writeHere')}</ToggleGroupItem>
-                <ToggleGroupItem value="template">{t('broadcasts.useTemplate')}</ToggleGroupItem>
-              </ToggleGroup>
+              {canWrite ? (
+                <ToggleGroup
+                  type="single"
+                  size="sm"
+                  variant="outline"
+                  value={editor.mode}
+                  disabled={editor.pending}
+                  aria-label={t('broadcasts.contentSource')}
+                  onValueChange={value => {
+                    if (value === 'write' || value === 'template') editor.setMode(value);
+                  }}
+                >
+                  <ToggleGroupItem value="write">{t('broadcasts.writeHere')}</ToggleGroupItem>
+                  <ToggleGroupItem value="template">{t('broadcasts.useTemplate')}</ToggleGroupItem>
+                </ToggleGroup>
+              ) : null}
             </div>
             {editor.mode === 'write' ? (
               <>
@@ -222,21 +242,34 @@ export function BroadcastEditor({
                 {editor.templates.length === 0 && !editor.loading ? (
                   <p className="text-sm text-muted-foreground">
                     {t('broadcasts.noTemplates')}{' '}
-                    <Link
-                      href={ROUTES.CONSOLE.MAIL_TEMPLATES}
-                      className="font-medium text-text-main underline-offset-4 hover:underline"
-                    >
-                      {t('broadcasts.createTemplate')}
-                    </Link>
+                    {canWrite ? (
+                      <Link href={libraryHref} className={textLinkClassName}>
+                        {t('templates.browse')}
+                      </Link>
+                    ) : (
+                      t('templates.askForTemplate')
+                    )}
                   </p>
                 ) : (
-                  select(
-                    ids.template,
-                    t('broadcasts.template'),
-                    editor.templateId,
-                    editor.setTemplateId,
-                    editor.templates.map(template => ({ id: template.id, label: template.name }))
-                  )
+                  <>
+                    {select(
+                      ids.template,
+                      t('broadcasts.template'),
+                      editor.templateId,
+                      editor.setTemplateId,
+                      editor.templates.map(template => ({ id: template.id, label: template.name }))
+                    )}
+                    {editor.templateGone ? (
+                      <p role="status" className="text-sm text-warning">
+                        {t('templates.gone')}
+                      </p>
+                    ) : null}
+                    {canWrite ? (
+                      <Link href={libraryHref} className={cn('text-sm', textLinkClassName)}>
+                        {t('templates.browse')}
+                      </Link>
+                    ) : null}
+                  </>
                 )}
                 {editor.activeTemplate === null ? null : (
                   <SharedValues
@@ -406,7 +439,7 @@ export function BroadcastEditor({
             <p className="text-[13px] leading-[19px] text-text-muted">
               {t('broadcasts.safetyHint')}
             </p>
-            {canManage ? (
+            {editor.canSend ? (
               <div className="flex flex-wrap items-end gap-2">
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between gap-2">
@@ -438,7 +471,7 @@ export function BroadcastEditor({
                 </Button>
               </div>
             ) : (
-              <p className="text-sm text-text-subtle">{t('broadcasts.managersSend')}</p>
+              <p className="text-sm text-text-subtle">{t('broadcasts.needsSenderAccess')}</p>
             )}
           </section>
         </form>
