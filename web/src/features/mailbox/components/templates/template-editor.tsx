@@ -1,17 +1,28 @@
 'use client';
 
 import { useId } from 'react';
-import { AlertCircle, ArrowLeft, Code2, LayoutTemplate, Save, Send, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Code2,
+  LayoutTemplate,
+  Megaphone,
+  Save,
+  Send,
+  Trash2,
+} from 'lucide-react';
 
-import { PageHeader } from '@/components/common/page';
+import { PageHeader, PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { ROUTES } from '@/constants/routes';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
+import { BROADCAST_TEMPLATE_PARAM } from '@/features/mailbox/components/broadcasts/broadcast-params';
 import { TemplateVisualEditor } from '@/features/mailbox/components/template-visual-editor';
 import {
   DeleteTemplateDialog,
@@ -19,14 +30,17 @@ import {
   SwitchModeDialog,
   TemplateTestDialog,
 } from '@/features/mailbox/components/templates/template-dialogs';
-import { starterKey } from '@/features/mailbox/components/templates/template-draft';
+import type { LibraryStart } from '@/features/mailbox/components/templates/template-draft';
 import { TemplatePreview } from '@/features/mailbox/components/templates/template-preview';
 import { useTemplateEditor } from '@/features/mailbox/components/templates/use-template-editor';
+import {
+  mailOrganizationHref,
+  type MailOrganization,
+} from '@/features/mailbox/hooks/use-mail-organization';
 import { useMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
 import { MAIL_SUBJECT_MAX_LENGTH, MAIL_TEMPLATE_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailTemplate } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
-import { templateStarters } from '@/features/mailbox/utils/template-starters';
 import { useT } from '@/i18n';
 
 /** Placeholder forms shown as examples; they are template syntax, not interface copy. */
@@ -35,13 +49,15 @@ const fallbackExample = '{{first_name|there}}';
 
 export function LoadedTemplateEditor({
   templateId,
+  organization,
   onBack,
 }: {
   templateId: number;
+  organization: MailOrganization;
   onBack: () => void;
 }) {
   const t = useT('mailbox');
-  const template = useMailTemplate(useMailOrganizationId(), templateId);
+  const template = useMailTemplate(organization.id, templateId);
   if (template.isPending) return <Skeleton className="h-96 w-full" aria-hidden="true" />;
   if (template.error || !template.data) {
     return (
@@ -55,7 +71,7 @@ export function LoadedTemplateEditor({
       </div>
     );
   }
-  return <TemplateEditor template={template.data} onBack={onBack} />;
+  return <TemplateEditor template={template.data} organization={organization} onBack={onBack} />;
 }
 
 function BackButton({ onBack }: { onBack: () => void }) {
@@ -76,15 +92,25 @@ function BackButton({ onBack }: { onBack: () => void }) {
 
 export function TemplateEditor({
   template,
+  start = null,
+  organization,
   onBack,
   onSaved,
 }: {
   template: MailTemplate | null;
+  /** The library template a new one starts from. */
+  start?: LibraryStart | null;
+  organization: MailOrganization;
   onBack: () => void;
   onSaved?: (templateId: number) => void;
 }) {
   const t = useT('mailbox');
-  const editor = useTemplateEditor({ template, onBack, onSaved });
+  const editor = useTemplateEditor({ template, start, onBack, onSaved });
+  const canBroadcast =
+    editor.savedId !== null &&
+    !editor.dirty &&
+    organization.features.broadcasts &&
+    start?.broadcast !== false;
   const ids = {
     name: useId(),
     subject: useId(),
@@ -99,7 +125,11 @@ export function TemplateEditor({
       <div className="space-y-2">
         <BackButton onBack={editor.requestBack} />
         <PageHeader
-          title={editor.savedId === null ? t('templates.new') : editor.saved.name}
+          title={
+            editor.savedId === null
+              ? (start && editor.draft.name.trim()) || t('templates.new')
+              : editor.saved.name
+          }
           description={t(
             editor.savedId === null || editor.dirty
               ? 'templates.stateUnsaved'
@@ -126,6 +156,15 @@ export function TemplateEditor({
           >
             {t('templates.test')}
           </Button>
+          {canBroadcast ? (
+            <Button asChild variant="outline" icon={<Megaphone className="size-4" />}>
+              <Link
+                href={`${mailOrganizationHref(ROUTES.CONSOLE.MAIL_BROADCASTS, organization.id)}&${BROADCAST_TEMPLATE_PARAM}=${editor.savedId}`}
+              >
+                {t('templates.useInBroadcast')}
+              </Link>
+            </Button>
+          ) : null}
           <Button
             type="submit"
             form={ids.form}
@@ -143,25 +182,8 @@ export function TemplateEditor({
           <AlertDescription>{t(editor.errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      {editor.savedId === null ? (
-        <div
-          role="group"
-          aria-label={t('templates.startFrom')}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-sm text-muted-foreground">{t('templates.startFrom')}</span>
-          {templateStarters.map(starter => (
-            <Button
-              key={starter}
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => editor.applyStarter(starter)}
-            >
-              {t(starterKey[starter])}
-            </Button>
-          ))}
-        </div>
+      {start && editor.savedId === null ? (
+        <PageNote>{t('templates.startedFrom', { name: start.name })}</PageNote>
       ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
@@ -284,6 +306,7 @@ export function TemplateEditor({
         <TemplateTestDialog
           templateId={editor.savedId}
           unsaved={editor.dirty && editor.savedId !== null}
+          canManage={organization.canManage}
           onClose={() => editor.setTesting(false)}
         />
       ) : null}

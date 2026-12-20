@@ -51,12 +51,22 @@ function stamp(date: Date): string {
 
 export interface UseBroadcastEditorOptions {
   broadcast: MailBroadcast | null;
+  /** The template a new broadcast was opened with; null when the address named none that can be. */
+  requestedTemplate?: number | null;
+  /** Writing here saves a template, so it needs the templates grant like any template. */
+  canWrite: boolean;
   onBack: () => void;
   onSaved: (broadcastId: number) => void;
 }
 
 /** Headless state and mutation orchestration for creating or editing a broadcast draft. */
-export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastEditorOptions) {
+export function useBroadcastEditor({
+  broadcast,
+  requestedTemplate,
+  canWrite,
+  onBack,
+  onSaved,
+}: UseBroadcastEditorOptions) {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   const mailboxes = useMailboxes(organizationId);
@@ -68,13 +78,17 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const remove = useDeleteMailBroadcast(organizationId);
 
   const [name, setName] = useState(broadcast?.name ?? '');
-  const [mode, setMode] = useState<BroadcastContentMode>(broadcast === null ? 'write' : 'template');
+  const [mode, setMode] = useState<BroadcastContentMode>(
+    broadcast === null && canWrite && requestedTemplate === undefined ? 'write' : 'template'
+  );
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   // The template this editor created for written content; later saves replace it.
   const [ownTemplateId, setOwnTemplateId] = useState<number | null>(null);
   const [chosenMailboxId, setMailboxId] = useState<number | null>(broadcast?.mailbox_id ?? null);
-  const [chosenTemplateId, setTemplateId] = useState<number | null>(broadcast?.template_id ?? null);
+  const [chosenTemplateId, setTemplateId] = useState<number | null>(
+    broadcast?.template_id ?? requestedTemplate ?? null
+  );
   const [chosenListId, setListId] = useState<number | null>(broadcast?.list_id ?? null);
   const [label, setLabel] = useState(broadcast?.unsubscribe_label ?? '');
   const [variables, setVariables] = useState<Record<string, string>>(broadcast?.variables ?? {});
@@ -99,7 +113,18 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
   const sole = (items: readonly { id: number }[] | undefined) =>
     broadcast === null && items?.length === 1 ? items[0]!.id : null;
   const mailboxId = chosenMailboxId ?? sole(senderMailboxes);
-  const templateId = chosenTemplateId ?? sole(templates.data);
+  // The address may name a template deleted since, or one of another team. The list can be an
+  // earlier copy without a template saved just now, so it decides only once it is up to date.
+  const templateGone =
+    requestedTemplate !== undefined &&
+    chosenTemplateId === requestedTemplate &&
+    (requestedTemplate === null ||
+      (templates.data !== undefined &&
+        !templates.isFetching &&
+        !templates.data.some(template => template.id === requestedTemplate)));
+  const templateId = templateGone
+    ? null
+    : (chosenTemplateId ?? (requestedTemplate === undefined ? sole(templates.data) : null));
   const listId = chosenListId ?? sole(lists.data);
   const selectedTemplate = useMailTemplate(organizationId, templateId);
   const senderDomains = [...new Set(senderMailboxes.map(mailbox => domainOf(mailbox.address)))];
@@ -108,10 +133,16 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
     senderMailboxes.find(mailbox => mailbox.id === mailboxId)?.address.split('@')[1] ??
     senderDomains[0] ??
     null;
+  // A stored draft can have a sender the member may read but not send from.
+  const canSend =
+    mailboxes.data === undefined ||
+    chosenMailboxId === null ||
+    senderMailboxes.some(mailbox => mailbox.id === chosenMailboxId);
   const missingMailbox = !mailboxes.isPending && senderMailboxes.length === 0;
   const missingList = !lists.isPending && (lists.data?.length ?? 0) === 0;
   const ready =
     senderMailboxes.length > 0 &&
+    canSend &&
     (lists.data?.length ?? 0) > 0 &&
     (mode === 'write' || (templates.data?.length ?? 0) > 0);
   const loading = mailboxes.isPending || templates.isPending || lists.isPending;
@@ -328,6 +359,8 @@ export function useBroadcastEditor({ broadcast, onBack, onSaved }: UseBroadcastE
     body,
     setBody: change(setBody),
     previewSource,
+    canSend,
+    templateGone,
     missingMailbox,
     missingList,
     mailboxId,

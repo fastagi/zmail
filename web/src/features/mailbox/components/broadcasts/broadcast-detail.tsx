@@ -29,6 +29,7 @@ import {
   usePauseMailBroadcast,
   useResumeMailBroadcast,
 } from '@/features/mailbox/hooks/use-mail-broadcasts';
+import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailBroadcast } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
@@ -48,6 +49,13 @@ export function BroadcastDetail({
   const pause = usePauseMailBroadcast(organizationId);
   const resume = useResumeMailBroadcast(organizationId);
   const remove = useDeleteMailBroadcast(organizationId);
+  const mailboxes = useMailboxes(organizationId);
+  // The API resumes for anyone who may send from the mailbox, and stops for them and for owners
+  // and admins.
+  const canSend =
+    mailboxes.data?.some(mailbox => mailbox.id === broadcast.mailbox_id && mailbox.access.send) ??
+    false;
+  const canStop = canManage || canSend;
   const when = useWhen();
   const formatter = useDateTimeFormat();
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | 'resume' | null>(null);
@@ -156,7 +164,7 @@ export function BroadcastDetail({
             </span>
           }
         >
-          {running && canManage && (broadcast.status === 'sending' || waiting) ? (
+          {running && canStop && (broadcast.status === 'sending' || waiting) ? (
             <Button
               type="button"
               size="sm"
@@ -168,7 +176,7 @@ export function BroadcastDetail({
               {t('broadcasts.pause')}
             </Button>
           ) : null}
-          {paused && canManage ? (
+          {paused && canSend ? (
             <Button
               type="button"
               size="sm"
@@ -180,7 +188,7 @@ export function BroadcastDetail({
             </Button>
           ) : null}
           {running ? (
-            canManage ? (
+            canStop ? (
               <Button
                 type="button"
                 size="sm"

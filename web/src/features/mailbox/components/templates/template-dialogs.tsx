@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { AlertCircle, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -24,7 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ROUTES } from '@/constants/routes';
+import { useCurrentUser } from '@/features/auth/store/auth-store';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import {
   useDeleteMailTemplate,
@@ -44,10 +48,13 @@ import { useT } from '@/i18n';
 export function TemplateTestDialog({
   templateId,
   unsaved,
+  canManage,
   onClose,
 }: {
   templateId: number | null;
   unsaved: boolean;
+  /** Owners and admins can create the mailbox a test needs; members have to ask for one. */
+  canManage: boolean;
   onClose: () => void;
 }) {
   const t = useT('mailbox');
@@ -55,7 +62,8 @@ export function TemplateTestDialog({
   const mailboxes = useMailboxes(organizationId);
   const send = useSendMailTemplateTest(organizationId);
   const [mailboxId, setMailboxId] = useState<number | null>(null);
-  const [to, setTo] = useState('');
+  const user = useCurrentUser();
+  const [to, setTo] = useState(user?.email ?? '');
   const [errorKey, setErrorKey] = useState<MailboxErrorKey | null>(null);
   const ids = { from: useId(), to: useId(), hint: useId() };
   // A test send needs `send` on the mailbox it goes from.
@@ -106,7 +114,21 @@ export function TemplateTestDialog({
               </Alert>
             ) : null}
             {mailboxes.isSuccess && options.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('templates.testNeedsMailbox')}</p>
+              <p className="text-sm text-muted-foreground">
+                {canManage ? (
+                  <>
+                    {t('templates.testNeedsMailbox')}{' '}
+                    <Link
+                      href={mailOrganizationHref(ROUTES.CONSOLE.ADMIN_MAILBOXES, organizationId)}
+                      className="font-medium text-text-main underline-offset-4 hover:underline"
+                    >
+                      {t('templates.createMailbox')}
+                    </Link>
+                  </>
+                ) : (
+                  t('templates.testAskForMailbox')
+                )}
+              </p>
             ) : (
               <div className="space-y-2">
                 <Label htmlFor={ids.from}>{t('templates.testFrom')}</Label>
