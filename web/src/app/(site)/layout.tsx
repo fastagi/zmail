@@ -5,6 +5,8 @@ import { SiteLanguageSelect } from '@/components/features/site/site-language-sel
 import { isLocaleSwitcherEnabled } from '@/i18n/config';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Logo } from '@/components/ui/icons';
+import { ROUTES } from '@/constants/routes';
+import { REPOSITORY_URL } from '@/constants/site';
 import { getT } from '@/i18n/server';
 
 const footerLinkClassName = 'focus-ring rounded-sm hover:text-text-main';
@@ -35,8 +37,11 @@ export default async function SiteLayout({ children }: PropsWithChildren) {
             {t('footer.copyright', { year: new Date().getFullYear() })} · {t('footer.tagline')}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link href="/docs" className={footerLinkClassName}>
+            <Link href={ROUTES.SITE.DOCS} className={footerLinkClassName}>
               {t('nav.docs')}
+            </Link>
+            <Link href={ROUTES.SITE.PRICING} className={footerLinkClassName}>
+              {t('nav.pricing')}
             </Link>
             <Link href="/privacy" className={footerLinkClassName}>
               {legal('footer.privacy')}
@@ -45,7 +50,7 @@ export default async function SiteLayout({ children }: PropsWithChildren) {
               {legal('footer.terms')}
             </Link>
             <a
-              href="https://github.com/fastagi/zmail"
+              href={REPOSITORY_URL}
               target="_blank"
               rel="noopener noreferrer"
               className={footerLinkClassName}

@@ -41,6 +41,15 @@ export async function SiteHeaderNav() {
         {t('site.nav.docs')}
       </Link>
       <Link
+        href={ROUTES.SITE.PRICING}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'interactive rounded-md max-sm:hidden'
+        )}
+      >
+        {t('site.nav.pricing')}
+      </Link>
+      <Link
         href={ROUTES.AUTH.LOGIN}
         className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'interactive rounded-md')}
       >

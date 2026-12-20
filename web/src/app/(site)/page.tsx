@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Braces, Inbox, Megaphone } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { HostingComparison } from '@/components/features/site/hosting-comparison';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
+import { SELF_HOST_GUIDE_URL } from '@/constants/site';
 import { getT } from '@/i18n/server';
 import { cn } from '@/utils';
 
 const receiptRequest = `POST /v1/outbound-mail-messages
 X-API-Key: <key>
-Organization-Id: <organization-id>
 Idempotency-Key: receipt-1042
 Content-Type: application/json
 
@@ -21,11 +22,9 @@ Content-Type: application/json
 const personalItems = ['gmail', 'outlook', 'imap'] as const;
 const teamItems = ['help', 'billing', 'news'] as const;
 
-const workflows = [
-  { key: 'inbox', icon: Inbox },
-  { key: 'broadcast', icon: Megaphone },
-  { key: 'api', icon: Braces },
-] as const;
+const steps = ['send', 'reply', 'assign'] as const;
+
+const sectionTitle = 'text-[26px] font-semibold tracking-[-0.03em] text-balance sm:text-[32px]';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT('site');
@@ -39,7 +38,7 @@ export default async function HomePage() {
 
   return (
     <div className="container">
-      <section className="pt-10 pb-14 md:pt-14">
+      <section className="pt-10 pb-10 md:pt-14">
         <h1 className="max-w-[820px] text-[40px] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:text-5xl lg:text-[64px]">
           {t('hero.title')}
         </h1>
@@ -51,11 +50,18 @@ export default async function HomePage() {
             <Link href={ROUTES.AUTH.REGISTER}>{t('hero.primary')}</Link>
           </Button>
           <Button asChild variant="outline" size="xl">
-            <Link href={ROUTES.SITE.DOCS}>{t('hero.secondary')}</Link>
+            <a href={SELF_HOST_GUIDE_URL} target="_blank" rel="noopener noreferrer">
+              {t('hero.secondary')}
+            </a>
           </Button>
         </div>
+        <p className="mt-3.5 text-[13px] text-text-subtle">{t('hero.license')}</p>
+      </section>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+      <section className="py-10">
+        <h2 className={sectionTitle}>{t('spaces.heading')}</h2>
+        <p className="mt-2.5 text-[15px] leading-6 text-text-muted">{t('spaces.description')}</p>
+        <div className="mt-7 grid gap-6 lg:grid-cols-2">
           <SpacePanel
             className="bg-[#FBF3E8] dark:bg-[#7A4B00]/20"
             title={t('spaces.personal.title')}
@@ -79,20 +85,27 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="border-t border-divider py-12">
-        <h2 className="text-[22px] font-semibold tracking-[-0.025em]">{t('flows.heading')}</h2>
-        <div className="mt-7 grid gap-8 md:grid-cols-3">
-          {workflows.map(({ key, icon: Icon }) => (
-            <div key={key}>
-              <Icon className="mb-3 size-5 text-text-subtle" aria-hidden="true" />
-              <h3 className="text-[15px] font-semibold">{t(`flows.${key}.title`)}</h3>
-              <p className="mt-1.5 max-w-md text-[14.5px] leading-[23px] text-text-muted">
-                {t(`flows.${key}.description`)}
+      <section className="py-10">
+        <h2 className={sectionTitle}>{t('steps.heading')}</h2>
+        <ol className="mt-7 grid gap-5 md:grid-cols-3">
+          {steps.map((key, index) => (
+            <li key={key} className="flex min-w-0 flex-col rounded-[20px] bg-well p-6">
+              <p className="text-[13px] text-text-subtle">
+                {t('steps.label', { number: index + 1 })}
               </p>
-            </div>
+              <h3 className="mt-1 mb-8 text-base font-semibold tracking-[-0.015em]">
+                {t(`steps.${key}.title`)}
+              </h3>
+              <p className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 rounded-xl bg-bg-surface px-3.5 py-3 text-[13.5px]">
+                <span className="font-medium">{t(`steps.${key}.from`)}</span>
+                <span className="text-text-muted">{t(`steps.${key}.note`)}</span>
+              </p>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
+
+      <HostingComparison />
 
       <section
         id="sending-api"
@@ -136,7 +149,7 @@ function SpacePanel({
 }) {
   return (
     <div className={cn('min-w-0 rounded-[20px] p-5 sm:p-8', className)}>
-      <h2 className="text-[22px] font-semibold tracking-[-0.025em]">{title}</h2>
+      <h3 className="text-[22px] font-semibold tracking-[-0.025em]">{title}</h3>
       <p className="mt-2 text-[14.5px] leading-[22px] text-text-subtle">{description}</p>
       <ul className="mt-5 space-y-2">
         {items.map(item => (

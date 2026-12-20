@@ -5,6 +5,7 @@ const messages = {
   nav: {
     label: '网站',
     docs: '文档',
+    pricing: '价格',
     console: '打开 Zmail',
   },
   footer: {
@@ -12,13 +13,15 @@ const messages = {
     copyright: '© {year} Zmail',
   },
   hero: {
-    title: '自己的邮件和团队的邮件，各归各处。',
-    description:
-      '在只有你能看到的空间里收发个人邮件；用团队自己的域名处理客服、群发和应用发信。',
+    title: '客户回了信，团队接着办。',
+    description: '用自己的域名发通知、收回信。谁在处理、说过什么，有权限的同事都看得到。',
     primary: '创建账号',
-    secondary: '阅读文档',
+    secondary: '自己部署',
+    license: '开源，MIT 许可证',
   },
   spaces: {
+    heading: '自己的邮件和团队的邮件，各归各处。',
+    description: '你接入的个人邮箱只有你能打开，团队管理员也不行。',
     personal: {
       title: '个人空间',
       description: '所有邮箱账号集中到一个收件箱，别人都打不开。',
@@ -44,20 +47,77 @@ const messages = {
       '将示例发件地址换成你的邮箱，使用具备 mail:send 权限的密钥，并为每笔订单指定独立的幂等键。',
     action: '打开开发者页面',
   },
-  flows: {
-    heading: '团队怎样使用 Zmail',
-    inbox: {
-      title: '一起处理客户来信',
-      description: '把支持邮箱的阅读和发信权限分给对应成员，大家都能接上文，用同一个地址回复客户。',
+  steps: {
+    heading: '一封信，从发出到回复',
+    label: '第 {number} 步',
+    send: {
+      title: '应用或同事从 support@ 发出',
+      from: 'support@',
+      note: '导出文件准备好了',
     },
-    broadcast: {
-      title: '分批发送产品更新',
-      description:
-        '用模板写好更新，先发给一小组联系人。退信率或投诉率超过设定阈值时，Zmail 会暂停群发。',
+    reply: {
+      title: '客户直接回复',
+      from: '陈玛雅',
+      note: '能给我一份 CSV 吗？',
     },
-    api: {
-      title: '让应用自动发信',
-      description: '用限定权限的 API 密钥发送收据。重试同一次请求时复用幂等键，就能避免重复发信。',
+    assign: {
+      title: '一个人接手，其他人看得到',
+      from: '欧阳山',
+      note: '已由欧阳山接手',
+    },
+  },
+  hosting: {
+    heading: '用我们的，还是自己部署',
+    hosted: '托管版',
+    selfHosted: '自己部署',
+    rows: {
+      fit: {
+        label: '适合',
+        hosted: '想今天就开始用',
+        selfHosted: '想自己保管数据',
+      },
+      care: {
+        label: '谁来维护',
+        hosted: '我们负责服务器和升级',
+        selfHosted: '你负责服务器、升级和备份',
+      },
+      need: {
+        label: '需要准备',
+        hosted: '想用自己的地址时，准备一个域名',
+        selfHosted: '一台 Linux 服务器、一个域名，以及 Cloudflare 或 Amazon SES 账号',
+      },
+      cost: {
+        label: '费用',
+        hosted: '目前免费',
+        selfHosted: '软件免费，服务器和发信费用自付',
+      },
+    },
+    note: '自己部署的版本暂时没有开启邮件应用、AI 分流和应用邮件模板。收发邮件仍会经过 Cloudflare 或 Amazon SES。',
+    start: '创建账号',
+    guide: '查看部署步骤',
+  },
+  pricing: {
+    title: '目前免费',
+    description: '以后推出付费方案时，我们会先公布价格。没有你的同意，不会收费。',
+    hosted: {
+      name: '托管版',
+      price: '目前免费',
+      description: '团队邮箱、自有域名、群发和发信 API，按团队限制每日发信量。',
+    },
+    selfHosted: {
+      name: '自己部署',
+      price: '免费',
+      description: 'MIT 许可证。服务器和发信费用由你付给服务商。',
+    },
+    later: {
+      question: '以后会按什么收费？',
+      answer: '还没定。',
+      action: '对比托管版和自己部署',
+    },
+    more: {
+      question: '需要更高的发信量？',
+      answer: '告诉我们你发什么、发给谁、每天大约多少封。',
+      action: '发邮件给我们',
     },
   },
 } as const satisfies LocaleMessageShape<SiteMessages>;

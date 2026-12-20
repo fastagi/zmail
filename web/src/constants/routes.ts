@@ -8,6 +8,7 @@ export const ROUTES = {
   SITE: {
     HOME: '/',
     DOCS: '/docs',
+    PRICING: '/pricing',
   },
 
   // Auth routes

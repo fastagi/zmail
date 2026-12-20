@@ -15,6 +15,8 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   The migration marks existing unshared "Personal" organizations.
 - **Archive view.** `GET /v1/inbox-messages` takes `view=archive`: archived inbound mail of every mailbox
   the caller reads.
+- **Pricing page.** `/pricing` says what Zmail costs today, and the home page compares the hosted
+  service with running it yourself.
 
 ### Changed
 
