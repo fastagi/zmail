@@ -80,8 +80,8 @@ export default function TestStep({
         </select>
       </div>
     ) : null;
-  const props = { key: mailbox.id, domain, mailbox, picker, go };
-  return domain.capability === 'send_only' ? <SendOnly {...props} /> : <ReceiveFirst {...props} />;
+  const Screen = domain.capability === 'send_only' ? SendOnly : ReceiveFirst;
+  return <Screen key={mailbox.id} domain={domain} mailbox={mailbox} picker={picker} go={go} />;
 }
 
 interface ScreenProps {
