@@ -18,9 +18,9 @@ const issueKey = {
   duplicate: 'setup.mailboxes.duplicate',
 } as const satisfies Record<RosterIssue, string>;
 
-const columns = 'sm:grid sm:grid-cols-[1fr_1.4fr_1.4fr_6.5rem] sm:items-center sm:gap-3';
+const columns = '@xl:grid @xl:grid-cols-[1fr_1.4fr_1.4fr_6.5rem] @xl:items-center @xl:gap-3';
 
-/** The people on the pasted list: a table's columns on a wide screen, a card each on a phone. */
+/** The people on the pasted list: a table's columns where they fit, else a card each. */
 export function RosterRows({
   rows,
   issues,
@@ -38,7 +38,7 @@ export function RosterRows({
 }) {
   const t = useT('mailbox');
   return (
-    <div>
+    <div className="@container">
       <div
         aria-hidden="true"
         className={`hidden border-b border-divider pb-2 text-[13px] text-text-muted ${columns}`}
@@ -68,7 +68,7 @@ export function RosterRows({
           };
           const person = { row: index + 1 };
           return (
-            <li key={row.key} className={`space-y-2 py-3 sm:space-y-0 sm:py-2 ${columns}`}>
+            <li key={row.key} className={`space-y-2 py-3 @xl:space-y-0 @xl:py-2 ${columns}`}>
               <Input
                 {...field}
                 className="h-9 w-full"
@@ -103,7 +103,7 @@ export function RosterRows({
                 <RowState result={result} settled={settled} fix={issue !== null || refused} />
               </div>
               {note ? (
-                <p id={noteId} className="text-[13px] text-text-muted sm:col-span-4">
+                <p id={noteId} className="text-[13px] text-text-muted @xl:col-span-4">
                   {note}
                 </p>
               ) : null}

@@ -80,10 +80,13 @@ export function useSetupMailboxes(organizationId: number, domain: string) {
   };
 
   const createShared = async (names: readonly string[]) => {
-    const me = Number(user?.id);
+    const team = members.data?.items ?? [];
+    // The demo account's id is not a number; there the team's owner manages the mailbox.
+    const id = Number(user?.id);
+    const me = Number.isInteger(id) ? id : team.find(member => member.role === 'owner')?.user_id;
     const people: { user_id: number; permission: MailboxPermission }[] = [
-      { user_id: me, permission: 'manage' },
-      ...(members.data?.items ?? [])
+      ...(me === undefined ? [] : [{ user_id: me, permission: 'manage' as const }]),
+      ...team
         .filter(member => member.user_id !== me)
         .map(member => ({ user_id: member.user_id, permission: 'send' as const })),
     ];

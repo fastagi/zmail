@@ -239,7 +239,9 @@ export default function MailboxesStep({
       }
     >
       <div className="space-y-2">
-        <Label htmlFor={`${ids}-list`}>{t('setup.mailboxes.paste')}</Label>
+        <Label htmlFor={`${ids}-list`} className="leading-5">
+          {t('setup.mailboxes.paste')}
+        </Label>
         <Textarea
           id={`${ids}-list`}
           rows={5}
