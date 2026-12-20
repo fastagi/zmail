@@ -61,6 +61,7 @@ export type MockOrganizationStoreError =
   | 'developer_scope_invalid'
   | 'member_not_found'
   | 'organization_not_found'
+  | 'organization_personal'
   | 'ownership_transfer_required'
   | 'ownership_transfer_target_invalid'
   | 'permission_denied'
@@ -76,6 +77,8 @@ interface MockOrganizationRecord {
   id: number;
   name: string;
   slug: string;
+  /** The user key of a personal space's only member; absent for a team. */
+  personalOwner?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -209,6 +212,27 @@ export class MockOrganizationStore {
       ),
     ];
     return this.organizationView(organization, 'owner', NEW_MEMBER_FEATURES);
+  }
+
+  /** Returns the actor's personal space, creating it on the first call. */
+  ensurePersonal(actor: AuthUser): { organization: Organization; created: boolean } {
+    const existing = this.organizations.find(
+      (organization) => organization.personalOwner === actor.id
+    );
+    if (existing) {
+      return {
+        organization: this.organizationView(existing, 'owner', NEW_MEMBER_FEATURES),
+        created: false,
+      };
+    }
+    const created = this.create(actor, { name: 'Personal' });
+    if (created === 'slug_conflict') throw new Error('Generated organization slug collided');
+    const record = this.organizationRecord(created.id)!;
+    record.personalOwner = actor.id;
+    return {
+      organization: this.organizationView(record, 'owner', NEW_MEMBER_FEATURES),
+      created: true,
+    };
   }
 
   update(
@@ -461,6 +485,7 @@ export class MockOrganizationStore {
   ): OrganizationInvitationCreateResult | MockOrganizationStoreError {
     const managerError = this.managerError(actor, organizationId);
     if (managerError) return managerError;
+    if (this.organizationRecord(organizationId)?.personalOwner) return 'organization_personal';
     const memberExists = this.memberships.some((membership) => {
       if (membership.organizationId !== organizationId) return false;
       return this.userRecord(membership.userKey)?.email === input.email;
@@ -737,6 +762,7 @@ export class MockOrganizationStore {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
+      kind: organization.personalOwner ? 'personal' : 'team',
       role,
       features: effectiveMemberFeatures(role, features),
       developer_scope: developerScopeView(role, features, developerScope),

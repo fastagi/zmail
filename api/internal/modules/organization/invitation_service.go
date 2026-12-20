@@ -81,6 +81,9 @@ func (s *service) createInvitation(
 	features domain.MemberFeatures,
 	action string,
 ) (*OrganizationInvitationResult, error) {
+	if manager.Organization.IsPersonal() {
+		return nil, domain.ErrOrganizationPersonal
+	}
 	token, err := generateOrganizationInvitationToken()
 	if err != nil {
 		return nil, err

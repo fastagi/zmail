@@ -1016,6 +1016,38 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/organizations/personal:
+    put:
+      operationId: ensurePersonalOrganization
+      summary: Open the caller's personal space, creating it on first use
+      description: >-
+        Idempotent. Each account has at most one personal space; it has no invitations and no other
+        members, and closes with the account.
+      tags:
+        - Organizations
+      security:
+        - bearerSession: []
+      parameters: []
+      responses:
+        '200':
+          description: The existing personal space.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '201':
+          description: The personal space this call created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+          description: '`USER.NOT_FOUND`: the caller account was deleted.'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/organizations/{organization_id}:
     get:
       operationId: getOrganization
@@ -14567,6 +14599,7 @@ components:
         - ORGANIZATION.NOT_FOUND
         - ORGANIZATION.CONTEXT_REQUIRED
         - ORGANIZATION.CONTEXT_INVALID
+        - ORGANIZATION.PERSONAL_SPACE
         - ORGANIZATION.SUSPENDED
         - ORGANIZATION.SLUG_ALREADY_EXISTS
         - ORGANIZATION.OWNERSHIP_TRANSFER_REQUIRED
@@ -15690,6 +15723,7 @@ components:
         - id
         - name
         - slug
+        - kind
         - role
         - features
         - created_at
@@ -15701,6 +15735,12 @@ components:
           type: string
         slug:
           $ref: '#/components/schemas/OrganizationSlug'
+        kind:
+          type: string
+          enum:
+            - team
+            - personal
+          description: '`personal` is the one space per account that nobody else can join.'
         role:
           $ref: '#/components/schemas/OrganizationRole'
         features:

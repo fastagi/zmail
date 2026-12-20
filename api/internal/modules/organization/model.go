@@ -12,7 +12,9 @@ type OrganizationPO struct {
 	ID        uint   `gorm:"primaryKey"`
 	Name      string `gorm:"size:100;not null"`
 	Slug      string `gorm:"size:50;not null;uniqueIndex"`
-	CreatedBy uint   `gorm:"not null;index"`
+	CreatedBy uint   `gorm:"not null;index;uniqueIndex:idx_organizations_personal_owner,where:kind = 'personal'"`
+	// Kind is team, or personal for the one space an account keeps to itself.
+	Kind string `gorm:"size:16;not null;default:'team';check:chk_organizations_kind,kind IN ('team', 'personal')"`
 	// SuspendedAt is set while a platform operator has suspended the organization.
 	SuspendedAt      *time.Time
 	SuspensionReason string `gorm:"size:500;not null;default:''"`
@@ -142,6 +144,7 @@ func newOrganizationPO(organization *domain.Organization) *OrganizationPO {
 		ID:        organization.ID,
 		Name:      organization.Name,
 		Slug:      organization.Slug,
+		Kind:      string(organization.Kind),
 		CreatedBy: organization.CreatedBy,
 		CreatedAt: organization.CreatedAt,
 		UpdatedAt: organization.UpdatedAt,
@@ -206,6 +209,7 @@ func (po *OrganizationPO) toDomain() *domain.Organization {
 		ID:        po.ID,
 		Name:      po.Name,
 		Slug:      po.Slug,
+		Kind:      domain.OrganizationKind(po.Kind),
 		CreatedBy: po.CreatedBy,
 		CreatedAt: po.CreatedAt,
 		UpdatedAt: po.UpdatedAt,

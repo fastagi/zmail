@@ -51,14 +51,30 @@ func (r OrganizationRole) CanBeInvited() bool {
 	return r == OrganizationRoleAdmin || r == OrganizationRoleMember
 }
 
+// OrganizationKind tells a team from an account's own personal space.
+type OrganizationKind string
+
+const (
+	OrganizationKindTeam OrganizationKind = "team"
+	// OrganizationKindPersonal is the one space per account that nobody else can join.
+	OrganizationKindPersonal OrganizationKind = "personal"
+)
+
 // Organization is the tenant/account ownership boundary.
 type Organization struct {
-	ID        uint      `json:"id"`
-	Name      string    `json:"name"`
-	Slug      string    `json:"slug"`
-	CreatedBy uint      `json:"created_by"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Kind is empty only on an organization that was not read from storage; it then means team.
+	Kind      OrganizationKind `json:"kind"`
+	CreatedBy uint             `json:"created_by"`
+	CreatedAt time.Time        `json:"created_at"`
+	UpdatedAt time.Time        `json:"updated_at"`
+}
+
+// IsPersonal reports whether the organization is an account's personal space.
+func (o *Organization) IsPersonal() bool {
+	return o != nil && o.Kind == OrganizationKindPersonal
 }
 
 // OrganizationMembership links one user to one organization-scoped role.
@@ -139,6 +155,10 @@ func (i *OrganizationInvitation) Status(now time.Time) OrganizationInvitationSta
 // OrganizationRepository is the persistence seam for membership-scoped organization access.
 type OrganizationRepository interface {
 	CreateWithOwner(ctx context.Context, organization *Organization, owner *OrganizationMembership) error
+	// EnsurePersonal returns the creator's personal space, creating it when there is none.
+	EnsurePersonal(ctx context.Context, organization *Organization) (membership *OrganizationMembership, created bool, err error)
+	// ClosePersonal ends the account's personal space and returns the membership it removed; nil without one.
+	ClosePersonal(ctx context.Context, userID uint, now time.Time) (*OrganizationMembership, error)
 	FindForUser(ctx context.Context, organizationID, userID uint) (*OrganizationMembership, error)
 	ResolveContext(ctx context.Context, organizationID, userID uint) (*OrganizationContext, error)
 	ListForUser(ctx context.Context, userID uint, page, pageSize int) ([]*OrganizationMembership, int64, error)
@@ -148,6 +168,7 @@ type OrganizationRepository interface {
 	RemoveMember(ctx context.Context, organizationID, userID, memberID uint) (*OrganizationMembership, error)
 	TransferOwnership(ctx context.Context, organizationID, userID, newOwnerMemberID uint, now time.Time) (*OrganizationOwnershipTransfer, error)
 	Update(ctx context.Context, organization *Organization) error
+	// CountMembershipsForUser leaves the personal space out: it closes with the account.
 	CountMembershipsForUser(ctx context.Context, userID uint) (total, owned int64, err error)
 	// FindMembershipsByEmails returns the organization's memberships whose user's account email
 	// equals one of emails ignoring case, with User (and its Email) loaded. Members of other

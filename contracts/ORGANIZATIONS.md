@@ -25,6 +25,7 @@ All endpoints require the standard Go API bearer token.
 | Operation | Endpoint | Request | Successful `data` |
 |---|---|---|---|
 | Create | `POST /v1/organizations` | `{ name, slug? }` | Organization membership view |
+| Open personal space | `PUT /v1/organizations/personal` | none | Organization membership view; `201` when this call created it, else `200` |
 | List mine | `GET /v1/organizations` | Pagination query | Paginated organization membership views |
 | Get mine | `GET /v1/organizations/:id` | none | Organization membership view |
 | Rename | `PATCH /v1/organizations/:id` | `{ name }` | Organization membership view |
@@ -36,6 +37,7 @@ An organization membership view contains:
   "id": 42,
   "name": "Acme Europe",
   "slug": "acme-europe",
+  "kind": "team",
   "role": "owner",
   "features": { "broadcasts": true, "contacts": true, "templates": true, "api_keys": true },
   "created_at": "2026-07-14T20:00:00Z",
@@ -46,6 +48,11 @@ An organization membership view contains:
 - `name` is trimmed and must contain 2-100 Unicode characters.
 - `slug` is immutable, globally unique, 3-50 characters, and must match
   `^[a-z0-9][a-z0-9-]*[a-z0-9]$`. If omitted, the API generates an opaque `org-...` slug.
+- `kind` is `team` or `personal` and never changes through the API. `POST /v1/organizations` always
+  creates a team. A personal space is an organization that belongs to one account: the console
+  offers it beside the account's teams and creates it on the first visit. Each account has at most
+  one. It accepts no other member, so creating an invitation (one at a time or from a roster) and the
+  operator admin grant answer `409 ORGANIZATION.PERSONAL_SPACE`.
 - Creating an organization and its `owner` membership is one database transaction.
 - Roles are organization-scoped values: `owner`, `admin`, and `member`. They are not global RBAC
   roles. Direct creation grants only the owner membership; the invitation lifecycle may add
@@ -55,7 +62,9 @@ An organization membership view contains:
   disclosure.
 - `owner` and `admin` may rename an organization. A known member without that capability gets
   `403 PERMISSION.DENIED`.
-- An account that owns one or more organizations cannot self-delete. Deletion returns
+- A personal space never blocks account deletion. Deleting the account removes the membership and
+  suspends the space in the same transaction; its mail is then handled like that of a member who left.
+- An account that owns one or more teams cannot self-delete. Deletion returns
   `409 ORGANIZATION.OWNERSHIP_TRANSFER_REQUIRED` instead of orphaning a tenant. A non-owner must
   leave every remaining organization before account deletion; otherwise the API returns
   `409 ORGANIZATION.MEMBERSHIP_EXIT_REQUIRED` instead of retaining memberships for a soft-deleted
@@ -125,6 +134,7 @@ The browser feature owns these fixed same-origin paths:
 |---|---|---|
 | List organizations | `GET /api/organizations` | `GET /v1/organizations` |
 | Create organization | `POST /api/organizations` | `POST /v1/organizations` |
+| Open personal space | `PUT /api/organizations/personal` | `PUT /v1/organizations/personal` |
 | Get organization | `GET /api/organizations/:id` | `GET /v1/organizations/:id` |
 | Rename organization | `PATCH /api/organizations/:id` | `PATCH /v1/organizations/:id` |
 | Verify active context | `GET /api/organization-context` plus `Organization-Id` | `GET /v1/organization-context` plus `Organization-Id` |
@@ -342,6 +352,7 @@ An invitation view contains no plaintext token:
 |---|---|---|
 | 400 | `ORGANIZATION.CONTEXT_REQUIRED` | A context-protected route received no organization selection |
 | 400 | `ORGANIZATION.CONTEXT_INVALID` | The organization selection is malformed or ambiguous |
+| 409 | `ORGANIZATION.PERSONAL_SPACE` | The organization is a personal space, which cannot have other members |
 | 403 | `ORGANIZATION.SUSPENDED` | A platform operator suspended the selected organization |
 | 404 | `ORGANIZATION.NOT_FOUND` | The caller has no visible membership for the organization |
 | 404 | `ORGANIZATION.INVITATION.NOT_FOUND` | The invitation is not visible in the managed organization |
