@@ -611,6 +611,18 @@ const messages = {
     html: 'HTML',
     htmlSource: 'HTML 源码',
   },
+  setup: {
+    error: {
+      propagating: {
+        title: '邮件服务还没读到你的记录',
+        action: '不用操作，我们会再检查。',
+      },
+      drift: {
+        title: '有一条原来正常的记录被改动或删除了',
+        action: '请恢复记录列表里标出的那条。',
+      },
+    },
+  },
   domain: {
     title: '域名与发信',
     description: '团队的邮箱地址，以及负责投递的服务。',

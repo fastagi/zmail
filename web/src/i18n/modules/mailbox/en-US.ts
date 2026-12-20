@@ -625,6 +625,18 @@ const messages = {
     html: 'HTML',
     htmlSource: 'HTML source',
   },
+  setup: {
+    error: {
+      propagating: {
+        title: 'The mail service hasn’t picked up your records yet',
+        action: 'No action needed; we’ll check again.',
+      },
+      drift: {
+        title: 'A record that used to work has changed or gone missing',
+        action: 'Put back the one marked in the list of records.',
+      },
+    },
+  },
   domain: {
     title: 'Domains and sending',
     description: 'Your addresses, and the service that carries their mail.',
