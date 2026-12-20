@@ -87,7 +87,16 @@ export default function DoneStep({
           : t('setup.done.partial', { remaining })
       }
       actions={
-        tested ? (
+        tested && !receives ? (
+          <>
+            <Button type="button" onClick={() => go('switch')}>
+              {t('setup.done.toSwitch')}
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={inbox}>{t('setup.done.openInbox')}</Link>
+            </Button>
+          </>
+        ) : tested ? (
           <Button asChild>
             <Link href={inbox}>{t('setup.done.openInbox')}</Link>
           </Button>

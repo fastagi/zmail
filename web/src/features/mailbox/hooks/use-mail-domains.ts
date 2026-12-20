@@ -116,6 +116,17 @@ export function usePreviewMailDomain(organizationId: number) {
   });
 }
 
+/** What public DNS says about a connected domain now; read again only when asked to. */
+export function useMailDomainPreview(organizationId: number, name: string) {
+  return useQuery({
+    queryKey: mailboxKeys.mailDomainPreview(organizationId, name),
+    queryFn: () => mailboxService.previewMailDomain(organizationId, name),
+    enabled: validId(organizationId) && name !== '',
+    staleTime: 60_000,
+    meta: LOCAL_ERROR_HANDLING_META,
+  });
+}
+
 export function useEnableReceiving(organizationId: number) {
   const queryClient = useQueryClient();
   return useMutation({

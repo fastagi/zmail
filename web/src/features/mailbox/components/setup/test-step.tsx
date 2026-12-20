@@ -159,9 +159,7 @@ function Reply({ mailbox, item, go }: { mailbox: Mailbox; item: InboxItem; go: G
   const fieldId = useId();
   const message = useMailMessage(organizationId, mailbox.id, item.id);
   const send = useSendMailMessage(organizationId, mailbox.id);
-  const [body, setBody] = useState(() =>
-    t('setup.test.replyDraft', { address: mailbox.address })
-  );
+  const [body, setBody] = useState(() => t('setup.test.replyDraft', { address: mailbox.address }));
   const outcome = send.data;
 
   const submit = () => {

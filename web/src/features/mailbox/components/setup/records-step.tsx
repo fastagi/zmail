@@ -44,7 +44,14 @@ function OwnDNSScreen({ domain, go }: { domain: MailDomain; go: GoToStep }) {
     <StepScreen
       title={t('setup.records.titleUnknown', name)}
       description={`${t('setup.records.batch', { current: firstPart ? 1 : 2, total: 2 })} · ${
-        firstPart ? t('setup.records.batchOneHint') : t('setup.records.batchTwoHint', name)
+        firstPart
+          ? t('setup.records.batchOneHint')
+          : t(
+              domain.capability === 'send_only'
+                ? 'setup.records.batchTwoSendHint'
+                : 'setup.records.batchTwoHint',
+              name
+            )
       }`}
       actions={
         <>

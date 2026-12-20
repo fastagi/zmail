@@ -9,12 +9,15 @@ import {
   isOutsideMail,
   isPublicMailDomain,
   isSentOutside,
+  isSwitching,
   looksLikeDomain,
   mailboxesOn,
   readStep,
   resolveStep,
+  setupStages,
   type SetupFacts,
 } from '@/features/mailbox/utils/setup-step';
+import { mxService } from '@/features/mailbox/utils/mx-services';
 import { ownDNSDomain, ownDNSRecords, setupMailbox } from '@/test/fixtures/mail-setup';
 
 const verifiedAt = '2026-12-20T10:00:00Z';
@@ -75,12 +78,37 @@ describe('where the setup stands', () => {
     expect(deriveStep(facts({ received: true, sent: true }))).toBe('done');
   });
 
+  it('offers the switch once a send-only domain has its mailboxes', () => {
+    const sendOnly = { ...ready, capability: 'send_only' as const };
+    expect(deriveStep(facts({ domain: sendOnly, mailboxCount: 0 }))).toBe('mailboxes');
+    expect(deriveStep(facts({ domain: sendOnly }))).toBe('switch');
+    expect(setupStages(true)).toContain('switch');
+    expect(setupStages(false)).not.toContain('switch');
+  });
+
+  it('tells a switch under way from a record that broke', () => {
+    const missing = (purpose: string) =>
+      ownDNSDomain({
+        verified_at: verifiedAt,
+        records: ownDNSRecords('ok').map(record =>
+          record.purpose === purpose ? { ...record, status: 'missing' as const } : record
+        ),
+      });
+    expect(deriveStep(facts({ domain: missing('receiving') }))).toBe('switch');
+    expect(deriveStep(facts({ domain: missing('sending') }))).toBe('check');
+    // A domain that never worked is being set up, not switched.
+    expect(isSwitching({ ...missing('receiving'), verified_at: null })).toBe(false);
+  });
+
   it('opens finished steps again, and sends the others to what is left', () => {
     const all = facts({ received: true, sent: true });
     expect(resolveStep('records', 'done', all)).toEqual({ step: 'records', blocked: false });
     expect(resolveStep(null, 'done', all)).toEqual({ step: 'done', blocked: false });
     const pending = facts({ domain: ownDNSDomain(), mailboxCount: 0 });
-    expect(resolveStep('mailboxes', 'records', pending)).toEqual({ step: 'records', blocked: true });
+    expect(resolveStep('mailboxes', 'records', pending)).toEqual({
+      step: 'records',
+      blocked: true,
+    });
     expect(resolveStep('test', 'mailboxes', facts({ mailboxCount: 0 }))).toEqual({
       step: 'mailboxes',
       blocked: true,
@@ -153,11 +181,7 @@ describe('what counts as proof', () => {
     expect(isSentOutside(item({ ...out, status: 'sent' }), 'acme.example', ids)).toBe(true);
     expect(isSentOutside(item({ ...out, status: 'queued' }), 'acme.example', ids)).toBe(false);
     expect(
-      isSentOutside(
-        item({ ...out, status: 'sent', to: ['bob@acme.example'] }),
-        'acme.example',
-        ids
-      )
+      isSentOutside(item({ ...out, status: 'sent', to: ['bob@acme.example'] }), 'acme.example', ids)
     ).toBe(false);
   });
 
@@ -189,5 +213,17 @@ describe('the domain in what was typed', () => {
     expect(looksLikeDomain('')).toBe(false);
     expect(isPublicMailDomain('gmail.com')).toBe(true);
     expect(isPublicMailDomain('acme.com')).toBe(false);
+  });
+});
+
+describe('the service behind MX hosts', () => {
+  it.each([
+    ['aspmx.l.google.com.', 'google'],
+    ['acme-com.mail.protection.outlook.com', 'microsoft'],
+    ['mxbiz1.qq.com', 'tencent'],
+    ['evilqq.com', null],
+    ['mx.old.example', null],
+  ])('reads %s as %s', (host, service) => {
+    expect(mxService([host])).toBe(service);
   });
 });

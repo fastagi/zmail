@@ -1,10 +1,11 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ROUTES } from '@/constants/routes';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import type { SetupStage } from '@/features/mailbox/utils/setup-step';
@@ -182,5 +183,34 @@ export function AsideSection({ title, children }: { title: ReactNode; children: 
       <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** A confirmation the reader ticks; the whole line is the target. */
+export function CheckLine({
+  checked,
+  disabled = false,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-2.5 text-[13px] leading-5">
+      <Checkbox
+        id={id}
+        className="mt-0.5"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={value => onChange(value === true)}
+      />
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer break-words">
+        {children}
+      </label>
+    </div>
   );
 }

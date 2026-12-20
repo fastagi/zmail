@@ -23,7 +23,7 @@ import { useT } from '@/i18n';
 
 import type { GoToStep } from './company-mail-setup';
 import { RosterRows, type RosterEdit } from './roster-rows';
-import { AsideSection, SetupNote, StepScreen } from './setup-frame';
+import { AsideSection, CheckLine, SetupNote, StepScreen } from './setup-frame';
 
 const SUGGESTED = ['support', 'sales', 'hello'] as const;
 
@@ -50,13 +50,18 @@ export default function MailboxesStep({
   const [taken] = useState(() => new Set(existing.map(localPart)));
   const [text, setText] = useState('');
   const [edits, setEdits] = useState<Record<string, RosterEdit>>({});
-  const [ticked, setTicked] = useState<readonly string[]>(() => (taken.size === 0 ? ['support'] : []));
+  const [ticked, setTicked] = useState<readonly string[]>(() =>
+    taken.size === 0 ? ['support'] : []
+  );
   const [other, setOther] = useState('');
   // Each row as the API last saw it; a changed one needs another look.
   const [seen, setSeen] = useState<Record<string, string>>({});
   const [partial, setPartial] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [allListed, setAllListed] = useState(false);
+  // After the switch, mail to an address nobody listed bounces; no service can list them for us.
+  const unconfirmed = domain.capability === 'send_only' && !allListed;
 
   const read = useMemo(() => readPastedRoster(text, domain.name), [text, domain.name]);
   const rows = read.ok ? read.rows.map(row => ({ ...row, ...edits[row.key] })) : [];
@@ -90,7 +95,7 @@ export default function MailboxesStep({
   const dirty = open.length > 0 || tooMany;
   const guard = useLeaveGuard(dirty, () => setLeaving(true));
 
-  const next = () => go('test');
+  const next = () => go(domain.capability === 'send_only' ? 'switch' : 'test');
   const remember = () =>
     setSeen(current => ({
       ...current,
@@ -130,23 +135,22 @@ export default function MailboxesStep({
   };
 
   const primary = !isChecked ? (
-    <Button
-      type="button"
-      loading={work.busy}
-      disabled={blocked}
-      onClick={() => void check()}
-    >
+    <Button type="button" loading={work.busy} disabled={blocked} onClick={() => void check()}>
       {t('setup.mailboxes.check')}
     </Button>
   ) : nothingToDo && !tooMany ? (
-    <Button type="button" disabled={existing.length === 0 || work.busy} onClick={next}>
+    <Button
+      type="button"
+      disabled={existing.length === 0 || work.busy || unconfirmed}
+      onClick={next}
+    >
       {t('setup.nav.continue')}
     </Button>
   ) : (
     <Button
       type="button"
       loading={work.busy}
-      disabled={blocked || tooMany || shared.invalid !== null || work.waiting}
+      disabled={blocked || tooMany || shared.invalid !== null || work.waiting || unconfirmed}
       onClick={() => void create()}
     >
       {open.length > 0
@@ -163,59 +167,75 @@ export default function MailboxesStep({
         <>
           {primary}
           {partial && existing.length > 0 ? (
-            <Button type="button" variant="outline" disabled={work.busy} onClick={next}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={work.busy || unconfirmed}
+              onClick={next}
+            >
               {t('setup.nav.continue')}
             </Button>
           ) : null}
         </>
       }
       aside={
-        <AsideSection title={t('setup.mailboxes.sharedTitle')}>
-          <p className="text-[13px] leading-5 text-text-muted">{t('setup.mailboxes.sharedHint')}</p>
-          <ul>
-            {SUGGESTED.map(name => (
-              <li key={name} className="flex min-h-10 items-center gap-2.5 text-sm">
-                <Checkbox
-                  id={`${ids}-${name}`}
-                  checked={taken.has(name) || ticked.includes(name)}
-                  disabled={taken.has(name) || work.created.includes(name) || work.busy}
-                  onCheckedChange={value =>
-                    setTicked(current =>
-                      value === true ? [...current, name] : current.filter(item => item !== name)
-                    )
-                  }
-                />
-                <label htmlFor={`${ids}-${name}`} className="min-w-0 flex-1 break-all">
-                  {name}@{domain.name}
-                </label>
-                {taken.has(name) ? (
-                  <span className="text-xs text-text-muted">
-                    {t('setup.mailboxes.sharedExists')}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${ids}-other`}>{t('setup.mailboxes.sharedOther')}</Label>
-            <Input
-              id={`${ids}-other`}
-              value={other}
-              disabled={work.busy}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              error={shared.invalid !== null}
-              errorText={
-                shared.invalid === null
-                  ? undefined
-                  : t('setup.mailboxes.sharedInvalid', { name: shared.invalid })
-              }
-              onChange={event => setOther(event.target.value)}
-            />
-            <p className="text-xs text-text-muted">{t('setup.mailboxes.sharedOtherHint')}</p>
-          </div>
-        </AsideSection>
+        <>
+          <AsideSection title={t('setup.mailboxes.sharedTitle')}>
+            <p className="text-[13px] leading-5 text-text-muted">
+              {t('setup.mailboxes.sharedHint')}
+            </p>
+            <ul>
+              {SUGGESTED.map(name => (
+                <li key={name} className="flex min-h-10 items-center gap-2.5 text-sm">
+                  <Checkbox
+                    id={`${ids}-${name}`}
+                    checked={taken.has(name) || ticked.includes(name)}
+                    disabled={taken.has(name) || work.created.includes(name) || work.busy}
+                    onCheckedChange={value =>
+                      setTicked(current =>
+                        value === true ? [...current, name] : current.filter(item => item !== name)
+                      )
+                    }
+                  />
+                  <label htmlFor={`${ids}-${name}`} className="min-w-0 flex-1 break-all">
+                    {name}@{domain.name}
+                  </label>
+                  {taken.has(name) ? (
+                    <span className="text-xs text-text-muted">
+                      {t('setup.mailboxes.sharedExists')}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-other`}>{t('setup.mailboxes.sharedOther')}</Label>
+              <Input
+                id={`${ids}-other`}
+                value={other}
+                disabled={work.busy}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                error={shared.invalid !== null}
+                errorText={
+                  shared.invalid === null
+                    ? undefined
+                    : t('setup.mailboxes.sharedInvalid', { name: shared.invalid })
+                }
+                onChange={event => setOther(event.target.value)}
+              />
+              <p className="text-xs text-text-muted">{t('setup.mailboxes.sharedOtherHint')}</p>
+            </div>
+          </AsideSection>
+          {domain.capability === 'send_only' ? (
+            <AsideSection title={t('setup.mailboxes.beforeTitle')}>
+              <CheckLine checked={allListed} disabled={work.busy} onChange={setAllListed}>
+                {t('setup.mailboxes.allListed')}
+              </CheckLine>
+            </AsideSection>
+          ) : null}
+        </>
       }
     >
       <div className="space-y-2">
@@ -250,7 +270,9 @@ export default function MailboxesStep({
       ) : null}
       <div aria-live="polite" className="space-y-2 empty:hidden">
         {blocked ? (
-          <SetupNote tone="warning">{t('setup.mailboxes.fixFirst', { count: toFix + refused })}</SetupNote>
+          <SetupNote tone="warning">
+            {t('setup.mailboxes.fixFirst', { count: toFix + refused })}
+          </SetupNote>
         ) : open.length > 0 && isChecked && !partial ? (
           <SetupNote>{t('setup.mailboxes.ready', { count: open.length })}</SetupNote>
         ) : null}

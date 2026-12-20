@@ -646,6 +646,7 @@ const messages = {
       domain: 'Domain',
       records: 'Records',
       mailboxes: 'Mailboxes',
+      switch: 'Switch',
       test: 'Test',
     },
     domain: {
@@ -660,10 +661,26 @@ const messages = {
       unavailableTitle: 'Company domains aren’t available here',
       unavailable: 'Whoever runs this Zmail server has to turn on company domains first.',
     },
+    service: {
+      google: 'Google Workspace',
+      microsoft: 'Microsoft 365',
+      tencent: 'Tencent Exmail',
+      alibaba: 'Alibaba Mail',
+      netease: 'NetEase Mail',
+      feishu: 'Feishu Mail',
+      zoho: 'Zoho Mail',
+      fastmail: 'Fastmail',
+      proton: 'Proton Mail',
+      icloud: 'iCloud Mail',
+      godaddy: 'GoDaddy email',
+      namecheap: 'Namecheap Private Email',
+      unknown: 'your current mail service',
+    },
     found: {
       title: 'What we found for {domain}',
       mailTitle: 'Who receives its mail today',
-      mxOther: '{service} receives mail for {domain} today.',
+      mxOther:
+        '{service} receives mail for {domain} today. We’ll leave it alone until you’re ready to switch.',
       mxHere: 'Mail for {domain} already comes to Zmail.',
       mxNone: 'We found no mail service for {domain}.',
       lookupFailed:
@@ -680,15 +697,17 @@ const messages = {
       nextManaged:
         'We set up the mail records. If {domain} is new to Zmail, you’ll also change its name servers once.',
       action: 'Connect {domain}',
-      moveOnDomains:
-        'Moving mail from another service isn’t part of this guide yet. You can connect {domain} for sending only on the Domains page; your current mail stays where it is.',
-      openDomains: 'Open Domains',
+      keepTitle: 'We’ll leave your current mail alone',
+      keepBody:
+        'First we set up sending and your mailboxes. Mail keeps arriving where it does today, and nothing moves until you confirm the switch.',
     },
     records: {
       titleUnknown: 'Add these records where you manage {domain}',
       batch: 'Part {current} of {total}',
       batchOneHint: 'This one proves the domain is yours. The rest appear once we find it.',
       batchTwoHint: 'These let {domain} send and receive mail.',
+      batchTwoSendHint:
+        'These let {domain} send mail. Mail you receive keeps arriving where it does today.',
       type: 'Type',
       host: 'Host',
       value: 'Value',
@@ -745,6 +764,9 @@ const messages = {
         'Hi, we’re setting up email for {domain}. Please add the DNS records below. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the changes by ourselves.',
       nameServersBody:
         'Hi, we’re setting up email for {domain}. At its registrar, please replace the name servers with the two below. Every existing record has been copied and checked. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the change by ourselves.',
+      switchBody:
+        'Hi, we’re moving incoming mail for {domain} to Zmail. Please do these one right after the other: delete the old MX records of {domain}, then add the record below. You don’t need a Zmail account, and we’ll see the change by ourselves.',
+      oldRecords: 'MX records to delete: {hosts}',
       hostNote:
         '@ stands for the domain itself; some sites want it left empty. If you’re asked for a line type, choose “Default”.',
       contact: 'Questions? Ask {name}.',
@@ -816,6 +838,9 @@ const messages = {
       stateSkipped: 'No change',
       stateUnchecked: 'Not checked',
       tooMany: 'A list can hold at most {max} people. Split it and paste one part at a time.',
+      beforeTitle: 'Before you go on',
+      allListed:
+        'I’ve listed every address we still use. Mail to any other address will bounce after the switch.',
       sharedTitle: 'Shared mailboxes',
       sharedHint:
         'For mail that several people answer. Everyone on the list and on your team can read and reply in the ones you create here; you can change this later.',
@@ -842,6 +867,60 @@ const messages = {
       leave: 'The list you pasted won’t be saved.',
       leaveConfirm: 'Leave',
       leaveCancel: 'Stay',
+    },
+    switch: {
+      title: 'Switch incoming mail to Zmail',
+      body:
+        'New mail for @{domain} will arrive in Zmail instead of {service}. Mail you already have stays in {service}.',
+      changesTitle: 'What changes in your DNS',
+      remove: 'Remove',
+      add: 'Add',
+      addLater: 'One MX record for Zmail. We show it as soon as you start.',
+      addManaged: 'The MX records for Zmail. We add them for you.',
+      loading: 'Looking up your current MX records…',
+      unknownMx:
+        'We couldn’t see any MX records for {domain}. If it receives mail today, open your DNS and note them down yourself.',
+      lookupAgain: 'Look again',
+      beforeTitle: 'Before you switch',
+      saveTitle: 'Save your current MX records',
+      save: 'You’ll need them to switch back. Once they’re gone from DNS, we can’t look them up.',
+      noPriority: 'We see the server names only. Note down each priority from your DNS too.',
+      copyOld: 'Copy records',
+      downloadOld: 'Download',
+      saved: 'I’ve saved my current MX records',
+      listTitle: 'Check the list of addresses',
+      list: 'Mail to an address without a mailbox will bounce.',
+      listCount: '{count, plural, one {# mailbox} other {# mailboxes}}',
+      ttlTitle: 'A day ahead, if you can',
+      ttl: 'Lower the TTL of the old MX record to 300 seconds, so the change spreads faster.',
+      optional: 'Optional',
+      warnTitle: 'This moves your company’s incoming mail',
+      keepOld: 'Keep {service} running for at least 7 days. Some mail may still go there.',
+      typeLabel: 'Type the domain to confirm',
+      understand: 'I know new mail will move from {service} to Zmail',
+      rollback: 'To switch back, restore the MX records you saved. Nothing in Zmail is deleted.',
+      notReady: 'Create your mailboxes first, or mail will bounce.',
+      toMailboxes: 'Create mailboxes',
+      action: 'Start switching',
+      notYet: 'Not yet',
+      movingTitle: 'Finish the switch for {domain}',
+      movingHint:
+        'Do these one right after the other. Until both are done, some mail may wait or go to the old service.',
+      deleteTitle: '1. Delete the old MX records',
+      deleteNone: 'We see no old MX records any more.',
+      deleteUnknown: 'Delete every MX record of {domain} that isn’t shown below.',
+      addTitle: '2. Add this one',
+      finishTitle: '2. Let Zmail finish',
+      finishHint: 'Come back here and press “Finish switching”. We add the new records for you.',
+      openDns: 'Open DNS records',
+      deleteOperator:
+        'The DNS of {domain} is managed by whoever runs this Zmail server. Ask them to delete the old MX records.',
+      deleteByo: 'Delete them in your own Cloudflare account.',
+      finish: 'Finish switching',
+      waiting: 'We don’t see the change yet. This is normal; it can take a while to show up.',
+      handoff: 'Ask a colleague to do it',
+      doneTitle: 'New mail for {domain} comes to Zmail',
+      doneHint: 'Try it with a real email next.',
     },
     test: {
       title: 'Try it with a real email',
@@ -900,6 +979,7 @@ const messages = {
       peopleUnknown: 'We couldn’t check who can answer {address}.',
       stateDone: 'Done',
       stateNot: 'Not yet',
+      toSwitch: 'Switch incoming mail',
       openInbox: 'Open the inbox',
       finishTest: 'Finish the test',
       nextTitle: 'Next, if you like',
@@ -1082,7 +1162,8 @@ const messages = {
       'Zmail receives the mail for this name; you point its MX record at Amazon SES.',
     capabilitySendOnly: 'Send only',
     capabilitySendOnlyHint: 'Mail to this name keeps going to your current mail service.',
-    capabilityConfirm: 'Review the choice above, then press Connect again.',
+    capabilityConfirm:
+      'Another service receives mail for this domain, so “Send only” is chosen and that mail is not affected. Review the choice above, then press Connect again.',
     subdomainHint:
       'Mail for {domain} goes to {hosts} now. To receive in Zmail without affecting that mail service, use a subdomain such as mail.{apex}.',
     sendOnlyBadge: 'Send only',

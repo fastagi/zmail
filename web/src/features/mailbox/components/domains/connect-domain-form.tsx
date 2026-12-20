@@ -154,7 +154,7 @@ export function ConnectDomainForm({
         </Alert>
       ) : null}
       {confirming ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm font-medium">
           {t('domain.capabilityConfirm')}
         </p>
       ) : null}

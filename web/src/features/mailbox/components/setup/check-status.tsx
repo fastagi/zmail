@@ -13,7 +13,7 @@ import {
 import { isCheckedInBackground } from '@/features/mailbox/hooks/use-mail-domains';
 import { useRefreshMailDomain } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailDomain } from '@/features/mailbox/types';
-import { isReady } from '@/features/mailbox/utils/setup-step';
+import { isReady, isSwitching } from '@/features/mailbox/utils/setup-step';
 import { useT } from '@/i18n';
 
 import { SetupNote } from './setup-frame';
@@ -68,6 +68,8 @@ export function CheckStatus({
     checkedAt !== null &&
     now - checkedAt < BACKGROUND_FRESH_MS;
   const limited = watch.limited || watch.limitedByZone;
+  // During a switch the receiving record is missing because it is being replaced.
+  const expected = isSwitching(domain) && domain.last_error_code === 'domain.dns_drift';
   return (
     <div className="space-y-3">
       <div className="rounded-2xl p-4 text-sm shadow-hairline">
@@ -96,7 +98,7 @@ export function CheckStatus({
       ) : watch.stopped ? (
         <SetupNote role="status">{t('setup.check.paused')}</SetupNote>
       ) : null}
-      {domain.last_error && !domain.setting_up ? (
+      {domain.last_error && !domain.setting_up && !expected ? (
         <DomainSetupError code={domain.last_error_code} detail={domain.last_error} />
       ) : null}
       {background ? (

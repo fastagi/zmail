@@ -143,7 +143,9 @@ const open = (search = 'org=4') => {
   url.set(search);
   return renderSetup(<CompanyMailSetup />);
 };
-const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name });
+// The steps load on demand, and the first import of one can take a while on a busy machine.
+const title = (name: string | RegExp) =>
+  screen.findByRole('heading', { level: 1, name }, { timeout: 20_000 });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
@@ -433,9 +435,7 @@ describe('the mailboxes', () => {
     press('Check the list');
     fireEvent.click(await screen.findByRole('button', { name: /^Create 3 mailboxes/u }));
     expect(await screen.findByText(/Some of it didn’t work/u)).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create 1 mailbox and send 1 invitation' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create 1 mailbox and send 1 invitation' }));
     expect(await title('Try it with a real email')).toBeInTheDocument();
     const last = admin.importMembers.mock.calls.at(-1)?.[1] as MemberImportInput;
     expect(last.rows.map(row => row.email)).toEqual(['mia@example.net']);
@@ -508,5 +508,135 @@ describe('the real test', () => {
     await arrive();
     const aside = within(screen.getByRole('complementary'));
     expect(await aside.findByText(/Ben can answer from this mailbox/u)).toBeInTheDocument();
+  });
+});
+
+describe('mail that arrives elsewhere today', () => {
+  const elsewhere = {
+    name: 'acme.example',
+    apex: 'acme.example',
+    existing_mx: ['mxbiz1.qq.com', 'mxbiz2.qq.com'],
+    suggested_capability: 'send_only',
+  };
+  const sendOnly = () =>
+    verified({
+      capability: 'send_only',
+      records: ownDNSRecords('ok').filter(record => record.purpose !== 'receiving'),
+    });
+  beforeEach(() => {
+    service.previewMailDomain.mockResolvedValue(elsewhere);
+  });
+
+  const tick = (name: RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }));
+
+  it('connects for sending only and says the current mail stays', async () => {
+    service.connectMailDomain.mockImplementation(async () => {
+      const connected = ownDNSDomain({ capability: 'send_only' });
+      server.domains = [connected];
+      return connected;
+    });
+    open();
+    fireEvent.change(await screen.findByLabelText('Company domain'), {
+      target: { value: 'acme.example' },
+    });
+    press('Continue');
+    expect(
+      await screen.findByText(/Tencent Exmail receives mail for acme\.example today/u)
+    ).toBeInTheDocument();
+    expect(screen.getByText('We’ll leave your current mail alone')).toBeInTheDocument();
+    press('Connect acme.example');
+    await waitFor(() =>
+      expect(service.connectMailDomain).toHaveBeenCalledWith(4, {
+        name: 'acme.example',
+        capability: 'send_only',
+      })
+    );
+    expect(service.enableReceiving).not.toHaveBeenCalled();
+  });
+
+  it('cannot switch without a mailbox', async () => {
+    server.domains = [sendOnly()];
+    open('org=4&domain=9&step=switch');
+    expect(await title('Switch incoming mail to Zmail')).toBeInTheDocument();
+    expect(
+      screen.getByText('Create your mailboxes first, or mail will bounce.')
+    ).toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start switching' });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(service.enableReceiving).not.toHaveBeenCalled();
+    press('Create mailboxes');
+    expect(await title('Who needs an email address?')).toBeInTheDocument();
+  });
+
+  it('creates mailboxes only after the list of addresses is confirmed, then offers the switch', async () => {
+    server.domains = [sendOnly()];
+    open();
+    await title('Who needs an email address?');
+    const create = screen.getByRole('button', { name: /^Create 1 shared mailbox/u });
+    expect(create).toBeDisabled();
+    tick(/I’ve listed every address we still use/u);
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+    expect(await title('Switch incoming mail to Zmail')).toBeInTheDocument();
+    expect(service.enableReceiving).not.toHaveBeenCalled();
+  });
+
+  it('switches only when everything is confirmed, then shows what to delete and add', async () => {
+    server.domains = [sendOnly()];
+    server.mailboxes = [setupMailbox(40, 'support@acme.example')];
+    service.enableReceiving.mockImplementation(async () => {
+      const switching = ownDNSDomain({
+        verified_at: now,
+        last_error_code: 'domain.dns_drift',
+        last_error: 'a record changed',
+        records: ownDNSRecords('ok').map(record =>
+          record.purpose === 'receiving' ? { ...record, status: 'missing' as const } : record
+        ),
+      });
+      server.domains = [switching];
+      return switching;
+    });
+    open();
+    expect(await title('Switch incoming mail to Zmail')).toBeInTheDocument();
+    expect(await screen.findByText('mxbiz1.qq.com')).toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start switching' });
+    const saved = screen.getByRole('checkbox', { name: /saved my current MX records/u });
+    expect(saved).toBeDisabled();
+    tick(/I’ve listed every address we still use/u);
+    tick(/new mail will move from Tencent Exmail to Zmail/u);
+    fireEvent.change(screen.getByLabelText('Type the domain to confirm'), {
+      target: { value: 'acme.example' },
+    });
+    expect(start).toBeDisabled();
+    const copied = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: copied },
+    });
+    press('Copy records');
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(copied).toHaveBeenCalledWith(expect.stringContaining('mxbiz2.qq.com'));
+    fireEvent.change(screen.getByLabelText('Type the domain to confirm'), {
+      target: { value: 'acme.exampl' },
+    });
+    expect(start).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Type the domain to confirm'), {
+      target: { value: 'ACME.example' },
+    });
+    fireEvent.click(start);
+
+    expect(await title('Finish the switch for acme.example')).toBeInTheDocument();
+    expect(service.enableReceiving).toHaveBeenCalledTimes(1);
+    expect(service.enableReceiving).toHaveBeenCalledWith(4, 9);
+    expect(screen.getByText('mxbiz1.qq.com')).toBeInTheDocument();
+    expect(screen.getByText('inbound-smtp.eu-west-1.amazonaws.com')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Keep Tencent Exmail running for at least 7 days/u)
+    ).toBeInTheDocument();
+    press('Ask a colleague to do it');
+    const text = (await screen.findByLabelText('Instructions')) as HTMLTextAreaElement;
+    expect(text.value).toContain('MX records to delete: mxbiz1.qq.com, mxbiz2.qq.com');
+    expect(text.value).not.toContain('Don’t remove the existing MX records');
   });
 });

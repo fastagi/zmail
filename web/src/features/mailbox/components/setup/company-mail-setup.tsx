@@ -29,6 +29,7 @@ import {
   deriveStep,
   isOutsideMail,
   isSentOutside,
+  isSwitching,
   mailboxesOn,
   readStep,
   resolveStep,
@@ -48,6 +49,7 @@ const FoundStep = lazy(() => import('./found-step'));
 const RecordsStep = lazy(() => import('./records-step'));
 const CheckStep = lazy(() => import('./check-step'));
 const MailboxesStep = lazy(() => import('./mailboxes-step'));
+const SwitchStep = lazy(() => import('./switch-step'));
 const TestStep = lazy(() => import('./test-step'));
 const DoneStep = lazy(() => import('./done-step'));
 
@@ -143,13 +145,18 @@ function TeamSetup({ organizationId }: { organizationId: number }) {
     null
   );
   const [moved, setMoved] = useState(false);
+  // Kept for the visit: once mail has moved, nothing on the server tells that it came from elsewhere.
+  const [switchedId, setSwitchedId] = useState<number | null>(null);
 
   const requested = readStep(params.get(STEP_PARAM));
   const domainId = Number(params.get(DOMAIN_PARAM) ?? Number.NaN);
   const adding = (requested === 'domain' || requested === 'found') && Number.isNaN(domainId);
   const domain = adding
     ? undefined
-    : chooseDomain(domains.data ?? [], Number.isNaN(domainId) ? (start?.domainId ?? null) : domainId);
+    : chooseDomain(
+        domains.data ?? [],
+        Number.isNaN(domainId) ? (start?.domainId ?? null) : domainId
+      );
   const own = domain ? mailboxesOn(mailboxes.data ?? [], domain.name) : [];
   // Read again and again only where the answer shows; before that, once to find the first step.
   const showsProof = ['test', 'done'].includes(requested ?? start?.step ?? '');
@@ -165,6 +172,11 @@ function TeamSetup({ organizationId }: { organizationId: number }) {
     received: proof.inbound.some(item => isOutsideMail(item, name, ids)),
     sent: proof.outbound.some(item => isSentOutside(item, name, ids)),
   };
+
+  const moves = domain
+    ? domain.capability === 'send_only' || isSwitching(domain)
+    : lookup?.preview?.suggested_capability === 'send_only';
+  if (domain && moves && switchedId !== domain.id) setSwitchedId(domain.id);
 
   const go: GoToStep = (step, nextId) => {
     const next = new URLSearchParams({ [MAIL_ORGANIZATION_PARAM]: String(organizationId) });
@@ -249,6 +261,8 @@ function TeamSetup({ organizationId }: { organizationId: number }) {
         return <CheckStep {...props} />;
       case 'mailboxes':
         return <MailboxesStep {...props} existing={own} />;
+      case 'switch':
+        return <SwitchStep {...props} mailboxCount={own.length} />;
       case 'test':
         return <TestStep {...props} mailboxes={own} />;
       case 'done':
@@ -258,7 +272,11 @@ function TeamSetup({ organizationId }: { organizationId: number }) {
 
   return (
     <SetupMovedContext.Provider value={moved}>
-      <SetupFrame organizationId={organizationId} stages={setupStages()} stage={stageOf(step)}>
+      <SetupFrame
+        organizationId={organizationId}
+        stages={setupStages(moves || step === 'switch' || switchedId === domain?.id)}
+        stage={stageOf(step)}
+      >
         <div className="space-y-2 px-4 pt-5 empty:hidden sm:px-8 lg:px-11">
           {blocked ? <SetupNote role="status">{t('setup.nav.blocked')}</SetupNote> : null}
           {domain ? <ExpiryNote domain={domain} /> : null}

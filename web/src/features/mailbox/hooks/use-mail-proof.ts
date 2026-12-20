@@ -13,7 +13,11 @@ export function useMailProof(organizationId: number, enabled: boolean) {
   const { zone, ready } = useInboxTimezone();
   const active = enabled && ready;
   const inbound = useInboxMessages(organizationId, { view: 'all', tz: zone }, { enabled: active });
-  const outbound = useInboxMessages(organizationId, { view: 'sent', tz: zone }, { enabled: active });
+  const outbound = useInboxMessages(
+    organizationId,
+    { view: 'sent', tz: zone },
+    { enabled: active }
+  );
   return {
     inbound: inbound.data?.pages[0]?.items ?? noItems,
     outbound: outbound.data?.pages[0]?.items ?? noItems,

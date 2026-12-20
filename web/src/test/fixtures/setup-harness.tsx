@@ -36,10 +36,7 @@ export function renderSetup(node: React.ReactNode) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider
-        locale="en-US"
-        messages={messages as unknown as AbstractIntlMessages}
-      >
+      <NextIntlClientProvider locale="en-US" messages={messages as unknown as AbstractIntlMessages}>
         {node}
       </NextIntlClientProvider>
     </QueryClientProvider>

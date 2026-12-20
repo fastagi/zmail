@@ -1,24 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
-import { ROUTES } from '@/constants/routes';
 import { connectDomainErrorKey } from '@/features/mailbox/components/domains/use-connect-domain-form';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
-import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import { useConnectMailDomain, usePreviewMailDomain } from '@/features/mailbox/hooks/use-mailbox';
 import {
   capabilityFor,
   deriveStep,
   type ExistingMailAnswer,
 } from '@/features/mailbox/utils/setup-step';
-import { plainDnsText } from '@/features/mailbox/utils/dns-handoff';
 import { useT } from '@/i18n';
 
 import type { DomainLookup, GoToStep } from './company-mail-setup';
 import { SetupNote, StepScreen } from './setup-frame';
+import { useServiceName } from './use-service-name';
 
 const answers = [
   ['yes', 'setup.found.mxYes'],
@@ -42,6 +39,7 @@ export default function FoundStep({
   go: GoToStep;
 }) {
   const t = useT('mailbox');
+  const serviceName = useServiceName();
   const organizationId = useMailOrganizationId();
   const connect = useConnectMailDomain(organizationId);
   const preview = usePreviewMailDomain(organizationId);
@@ -80,13 +78,7 @@ export default function FoundStep({
       title={t('setup.found.title', { domain })}
       actions={
         <>
-          {cname ? null : elsewhere ? (
-            <Button asChild>
-              <Link href={mailOrganizationHref(ROUTES.CONSOLE.MAIL_DOMAIN, organizationId)}>
-                {t('setup.found.openDomains')}
-              </Link>
-            </Button>
-          ) : (
+          {cname ? null : (
             <Button
               type="button"
               loading={connect.isPending}
@@ -119,7 +111,7 @@ export default function FoundStep({
                     ? t('setup.found.mxHere', { domain })
                     : t('setup.found.mxOther', {
                         domain,
-                        service: plainDnsText(hosts[0] ?? ''),
+                        service: serviceName(hosts),
                       })}
             </p>
             {lookup.preview === null ? (
@@ -159,7 +151,10 @@ export default function FoundStep({
             </fieldset>
           ) : null}
           {elsewhere ? (
-            <SetupNote role="status">{t('setup.found.moveOnDomains', { domain })}</SetupNote>
+            <SetupNote role="status">
+              <p className="font-medium text-text-main">{t('setup.found.keepTitle')}</p>
+              <p>{t('setup.found.keepBody')}</p>
+            </SetupNote>
           ) : capability === 'send_receive' ? (
             <section className="space-y-1">
               <h2 className="text-sm font-medium">{t('setup.found.nextTitle')}</h2>

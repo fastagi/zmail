@@ -16,13 +16,14 @@ export const SETUP_STEPS = [
   'records',
   'check',
   'mailboxes',
+  'switch',
   'test',
   'done',
 ] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 /** The entries of the progress bar; several screens share one. */
-export type SetupStage = 'domain' | 'records' | 'mailboxes' | 'test';
+export type SetupStage = 'domain' | 'records' | 'mailboxes' | 'switch' | 'test';
 
 const stageOfStep: Record<SetupStep, SetupStage> = {
   domain: 'domain',
@@ -30,14 +31,16 @@ const stageOfStep: Record<SetupStep, SetupStage> = {
   records: 'records',
   check: 'records',
   mailboxes: 'mailboxes',
+  switch: 'switch',
   test: 'test',
   done: 'test',
 };
 
 export const stageOf = (step: SetupStep): SetupStage => stageOfStep[step];
 
-export function setupStages(): SetupStage[] {
-  return ['domain', 'records', 'mailboxes', 'test'];
+/** Moving mail here is a step only for a domain whose mail arrives elsewhere. */
+export function setupStages(withSwitch: boolean): SetupStage[] {
+  return ['domain', 'records', 'mailboxes', ...(withSwitch ? (['switch'] as const) : []), 'test'];
 }
 
 export interface SetupFacts {
@@ -53,9 +56,25 @@ export function isReady(domain: MailDomain): boolean {
   return domain.status === 'verified' && !domain.setting_up;
 }
 
+/**
+ * Receiving was turned on for a domain that worked, and only its receiving records are missing.
+ * The server cannot tell this from someone having deleted them, but the repair is the same.
+ */
+export function isSwitching(domain: MailDomain): boolean {
+  if (isReady(domain) || domain.verified_at === null || domain.capability !== 'send_receive') {
+    return false;
+  }
+  const broken = domain.records.filter(record => record.status !== 'ok');
+  return (
+    (broken.length > 0 || domain.setting_up) &&
+    broken.every(record => record.purpose === 'receiving')
+  );
+}
+
 /** The first thing left to do. */
 export function deriveStep({ domain, mailboxCount, received, sent }: SetupFacts): SetupStep {
   if (!domain) return 'domain';
+  if (isSwitching(domain)) return 'switch';
   if (!isReady(domain)) {
     const waitsForPerson =
       domain.zone?.status === 'pending' || domain.dns_mode === 'external_dns_ses';
@@ -64,8 +83,8 @@ export function deriveStep({ domain, mailboxCount, received, sent }: SetupFacts)
       : 'check';
   }
   if (mailboxCount === 0) return 'mailboxes';
-  const receives = domain.capability === 'send_receive';
-  return (receives && !received) || !sent ? 'test' : 'done';
+  if (domain.capability === 'send_only') return 'switch';
+  return received && sent ? 'done' : 'test';
 }
 
 /** Whether the screen has what it needs; finished steps may always be looked at again. */
@@ -77,14 +96,14 @@ export function canOpenStep(step: SetupStep, { domain, mailboxCount }: SetupFact
     case 'records':
     case 'check':
       return domain !== undefined;
+    // Without a mailbox the switch opens too: the screen says why it cannot start.
     case 'mailboxes':
+    case 'switch':
       return domain !== undefined && (isReady(domain) || domain.verified_at !== null);
     case 'test':
     case 'done':
       return (
-        domain !== undefined &&
-        (isReady(domain) || domain.verified_at !== null) &&
-        mailboxCount > 0
+        domain !== undefined && (isReady(domain) || domain.verified_at !== null) && mailboxCount > 0
       );
   }
 }

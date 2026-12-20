@@ -65,9 +65,7 @@ describe('checking while the page is open', () => {
     const { result } = renderHook(() => useDomainAutoCheck(check, { enabled: true }));
     await pass(0);
     expect(result.current.error).toBeInstanceOf(Error);
-    check.mockRejectedValueOnce(
-      new ApiError('slow down', ApiErrorCode.COMMON_RATE_LIMITED, 429)
-    );
+    check.mockRejectedValueOnce(new ApiError('slow down', ApiErrorCode.COMMON_RATE_LIMITED, 429));
     await pass(15_000);
     expect(result.current.limited).toBe(true);
     await pass(5 * 60_000);
