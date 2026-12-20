@@ -9,6 +9,7 @@ export const ROUTES = {
     HOME: '/',
     DOCS: '/docs',
     PRICING: '/pricing',
+    TEMPLATES: '/templates',
   },
 
   // Auth routes

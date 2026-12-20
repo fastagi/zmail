@@ -5,19 +5,17 @@ import { useLocale } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 
 import {
+  CATEGORY_PARAM,
+  LANGUAGE_PARAM,
+  LIBRARY_VIEW,
+  TEMPLATE_PARAM,
+  VIEW_PARAM,
+} from '@/features/mailbox/utils/template-gallery/library-address';
+import {
   templateCategories,
   type TemplateCategory,
 } from '@/features/mailbox/utils/template-gallery/types';
 import { locales, type Locale } from '@/i18n';
-
-const VIEW_PARAM = 'view';
-const CATEGORY_PARAM = 'category';
-const LANGUAGE_PARAM = 'lang';
-const TEMPLATE_PARAM = 'template';
-const LIBRARY_VIEW = 'gallery';
-
-/** Query that opens the library on the templates page; the team stays in `org`. */
-export const TEMPLATE_LIBRARY_QUERY = `${VIEW_PARAM}=${LIBRARY_VIEW}`;
 
 type Change = Partial<
   Record<

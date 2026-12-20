@@ -30,7 +30,7 @@ import {
   maxScheduleAheadMs,
 } from '@/features/mailbox/components/broadcasts/broadcast-shared';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
-import { TEMPLATE_LIBRARY_QUERY } from '@/features/mailbox/components/templates/use-library-params';
+import { TEMPLATE_LIBRARY_QUERY } from '@/features/mailbox/utils/template-gallery/library-address';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import { useBroadcastEditor } from '@/features/mailbox/components/broadcasts/use-broadcast-editor';
 import {

@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import { phoneFullScreen } from '@/features/mailbox/components/templates/brand-dialog';
-import { usageKey } from '@/features/mailbox/components/templates/gallery-card';
+import { usageKey } from '@/features/mailbox/components/templates/template-sketch';
 import { renderDesignHtml } from '@/features/mailbox/utils/template-design';
 import {
   applyBrand,

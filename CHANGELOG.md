@@ -17,6 +17,10 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   the caller reads.
 - **Pricing page.** `/pricing` says what Zmail costs today, and the home page compares the hosted
   service with running it yourself.
+- **Public templates page.** `/templates` shows the built-in templates to everyone, with a page for each
+  one and a link into the console's library that survives signing in.
+- **Saved replies.** The quick reply in the inbox offers built-in replies and the team's templates, and
+  asks before sending one with details still to fill in.
 - **Template library.** The templates page offers ready-made emails in English and Chinese, replacing
   the three starters. Seven are for mail an app sends, such as codes and receipts, and open on the
   developer page with their variables declared. A team sets its name, logo, button color, and address once

@@ -14,6 +14,7 @@ import { BrandDialog } from '@/features/mailbox/components/templates/brand-dialo
 import { GalleryCard } from '@/features/mailbox/components/templates/gallery-card';
 import { GalleryPreview } from '@/features/mailbox/components/templates/gallery-preview';
 import type { LibraryStart } from '@/features/mailbox/components/templates/template-draft';
+import { categoryKey } from '@/features/mailbox/components/templates/template-sketch';
 import { useLibraryContent } from '@/features/mailbox/components/templates/use-library-content';
 import type { LibraryParams } from '@/features/mailbox/components/templates/use-library-params';
 import { canWriteTransactional } from '@/features/developer/utils/developer-scope';
@@ -29,18 +30,9 @@ import {
 import {
   templateCategories,
   type LibraryContent,
-  type TemplateCategory,
   type TemplateEntry,
 } from '@/features/mailbox/utils/template-gallery/types';
 import { localeNames, locales, useT } from '@/i18n';
-
-const categoryKey = {
-  account: 'templates.gallery.categoryAccount',
-  billing: 'templates.gallery.categoryBilling',
-  product: 'templates.gallery.categoryProduct',
-  notice: 'templates.gallery.categoryNotice',
-  reply: 'templates.gallery.categoryReply',
-} as const satisfies Record<TemplateCategory, string>;
 
 /** The search covers names, uses, and subjects in both languages, whichever one is shown. */
 function matches(entry: TemplateEntry, content: LibraryContent, query: string): boolean {

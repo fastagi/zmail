@@ -5,6 +5,7 @@ const messages = {
   nav: {
     label: '网站',
     docs: '文档',
+    templates: '邮件模板',
     pricing: '价格',
     console: '打开 Zmail',
   },
@@ -119,6 +120,18 @@ const messages = {
       answer: '告诉我们你发什么、发给谁、每天大约多少封。',
       action: '发邮件给我们',
     },
+  },
+  templates: {
+    title: '邮件模板',
+    description:
+      '验证码、收据、产品动态和客户回复，都有现成的邮件。选一封，换上你的品牌，用自己的域名发出去。',
+    brand: 'Acme',
+    all: '全部模板',
+    preview: '邮件预览',
+    start: '在 Zmail 里打开后可以修改。需要一个账号和一个团队。',
+    questions: '问题和建议',
+    questionsDescription: '发现错误，或者缺少你常发的邮件？',
+    issues: '在 GitHub 上提 issue',
   },
 } as const satisfies LocaleMessageShape<SiteMessages>;
 
