@@ -39,6 +39,8 @@ export const ROUTES = {
     // The organization admin area: owners and admins only.
     ADMIN: '/console/admin',
     ADMIN_MEMBERS: '/console/admin/members',
+    /** The guided company mail setup. */
+    ADMIN_SETUP: '/console/admin/setup',
     ADMIN_SETTINGS: '/console/admin/settings',
     ADMIN_MAILBOXES: '/console/admin/mailboxes',
     ADMIN_PLATFORM_ACCOUNTS: '/console/admin/platform-accounts',

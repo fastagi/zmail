@@ -1,4 +1,4 @@
-import type { MailDomain, MailDomainRecord } from '@/features/mailbox/types';
+import type { Mailbox, MailDomain, MailDomainRecord } from '@/features/mailbox/types';
 
 const name = 'acme.example';
 
@@ -58,5 +58,34 @@ export function ownDNSDomain(overrides: Partial<MailDomain> = {}): MailDomain {
     verified_at: null,
     created_at: '2026-12-20T09:00:00Z',
     ...overrides,
+  };
+}
+
+/** A Zmail mailbox the caller may read, answer from, and manage. */
+export function setupMailbox(
+  id: number,
+  address: string,
+  type: 'shared' | 'personal' = 'shared'
+): Mailbox {
+  return {
+    id,
+    address,
+    display_name: '',
+    type,
+    origin: 'zmail',
+    owner_user_id: type === 'personal' ? 1 : null,
+    awaiting_handover: false,
+    sealed_before: null,
+    webhooks_enabled: false,
+    access: {
+      view: true,
+      send: true,
+      manage_members: true,
+      administer: true,
+      see_history: true,
+      organize: true,
+    },
+    unread_count: 0,
+    created_at: '2026-12-20T09:00:00Z',
   };
 }

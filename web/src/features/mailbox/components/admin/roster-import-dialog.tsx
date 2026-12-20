@@ -37,6 +37,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ROUTES } from '@/constants/routes';
 import {
   canEditPrefix,
+  DEFAULT_MEMBER_FEATURES,
   mergeRetry,
   needsAttention,
   rosterSummary,
@@ -71,15 +72,6 @@ export {
 /** Lets spreadsheet programs read the file as UTF-8. */
 const BYTE_ORDER_MARK = '﻿';
 
-/** New members get contacts, templates, and mail apps, as an ordinary invitation does. */
-const DEFAULT_FEATURES: MemberImportFeatures = {
-  broadcasts: false,
-  contacts: true,
-  templates: true,
-  api_keys: false,
-  mail_clients: true,
-  developer: false,
-};
 const FEATURE_KEYS = [
   'broadcasts',
   'contacts',
@@ -239,7 +231,7 @@ function RosterImportSteps({
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [domain, setDomain] = useState(domains[0] ?? '');
-  const [features, setFeatures] = useState<MemberImportFeatures>(DEFAULT_FEATURES);
+  const [features, setFeatures] = useState<MemberImportFeatures>(DEFAULT_MEMBER_FEATURES);
   const [step, setStep] = useState<Step>({ kind: 'choose' });
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
