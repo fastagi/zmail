@@ -22,12 +22,8 @@ const backdrops = [
 export const usageKey = {
   broadcast: 'templates.gallery.useBroadcast',
   api: 'templates.gallery.useApi',
-} as const;
-
-/** The uses to name on screen. Replies from the inbox are left out until that menu exists. */
-export function shownUses(uses: readonly TemplateUse[]): (keyof typeof usageKey)[] {
-  return uses.filter(use => use !== 'reply');
-}
+  reply: 'templates.gallery.useReply',
+} as const satisfies Record<TemplateUse, string>;
 
 /** One library template: a sketch drawn with plain elements, never a frame per card. */
 export function GalleryCard({
@@ -80,9 +76,7 @@ export function GalleryCard({
             {content.name}
           </span>
           <span className="text-xs text-text-muted">
-            {shownUses(entry.uses)
-              .map(use => t(usageKey[use]))
-              .join(' \u00b7 ')}
+            {entry.uses.map(use => t(usageKey[use])).join(' \u00b7 ')}
           </span>
         </span>
         <span id={purposeId} className="block text-xs text-text-muted">

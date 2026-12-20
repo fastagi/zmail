@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Forward, Maximize2, Reply, ReplyAll, Sparkles, X } from 'lucide-react';
+import { BookText, Forward, Maximize2, Reply, ReplyAll, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,7 @@ import type { MailMessage, SendMailMessageInput } from '@/features/mailbox/types
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
+type SavedReplies = typeof import('@/features/mailbox/components/saved-replies-menu');
 type QuickReplyMode = QuickReplyDraft['mode'];
 
 function formatSender(from: MailMessage['from']): string {
@@ -87,6 +88,10 @@ export function InlineQuickReply({
   const [activeTone, setActiveTone] = useState<MailReplyDraftTone | null>(null);
   const [basis, setBasis] = useState<readonly MailReplyDraftBasis[]>([]);
   const [draftError, setDraftError] = useState<unknown>(null);
+  // Saved replies load when first asked for; the inbox opens without them.
+  const [savedReplies, setSavedReplies] = useState<SavedReplies | null>(null);
+  const [hints, setHints] = useState<readonly string[]>(kept?.hints ?? []);
+  const [unfilled, setUnfilled] = useState<readonly string[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // Only a box the member opens takes focus. A restored draft does not: they arrived with j/k or a
   // click on the list, and focus in the box would swallow the next shortcut.
@@ -111,8 +116,8 @@ export function InlineQuickReply({
   };
 
   useEffect(() => {
-    if (draftKey) writeQuickReplyDraft(draftKey, mode === null ? null : { mode, body });
-  }, [draftKey, mode, body]);
+    if (draftKey) writeQuickReplyDraft(draftKey, mode === null ? null : { mode, body, hints });
+  }, [draftKey, mode, body, hints]);
 
   if (!replyTarget && !forwardTarget) return null;
 
@@ -122,12 +127,20 @@ export function InlineQuickReply({
     setActiveTone(null);
     setBasis([]);
     setDraftError(null);
+    setHints([]);
+    setUnfilled([]);
   };
+
+  const loadSavedReplies = () =>
+    import('@/features/mailbox/components/saved-replies-menu').then(setSavedReplies, () =>
+      toast.error(t('templates.gallery.loadFailed'))
+    );
 
   /** Closes the box; text that was typed can come back from the toast. */
   const discard = () => {
     const typed = body;
     const typedMode = mode;
+    const typedHints = hints;
     collapse();
     if (typed.trim() === '' || typedMode === null) return;
     toast(t('quickReply.discarded'), {
@@ -135,8 +148,11 @@ export function InlineQuickReply({
         label: t('compose.undo'),
         onClick: () => {
           // The member may have moved on; the kept copy brings it back when they return.
-          if (draftKey) writeQuickReplyDraft(draftKey, { mode: typedMode, body: typed });
+          if (draftKey) {
+            writeQuickReplyDraft(draftKey, { mode: typedMode, body: typed, hints: typedHints });
+          }
           setBody(typed);
+          setHints(typedHints);
           open(typedMode);
         },
       },
@@ -182,9 +198,17 @@ export function InlineQuickReply({
     else onPopOutReply(replyTarget, typed);
   };
 
-  const handleSend = async () => {
+  const handleSend = async (incomplete = false) => {
     const trimmedBody = body.trim();
     if (!replyTarget || mode === null || trimmedBody === '' || sendMail.isPending) return;
+
+    const missing = hints.filter(hint => body.includes(hint));
+    if (missing.length > 0 && !incomplete) {
+      if (!savedReplies) await loadSavedReplies();
+      setUnfilled(missing.sort((left, right) => body.indexOf(left) - body.indexOf(right)));
+      return;
+    }
+    setUnfilled([]);
 
     const prefixSubject = (subject: string) => t('compose.replySubject', { subject });
     const draft =
@@ -328,7 +352,7 @@ export function InlineQuickReply({
               onKeyDown={handleKeyDown}
             />
           </div>
-          <div className="flex items-center gap-1.5 px-1 pt-1.5 pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 px-1 pt-1.5 pb-0.5">
             <Button
               type="button"
               size="sm"
@@ -351,6 +375,30 @@ export function InlineQuickReply({
                 <span>{t('quickReply.draftWithAi')}</span>
               </Button>
             ) : null}
+            {savedReplies ? (
+              <savedReplies.SavedRepliesMenu
+                organizationId={organizationId}
+                senderName={replyTarget.from.name}
+                textareaRef={textareaRef}
+                disabled={sendMail.isPending}
+                onBodyChange={(next, added) => {
+                  setBody(next);
+                  setHints(current => [...new Set([...current, ...added])]);
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-[30px] px-2.5 text-[12.5px]"
+                disabled={sendMail.isPending}
+                onClick={() => void loadSavedReplies()}
+              >
+                <BookText className="size-[13px]" aria-hidden="true" />
+                <span>{t('templates.replies.title')}</span>
+              </Button>
+            )}
             <span className="ml-auto hidden text-[11.5px] text-text-muted sm:inline">
               {t('quickReply.shortcutHint')}
             </span>
@@ -366,6 +414,14 @@ export function InlineQuickReply({
             </Button>
           </div>
         </div>
+        {savedReplies && unfilled.length > 0 ? (
+          <savedReplies.UnfilledReplyDialog
+            items={unfilled}
+            textareaRef={textareaRef}
+            onClose={() => setUnfilled([])}
+            onSend={() => void handleSend(true)}
+          />
+        ) : null}
       </div>
     );
   }

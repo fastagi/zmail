@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
 import { phoneFullScreen } from '@/features/mailbox/components/templates/brand-dialog';
-import { shownUses, usageKey } from '@/features/mailbox/components/templates/gallery-card';
+import { usageKey } from '@/features/mailbox/components/templates/gallery-card';
 import { renderDesignHtml } from '@/features/mailbox/utils/template-design';
 import {
   applyBrand,
@@ -187,7 +187,7 @@ export function GalleryPreview({
               <div className="space-y-2">
                 <DialogDescription>{content.purpose}</DialogDescription>
                 <div className="flex flex-wrap gap-1">
-                  {shownUses(entry.uses).map(use => (
+                  {entry.uses.map(use => (
                     <Badge key={use} variant="secondary">
                       {t(usageKey[use])}
                     </Badge>
@@ -220,6 +220,9 @@ export function GalleryPreview({
                 ) : null}
               </div>
               {transactional ? <PageNote>{t('templates.gallery.apiNotice')}</PageNote> : null}
+              {entry.uses.includes('reply') ? (
+                <PageNote>{t('templates.gallery.replyNotice')}</PageNote>
+              ) : null}
               {content.note ? <PageNote>{content.note}</PageNote> : null}
               {entry.uses.includes('broadcast') ? (
                 <PageNote>{t('templates.gallery.adsNotice')}</PageNote>
