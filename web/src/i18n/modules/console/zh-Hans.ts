@@ -79,7 +79,6 @@ const messages = {
       progress: '已完成 {done}/{total}',
       state: {
         done: '已完成',
-        skipped: '已跳过',
         waiting: '进行中',
       },
       team: {
@@ -93,9 +92,6 @@ const messages = {
         hint: '用 @你的公司.com 发信比共享地址更可信。邮件记录由 Zmail 自动配置，你只需在域名注册商处改一次 DNS 服务器，通常几小时内生效。',
         action: '连接域名',
         view: '查看进度',
-        skip: '个人使用，先用 @{shared}',
-        skipped: '暂时使用 @{shared}。',
-        undoSkip: '改为连接域名',
         pendingZone:
           '等待在域名注册商处修改 {zone} 的 DNS 服务器。Zmail 每 10 分钟自动检查一次，生效后自动完成剩余设置。',
         settingUp: '正在为 {domain} 配置邮件记录，大约需要一分钟。',

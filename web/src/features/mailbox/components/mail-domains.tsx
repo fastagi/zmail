@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -153,6 +154,14 @@ export function ConnectedDomains({
           )}
           {canManage ? (
             <>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-muted">
+                {t('setup.entry.fromDomains')}
+                <Button asChild size="sm" variant="outline">
+                  <Link href={mailOrganizationHref(ROUTES.CONSOLE.ADMIN_SETUP, organizationId)}>
+                    {t('setup.entry.title')}
+                  </Link>
+                </Button>
+              </p>
               <ConnectDomainForm
                 another={connectedCount > 0}
                 ownDNS={ownDNS}

@@ -139,6 +139,10 @@ export const mailDomainPreviewSchema = strictObject({
   apex: string(),
   existing_mx: array(string()),
   suggested_capability: mailDomainCapabilitySchema,
+  // Not sent yet: accepted ahead of the API, because this strict object refuses unknown fields.
+  detected_dns_provider: optional(string()),
+  existing_spf: optional(string()),
+  has_cname_conflict: optional(boolean()),
 });
 
 /** The record types the DNS editor writes. */

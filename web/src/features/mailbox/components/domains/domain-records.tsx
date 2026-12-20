@@ -253,15 +253,17 @@ export function RecordTable({ records }: { records: MailDomainRecord[] }) {
 }
 
 const setupErrorKeys = {
-  'domain.permission_denied': 'permissionDenied',
-  'domain.provider_unavailable': 'providerUnavailable',
-  'domain.routing_refused': 'routingRefused',
-  'domain.sending_refused': 'sendingRefused',
-  'domain.dns_record_refused': 'dnsRecordRefused',
-  'domain.routing_rule_refused': 'routingRuleRefused',
-  'domain.provider_refused': 'providerRefused',
-  'domain.zone_not_found': 'zoneNotFound',
-  'domain.setup_failed': 'setupFailed',
+  'domain.permission_denied': 'domain.setupError.permissionDenied',
+  'domain.provider_unavailable': 'domain.setupError.providerUnavailable',
+  'domain.provider_propagating': 'setup.error.propagating',
+  'domain.dns_drift': 'setup.error.drift',
+  'domain.routing_refused': 'domain.setupError.routingRefused',
+  'domain.sending_refused': 'domain.setupError.sendingRefused',
+  'domain.dns_record_refused': 'domain.setupError.dnsRecordRefused',
+  'domain.routing_rule_refused': 'domain.setupError.routingRuleRefused',
+  'domain.provider_refused': 'domain.setupError.providerRefused',
+  'domain.zone_not_found': 'domain.setupError.zoneNotFound',
+  'domain.setup_failed': 'domain.setupError.setupFailed',
 } as const;
 
 type SetupErrorKey = (typeof setupErrorKeys)[keyof typeof setupErrorKeys];
@@ -269,7 +271,7 @@ type SetupErrorKey = (typeof setupErrorKeys)[keyof typeof setupErrorKeys];
 function setupErrorKey(code: string | undefined): SetupErrorKey {
   return code && code in setupErrorKeys
     ? setupErrorKeys[code as keyof typeof setupErrorKeys]
-    : 'setupFailed';
+    : 'domain.setupError.setupFailed';
 }
 
 /** Says what went wrong in a setup step and what to do, with the provider's words folded away. */
@@ -282,8 +284,8 @@ export function DomainSetupError({ code, detail }: { code: string | undefined; d
       className="border-warning/40 bg-warning-subtle text-warning"
     >
       <AlertDescription className="space-y-1.5 break-words">
-        <p className="font-medium">{t(`domain.setupError.${key}.title`)}</p>
-        <p>{t(`domain.setupError.${key}.action`)}</p>
+        <p className="font-medium">{t(`${key}.title`)}</p>
+        <p>{t(`${key}.action`)}</p>
         <details className="text-xs">
           <summary className="cursor-pointer select-none">{t('domain.setupErrorDetails')}</summary>
           <p className="mt-1 font-mono">{detail}</p>

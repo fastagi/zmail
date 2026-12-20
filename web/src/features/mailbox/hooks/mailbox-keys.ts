@@ -33,6 +33,8 @@ export const mailboxKeys = {
     [...mailboxKeys.organization(organizationId), 'domains'] as const,
   mailDomains: (organizationId: number) =>
     [...mailboxKeys.organization(organizationId), 'mail-domains'] as const,
+  mailDomainPreview: (organizationId: number, name: string) =>
+    [...mailboxKeys.organization(organizationId), 'mail-domain-preview', name] as const,
   mailZones: (organizationId: number) =>
     [...mailboxKeys.organization(organizationId), 'mail-zones'] as const,
   sesConnection: (organizationId: number) =>

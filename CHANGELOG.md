@@ -23,6 +23,12 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   per browser, previews a template on a desktop, on a phone, and in the dark, and starts an unsaved
   copy in the editor. A saved template opens straight in a new broadcast, and a test send goes to the
   signed-in person by default.
+- **Company mail setup.** `/console/admin/setup` takes a team from its domain to the first answered
+  email: it finds where the setup stands from server data, so any owner or admin can carry on, checks
+  DNS while the page is open, reads a pasted list of people, and tests with a real email. The DNS
+  instructions can be passed on as plain text. The team overview and the Domains page lead to it.
+  A domain whose mail arrives elsewhere starts as send-only; a separate step moves incoming mail
+  once it has a mailbox, the old MX records are saved, and the domain name is typed to confirm.
 
 ### Changed
 
@@ -41,7 +47,8 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   failed on saving.
 - **Own-DNS domains in the Web.** Connecting a domain whose DNS stays at the organization's own host
   no longer shows an error after it succeeded: the Web now reads the ownership (`verification`)
-  record and `relative_name` the API lists, and the contract documents both.
+  record and `relative_name` the API lists, and the contract documents both. A pending one now
+  refreshes by itself, and its propagation and changed-record states are explained.
 
 ## v0.28.1 — 2026-12-16
 

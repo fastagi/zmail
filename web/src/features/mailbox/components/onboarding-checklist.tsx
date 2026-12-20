@@ -29,7 +29,7 @@ import { cn } from '@/utils';
 
 type StepKey = 'team' | 'domain' | 'mailbox' | 'invite';
 /** `waiting`: started and moving on its own (DNS, setup, invitations out); `current`: do this next. */
-type StepState = 'done' | 'skipped' | 'current' | 'waiting' | 'upcoming';
+type StepState = 'done' | 'current' | 'waiting' | 'upcoming';
 
 interface DomainProgress {
   /** The organization's own domain furthest along, if any. */
@@ -86,7 +86,6 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
   const shared = baseDomains.data?.find(item => item.kind === 'shared') ?? baseDomains.data?.[0];
   const domainsEnabled = shared?.custom_domains_enabled ?? false;
   const connected = useMailDomains(organizationId, domainsEnabled);
-  const [skipped, setSkipped] = useStoredChoice(skipKey(organizationId));
   const [hidden, setHidden] = useStoredChoice(hideKey(organizationId));
 
   // Nothing shows until every list has loaded: a team that is set up never sees the guide flash.
@@ -114,41 +113,26 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
   const keys: StepKey[] = domainsEnabled
     ? ['team', 'domain', 'mailbox', 'invite']
     : ['team', 'mailbox', 'invite'];
-  const settled = (key: StepKey) => done[key] || (key === 'domain' && skipped);
-  if (!loaded || hidden || keys.every(settled)) return null;
+  if (!loaded || hidden || keys.every(key => done[key])) return null;
 
-  const currentKey = keys.find(key => !settled(key));
+  const currentKey = keys.find(key => !done[key]);
   const stateOf = (key: StepKey): StepState => {
     if (done[key]) return 'done';
-    if (key === 'domain' && skipped) return 'skipped';
     const moving =
       (key === 'domain' && progress.phase !== 'none') ||
       (key === 'invite' && people.pending > 0 && people.withoutMailbox === 0);
     if (key === currentKey) return moving ? 'waiting' : 'current';
     return moving ? 'waiting' : 'upcoming';
   };
-  const sharedName = shared?.domain ?? '';
   const verifiedName = progress.phase === 'verified' ? progress.domain?.name : undefined;
+  // The company mail setup works out by itself which step comes next.
+  const setupHref = mailOrganizationHref(ROUTES.CONSOLE.ADMIN_SETUP, organizationId);
   const newMailbox = `${ROUTES.CONSOLE.MAILBOXES}?org=${organizationId}&new=mailbox&type=personal`;
   const invitationsHref = mailOrganizationHref(ROUTES.CONSOLE.ADMIN_MEMBERS, organizationId);
 
   const body: Record<StepKey, (state: StepState) => ReactNode> = {
     team: () => null,
     domain: state => {
-      if (state === 'skipped') {
-        return (
-          <StepNote>
-            {t('home.setup.domain.skipped', { shared: sharedName })}{' '}
-            <button
-              type="button"
-              className="font-medium text-foreground underline-offset-4 hover:underline focus-ring"
-              onClick={() => setSkipped(false)}
-            >
-              {t('home.setup.domain.undoSkip')}
-            </button>
-          </StepNote>
-        );
-      }
       if (state === 'done') {
         return (
           <StepNote>{t('home.setup.domain.verified', { domain: verifiedName ?? '' })}</StepNote>
@@ -172,24 +156,13 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
           {state === 'current' || state === 'waiting' ? (
             <StepActions>
               <Button asChild size="sm" variant={progress.phase === 'none' ? 'default' : 'outline'}>
-                <Link href={ROUTES.CONSOLE.MAIL_DOMAIN}>
+                <Link href={setupHref}>
                   {progress.phase === 'none'
                     ? t('home.setup.domain.action')
                     : t('home.setup.domain.view')}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
-              {progress.phase === 'none' && sharedName ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-auto min-h-8 max-w-full py-1.5 text-left whitespace-normal"
-                  onClick={() => setSkipped(true)}
-                >
-                  {t('home.setup.domain.skip', { shared: sharedName })}
-                </Button>
-              ) : null}
             </StepActions>
           ) : null}
         </>
@@ -205,7 +178,7 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
           {state === 'current' ? (
             <StepActions>
               <Button asChild size="sm">
-                <Link href={newMailbox}>
+                <Link href={verifiedName ? setupHref : newMailbox}>
                   {verifiedName
                     ? t('home.setup.mailbox.actionDomain', { domain: verifiedName })
                     : t('home.setup.mailbox.action')}
@@ -264,7 +237,7 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
   return (
     <GuideFrame
       title={t('home.setup.title')}
-      done={keys.filter(settled).length}
+      done={keys.filter(key => done[key]).length}
       total={keys.length}
       // Until there is a mailbox the team cannot use mail, so the guide stays.
       onHide={done.mailbox ? () => setHidden(true) : undefined}
@@ -373,8 +346,6 @@ function GuideStep({
         className={cn(
           'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]',
           state === 'done' && 'bg-text-main text-bg-surface',
-          state === 'skipped' &&
-            'border-[1.5px] border-dashed border-border-strong text-text-muted',
           state === 'current' &&
             'font-semibold text-text-main shadow-[inset_0_0_0_1.5px_var(--text-main)]',
           state === 'waiting' && 'text-warning shadow-[inset_0_0_0_1.5px_var(--warning)]',
@@ -395,19 +366,19 @@ function GuideStep({
           <span
             className={cn(
               open ? 'font-medium tracking-[-0.01em]' : 'text-text-subtle',
-              (state === 'done' || state === 'skipped') &&
+              state === 'done' &&
                 'text-text-muted line-through decoration-[#C9C9CE] dark:decoration-white/20'
             )}
           >
             {label}
           </span>
-          {state === 'done' || state === 'skipped' || state === 'waiting' ? (
+          {state === 'done' || state === 'waiting' ? (
             <span className={cn('text-xs text-text-muted', state === 'done' && 'sr-only')}>
               {t(`home.setup.state.${state}`)}
             </span>
           ) : null}
         </p>
-        {open || state === 'skipped' ? children : null}
+        {open ? children : null}
       </div>
     </li>
   );
@@ -475,7 +446,6 @@ export function colleagues(
   };
 }
 
-const skipKey = (organizationId: number) => `zmail.setup.domain-skipped.${organizationId}`;
 const hideKey = (organizationId: number) => `zmail.setup.hidden.${organizationId}`;
 const choiceListeners = new Set<() => void>();
 
@@ -488,8 +458,7 @@ function readChoice(key: string): boolean {
 }
 
 /**
- * A choice this browser made about the guide: to go on without an own domain, or to hide the
- * guide. Only a hint for the guide, so browser storage is enough.
+ * Whether this browser hid the guide. Only a hint for the guide, so browser storage is enough.
  */
 function useStoredChoice(key: string): [boolean, (value: boolean) => void] {
   const subscribe = useCallback((listener: () => void) => {

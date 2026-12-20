@@ -1,9 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, usePathname } from 'next/navigation';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { ROUTES } from '@/constants/routes';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { useT } from '@/i18n';
@@ -15,6 +16,7 @@ import { useT } from '@/i18n';
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const t = useT();
+  const pathname = usePathname();
   const scope = useMailOrganization();
 
   if (scope.status === 'loading') {
@@ -37,7 +39,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }
   // Without an organization the pages explain that themselves.
-  if (scope.status === 'ready' && !scope.organization.canManage) notFound();
+  // The setup tells a member whom to ask, so a link a colleague shared still leads somewhere.
+  if (
+    scope.status === 'ready' &&
+    !scope.organization.canManage &&
+    pathname !== ROUTES.CONSOLE.ADMIN_SETUP
+  ) {
+    notFound();
+  }
 
   return children;
 }
