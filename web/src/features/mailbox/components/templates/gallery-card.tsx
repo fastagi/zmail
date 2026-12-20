@@ -74,9 +74,12 @@ export function GalleryCard({
         </span>
       </span>
       <span className="block w-full space-y-1 px-4 py-3">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-sm font-medium text-text-main">{content.name}</span>
-          <span className="shrink-0 text-xs text-text-muted">
+        {/* The uses go under the name when both do not fit, so the name is never cut. */}
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="min-w-0 text-sm font-medium break-words text-text-main">
+            {content.name}
+          </span>
+          <span className="text-xs text-text-muted">
             {shownUses(entry.uses)
               .map(use => t(usageKey[use]))
               .join(' \u00b7 ')}

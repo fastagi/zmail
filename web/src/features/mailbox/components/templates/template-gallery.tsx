@@ -159,11 +159,11 @@ export function TemplateGallery({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div
           role="group"
           aria-label={t('templates.gallery.category')}
-          className="-mx-1 flex gap-1 overflow-x-auto p-1"
+          className="-mx-1 flex min-w-0 gap-1 p-1 max-sm:overflow-x-auto sm:flex-wrap"
         >
           {[null, ...libraryCategories].map(category => (
             <Button
