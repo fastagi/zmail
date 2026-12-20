@@ -6,12 +6,15 @@ import { FileText, Pencil, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LibraryStarter } from '@/features/developer/components/library-starter';
 import { TransactionalTemplateDialog } from '@/features/developer/components/transactional-template-dialog';
 import { useDeveloperTab } from '@/features/developer/hooks/use-developer-tab';
 import {
   canWriteTransactional,
   offersSenderDomain,
 } from '@/features/developer/utils/developer-scope';
+import { STARTER_LANGUAGE_PARAM, STARTER_PARAM } from '@/features/developer/utils/library-starter';
+import type { Draft } from '@/features/developer/utils/transactional-draft';
 import { useTransactionalLog } from '@/features/developer/hooks/use-developer';
 import { OrganizationLostState } from '@/features/mailbox/components/mail-organization';
 import { MailHtmlFrame } from '@/features/mailbox/components/mail-html-frame';
@@ -24,7 +27,11 @@ import { renderTemplate } from '@/features/mailbox/utils/template-render';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
-type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'edit'; template: MailTemplate };
+type Editing =
+  | { kind: 'closed' }
+  /** `draft` is a library template; without it the dialog goes on with the session's draft. */
+  | { kind: 'new'; draft: Draft | null }
+  | { kind: 'edit'; template: MailTemplate };
 
 function hasSecrets(template: Pick<MailTemplateSummary, 'variable_definitions'>): boolean {
   return template.variable_definitions.some(definition => definition.secret);
@@ -49,7 +56,9 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
   const items = templates.data ?? [];
   const selected = items.find(item => item.id === chosenId) ?? items[0] ?? null;
   const detail = useMailTemplate(organization.id, selected?.id ?? null);
-  const { mode } = useDeveloperTab();
+  const { mode, param, update } = useDeveloperTab();
+  const starter = param(STARTER_PARAM);
+  const [handledStarter, setHandledStarter] = useState<string | null>(null);
   // Only the selected template's count is read, so the list never costs one request per template.
   const selectedLog = useTransactionalLog(
     organization.id,
@@ -63,18 +72,38 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
     <Button
       type="button"
       icon={<Plus className="size-4" />}
-      onClick={() => setEditing({ kind: 'new' })}
+      onClick={() => setEditing({ kind: 'new', draft: null })}
     >
       {t('templates.new')}
     </Button>
   ) : null;
 
+  /** Opens the dialog and drops the library template from the address, so a reload starts clean. */
+  const startFromLibrary = (draft: Draft | null) => {
+    setHandledStarter(starter);
+    setEditing({ kind: 'new', draft });
+    update({ [STARTER_PARAM]: null, [STARTER_LANGUAGE_PARAM]: null });
+  };
+
   const dialog =
-    editing.kind === 'closed' ? null : (
+    editing.kind === 'closed' ? (
+      writable && starter !== null && starter !== handledStarter ? (
+        <LibraryStarter
+          key={starter}
+          organization={organization}
+          slug={starter}
+          language={param(STARTER_LANGUAGE_PARAM)}
+          existing={items}
+          onStart={startFromLibrary}
+          onKeep={() => startFromLibrary(null)}
+        />
+      ) : null
+    ) : (
       <TransactionalTemplateDialog
         key={editing.kind === 'edit' ? `edit-${editing.template.id}` : `new-${organization.id}`}
         organizationId={organization.id}
         template={editing.kind === 'edit' ? editing.template : null}
+        initial={editing.kind === 'new' ? editing.draft : null}
         canManage={organization.canManage}
         offersDomain={domain => offersSenderDomain(organization, domain)}
         onClose={() => setEditing({ kind: 'closed' })}
@@ -106,9 +135,7 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
         <EmptyState
           icon={<FileText className="size-5" aria-hidden="true" />}
           title={t('templates.emptyTitle')}
-          description={
-            writable ? t('templates.emptyDescription') : t('templates.readOnly')
-          }
+          description={writable ? t('templates.emptyDescription') : t('templates.readOnly')}
           action={create}
         />
         {dialog}
@@ -220,9 +247,7 @@ function TemplateDetail({
             <p className="truncate font-mono text-xs text-muted-foreground">{template.key}</p>
           </div>
           {template.outside_sending_scope ? (
-            <p className="max-w-xs text-xs text-muted-foreground">
-              {t('templates.outsideScope')}
-            </p>
+            <p className="max-w-xs text-xs text-muted-foreground">{t('templates.outsideScope')}</p>
           ) : canManage ? (
             <Button
               type="button"

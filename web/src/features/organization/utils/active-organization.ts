@@ -1,3 +1,4 @@
+import { ROUTES } from '@/constants/routes';
 import type { Organization } from '@/features/organization/types';
 
 /** Session key of the organization this tab last acted in. */
@@ -68,13 +69,27 @@ export function forgetActiveOrganization(organizationId: number): void {
   }
 }
 
-/** The named organization, else the first team, else whatever there is (the personal space). */
+/**
+ * Whether a page without an organization in its address must open in a team: a link to the template
+ * library from the public site cannot name one, and the personal space has no templates.
+ */
+export function opensInTeam(pathname: string | null): boolean {
+  return pathname === ROUTES.CONSOLE.MAIL_TEMPLATES;
+}
+
+/**
+ * The named organization, else the first team, else whatever there is (the personal space). With
+ * `teamFirst` a named personal space gives way to a team.
+ */
 export function pickOrganization(
   items: readonly Organization[] | undefined,
-  organizationId: number | null
+  organizationId: number | null,
+  teamFirst = false
 ): Organization | undefined {
   return (
-    items?.find(item => item.id === organizationId) ??
+    items?.find(
+      item => item.id === organizationId && !(teamFirst && item.kind === 'personal')
+    ) ??
     items?.find(item => item.kind !== 'personal') ??
     items?.[0]
   );

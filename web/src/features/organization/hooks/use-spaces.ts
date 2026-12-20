@@ -9,6 +9,7 @@ import {
 } from '@/features/organization/hooks/use-organizations';
 import type { Organization } from '@/features/organization/types';
 import {
+  opensInTeam,
   organizationIdPattern,
   pickOrganization,
   readActiveOrganization,
@@ -58,7 +59,11 @@ export function useSpaces(enabled = true): Spaces {
     loading: enabled && (!hydrated || organizations.isPending),
     personal: items?.find(item => item.kind === 'personal'),
     teams: items?.filter(item => item.kind !== 'personal') ?? [],
-    active: pickOrganization(items, namedId ?? (hydrated ? readActiveOrganization() : null)),
+    active: pickOrganization(
+      items,
+      namedId ?? (hydrated ? readActiveOrganization() : null),
+      namedId === null && opensInTeam(pathname)
+    ),
   };
 }
 

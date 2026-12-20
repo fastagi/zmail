@@ -14,32 +14,25 @@ import { BrandDialog } from '@/features/mailbox/components/templates/brand-dialo
 import { GalleryCard } from '@/features/mailbox/components/templates/gallery-card';
 import { GalleryPreview } from '@/features/mailbox/components/templates/gallery-preview';
 import type { LibraryStart } from '@/features/mailbox/components/templates/template-draft';
+import { categoryKey } from '@/features/mailbox/components/templates/template-sketch';
 import { useLibraryContent } from '@/features/mailbox/components/templates/use-library-content';
 import type { LibraryParams } from '@/features/mailbox/components/templates/use-library-params';
+import { canWriteTransactional } from '@/features/developer/utils/developer-scope';
+import { transactionalStarterHref } from '@/features/developer/utils/library-starter';
+import type { MailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { applyBrand } from '@/features/mailbox/utils/template-gallery/apply-brand';
 import { BRAND_MARK } from '@/features/mailbox/utils/template-gallery/blocks';
-import {
-  libraryCategories,
-  libraryTemplates,
-} from '@/features/mailbox/utils/template-gallery/catalog';
+import { templateCatalog } from '@/features/mailbox/utils/template-gallery/catalog';
 import {
   defaultBrand,
   type TemplateBrand,
 } from '@/features/mailbox/utils/template-gallery/template-brand';
-import type {
-  LibraryContent,
-  TemplateCategory,
-  TemplateEntry,
+import {
+  templateCategories,
+  type LibraryContent,
+  type TemplateEntry,
 } from '@/features/mailbox/utils/template-gallery/types';
 import { localeNames, locales, useT } from '@/i18n';
-
-const categoryKey = {
-  account: 'templates.gallery.categoryAccount',
-  billing: 'templates.gallery.categoryBilling',
-  product: 'templates.gallery.categoryProduct',
-  notice: 'templates.gallery.categoryNotice',
-  reply: 'templates.gallery.categoryReply',
-} as const satisfies Record<TemplateCategory, string>;
 
 /** The search covers names, uses, and subjects in both languages, whichever one is shown. */
 function matches(entry: TemplateEntry, content: LibraryContent, query: string): boolean {
@@ -61,7 +54,7 @@ export function TemplateGallery({
   onBrandChange,
   onUse,
 }: {
-  organization: { id: number; name: string };
+  organization: MailOrganization;
   /** Null until the team's brand is set in this browser. */
   brand: TemplateBrand | null;
   params: LibraryParams;
@@ -80,16 +73,16 @@ export function TemplateGallery({
   const shownBrand = brand ?? defaultBrand(organization.name);
 
   const shown = content
-    ? libraryTemplates.filter(
+    ? templateCatalog.filter(
         entry =>
           (params.category === null || entry.category === params.category) &&
           matches(entry, content, query)
       )
     : [];
   const wording = content?.[params.language];
-  const current = libraryTemplates.find(entry => entry.slug === params.template);
+  const current = templateCatalog.find(entry => entry.slug === params.template);
   const unknown = params.template !== null && !current;
-  const sequence = current && shown.includes(current) ? shown : libraryTemplates;
+  const sequence = current && shown.includes(current) ? shown : templateCatalog;
   const position = current ? sequence.indexOf(current) : -1;
 
   const editBrand = (button: HTMLElement) => {
@@ -159,13 +152,13 @@ export function TemplateGallery({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div
           role="group"
           aria-label={t('templates.gallery.category')}
-          className="-mx-1 flex gap-1 overflow-x-auto p-1"
+          className="-mx-1 flex min-w-0 gap-1 p-1 max-sm:overflow-x-auto sm:flex-wrap"
         >
-          {[null, ...libraryCategories].map(category => (
+          {[null, ...templateCategories].map(category => (
             <Button
               key={category ?? 'all'}
               type="button"
@@ -279,6 +272,11 @@ export function TemplateGallery({
           content={wording[current.slug]}
           brand={shownBrand}
           hasBrand={brand !== null}
+          apiHref={
+            canWriteTransactional(organization)
+              ? transactionalStarterHref(organization.id, current.slug, params.language)
+              : null
+          }
           previous={sequence[position - 1]}
           next={sequence[position + 1]}
           onMove={entry => params.setTemplate(entry.slug, 'replace')}

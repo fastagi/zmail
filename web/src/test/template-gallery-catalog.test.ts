@@ -14,8 +14,6 @@ import {
 } from '@/features/mailbox/utils/template-design';
 import { applyBrand } from '@/features/mailbox/utils/template-gallery/apply-brand';
 import {
-  libraryCategories,
-  libraryTemplates,
   loadLibraryContent,
   templateCatalog,
 } from '@/features/mailbox/utils/template-gallery/catalog';
@@ -55,11 +53,6 @@ describe('template library catalogue', () => {
       expect(Object.keys(content[locale]).sort()).toEqual([...slugs].sort());
       expect(new Set(slugs.map(slug => content[locale][slug].name)).size).toBe(16);
     }
-  });
-
-  it('offers the standard templates and hides the categories of the transactional ones', () => {
-    expect(libraryTemplates).toHaveLength(9);
-    expect(libraryCategories).toEqual(['product', 'notice', 'reply']);
   });
 
   it.each(cases)('$title renders whole with its example values', ({ entry, locale }) => {

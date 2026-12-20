@@ -2,6 +2,7 @@ const messages = {
   nav: {
     label: 'Site',
     docs: 'Docs',
+    templates: 'Templates',
     pricing: 'Pricing',
     console: 'Open Zmail',
   },
@@ -119,6 +120,18 @@ const messages = {
       answer: 'Tell us what you send, who gets it, and roughly how many a day.',
       action: 'Email us',
     },
+  },
+  templates: {
+    title: 'Email templates',
+    description:
+      'Ready-made emails for sign-up codes, receipts, product news, and replies. Pick one, add your brand, and send it from your own domain.',
+    brand: 'Acme',
+    all: 'All templates',
+    preview: 'Email preview',
+    start: 'Opens in Zmail, where you can edit it. You need an account and a team.',
+    questions: 'Questions and ideas',
+    questionsDescription: 'Found a mistake, or missing an email you send often?',
+    issues: 'Open an issue on GitHub',
   },
 } as const;
 

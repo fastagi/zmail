@@ -1,6 +1,5 @@
 import type {
   LibraryContent,
-  TemplateCategory,
   TemplateEntry,
   TemplateVariableRule,
 } from '@/features/mailbox/utils/template-gallery/types';
@@ -90,18 +89,6 @@ export const templateCatalog: readonly TemplateEntry[] = [
   { slug: 'support-received', category: 'reply', kind: 'standard', uses: ['api', 'reply'] },
   { slug: 'quote-follow-up', category: 'reply', kind: 'standard', uses: ['api', 'reply'] },
   { slug: 'interview-invitation', category: 'reply', kind: 'standard', uses: ['api', 'reply'] },
-];
-
-/**
- * What the library offers today. Transactional templates wait for their way into the developer
- * page, and with them the account and billing categories, which hold nothing else.
- */
-export const libraryTemplates: readonly TemplateEntry[] = templateCatalog.filter(
-  entry => entry.kind === 'standard'
-);
-
-export const libraryCategories: readonly TemplateCategory[] = [
-  ...new Set(libraryTemplates.map(entry => entry.category)),
 ];
 
 /** The wording in both languages, kept out of every page until the library opens. */

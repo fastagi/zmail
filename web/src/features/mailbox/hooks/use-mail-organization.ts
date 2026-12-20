@@ -12,6 +12,7 @@ import type {
   Organization,
 } from '@/features/organization/types';
 import {
+  opensInTeam,
   organizationIdPattern,
   pickOrganization,
   readActiveOrganization,
@@ -63,6 +64,7 @@ export function mailOrganizationHref(path: string, organizationId: number): stri
 
 /** Which organization the `org` parameter, or else the session's last choice, names. */
 function useOrganizationChoice(enabled = true) {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const organizations = useOrganizations(enabled);
   const hydrated = useHydrated();
@@ -73,7 +75,11 @@ function useOrganizationChoice(enabled = true) {
   const requestedId = organizationIdPattern.test(raw) ? Number(raw) : null;
   const storedId = !hasExplicitOrg && hydrated ? readActiveOrganization() : null;
   const candidateId = hasExplicitOrg ? requestedId : storedId;
-  const selected = pickOrganization(items, candidateId);
+  const selected = pickOrganization(
+    items,
+    candidateId,
+    !hasExplicitOrg && opensInTeam(pathname)
+  );
   return { organizations, hydrated, items, requestedId, selected };
 }
 

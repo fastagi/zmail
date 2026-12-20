@@ -40,6 +40,9 @@ export default async function SiteLayout({ children }: PropsWithChildren) {
             <Link href={ROUTES.SITE.DOCS} className={footerLinkClassName}>
               {t('nav.docs')}
             </Link>
+            <Link href={ROUTES.SITE.TEMPLATES} className={footerLinkClassName}>
+              {t('nav.templates')}
+            </Link>
             <Link href={ROUTES.SITE.PRICING} className={footerLinkClassName}>
               {t('nav.pricing')}
             </Link>
