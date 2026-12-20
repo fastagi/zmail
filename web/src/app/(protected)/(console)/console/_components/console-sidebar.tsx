@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Logo } from '@/components/ui/icons';
+import { Skeleton } from '@/components/ui/skeleton';
 import { isWebFeatureEnabled } from '@/config/features';
 import { ROUTES } from '@/constants/routes';
 import { useLogout } from '@/features/auth/hooks/use-auth';
@@ -23,6 +24,7 @@ import { SpaceTile } from '@/features/organization/components/space-tile';
 import type { Spaces } from '@/features/organization/hooks/use-spaces';
 import { spaceHref } from '@/features/organization/utils/space-href';
 import { useT } from '@/i18n';
+import { cn } from '@/utils';
 
 import { isNavigationItemActive, type NavItem, type TeamNav } from './console-nav-items';
 import { ConsoleSearchTrigger } from './console-shortcuts';
@@ -91,16 +93,19 @@ export function ConsoleSidebar({
           <ArrowLeft className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="truncate">
             {t('nav.backTo', {
-              space:
-                !active || active.kind === 'personal' ? t('nav.space.personal') : active.name,
+              space: !active || active.kind === 'personal' ? t('nav.space.personal') : active.name,
             })}
           </span>
         </Link>
         <nav aria-label={t('nav.accountHeading')}>
-          <NavGroup title={t('nav.accountHeading')}>{account.map(item => row(item, false))}</NavGroup>
+          <NavGroup title={t('nav.accountHeading')}>
+            {account.map(item => row(item, false))}
+          </NavGroup>
         </nav>
         <div className="mt-auto space-y-3">
-          <p className="px-2.5 text-[12.5px] leading-[18px] text-text-muted">{t('nav.accountHint')}</p>
+          <p className="px-2.5 text-[12.5px] leading-[18px] text-text-muted">
+            {t('nav.accountHint')}
+          </p>
           <AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />
         </div>
       </div>
@@ -134,6 +139,8 @@ export function ConsoleSidebar({
           <Suspense fallback={null}>
             <PersonalNav organizationId={active.id} onNavigate={onNavigate} />
           </Suspense>
+        ) : spaces.loading ? (
+          <MenuLoading />
         ) : (
           <>
             <NavGroup>{team.main.map(item => row(item, true))}</NavGroup>
@@ -153,6 +160,17 @@ export function ConsoleSidebar({
       <div className="mt-auto">
         <AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />
       </div>
+    </div>
+  );
+}
+
+/** Stands in until the space is known: a team's menu and the personal one share no rows. */
+function MenuLoading() {
+  return (
+    <div className="space-y-2 px-2.5 py-1.5" aria-hidden="true">
+      {['w-24', 'w-16', 'w-28', 'w-20'].map(width => (
+        <Skeleton key={width} className={cn('h-5 rounded-md', width)} />
+      ))}
     </div>
   );
 }

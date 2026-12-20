@@ -32,6 +32,8 @@ export function useHydrated(): boolean {
 export interface Spaces {
   /** False until the list is known. */
   ready: boolean;
+  /** True while the list is on its way; false once it is here, failed, or is not wanted. */
+  loading: boolean;
   personal: Organization | undefined;
   teams: readonly Organization[];
   /** The space the console acts in. */
@@ -53,6 +55,7 @@ export function useSpaces(enabled = true): Spaces {
   const namedId = organizationIdPattern.test(named) ? Number(named) : null;
   return {
     ready: items !== undefined,
+    loading: enabled && (!hydrated || organizations.isPending),
     personal: items?.find(item => item.kind === 'personal'),
     teams: items?.filter(item => item.kind !== 'personal') ?? [],
     active: pickOrganization(items, namedId ?? (hydrated ? readActiveOrganization() : null)),
