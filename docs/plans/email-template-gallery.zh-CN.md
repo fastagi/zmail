@@ -26,7 +26,7 @@
 | HTML | 支持手写 HTML，也支持可视化编辑。可视化编辑有 7 种内容块：标题、正文、按钮、图片、分隔线、空白、页脚 | [template-design.ts:16](../../web/src/features/mailbox/utils/template-design.ts) |
 | 整体样式 | 只有 4 个颜色：背景、卡片、文字、按钮和链接。没有品牌设置，每个模板要单独调 | [template-design.ts:37](../../web/src/features/mailbox/utils/template-design.ts) |
 | 图片 | 只能填公开的 `https://` 地址，不能上传。资产模块明确不提供公开资产和组织归属 | [ASSETS.md](../../contracts/ASSETS.md) |
-| 起始模板 | 空白、欢迎、通知、简报 | [template-starters.ts](../../web/src/features/mailbox/utils/template-starters.ts) |
+| 起始模板 | 空白、欢迎、通知、简报 | template-starters.ts |
 | 预览 | 浏览器内实时渲染，有 HTML 和纯文本两个标签。没有手机宽度和深色预览 | [template-preview.tsx](../../web/src/features/mailbox/components/templates/template-preview.tsx) |
 | 预览里的图片 | **不显示。** 预览框的安全策略只允许 `data:` 图片，填好的 Logo 地址也看不到 | [mail-html-frame.tsx:12](../../web/src/features/mailbox/components/mail-html-frame.tsx) |
 | 测试发送 | 普通模板可发给 1 到 5 个地址，用示例值渲染。它是一次真实发送，会占用发信额度 | [template_service.go:211](../../api/internal/modules/mailbox/template_service.go) |
@@ -691,7 +691,7 @@ DERIVE values.first_name = 发件人显示名，不可用时不传
 | `mailbox` 和 `developer` 语言文件（中英文） | 第 7 节的文案，删除 `templates.starters` |
 | `CHANGELOG.md` | 用户可见的变化 |
 
-**删除：** [template-starters.ts](../../web/src/features/mailbox/utils/template-starters.ts)。原来的 3 个起始模板由模板库代替，不保留两套入口。
+**删除：** template-starters.ts。原来的 3 个起始模板由模板库代替，不保留两套入口。
 
 **契约：** `contracts/`、`api/`、`admin/` 都不改，没有迁移和新环境变量。
 

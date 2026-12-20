@@ -351,7 +351,7 @@ def main() -> int:
         (
             "lazy(async () =>",
             "useSpaces(isWebFeatureEnabled('organization'))",
-            "useEnsurePersonalSpace(spaces)",
+            "useEnsurePersonalSpace(chosen)",
         ),
     )
     require_all(

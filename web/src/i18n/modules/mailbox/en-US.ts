@@ -1842,7 +1842,7 @@ const messages = {
       useReply: 'Reply',
       replyNotice: 'Also in your inbox: open an email, choose Reply, then Saved replies.',
       adsNotice:
-        'Sending ads? Make sure recipients agreed to receive them, and follow the subject rules where they live. In mainland China, start the subject with “AD” or “广告”.',
+        'Sending ads? Make sure recipients agreed to receive them, and follow the subject rules where they live. In mainland China, start the subject with “AD”.',
       previous: 'Previous template',
       next: 'Next template',
     },
