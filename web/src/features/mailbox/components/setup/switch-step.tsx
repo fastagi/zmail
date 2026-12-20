@@ -189,9 +189,9 @@ function ConfirmScreen({
         </div>
       }
     >
-      <section className="space-y-3 rounded-2xl p-4 shadow-hairline">
+      <section className="@container space-y-3 rounded-2xl p-4 shadow-hairline">
         <h2 className="text-[15px] font-semibold">{t('setup.switch.changesTitle')}</h2>
-        <div className="grid gap-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
+        <div className="grid gap-4 text-sm @lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @lg:items-center">
           <div className="min-w-0 space-y-1">
             <p className="text-[13px] text-text-muted">{t('setup.switch.remove')}</p>
             {mx.loading ? (
@@ -211,7 +211,10 @@ function ConfirmScreen({
               </>
             )}
           </div>
-          <ArrowRight className="size-4 text-text-muted max-sm:rotate-90" aria-hidden="true" />
+          <ArrowRight
+            className="size-4 rotate-90 text-text-muted @lg:rotate-0"
+            aria-hidden="true"
+          />
           <div className="min-w-0 space-y-1">
             <p className="text-[13px] text-text-muted">{t('setup.switch.add')}</p>
             <p>
