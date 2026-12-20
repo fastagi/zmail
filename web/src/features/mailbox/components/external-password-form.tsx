@@ -5,9 +5,9 @@ import { ArrowLeft } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { DialogBody, DialogFooter } from '@/components/ui/dialog';
 import { Input, PasswordInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FlowBody, FlowFooter } from '@/features/mailbox/components/external-connect-frame';
 import {
   EXTERNAL_MAIL_BACKFILL_CHOICES,
   EXTERNAL_MAIL_DEFAULT_BACKFILL_DAYS,
@@ -224,7 +224,7 @@ export function ExternalPasswordForm({
 
   return (
     <form noValidate onSubmit={submit} aria-describedby={`${ids}-intro`}>
-      <DialogBody className="max-h-[62vh] space-y-3 overflow-y-auto pr-1">
+      <FlowBody className="space-y-3" scrollClassName="max-h-[62vh] overflow-y-auto pr-1">
         <p id={`${ids}-intro`} className="text-[13px] text-text-subtle">
           {reconnect
             ? t('external.password.reconnectIntro', { address: reconnect.address })
@@ -468,8 +468,8 @@ export function ExternalPasswordForm({
             </AlertDescription>
           </Alert>
         ) : null}
-      </DialogBody>
-      <DialogFooter className="gap-2 sm:justify-between">
+      </FlowBody>
+      <FlowFooter className="gap-2 sm:justify-between">
         {onBack ? (
           <Button
             type="button"
@@ -489,7 +489,7 @@ export function ExternalPasswordForm({
         <Button type="submit" loading={bind.isPending}>
           {bind.isPending ? t('external.password.connecting') : t('external.password.connect')}
         </Button>
-      </DialogFooter>
+      </FlowFooter>
     </form>
   );
 }

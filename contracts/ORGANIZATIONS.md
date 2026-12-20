@@ -149,8 +149,9 @@ The browser feature owns these fixed same-origin paths:
 | Resend invitation email | `POST /api/organizations/:id/invitations/:invitation_id/emails` | `POST /v1/organizations/:id/invitations/:invitation_id/emails` |
 | Accept invitation | `POST /api/organization-invitations/accept` | `POST /v1/organization-invitations/accept` |
 
-- The selected organization is represented by `/console/organizations/:id`. It is derived from the
-  current URL and is not written to a global cookie, `localStorage`, or a module-level store.
+- The selected organization is in the address, as `?org=` (`/console/organizations/:id` redirects to
+  it). Without one the console falls back to the last space used, kept in browser storage as an ID
+  only and checked against the caller's own list; the API authorizes every request either way.
 - The browser service validates every successful organization, member, invitation, and ownership
   payload before caching it. Public member and invitation objects are strict: unexpected fields
   such as member email or invitation token produce client-owned `CLIENT.INVALID_RESPONSE` instead

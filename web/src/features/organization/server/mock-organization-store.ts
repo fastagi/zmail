@@ -24,6 +24,7 @@ import type {
   UpdateOrganizationMemberFeaturesInput,
   UpdateOrganizationMemberInput,
 } from '@/features/organization/types';
+import { paginated } from '@/features/organization/server/mock-pagination';
 import {
   MEMBER_FEATURES,
   effectiveMemberFeatures,
@@ -897,40 +898,4 @@ function canRemoveMember(
 function usernameFromActor(actor: AuthUser): string {
   const local = actor.email.split('@', 1)[0]?.replace(/[^a-z0-9_-]/gi, '');
   return local || `user-${actor.id.slice(0, 12)}`;
-}
-
-function paginated<T>(
-  values: T[],
-  page: number,
-  perPage: number,
-  path: string
-): { items: T[]; meta: OrganizationPage['meta']; links: OrganizationPage['links'] } {
-  const start = (page - 1) * perPage;
-  const total = values.length;
-  const lastPage = Math.max(1, Math.ceil(total / perPage));
-  const items = values.slice(start, start + perPage);
-  const from = items.length === 0 ? 0 : start + 1;
-  const to = items.length === 0 ? 0 : start + items.length;
-
-  return {
-    items,
-    meta: {
-      current_page: page,
-      per_page: perPage,
-      total,
-      last_page: lastPage,
-      from,
-      to,
-    },
-    links: {
-      first: paginationLink(path, 1, perPage),
-      last: paginationLink(path, lastPage, perPage),
-      prev: page > 1 ? paginationLink(path, page - 1, perPage) : null,
-      next: page < lastPage ? paginationLink(path, page + 1, perPage) : null,
-    },
-  };
-}
-
-function paginationLink(path: string, page: number, perPage: number): string {
-  return `${path}?page=${page}&per_page=${perPage}`;
 }

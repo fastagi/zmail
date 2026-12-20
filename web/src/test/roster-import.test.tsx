@@ -515,7 +515,7 @@ describe('roster import dialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit or turn off in Invitations' })).toHaveAttribute(
       'href',
-      '/console/organizations/1?tab=invitations'
+      '/console/admin/members?org=1&tab=invitations'
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Import 2 rows' }));
@@ -680,7 +680,7 @@ describe('roster import dialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Turn on in Invitations' })).toHaveAttribute(
       'href',
-      '/console/organizations/1?tab=invitations'
+      '/console/admin/members?org=1&tab=invitations'
     );
   });
 

@@ -5803,10 +5803,10 @@ export interface components {
             review: number;
         };
         /**
-         * @description A unified inbox view. `all` is inbound mail in `default`; `today` is inbound mail outside the trash that arrived today; `pending` is mail the caller starred outside `archive` and the trash, both directions; `sent` is outbound mail in `default`.
+         * @description A unified inbox view. `all` is inbound mail in `default`; `today` is inbound mail outside the trash that arrived today; `pending` is mail the caller starred outside `archive` and the trash, both directions; `sent` is outbound mail in `default`; `snoozed` is mail outside the trash whose snooze has not ended; `archive` is inbound mail in `archive`.
          * @enum {string}
          */
-        InboxView: "all" | "today" | "pending" | "sent";
+        InboxView: "all" | "today" | "pending" | "snoozed" | "sent" | "archive";
         MailAddress: {
             address: string;
             name: string;
@@ -6885,8 +6885,13 @@ export interface components {
             /** @description Fully qualified record name. */
             name: string;
             priority?: number;
-            /** @enum {string} */
-            purpose: "receiving" | "sending" | "dmarc";
+            /**
+             * @description `verification` proves ownership to Amazon SES and exists only with `dns_mode` `external_dns_ses`.
+             * @enum {string}
+             */
+            purpose: "verification" | "receiving" | "sending" | "dmarc";
+            /** @description The name below the DNS zone, as DNS hosts ask for it. Only own-DNS records carry it. */
+            relative_name?: string;
             /**
              * @description `conflict` means another record of the same kind holds the name; Zmail never replaces it.
              * @enum {string}
@@ -12306,7 +12311,7 @@ export interface operations {
                 unread?: boolean;
                 /** @description A calendar day in `tz`, not before `since`; keeps messages created before the end of that day. Never with `group`. */
                 until?: string;
-                /** @description `all` is inbound mail in `default` (every Inbox). `today` is inbound mail outside the trash that arrived since the start of today in `tz`. `pending` is mail of both directions the caller starred, outside `archive` and the trash. `sent` is outbound mail in `default` (every Sent). Defaults to `all`. */
+                /** @description `all` is inbound mail in `default` (every Inbox). `today` is inbound mail outside the trash that arrived since the start of today in `tz`. `pending` is mail of both directions the caller starred, outside `archive` and the trash. `sent` is outbound mail in `default` (every Sent). `snoozed` is mail outside the trash whose snooze has not ended. `archive` is inbound mail in `archive`. Defaults to `all`. */
                 view?: components["schemas"]["InboxView"];
             };
             header: {

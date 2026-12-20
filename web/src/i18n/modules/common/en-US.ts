@@ -44,11 +44,6 @@ const messages = {
   themeLight: 'Light',
   themeDark: 'Dark',
   themeSystem: 'System',
-  workspaceMode: {
-    label: 'Console view',
-    personal: 'Simple',
-    work: 'Full',
-  },
 } as const;
 
 export default messages;

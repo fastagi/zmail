@@ -1,16 +1,9 @@
 'use client';
 
 import { useId } from 'react';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Code2,
-  LayoutTemplate,
-  Save,
-  Send,
-  Trash2,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, Code2, LayoutTemplate, Save, Send, Trash2 } from 'lucide-react';
 
+import { PageHeader } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,10 +23,7 @@ import { starterKey } from '@/features/mailbox/components/templates/template-dra
 import { TemplatePreview } from '@/features/mailbox/components/templates/template-preview';
 import { useTemplateEditor } from '@/features/mailbox/components/templates/use-template-editor';
 import { useMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
-import {
-  MAIL_SUBJECT_MAX_LENGTH,
-  MAIL_TEMPLATE_NAME_MAX_LENGTH,
-} from '@/features/mailbox/schemas';
+import { MAIL_SUBJECT_MAX_LENGTH, MAIL_TEMPLATE_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailTemplate } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { templateStarters } from '@/features/mailbox/utils/template-starters';
@@ -75,6 +65,7 @@ function BackButton({ onBack }: { onBack: () => void }) {
       type="button"
       size="sm"
       variant="ghost"
+      className="-ml-2 w-fit text-text-subtle"
       icon={<ArrowLeft className="size-4" />}
       onClick={onBack}
     >
@@ -94,28 +85,31 @@ export function TemplateEditor({
 }) {
   const t = useT('mailbox');
   const editor = useTemplateEditor({ template, onBack, onSaved });
-  const ids = { name: useId(), subject: useId(), html: useId(), text: useId(), textHint: useId() };
+  const ids = {
+    name: useId(),
+    subject: useId(),
+    html: useId(),
+    text: useId(),
+    textHint: useId(),
+    form: useId(),
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-6">
+      <div className="space-y-2">
         <BackButton onBack={editor.requestBack} />
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={editor.saving}
-            icon={<Send className="size-4" />}
-            onClick={() => void editor.openTest()}
-          >
-            {t('templates.test')}
-          </Button>
+        <PageHeader
+          title={editor.savedId === null ? t('templates.new') : editor.saved.name}
+          description={t(
+            editor.savedId === null || editor.dirty
+              ? 'templates.stateUnsaved'
+              : 'templates.stateSaved'
+          )}
+        >
           {editor.savedId !== null ? (
             <Button
               type="button"
-              size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={editor.saving}
               icon={<Trash2 className="size-4" />}
               onClick={() => editor.setDeleting(true)}
@@ -123,9 +117,32 @@ export function TemplateEditor({
               {t('templates.delete')}
             </Button>
           ) : null}
-        </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={editor.saving}
+            icon={<Send className="size-4" />}
+            onClick={() => void editor.openTest()}
+          >
+            {t('templates.test')}
+          </Button>
+          <Button
+            type="submit"
+            form={ids.form}
+            loading={editor.saving}
+            disabled={!editor.dirty && editor.savedId !== null}
+            icon={<Save className="size-4" />}
+          >
+            {t('templates.save')}
+          </Button>
+        </PageHeader>
       </div>
-
+      {editor.errorKey ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertDescription>{t(editor.errorKey)}</AlertDescription>
+        </Alert>
+      ) : null}
       {editor.savedId === null ? (
         <div
           role="group"
@@ -147,8 +164,8 @@ export function TemplateEditor({
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form onSubmit={editor.submit} className="min-w-0 space-y-4">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+        <form id={ids.form} onSubmit={editor.submit} className="min-w-0 space-y-5">
           <div className="space-y-2">
             <Label htmlFor={ids.name}>{t('templates.name')}</Label>
             <Input
@@ -174,7 +191,7 @@ export function TemplateEditor({
           <div
             role="group"
             aria-label={t('templates.visual.mode')}
-            className="inline-flex rounded-md border p-0.5"
+            className="inline-flex rounded-xl bg-tray p-[3px]"
           >
             <Button
               type="button"
@@ -240,7 +257,7 @@ export function TemplateEditor({
             </>
           )}
 
-          <section className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <section className="space-y-2 border-t border-divider pt-5 text-[13px] leading-[19px]">
             <h3 className="font-medium">{t('templates.syntaxTitle')}</h3>
             <p>
               <code className="font-mono text-xs">{valueExample}</code> {t('templates.syntaxValue')}
@@ -258,30 +275,9 @@ export function TemplateEditor({
             disabled={editor.saving}
             onChange={samples => editor.update({ samples })}
           />
-
-          {editor.errorKey ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertDescription>{t(editor.errorKey)}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              loading={editor.saving}
-              disabled={!editor.dirty && editor.savedId !== null}
-              icon={<Save className="size-4" />}
-            >
-              {t('templates.save')}
-            </Button>
-          </div>
         </form>
 
-        <TemplatePreview
-          rendered={editor.rendered}
-          tab={editor.tab}
-          onTabChange={editor.setTab}
-        />
+        <TemplatePreview rendered={editor.rendered} tab={editor.tab} onTabChange={editor.setTab} />
       </div>
 
       {editor.testing ? (
@@ -340,8 +336,8 @@ function SampleValues({
   const baseId = useId();
   if (!variables) return null;
   return (
-    <fieldset className="space-y-2" aria-describedby={hintId}>
-      <legend className="text-sm font-medium">{t('templates.samples')}</legend>
+    <fieldset className="space-y-2 border-t border-divider pt-5" aria-describedby={hintId}>
+      <legend className="float-left w-full text-sm font-medium">{t('templates.samples')}</legend>
       <p id={hintId} className="text-xs text-muted-foreground">
         {t('templates.samplesHint')}
       </p>

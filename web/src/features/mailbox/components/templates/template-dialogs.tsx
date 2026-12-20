@@ -35,7 +35,10 @@ import {
   normalizeRecipient,
   splitRecipients,
 } from '@/features/mailbox/schemas';
-import { resolveMailboxErrorKey, type MailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
+import {
+  resolveMailboxErrorKey,
+  type MailboxErrorKey,
+} from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
 export function TemplateTestDialog({

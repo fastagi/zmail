@@ -121,6 +121,7 @@ function renderWithProviders(
                 id: 10,
                 name: 'Acme',
                 canManage: true,
+            personal: false,
                 features: {
                   broadcasts: true,
                   contacts: true,
@@ -210,7 +211,6 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
     renderWithProviders(
       <InboxListHeader
         title="Inbox"
-        mailboxSelected={false}
         unread={false}
         onUnreadChange={onUnreadChange}
         attachments={false}
@@ -256,7 +256,6 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
     renderWithProviders(
       <InboxListHeader
         title="收件"
-        mailboxSelected={false}
         unread={true}
         onUnreadChange={onUnreadChange}
         attachments={false}
@@ -299,7 +298,6 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
     renderWithProviders(
       <InboxListHeader
         title="Inbox"
-        mailboxSelected={false}
         unread={false}
         onUnreadChange={onUnreadChange}
         attachments={false}

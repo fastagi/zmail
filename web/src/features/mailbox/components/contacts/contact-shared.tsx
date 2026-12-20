@@ -34,7 +34,11 @@ export const statuses: readonly MailContactStatus[] = ['subscribed', 'unsubscrib
 export function StatusBadge({ status }: { status: MailContactStatus }) {
   const t = useT('mailbox');
   return (
-    <Badge variant={status === 'subscribed' ? 'secondary' : 'outline'}>
+    <Badge
+      variant={
+        status === 'subscribed' ? 'success' : status === 'suppressed' ? 'danger' : 'secondary'
+      }
+    >
       {t(statusKey[status])}
     </Badge>
   );

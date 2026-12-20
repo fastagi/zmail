@@ -102,6 +102,17 @@ describe('mail templates console', () => {
     expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
   });
 
+  it('searches templates by name and subject', () => {
+    renderTemplates();
+    const search = screen.getByRole('searchbox', { name: 'Search templates' });
+    fireEvent.change(search, { target: { value: 'nothing like it' } });
+    expect(screen.getByText('No templates match your search.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Welcome' })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'WELC' } });
+    expect(screen.getByRole('button', { name: 'Edit Welcome' })).toBeInTheDocument();
+  });
+
   it('templates page lists only standard templates', () => {
     renderTemplates();
     expect(state.templateKinds.length).toBeGreaterThan(0);

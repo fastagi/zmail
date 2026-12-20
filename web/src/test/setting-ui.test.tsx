@@ -83,15 +83,15 @@ describe('typed setting preferences', () => {
 
   it('resets an override with its current version', () => {
     state.userQuery.data = [
-      { ...userSettings()[0], value: 'zh-Hans', version: 3, source: 'override' },
-      userSettings()[1],
+      userSettings()[0],
+      { ...userSettings()[1], value: 'Europe/Dublin', version: 3, source: 'override' },
     ];
     renderWithMessages(<UserSettingPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset locale to default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset time zone to default' }));
 
     expect(state.userReset.mutate).toHaveBeenCalledWith(
-      { key: 'localization.locale', expectedVersion: 3 },
+      { key: 'localization.timezone', expectedVersion: 3 },
       expect.objectContaining({ onSuccess: expect.any(Function) })
     );
   });

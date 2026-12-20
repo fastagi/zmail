@@ -6,12 +6,30 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+### Added
+
+- **Personal space.** Every account has one space of its own, separate from its teams:
+  organizations carry `kind` (`personal` or `team`) and `PUT /v1/organizations/personal` opens the
+  caller's, creating it on first use. Nobody can be invited to it, it cannot be transferred, it does
+  not count against the team limit, and it closes with the account (`ORGANIZATION.PERSONAL_SPACE`).
+  The migration marks existing unshared "Personal" organizations.
+- **Archive view.** `GET /v1/inbox-messages` takes `view=archive`: archived inbound mail of every mailbox
+  the caller reads.
+
 ### Changed
 
-- **Console view names.** The console toggle formerly labelled Personal / Work now reads
-  Simple / Full under "Console view", in English and Chinese, with matching onboarding buttons.
-  It only hides or shows management sections for the same organization and was never a data
-  boundary; the stored `zmail.workspace_mode` values are unchanged.
+- **Console navigation.** One sidebar with a space switcher replaces the header, the Simple/Full
+  toggle, the organization menu, and the admin area's second sidebar. Personal holds the caller's
+  mail and accounts; a team holds its overview, inbox, delivery log, outreach, and, for owners and
+  admins, its management pages; account settings have a menu of their own. Old addresses redirect.
+- **Inbox.** The inbox no longer brings its own sidebar: its title opens the views, and a button
+  beside it picks the mailboxes.
+
+### Fixed
+
+- **Own-DNS domains in the Web.** Connecting a domain whose DNS stays at the organization's own host
+  no longer shows an error after it succeeded: the Web now reads the ownership (`verification`)
+  record and `relative_name` the API lists, and the contract documents both.
 
 ## v0.28.1 — 2026-12-16
 

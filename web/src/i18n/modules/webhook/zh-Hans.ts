@@ -3,7 +3,7 @@ import type { WebhookMessages } from './en-US';
 
 const messages = {
   title: '出站 Webhook',
-  description: '管理组织级订阅、签名密钥和最小化投递记录。',
+  description: '管理团队的订阅、签名密钥和精简的投递记录。',
   endpoints: {
     title: '端点',
     description: '每个端点使用独立签名密钥，并只订阅有限事件目录。',
@@ -109,9 +109,9 @@ const messages = {
   errors: {
     generic: 'Webhook 操作失败，请重试。',
     unavailable: 'Webhook 服务暂时不可用。',
-    forbidden: '你无权管理此组织的 Webhook。',
+    forbidden: '你无权管理此团队的 Webhook。',
     endpointNotFound: '该 Webhook 端点不存在或已被删除。',
-    deliveryNotFound: '该投递记录不存在或不属于此组织。',
+    deliveryNotFound: '该投递记录不存在或不属于此团队。',
     invalidTarget: '目标 URL 不符合 Webhook 网络安全策略。',
     invalidEventType: '所选事件类型不在有限目录中。',
     versionConflict: '端点已在其他位置更新，已载入最新状态。',

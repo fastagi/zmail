@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ConnectDomainForm } from '@/features/mailbox/components/domains/connect-domain-form';
 import { DomainSetupSteps } from '@/features/mailbox/components/domains/domain-records';
+import { mailDomainRecordSchema } from '@/features/mailbox/schemas';
 import { messages } from '@/i18n/modules';
 
 vi.mock('@/features/mailbox/components/mail-organization', async importOriginal => ({
@@ -38,6 +39,19 @@ function connectForm(ownDNS: boolean) {
 }
 
 describe('own-DNS domain onboarding copy', () => {
+  it('reads the ownership record the API lists for an own-DNS domain', () => {
+    const record = mailDomainRecordSchema.parse({
+      purpose: 'verification',
+      type: 'TXT',
+      name: '_amazonses.mail.acme.example',
+      relative_name: '_amazonses.mail',
+      content: 'token',
+      status: 'missing',
+    });
+    expect(record.purpose).toBe('verification');
+    expect(record.relative_name).toBe('_amazonses.mail');
+  });
+
   it('explains own-DNS records without Cloudflare on an instance without Cloudflare', () => {
     const { container } = renderWithProviders(connectForm(true));
     const text = container.textContent ?? '';

@@ -6,9 +6,12 @@ import { ArrowRight, Check, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { getOrganizationRoute, ROUTES } from '@/constants/routes';
+import { ROUTES } from '@/constants/routes';
 import { useCurrentUser } from '@/features/auth/store/auth-store';
-import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
+import {
+  mailOrganizationHref,
+  useMailOrganization,
+} from '@/features/mailbox/hooks/use-mail-organization';
 import {
   useMailboxDomains,
   useMailboxes,
@@ -35,8 +38,8 @@ interface DomainProgress {
 }
 
 /**
- * The console home's setup guide: team, company domain, own mailbox, colleagues. It sits at the
- * top of the home page until the team is set up, shows each step's live state (a zone waiting for
+ * The team overview's setup guide: team, company domain, own mailbox, colleagues. It stays on the
+ * overview until the team is set up, shows each step's live state (a zone waiting for
  * its name servers, a setup running, who joined), and puts the one next action in front. Someone
  * without a team names it right here; members, who cannot set the team up, do not see it.
  */
@@ -44,7 +47,7 @@ export function OnboardingChecklist() {
   const scope = useMailOrganization();
   if (scope.status === 'empty') return <NoTeamGuide />;
   if (scope.status !== 'ready' || !scope.organization.canManage) return null;
-  return <TeamGuide organizationId={scope.organization.id} />;
+  return <TeamGuide key={scope.organization.id} organizationId={scope.organization.id} />;
 }
 
 function NoTeamGuide() {
@@ -83,7 +86,8 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
   const shared = baseDomains.data?.find(item => item.kind === 'shared') ?? baseDomains.data?.[0];
   const domainsEnabled = shared?.custom_domains_enabled ?? false;
   const connected = useMailDomains(organizationId, domainsEnabled);
-  const [skipped, setSkipped] = useDomainSkip(organizationId);
+  const [skipped, setSkipped] = useStoredChoice(skipKey(organizationId));
+  const [hidden, setHidden] = useStoredChoice(hideKey(organizationId));
 
   // Nothing shows until every list has loaded: a team that is set up never sees the guide flash.
   const loaded =
@@ -111,7 +115,7 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
     ? ['team', 'domain', 'mailbox', 'invite']
     : ['team', 'mailbox', 'invite'];
   const settled = (key: StepKey) => done[key] || (key === 'domain' && skipped);
-  if (!loaded || keys.every(settled)) return null;
+  if (!loaded || hidden || keys.every(settled)) return null;
 
   const currentKey = keys.find(key => !settled(key));
   const stateOf = (key: StepKey): StepState => {
@@ -126,7 +130,7 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
   const sharedName = shared?.domain ?? '';
   const verifiedName = progress.phase === 'verified' ? progress.domain?.name : undefined;
   const newMailbox = `${ROUTES.CONSOLE.MAILBOXES}?org=${organizationId}&new=mailbox&type=personal`;
-  const invitationsHref = `${getOrganizationRoute(organizationId)}?tab=invitations`;
+  const invitationsHref = mailOrganizationHref(ROUTES.CONSOLE.ADMIN_MEMBERS, organizationId);
 
   const body: Record<StepKey, (state: StepState) => ReactNode> = {
     team: () => null,
@@ -176,7 +180,13 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
                 </Link>
               </Button>
               {progress.phase === 'none' && sharedName ? (
-                <Button type="button" size="sm" variant="ghost" onClick={() => setSkipped(true)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-auto min-h-8 max-w-full py-1.5 text-left whitespace-normal"
+                  onClick={() => setSkipped(true)}
+                >
                   {t('home.setup.domain.skip', { shared: sharedName })}
                 </Button>
               ) : null}
@@ -256,6 +266,8 @@ function TeamGuide({ organizationId }: { organizationId: number }) {
       title={t('home.setup.title')}
       done={keys.filter(settled).length}
       total={keys.length}
+      // Until there is a mailbox the team cannot use mail, so the guide stays.
+      onHide={done.mailbox ? () => setHidden(true) : undefined}
     >
       {keys.map((key, index) => {
         const state = stateOf(key);
@@ -273,11 +285,13 @@ function GuideFrame({
   title,
   done,
   total,
+  onHide,
   children,
 }: {
   title: string;
   done: number;
   total: number;
+  onHide?: () => void;
   children: ReactNode;
 }) {
   const t = useT('console');
@@ -285,7 +299,7 @@ function GuideFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="animate-enter mb-10 rounded-[14px] px-5 pt-[18px] pb-4 shadow-hairline"
+      className="rounded-2xl px-5 pt-[18px] pb-4 shadow-hairline"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.015em]">
@@ -314,6 +328,11 @@ function GuideFrame({
           <p className="text-[12.5px] text-text-muted tabular-nums">
             {t('home.setup.progress', { done, total })}
           </p>
+          {onHide ? (
+            <Button type="button" size="sm" variant="ghost" onClick={onHide}>
+              {t('home.setup.hide')}
+            </Button>
+          ) : null}
         </div>
       </div>
       {/* Finished steps stay as a struck-through row; only the step to do now opens up. */}
@@ -457,28 +476,29 @@ export function colleagues(
 }
 
 const skipKey = (organizationId: number) => `zmail.setup.domain-skipped.${organizationId}`;
-const skipListeners = new Set<() => void>();
+const hideKey = (organizationId: number) => `zmail.setup.hidden.${organizationId}`;
+const choiceListeners = new Set<() => void>();
 
-function readSkip(organizationId: number): boolean {
+function readChoice(key: string): boolean {
   try {
-    return window.localStorage.getItem(skipKey(organizationId)) === '1';
+    return window.localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 }
 
 /**
- * Whether this browser chose to go on without an own domain for the team: an individual or a team
- * that is fine with the shared domain. Only a hint for the guide, so browser storage is enough.
+ * A choice this browser made about the guide: to go on without an own domain, or to hide the
+ * guide. Only a hint for the guide, so browser storage is enough.
  */
-function useDomainSkip(organizationId: number): [boolean, (value: boolean) => void] {
+function useStoredChoice(key: string): [boolean, (value: boolean) => void] {
   const subscribe = useCallback((listener: () => void) => {
-    skipListeners.add(listener);
-    return () => skipListeners.delete(listener);
+    choiceListeners.add(listener);
+    return () => choiceListeners.delete(listener);
   }, []);
   const stored = useSyncExternalStore(
     subscribe,
-    () => readSkip(organizationId),
+    () => readChoice(key),
     () => false
   );
   // Keeps the choice in view where storage is unavailable.
@@ -487,14 +507,14 @@ function useDomainSkip(organizationId: number): [boolean, (value: boolean) => vo
     (value: boolean) => {
       setFallback(value);
       try {
-        if (value) window.localStorage.setItem(skipKey(organizationId), '1');
-        else window.localStorage.removeItem(skipKey(organizationId));
+        if (value) window.localStorage.setItem(key, '1');
+        else window.localStorage.removeItem(key);
       } catch {
         // Storage refused: the in-memory choice above still applies until reload.
       }
-      for (const listener of skipListeners) listener();
+      for (const listener of choiceListeners) listener();
     },
-    [organizationId]
+    [key]
   );
   return [fallback ?? stored, set];
 }

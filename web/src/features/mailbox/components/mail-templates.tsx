@@ -23,12 +23,10 @@ export function MailTemplates() {
   const t = useT('mailbox');
   const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('templates.title')}
-        description={t('templates.description')}
-        scope={scope}
-      />
+    <div className="flex flex-col gap-6">
+      {scope.status === 'ready' ? null : (
+        <MailPageHeader title={t('templates.title')} description={t('templates.description')} />
+      )}
       <MailOrganizationBoundary scope={scope}>
         {() => <TemplateWorkspace />}
       </MailOrganizationBoundary>

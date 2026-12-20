@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
@@ -16,10 +16,7 @@ import {
 import { withTypedBody } from '@/features/mailbox/components/quick-reply-drafts';
 import { useComposeFocusReturn } from '@/features/mailbox/components/compose-focus';
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
-import type {
-  ActiveDraft,
-  InboxSidebarSharedProps,
-} from '@/features/mailbox/components/inbox/inbox-dialogs';
+import type { ActiveDraft } from '@/features/mailbox/components/inbox/inbox-dialogs';
 import {
   BOX_PARAM,
   fallbackTimeZone,
@@ -42,18 +39,21 @@ import type {
   InboxPaneActions,
   InboxReaderNavigation,
 } from '@/features/mailbox/components/inbox-reading-pane';
-import {
-  visibleRoles,
-  type InboxRoleFilter,
-  type InboxSidebarExternal,
-} from '@/features/mailbox/components/inbox-sidebar';
+import type {
+  InboxMailboxPickerProps,
+  InboxPickerExternal,
+  InboxRoleFilter,
+} from '@/features/mailbox/components/inbox-mailbox-picker';
+import type { InboxViewMenuProps } from '@/features/mailbox/components/inbox-view-menu';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
 import {
+  COMPOSE_DRAFTS,
   COMPOSE_PARAM,
   COMPOSE_RESUME,
   MAILBOX_PARAM,
 } from '@/features/mailbox/components/mailbox-params';
+import { OPEN_INBOX_SEARCH_EVENT } from '@/features/mailbox/open-search';
 import type { MailDraftSummary } from '@/features/mailbox/draft-schemas';
 import {
   useExternalMailConnections,
@@ -69,7 +69,6 @@ import { useMailDrafts, useOpenMailDraft } from '@/features/mailbox/hooks/use-ma
 import type { MailShortcut } from '@/features/mailbox/hooks/use-mail-shortcuts';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
-import { useIsPersonalMode } from '@/features/mailbox/stores/workspace-mode';
 import type {
   InboxItem,
   InboxView,
@@ -83,10 +82,16 @@ import { useT } from '@/i18n';
 const SORT_KEY = 'zmail.mailbox-sort';
 
 /** Headless state, URL synchronization, shortcuts, and actions for the unified inbox workspace. */
-export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
+export function useInboxWorkspace({
+  canManage,
+  personal,
+}: {
+  canManage: boolean;
+  /** The caller's own space, whose mailboxes are their accounts. */
+  personal: boolean;
+}) {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
-  const isPersonalMode = useIsPersonalMode();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -111,10 +116,10 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
 
   const mailboxes = useMailboxes(organizationId, { live: true });
   const roles = useMailRoles(organizationId);
-  const publicMailboxOptionsQuery = usePublicMailboxOptions({ enabled: isPersonalMode });
+  const publicMailboxOptionsQuery = usePublicMailboxOptions({ enabled: personal });
   const publicMailboxOptions = publicMailboxOptionsQuery.data ?? null;
   const canClaimPublicMailbox =
-    isPersonalMode &&
+    personal &&
     Boolean(publicMailboxOptions?.enabled) &&
     (publicMailboxOptions?.claimed_count ?? 0) < (publicMailboxOptions?.limit_per_user ?? 0);
   const [claimPublicOpen, setClaimPublicOpen] = useState(false);
@@ -185,9 +190,6 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
 
   const [triageMenuOpen, setTriageMenuOpen] = useState(false);
   const [managingRoles, setManagingRoles] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  // Mounted from the first open on, so the sheet can animate closed.
-  const [sidebarSheet, setSidebarSheet] = useState(false);
   const [held, setHeld] = useState<InboxItem | null>(null);
   const [draft, setDraft] = useState<ActiveDraft | null>(null);
   // Undo send opens the composer again on what it held.
@@ -269,6 +271,15 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     }
     replaceParams(next => next.delete(COMPOSE_PARAM));
   }, [resumeCompose, mailboxList, urlState.box, organizationId, replaceParams]);
+
+  // The console's own menu names the drafts by address, like every other entry.
+  const draftsRequested = searchParams.get(COMPOSE_PARAM) === COMPOSE_DRAFTS;
+  useEffect(() => {
+    if (!draftsRequested) return;
+    setDraftsMounted(true);
+    setDraftsOpen(true);
+    replaceParams(next => next.delete(COMPOSE_PARAM));
+  }, [draftsRequested, replaceParams]);
 
   const setListing = (changes: Partial<Record<(typeof filterParams)[number], string | null>>) => {
     setAdvanceAfter(null);
@@ -407,15 +418,6 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   else if (urlState.q !== '') title = t('inbox.search.results', { q: urlState.q });
   else if (urlState.view === 'all') title = t('inbox.title');
   else title = t(`inbox.views.${urlState.view}`);
-  // Unnarrowed, the subtitle counts what the caller reads: readable mailboxes and visible roles
-  // (the roles only when there are any).
-  const shownRoleCount = visibleRoles(allMailboxes, roleList, canManage).length;
-  const subtitle =
-    urlState.box === null && urlState.role === null && urlState.q === ''
-      ? shownRoleCount > 0
-        ? t('inbox.subtitle', { mailboxes: readable.length, roles: shownRoleCount })
-        : t('inbox.subtitleMailboxes', { mailboxes: readable.length })
-      : undefined;
 
   const sendable = allMailboxes.filter(canComposeFrom);
   const sendableIds = new Set(sendable.map(mailbox => mailbox.id));
@@ -552,6 +554,14 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     },
   };
 
+  // The console's Search row opens the same palette as the key.
+  const openPalette = useEffectEvent(() => shortcuts.palette?.());
+  useEffect(() => {
+    const listener = () => openPalette();
+    window.addEventListener(OPEN_INBOX_SEARCH_EVENT, listener);
+    return () => window.removeEventListener(OPEN_INBOX_SEARCH_EVENT, listener);
+  }, []);
+
   // Narrowing starts a new listing: a search typed for the previous one no longer applies.
   const onBox = (mailboxId: number) =>
     setListing({ [BOX_PARAM]: String(mailboxId), [ROLE_PARAM]: null, [SEARCH_PARAM]: null });
@@ -560,7 +570,7 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
   const onRole = (role: InboxRoleFilter) =>
     setListing({ [ROLE_PARAM]: String(role), [BOX_PARAM]: null, [SEARCH_PARAM]: null });
 
-  const external: InboxSidebarExternal = {
+  const external: InboxPickerExternal = {
     connections: connections.data,
     onAdd: externalOn ? () => openConnect() : null,
     onManage: openManageExternal,
@@ -571,30 +581,43 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     if (!bound && !(mailbox && isConnectedMailbox(mailbox))) return null;
     return bound?.provider ?? openItem?.source ?? '';
   };
-  const sidebarProps: InboxSidebarSharedProps = {
-    external,
+  const openDrafts = () => {
+    setDraftsMounted(true);
+    setDraftsOpen(true);
+  };
+  const viewMenu: InboxViewMenuProps = {
+    title:
+      urlState.q !== '' || urlState.view !== 'all'
+        ? urlState.q !== ''
+          ? t('inbox.search.results', { q: urlState.q })
+          : t(`inbox.views.${urlState.view}`)
+        : t('inbox.title'),
+    view: urlState.view,
+    views: counts.data?.views,
+    onView,
+    drafts:
+      sendable.length > 0 ? { count: savedDrafts.data?.length, onOpen: openDrafts } : null,
+    onBriefing: copilot.openBriefing,
+    onShortcuts: showHelp,
+  };
+  let narrowedLabel: string | null = null;
+  if (urlState.box !== null || urlState.role !== null) narrowedLabel = title;
+  const mailboxPicker: InboxMailboxPickerProps = {
+    narrowedLabel,
+    personal,
     sort,
     onSort: changeSort,
     counts: counts.data,
     mailboxes: allMailboxes,
     roles: roles.data,
     canManage,
-    view: urlState.view,
     box: urlState.box,
     role: urlState.role,
+    onAll: () => setListing({ [BOX_PARAM]: null, [ROLE_PARAM]: null }),
+    onBox,
+    onRole,
     onManageRoles: () => setManagingRoles(true),
-    onShortcuts: showHelp,
-    onBriefing: copilot.openBriefing,
-    drafts:
-      sendable.length > 0
-        ? {
-            count: savedDrafts.data?.length,
-            onOpen: () => {
-              setDraftsMounted(true);
-              setDraftsOpen(true);
-            },
-          }
-        : null,
+    external,
     publicMailbox: canClaimPublicMailbox
       ? {
           domain: publicMailboxOptions?.domains[0] ?? 'zmail.im',
@@ -672,10 +695,6 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     setTriageMenuOpen,
     managingRoles,
     setManagingRoles,
-    sidebarOpen,
-    setSidebarOpen,
-    sidebarSheet,
-    setSidebarSheet,
     draft,
     setDraft,
     reopenDraft,
@@ -710,7 +729,6 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     narrowedTo,
     roleList,
     title,
-    subtitle,
     sendable,
     sendableIds,
     compose,
@@ -722,7 +740,8 @@ export function useInboxWorkspace({ canManage }: { canManage: boolean }) {
     onView,
     onRole,
     externalProvider,
-    sidebarProps,
+    viewMenu,
+    mailboxPicker,
     runCommand,
     useTriageDraft,
     publicMailboxOptions,

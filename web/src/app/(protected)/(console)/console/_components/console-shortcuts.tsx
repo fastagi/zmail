@@ -78,7 +78,7 @@ export function useConsoleShortcuts({
   }, [enabled]);
 }
 
-/** The header's search pill: a quiet filled field that opens the jump palette. */
+/** The sidebar row that opens the search of the page: the jump palette, or the inbox's own. */
 export function ConsoleSearchTrigger({
   label,
   onOpen,
@@ -95,13 +95,13 @@ export function ConsoleSearchTrigger({
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       className={cn(
-        'focus-ring interactive-no-scale flex h-[30px] w-[220px] items-center gap-2 rounded-[9px] bg-[#EAEAEC] pr-1.5 pl-2.5 text-[13px] text-text-muted hover:bg-[#E3E3E6] dark:bg-white/[0.06] dark:hover:bg-white/[0.09]',
+        'focus-ring interactive-no-scale flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] text-text-muted hover:bg-nav-hover hover:text-text-main',
         className
       )}
     >
-      <Search className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+      <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex-1 truncate text-left">{label}</span>
-      <span aria-hidden="true" className="text-[11.5px] text-text-faint">
+      <span aria-hidden="true" className="text-xs">
         {SEARCH_KEYCAP}
       </span>
     </button>

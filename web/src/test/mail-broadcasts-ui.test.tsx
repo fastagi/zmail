@@ -190,6 +190,18 @@ describe('mail broadcasts console', () => {
     expect(within(row).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '4');
   });
 
+  it('puts the draft actions in the title bar and drops the list title while editing', () => {
+    renderBroadcasts();
+    expect(screen.getByRole('heading', { level: 1, name: 'Broadcasts' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Draft idea' }));
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Draft idea' })).toBeInTheDocument();
+    expect(screen.getByText('Draft, saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send now' })).toBeEnabled();
+  });
+
   it('explains missing configuration and blocks new broadcasts', () => {
     state.domains.data = [domain(false)];
     renderBroadcasts();

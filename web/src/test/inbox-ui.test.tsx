@@ -9,10 +9,6 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MailboxesRoute } from '@/features/mailbox/components/mailboxes-route';
-import {
-  DEFAULT_WORKSPACE_MODE,
-  useWorkspaceModeStore,
-} from '@/features/mailbox/stores/workspace-mode';
 import { markInboxRowRead } from '@/features/mailbox/hooks/use-inbox';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
 import { mailboxKeys } from '@/features/mailbox/hooks/use-mailbox';
@@ -39,7 +35,7 @@ beforeAll(async () => {
     import('@/features/mailbox/components/external-connect-dialog'),
     import('@/features/mailbox/components/external-reconnect-banner'),
     import('@/features/mailbox/components/connected-mailboxes-dialog'),
-    import('@/features/mailbox/components/inbox-sidebar-connected'),
+    import('@/features/mailbox/components/inbox-picker-connected'),
   ]);
 });
 
@@ -151,6 +147,7 @@ vi.mock('@/features/organization/hooks/use-organizations', () => ({
   useOrganizations: () => state.organizations,
   useOrganizationMembers: () => state.members,
   useCreateOrganization: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }),
+  useEnsurePersonalOrganization: () => ({ mutate: vi.fn(), isPending: false, isIdle: true }),
 }));
 vi.mock('@/config/features', async importOriginal => {
   const original = await importOriginal<typeof import('@/config/features')>();
@@ -359,10 +356,10 @@ describe('unified inbox', () => {
     expect(rowButton('Launch plan')).toHaveTextContent('(3)');
     expect(rowButton('Launch plan')).toHaveTextContent('Are we ready');
     // The sidebar lists the views and the readable mailboxes with the caller's counts.
-    expect(viewButton(/^All mail/u)).toHaveAccessibleName('All mail: 4 unread');
-    expect(viewButton(/^All mail/u)).toHaveAttribute('aria-current', 'page');
+    expect(viewButton(/^Inbox/u)).toHaveAccessibleName('Inbox: 4 unread');
+    expect(viewButton(/^Inbox/u)).toHaveAttribute('aria-current', 'page');
     expect(viewButton(/^Today/u)).toHaveAccessibleName('Today: 5');
-    expect(viewButton(/^Pending/u)).toHaveAccessibleName('Pending: 1');
+    expect(viewButton(/^Starred/u)).toHaveAccessibleName('Starred: 1');
     expect(mailboxButton(/^sales@/u)).toHaveAccessibleName('sales@mail.example.com: 3 unread');
     unmount();
 
@@ -371,6 +368,15 @@ describe('unified inbox', () => {
     // The mailbox workspace loads on demand.
     expect(await screen.findByTestId('mailbox-workspace')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Inbox' })).not.toBeInTheDocument();
+  });
+
+  it('a view chosen from the title changes the address once', () => {
+    renderRoute();
+    const button = viewButton(/^Today/u);
+    navigation.replace.mockClear();
+    fireEvent.click(button);
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('today');
   });
 
   it('hides every external mailbox control while the instance lists no connector', () => {
@@ -406,7 +412,7 @@ describe('unified inbox', () => {
     const team = groupsNav();
     expect(within(team).getByText('Team mailboxes')).toBeInTheDocument();
     expect(within(team).queryByText(/gmail\.com|outlook\.com/u)).not.toBeInTheDocument();
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const active = within(mine).getByRole('button', {
       name: 'me@gmail.com, Gmail, Syncing',
     });
@@ -423,7 +429,9 @@ describe('unified inbox', () => {
     expect(new URLSearchParams(window.location.search).get('box')).toBe('41');
 
     // "Add external mailbox" opens the connect dialog with the instance's connectors.
-    fireEvent.click(within(mine).getByRole('button', { name: 'Add external mailbox' }));
+    fireEvent.click(
+      within((await connectedNavs())[0]!).getByRole('button', { name: 'Add external mailbox' })
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Add an external mailbox' });
     expect(within(dialog).getByRole('button', { name: 'Gmail' })).toBeEnabled();
   });
@@ -438,7 +446,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const row = within(mine).getByRole('button', { name: /old@outlook\.com/u });
     expect(row.querySelector('[data-status-dot]')).toBeNull();
     expect(within(mine).queryByRole('button', { name: 'Add external mailbox' })).toBeNull();
@@ -456,7 +464,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const row = within(mine).getByRole('button', { name: 'me@gmail.com, Gmail, Disconnected' });
     expect(row.querySelector('[data-status-dot="revoked"]')).toHaveClass('bg-text-faint');
     expect(within(mine).queryByRole('button', { name: 'Add external mailbox' })).toBeNull();
@@ -491,7 +499,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const rows = within(mine)
       .getAllByRole('button')
       .filter(button => button.hasAttribute('data-connected-mailbox'));
@@ -512,7 +520,7 @@ describe('unified inbox', () => {
     expect(within(mine).queryByText('purged@gmail.com')).not.toBeInTheDocument();
   });
 
-  it('returns focus to the sidebar control that opened the external mailbox dialogs', async () => {
+  it('returns focus to the mailbox picker after the external mailbox dialogs', async () => {
     state.connectors.data = [{ id: 'gmail', auth_kind: 'oauth2', capabilities: { read: true } }];
     state.mailboxes.data = [mailbox(1, 'hello'), externalMailbox(41, 'me@gmail.com')];
     state.connections.data = [
@@ -520,7 +528,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const add = within(mine).getByRole('button', { name: 'Add external mailbox' });
     add.focus();
     fireEvent.click(add);
@@ -528,10 +536,12 @@ describe('unified inbox', () => {
     await waitFor(() => expect(connect).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(connect, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(add).toHaveFocus());
+    await waitFor(() => expect(pickerButton()).toHaveFocus());
 
     // Manage, then Add inside it: closing the connect dialog goes back to the manage control.
-    const manage = within(mine).getByRole('button', { name: 'Manage connected mailboxes' });
+    const manage = within((await connectedNavs())[0]!).getByRole('button', {
+      name: 'Manage connected mailboxes',
+    });
     manage.focus();
     fireEvent.click(manage);
     const list = await screen.findByRole('dialog', { name: 'Connected mailboxes' });
@@ -543,7 +553,7 @@ describe('unified inbox', () => {
     await waitFor(() => expect(again).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(again, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(manage).toHaveFocus());
+    await waitFor(() => expect(pickerButton()).toHaveFocus());
   });
 
   it('shows a one-time reconnect notice for a connection that lost its grant', async () => {
@@ -576,7 +586,7 @@ describe('unified inbox', () => {
     expect(screen.queryByText('Your Gmail account needs reconnecting')).not.toBeInTheDocument();
     unmount();
     renderRoute();
-    await screen.findAllByRole('navigation', { name: 'Connected by me' });
+    await connectedNavs();
     expect(screen.queryByText('Your Gmail account needs reconnecting')).not.toBeInTheDocument();
   });
 
@@ -631,7 +641,7 @@ describe('unified inbox', () => {
     const notice = await screen.findByText('Your IMAP account needs reconnecting');
     const banner = notice.closest('[role="status"]') as HTMLElement;
     expect(banner).toHaveTextContent(
-      'This provider is no longer enabled in your organization, so it cannot be reconnected.'
+      'This provider is no longer enabled in your team, so it cannot be reconnected.'
     );
     expect(within(banner).queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(state.begin.begin).not.toHaveBeenCalled();
@@ -859,20 +869,15 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('button', { name: 'Manage mailboxes' })).not.toBeInTheDocument();
   });
 
-  it('shows the MailMaster-style personal empty state when Personal Mode has 0 mailboxes', () => {
+  it('asks to connect an account while the personal space has none', () => {
     state.mailboxes.data = [];
+    state.organizations.data = page([{ ...organization('owner'), kind: 'personal' }]);
     state.connectors.data = [{ id: 'gmail', auth_kind: 'oauth2', capabilities: { read: true } }];
-    useWorkspaceModeStore.getState().setMode('personal');
-    const { unmount } = renderRoute();
-    try {
+    renderRoute();
       expect(screen.getByText('Connect your personal mailboxes')).toBeInTheDocument();
       expect(screen.getByText(/Gmail, Outlook, 163, QQ, iCloud/u)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add external mailbox' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Manage mailboxes' })).not.toBeInTheDocument();
-    } finally {
-      unmount();
-      useWorkspaceModeStore.getState().setMode(DEFAULT_WORKSPACE_MODE);
-    }
   });
 
   it('opens mailbox creation at once for a team just created', async () => {
@@ -1398,9 +1403,7 @@ describe('unified inbox', () => {
       tz: 'UTC',
     });
     expect(mailboxButton(/^sales@/u)).toHaveAttribute('aria-current', 'page');
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'sales@mail.example.com' })
-    ).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('sales@mail.example.com');
     expect(screen.getByRole('link', { name: 'Open in mailbox' })).toHaveAttribute(
       'href',
       '/console/mailboxes?org=1&mailbox=2'
@@ -1424,7 +1427,7 @@ describe('unified inbox', () => {
     renderRoute();
 
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', group: 'thread', tz: 'UTC' });
-    expect(viewButton(/^All mail/u)).toHaveAttribute('aria-current', 'page');
+    expect(viewButton(/^Inbox/u)).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('tab', { name: /^All/u })).toHaveAttribute('aria-selected', 'true');
     expect(rowButton('Launch plan')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -1517,7 +1520,7 @@ describe('unified inbox', () => {
       'true'
     );
     expect(mailboxButton(/^sales@/u)).toHaveAccessibleName('sales@mail.example.com: 3 unread');
-    expect(screen.getByRole('heading', { level: 1, name: 'Agency' })).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('Agency');
 
     // A mailbox of the role narrows to that mailbox instead.
     fireEvent.click(mailboxButton(/^sales@/u));
@@ -1530,7 +1533,7 @@ describe('unified inbox', () => {
     expect([params.get('box'), params.get('role')]).toEqual([null, 'none']);
     expect(state.inboxCalls.at(-1)).toMatchObject({ roleId: 'none' });
     expect(mailboxButton(/^ops@/u)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Ungrouped' })).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('Ungrouped');
   });
 
   it('choosing a role or a mailbox drops the search', () => {
@@ -1628,7 +1631,7 @@ describe('unified inbox', () => {
       fireEvent.click(within(form).getByRole('button', { name: 'Add role' }));
     });
     expect(within(form).getByRole('alert')).toHaveTextContent(
-      'This organization has 50 roles. Delete one to create another.'
+      'This team has 50 roles. Delete one to create another.'
     );
     expect(name).not.toHaveAttribute('aria-invalid', 'true');
 
@@ -1776,8 +1779,6 @@ describe('unified inbox', () => {
     // No lone "Ungrouped" folder to open first: every mailbox is one click away.
     expect(groupNames()).toEqual([]);
     expect(within(groupsNav()).getByText('Mailboxes')).toBeInTheDocument();
-    expect(screen.getByText('2 mailboxes')).toBeInTheDocument();
-    expect(screen.queryByText(/0 roles/u)).toBeNull();
     expect(mailboxButton(/^hello@/u)).toBeInTheDocument();
     fireEvent.click(mailboxButton(/^sales@/u));
     expect(new URLSearchParams(window.location.search).get('box')).toBe('2');
@@ -1811,9 +1812,10 @@ describe('unified inbox', () => {
   it('quota card shows own stats to members and the organization limit only to admins', () => {
     const { unmount } = renderRoute();
 
+    openPicker();
     let card = screen.getByRole('region', { name: 'Sent today' });
     expect(card).toHaveTextContent('Mailboxes you can see: sent 7 · failed 1 (UTC day)');
-    expect(card).toHaveTextContent('Organization limit 200 / rolling 24 hours');
+    expect(card).toHaveTextContent('Team limit 200 / rolling 24 hours');
     // No progress bar, no breakdown, and nothing queued.
     expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
     expect(within(card).queryByRole('link')).not.toBeInTheDocument();
@@ -1821,6 +1823,7 @@ describe('unified inbox', () => {
 
     state.organizations.data = page([organization('member')]);
     renderRoute();
+    openPicker();
     card = screen.getByRole('region', { name: 'Sent today' });
     expect(card).toHaveTextContent('Mailboxes you can see: sent 7 · failed 1 (UTC day)');
     expect(card).not.toHaveTextContent('Organization limit');
@@ -1831,6 +1834,7 @@ describe('unified inbox', () => {
     state.counts.data = counts({ sent_waiting: 3 });
     renderRoute();
 
+    openPicker();
     const card = screen.getByRole('region', { name: 'Sent today' });
     const queued = within(card).getByRole('link', { name: 'Limit reached, queued' });
     expect(new URL(queued.getAttribute('href') ?? '', 'http://x').searchParams.get('view')).toBe(
@@ -2565,7 +2569,7 @@ describe('inbox keyboard shortcuts', () => {
     drafts.body = 'Draft body';
     first.unmount();
     renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     const list = await screen.findByRole('dialog', { name: 'Drafts' });
     fireEvent.click(within(list).getByRole('button', { name: /^Plan/u }));
     expect(await screen.findByLabelText('Message')).toHaveValue('Draft body');
@@ -2591,7 +2595,7 @@ describe('inbox keyboard shortcuts', () => {
     ];
     drafts.body = 'Old body';
     const first = renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2610,7 +2614,7 @@ describe('inbox keyboard shortcuts', () => {
 
     first.unmount();
     renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2622,7 +2626,7 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     drafts.body = 'Edited on another device';
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2772,16 +2776,10 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.click(within(help).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    // The sidebar footer opens it too.
+    // The title's menu opens it too.
+    viewButton(/^Inbox/u);
     fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
-  });
-
-  it('the sidebar footer links to the developer console in the active organization', async () => {
-    renderRoute();
-    const footer = await screen.findByRole('navigation', { name: 'Mail pages' });
-    const link = within(footer).getByRole('link', { name: 'Developers' });
-    expect(link.getAttribute('href')).toMatch(/^\/console\/developers\?org=1$/u);
   });
 });
 
@@ -2836,7 +2834,7 @@ describe('command palette', () => {
 
   it('Esc puts focus back where the palette and the shortcuts dialog opened from', async () => {
     renderRoute();
-    const shortcuts = await screen.findByRole('button', { name: 'Shortcuts' });
+    const shortcuts = document.querySelector('[data-view-menu]') as HTMLElement;
     shortcuts.focus();
     press('k', shortcuts, { metaKey: true });
     const palette = await screen.findByRole('dialog', { name: 'Command palette' });
@@ -2844,7 +2842,8 @@ describe('command palette', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(shortcuts).toHaveFocus();
 
-    fireEvent.click(shortcuts);
+    viewButton(/^Inbox/u);
+    fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
     const help = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     fireEvent.keyDown(help, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -2995,12 +2994,31 @@ function openParam() {
   return new URLSearchParams(window.location.search).get('open');
 }
 
+/** The title opens the views. */
 function viewButton(name: RegExp) {
+  if (!screen.queryByRole('navigation', { name: 'Inbox views' })) {
+    fireEvent.click(document.querySelector('[data-view-menu]') as HTMLElement);
+  }
   const views = screen.getByRole('navigation', { name: 'Inbox views' });
   return within(views).getByRole('button', { name });
 }
 
+/** The button beside the title, which says which mailboxes are listed and opens them. */
+function pickerButton() {
+  return document.querySelector('[data-mailbox-picker]') as HTMLElement;
+}
+
+function openPicker() {
+  if (pickerButton().getAttribute('aria-expanded') !== 'true') fireEvent.click(pickerButton());
+}
+
+function connectedNavs() {
+  openPicker();
+  return screen.findAllByRole('navigation', { name: 'Connected by me' });
+}
+
 function groupsNav() {
+  openPicker();
   return screen.getByRole('navigation', { name: 'Roles & mailboxes' });
 }
 

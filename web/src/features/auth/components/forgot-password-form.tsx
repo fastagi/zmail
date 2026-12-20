@@ -3,16 +3,12 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  EntryHeading,
+  entryLinkClassName,
+} from '@/components/features/site/entry-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authConfig } from '@/config/auth';
@@ -84,20 +80,18 @@ export function ForgotPasswordForm() {
   };
 
   return (
-    <Card className="border-none shadow-none bg-transparent">
-      <CardHeader className="space-y-1 px-0">
-        <CardTitle className="text-2xl font-bold tracking-tight">{t.auth('resetTitle')}</CardTitle>
-        <CardDescription>
-          {t.auth(
-            step === 'request'
-              ? 'resetRequestDescription'
-              : step === 'confirm'
-                ? 'resetConfirmDescription'
-                : 'resetDoneDescription'
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-0 pt-4 space-y-4">
+    <>
+      <EntryHeading
+        title={t.auth('resetTitle')}
+        description={t.auth(
+          step === 'request'
+            ? 'resetRequestDescription'
+            : step === 'confirm'
+              ? 'resetConfirmDescription'
+              : 'resetDoneDescription'
+        )}
+      />
+      <div className="space-y-4">
         {error ? (
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" className="size-4" />
@@ -114,13 +108,12 @@ export function ForgotPasswordForm() {
                 autoComplete="email"
                 required
                 disabled={pending}
-                className="bg-bg-canvas"
                 placeholder={t.auth('enterEmail')}
                 value={email}
                 onChange={event => setEmail(event.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full font-semibold" loading={pending}>
+            <Button type="submit" size="lg" className="w-full" loading={pending}>
               {t.auth('resetSendCode')}
             </Button>
           </form>
@@ -139,7 +132,7 @@ export function ForgotPasswordForm() {
                 required
                 autoComplete="one-time-code"
                 disabled={pending}
-                className="bg-bg-canvas font-mono"
+                className="font-mono"
                 value={token}
                 onChange={event => setToken(event.target.value)}
               />
@@ -152,7 +145,6 @@ export function ForgotPasswordForm() {
                 autoComplete="new-password"
                 required
                 disabled={pending}
-                className="bg-bg-canvas"
                 value={password}
                 onChange={event => setPassword(event.target.value)}
               />
@@ -165,12 +157,11 @@ export function ForgotPasswordForm() {
                 autoComplete="new-password"
                 required
                 disabled={pending}
-                className="bg-bg-canvas"
                 value={confirmation}
                 onChange={event => setConfirmation(event.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full font-semibold" loading={pending}>
+            <Button type="submit" size="lg" className="w-full" loading={pending}>
               {t.auth('resetSetPassword')}
             </Button>
             <Button
@@ -187,19 +178,18 @@ export function ForgotPasswordForm() {
             </Button>
           </form>
         ) : (
-          <Button asChild className="w-full font-semibold">
+          <Button asChild size="lg" className="w-full">
             <Link href={authConfig.routes.login}>{t.auth('signIn')}</Link>
           </Button>
         )}
-      </CardContent>
-      <CardFooter className="px-0 flex justify-center text-sm mt-2">
-        <Link
-          href={authConfig.routes.login}
-          className="font-medium text-primary hover:underline hover:text-primary-deep transition-colors"
-        >
-          {t.auth('backToSignIn')}
-        </Link>
-      </CardFooter>
-    </Card>
+      </div>
+      {step === 'done' ? null : (
+        <p className="text-[13.5px] leading-5">
+          <Link href={authConfig.routes.login} className={entryLinkClassName}>
+            {t.auth('backToSignIn')}
+          </Link>
+        </p>
+      )}
+    </>
   );
 }

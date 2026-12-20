@@ -44,7 +44,7 @@ vi.mock('@/features/auth/services/auth-service', () => ({
 async function sendRegistrationCode(error: unknown) {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ann@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-  await screen.findByLabelText('Full Name');
+  await screen.findByLabelText('Name');
   mutations.register.error = error;
   fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '1' } });
 }
@@ -103,7 +103,7 @@ describe('auth form error feedback', () => {
     const code = screen.getByLabelText('Authenticator code');
     expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     fireEvent.change(code, { target: { value: ' 123456 ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(mutations.login.mutate).toHaveBeenCalledWith({
       email: 'ann@example.com',
@@ -127,13 +127,13 @@ describe('auth form error feedback', () => {
 
   it('offers sign-up only while registration is open and never a dead provider button', () => {
     const { unmount } = renderWithMessages(<LoginForm />);
-    expect(screen.getByRole('link', { name: 'Sign Up' })).toHaveAttribute('href', '/register');
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('button', { name: 'GitHub' })).toBeNull();
     unmount();
 
     renderWithMessages(<LoginForm registrationEnabled={false} />);
-    expect(screen.queryByRole('link', { name: 'Sign Up' })).toBeNull();
-    expect(screen.getByText(/Ask an organization admin to invite you/u)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull();
+    expect(screen.getByText(/Ask a team admin to invite you/u)).toBeInTheDocument();
   });
 
   it('shows and prefills credentials only when the server enables the mock preset', () => {
@@ -169,7 +169,7 @@ describe('auth form error feedback', () => {
     await sendRegistrationCode(error);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Please review the highlighted fields');
-    expect(screen.getByLabelText('Full Name')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Please enter a valid full name')).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe('auth form error feedback', () => {
     mutations.register.isPending = true;
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '12' } });
 
-    const name = screen.getByLabelText('Full Name');
+    const name = screen.getByLabelText('Name');
     expect(name).toHaveAttribute('name', 'name');
     expect(name).toHaveAttribute('autocomplete', 'name');
     expect(name).toBeDisabled();

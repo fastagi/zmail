@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Clock, Inbox, Save, Send, Trash2, Users } from 'lucide-react';
 
+import { PageHeader } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +40,6 @@ import {
 import type { MailBroadcast } from '@/features/mailbox/types';
 import { ROUTES } from '@/constants/routes';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 function scheduleMaxValue(): string {
   return localDateTimeValue(Date.now() + maxScheduleAheadMs);
@@ -79,6 +79,9 @@ export function BroadcastEditor({
     percent: useId(),
     wait: useId(),
     stagedHint: useId(),
+    form: useId(),
+    peopleHeading: useId(),
+    sendingHeading: useId(),
   };
 
   const select = (
@@ -110,30 +113,65 @@ export function BroadcastEditor({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-6">
+      <div className="space-y-2">
         <BackButton onBack={editor.requestBack} />
-        {editor.savedId !== null ? (
+        <PageHeader
+          title={broadcast?.name ?? t('broadcasts.new')}
+          description={t(
+            editor.savedId === null || editor.dirty
+              ? 'broadcasts.draftUnsaved'
+              : 'broadcasts.draftSaved'
+          )}
+        >
+          {editor.savedId !== null ? (
+            <Button
+              type="button"
+              variant="ghost"
+              icon={<Trash2 className="size-4" />}
+              disabled={editor.pending}
+              onClick={() => editor.setConfirm('delete')}
+            >
+              {t('broadcasts.delete')}
+            </Button>
+          ) : null}
           <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            icon={<Trash2 className="size-4" />}
-            disabled={editor.pending}
-            onClick={() => editor.setConfirm('delete')}
+            type="submit"
+            form={ids.form}
+            variant={canManage ? 'outline' : 'default'}
+            loading={editor.saving && editor.confirm === null}
+            disabled={(!editor.dirty && editor.savedId !== null) || !editor.ready || editor.pending}
+            icon={<Save className="size-4" />}
           >
-            {t('broadcasts.delete')}
+            {t('broadcasts.save')}
           </Button>
-        ) : null}
+          {canManage ? (
+            <Button
+              type="button"
+              loading={(editor.saving || editor.sending) && editor.confirm === 'send'}
+              disabled={!editor.ready || !enabled || editor.pending}
+              icon={<Send className="size-4" />}
+              onClick={editor.requestSend}
+            >
+              {t('broadcasts.sendNow')}
+            </Button>
+          ) : null}
+        </PageHeader>
       </div>
+      {editor.errorKey ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertDescription>{t(editor.errorKey)}</AlertDescription>
+        </Alert>
+      ) : null}
       {!editor.loading && (editor.missingMailbox || editor.missingList) ? (
         <SetupChecklist missingMailbox={editor.missingMailbox} missingList={editor.missingList} />
       ) : null}
-      <div className={cn('grid gap-6', editor.previewSource !== null && 'lg:grid-cols-2')}>
-        <form onSubmit={editor.submit} className="min-w-0 max-w-2xl space-y-5">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+        <form id={ids.form} onSubmit={editor.submit} className="min-w-0 space-y-6">
           <section className="space-y-3" aria-labelledby={ids.contentHeading}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={ids.contentHeading} className="text-sm font-medium">
+              <h2 id={ids.contentHeading} className="text-[15px] font-semibold text-text-main">
                 {t('broadcasts.content')}
               </h2>
               <ToggleGroup
@@ -211,7 +249,13 @@ export function BroadcastEditor({
               </>
             )}
           </section>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <section
+            aria-labelledby={ids.peopleHeading}
+            className="space-y-4 border-t border-divider pt-5"
+          >
+            <h2 id={ids.peopleHeading} className="text-[15px] font-semibold text-text-main">
+              {t('broadcasts.peopleSection')}
+            </h2>
             {select(
               ids.list,
               t('broadcasts.list'),
@@ -235,8 +279,8 @@ export function BroadcastEditor({
                 )
                 .map(mailbox => ({ id: mailbox.id, label: mailbox.address }))
             )}
-          </div>
-          <details className="group rounded-md border px-3 py-2 [&[open]]:pb-3">
+          </section>
+          <details className="group border-t border-divider pt-5">
             <summary className="cursor-pointer text-sm font-medium text-text-subtle select-none">
               {t('broadcasts.moreSettings')}
             </summary>
@@ -288,7 +332,7 @@ export function BroadcastEditor({
                   {t('broadcasts.labelHint')}
                 </p>
               </div>
-              <fieldset className="space-y-3 rounded-md border p-3">
+              <fieldset className="space-y-3">
                 <div className="flex items-center gap-2">
                   <input
                     id={ids.staged}
@@ -352,74 +396,51 @@ export function BroadcastEditor({
               </fieldset>
             </div>
           </details>
-          <p className="text-sm text-muted-foreground">{t('broadcasts.safetyHint')}</p>
-          {editor.errorKey ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertDescription>{t(editor.errorKey)}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="flex flex-wrap items-end gap-3">
-            <Button
-              type="submit"
-              variant={editor.savedId === null ? 'default' : 'outline'}
-              loading={editor.saving && editor.confirm === null}
-              disabled={
-                (!editor.dirty && editor.savedId !== null) || !editor.ready || editor.pending
-              }
-              icon={<Save className="size-4" />}
-            >
-              {t('broadcasts.save')}
-            </Button>
+          <section
+            aria-labelledby={ids.sendingHeading}
+            className="space-y-3 border-t border-divider pt-5"
+          >
+            <h2 id={ids.sendingHeading} className="text-[15px] font-semibold text-text-main">
+              {t('broadcasts.sendingSection')}
+            </h2>
+            <p className="text-[13px] leading-[19px] text-text-muted">
+              {t('broadcasts.safetyHint')}
+            </p>
             {canManage ? (
-              <>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <Label htmlFor={ids.at}>{t('broadcasts.scheduleAt')}</Label>
+                    <span id={ids.atHint} className="text-xs text-muted-foreground">
+                      {t('broadcasts.timezoneHint', { zone: editor.zone })}
+                    </span>
+                  </div>
+                  <Input
+                    id={ids.at}
+                    type="datetime-local"
+                    value={editor.scheduleAt}
+                    max={scheduleMax}
+                    aria-describedby={ids.atHint}
+                    disabled={editor.pending}
+                    onFocus={() => setScheduleMax(scheduleMaxValue())}
+                    onChange={event => editor.setScheduleAt(event.target.value)}
+                  />
+                </div>
                 <Button
                   type="button"
-                  loading={(editor.saving || editor.sending) && editor.confirm === 'send'}
-                  disabled={!editor.ready || !enabled || editor.pending}
-                  icon={<Send className="size-4" />}
-                  onClick={editor.requestSend}
+                  variant="outline"
+                  loading={(editor.saving || editor.sending) && editor.confirm === 'schedule'}
+                  disabled={!editor.ready || !enabled || editor.pending || editor.scheduleAt === ''}
+                  icon={<Clock className="size-4" />}
+                  onClick={editor.requestSchedule}
                 >
-                  {t('broadcasts.sendNow')}
+                  {t('broadcasts.schedule')}
                 </Button>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <Label htmlFor={ids.at}>{t('broadcasts.scheduleAt')}</Label>
-                      <span id={ids.atHint} className="text-xs text-muted-foreground">
-                        {t('broadcasts.timezoneHint', { zone: editor.zone })}
-                      </span>
-                    </div>
-                    <Input
-                      id={ids.at}
-                      type="datetime-local"
-                      value={editor.scheduleAt}
-                      max={scheduleMax}
-                      aria-describedby={ids.atHint}
-                      disabled={editor.pending}
-                      onFocus={() => setScheduleMax(scheduleMaxValue())}
-                      onChange={event => editor.setScheduleAt(event.target.value)}
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    loading={(editor.saving || editor.sending) && editor.confirm === 'schedule'}
-                    disabled={
-                      !editor.ready || !enabled || editor.pending || editor.scheduleAt === ''
-                    }
-                    icon={<Clock className="size-4" />}
-                    onClick={editor.requestSchedule}
-                  >
-                    {t('broadcasts.schedule')}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-          </div>
-          {!canManage ? (
-            <p className="text-sm text-muted-foreground">{t('broadcasts.managersSend')}</p>
-          ) : null}
+              </div>
+            ) : (
+              <p className="text-sm text-text-subtle">{t('broadcasts.managersSend')}</p>
+            )}
+          </section>
         </form>
         {editor.previewSource !== null ? (
           <BroadcastPreview
@@ -427,7 +448,11 @@ export function BroadcastEditor({
             template={editor.previewSource}
             values={editor.variables}
           />
-        ) : null}
+        ) : (
+          <p className="hidden min-h-72 items-center justify-center self-start rounded-2xl bg-well p-6 text-center text-sm text-text-muted lg:flex">
+            {t('broadcasts.previewEmpty')}
+          </p>
+        )}
       </div>
       {editor.confirm === 'send' || editor.confirm === 'schedule' ? (
         <ConfirmDialog
@@ -503,7 +528,7 @@ function SetupChecklist({
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-md border bg-bg-surface px-2.5 py-1 text-sm font-medium text-text-main hover:bg-row-hover focus-ring"
+                className="inline-flex items-center gap-1.5 rounded-lg border bg-bg-surface px-2.5 py-1 text-sm font-medium text-text-main hover:bg-row-hover focus-ring"
               >
                 <item.icon className="size-3.5" aria-hidden="true" />
                 {item.label}

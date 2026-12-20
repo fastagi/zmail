@@ -1,6 +1,6 @@
 const messages = {
   title: 'Developers',
-  description: 'Send sign-up codes, password resets, and receipts from your own backend.',
+  description: 'Send receipts, codes, and password resets from your own app.',
   accessRequired: {
     title: 'Developer access is needed',
     description:
@@ -10,6 +10,7 @@ const messages = {
   },
   tabs: {
     start: 'Quick start',
+    'api-keys': 'API keys',
     templates: 'Templates',
     logs: 'Send log',
     limits: 'Limits & protection',
@@ -29,7 +30,7 @@ const messages = {
     todo: 'To do',
     domainTitle: 'Verify a sending domain',
     domainDone: 'Sending from {domain}.',
-    domainTodo: 'Connect a domain and verify its DNS records in mail settings.',
+    domainTodo: 'Connect a domain and verify its DNS records under Domains and sending.',
     keyTitle: 'Create a key that only sends transactional mail',
     keyDone: 'Your {mode} key {prefix} has the scope mail:transactional.',
     keyTodo: 'A {mode} key of your own with exactly the scope mail:transactional.',
@@ -52,7 +53,7 @@ const messages = {
     keyScopeNote:
       'This key can only send transactional mail: it cannot send broadcasts or read any inbox.',
     holderNote:
-      'The key belongs to you. If you leave the organization it stops working at once, and codes your production backend sends stop going out.',
+      'The key belongs to you. If you leave the team it stops working at once, and codes your production backend sends stop going out.',
     samples: 'Code samples',
     addRetryKey: 'Add an idempotency key',
     replaceRetryKey: 'Generate a key for a new email',
@@ -332,7 +333,7 @@ const messages = {
       'Sample values only fill the preview. They are stored as typed and visible to every member, so use made-up examples, never real secrets.',
     noDomain: 'Verify a sending domain before creating a transactional template.',
     connectDomain: 'Go to domain settings',
-    noDomainAdminHint: 'An organization admin needs to verify a domain first.',
+    noDomainAdminHint: 'A team admin needs to verify a domain first.',
     fallbackMismatch:
       'A required variable has no fallback, and every use of an optional variable needs one.',
     save: 'Save',

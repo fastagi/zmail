@@ -1,39 +1,45 @@
 const messages = {
   nav: {
-    home: 'Overview',
+    label: 'Site',
     docs: 'Docs',
-    console: 'Console',
+    console: 'Open Zmail',
   },
   footer: {
-    tagline: 'Email on your own domain',
+    tagline: 'Personal and team mail',
     copyright: '© {year} Zmail',
   },
   hero: {
-    title: 'Team email on your own domain.',
+    title: 'Your mail and your team’s mail, kept apart.',
     description:
-      'Send a product update, reply to a customer, or deliver a receipt from your app. Give every message an address your customers recognize.',
+      'Read your own accounts in a private space. Run support, broadcasts and app mail from your team’s domain.',
     primary: 'Create an account',
-    secondary: 'Explore the API',
+    secondary: 'Read the docs',
   },
-  preview: {
-    update: 'Product update',
-    releaseSubject: 'The autumn release',
-    releaseBody:
-      'Monthly reports are here. Choose a date range in Reports to see how your team did, then export the results to share.',
-    address: 'support@atlas.example',
-    label: 'Example conversation',
-    inbox: 'Shared inbox',
-    subject: 'Re: The autumn release',
-    sender: 'Maya Chen',
-    question: 'Love the new reports. Can I export last month’s numbers?',
-    reply: 'Absolutely, Maya. Open Reports, choose last month, then select Export.',
-    team: 'Atlas Support',
+  spaces: {
+    personal: {
+      title: 'Personal',
+      description: 'All your accounts in one inbox. Nobody else can open it.',
+      items: {
+        gmail: { name: 'Gmail', note: 'Read and reply' },
+        outlook: { name: 'Outlook', note: 'Read and reply' },
+        imap: { name: 'Any IMAP mailbox', note: 'iCloud, QQ, 163 and more' },
+      },
+    },
+    team: {
+      title: 'Team',
+      description: 'Shared addresses on your domain, with clear access for each person.',
+      items: {
+        help: 'Answer customers together',
+        billing: 'Send receipts from your app',
+        news: 'Broadcast product updates',
+      },
+    },
   },
   sample: {
     title: 'An order receipt over HTTP',
     description:
       'Use your own sender address and a key with the mail:send scope. Give each order a unique idempotency key.',
-    action: 'Open developer console',
+    action: 'Open Developers',
   },
   flows: {
     heading: 'How teams use Zmail',

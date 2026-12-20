@@ -20,6 +20,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useMailOrganization: () => state.scope,
+  mailOrganizationHref: (path: string, id: number) => `${path}?org=${id}`,
 }));
 vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
   useMailboxes: () => ({ data: state.mailboxes }),
@@ -73,7 +74,7 @@ function connected(overrides: Record<string, unknown>) {
   };
 }
 
-describe('setup guide on the console home', () => {
+describe('setup guide on the team overview', () => {
   beforeEach(() => {
     window.localStorage.clear();
     state.scope = ready();
@@ -170,8 +171,23 @@ describe('setup guide on the console home', () => {
     expect(within(invite).getByText('1 colleague has no mailbox yet')).toBeInTheDocument();
     expect(within(invite).getByRole('link', { name: 'See who joined' })).toHaveAttribute(
       'href',
-      '/console/organizations/4?tab=invitations'
+      '/console/admin/members?org=4'
     );
+  });
+
+  it('can be hidden once the team has a mailbox, and stays hidden', () => {
+    const view = renderChecklist();
+    expect(screen.queryByRole('button', { name: 'Hide' })).not.toBeInTheDocument();
+    view.unmount();
+
+    state.mailboxes = [{ id: 1, type: 'personal', owner_user_id: 1 }];
+    const started = renderChecklist();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(screen.queryByRole('list', { name: /Set up/u })).not.toBeInTheDocument();
+    started.unmount();
+
+    renderChecklist();
+    expect(screen.queryByRole('list', { name: /Set up/u })).not.toBeInTheDocument();
   });
 
   it('steps aside once everyone has a mailbox on the team domain', () => {

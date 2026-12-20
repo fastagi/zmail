@@ -30,12 +30,10 @@ export function MailBroadcasts() {
   const t = useT('mailbox');
   const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('broadcasts.title')}
-        description={t('broadcasts.description')}
-        scope={scope}
-      />
+    <div className="flex flex-col gap-6">
+      {scope.status === 'ready' ? null : (
+        <MailPageHeader title={t('broadcasts.title')} description={t('broadcasts.description')} />
+      )}
       <MailOrganizationBoundary scope={scope}>
         {organization => <BroadcastWorkspace canManage={organization.canManage} />}
       </MailOrganizationBoundary>
@@ -63,15 +61,17 @@ function BroadcastWorkspace({ canManage }: { canManage: boolean }) {
   const enabled = domains.data?.[0]?.broadcasts_enabled ?? true;
   const back = () => setView({ kind: 'list' });
 
+  const notice = enabled ? null : (
+    <Alert>
+      <AlertCircle className="size-4" aria-hidden="true" />
+      <AlertTitle>{t('broadcasts.disabledTitle')}</AlertTitle>
+      <AlertDescription>{t('broadcasts.disabledDescription')}</AlertDescription>
+    </Alert>
+  );
+
   return (
-    <div className="space-y-4">
-      {!enabled ? (
-        <Alert>
-          <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{t('broadcasts.disabledTitle')}</AlertTitle>
-          <AlertDescription>{t('broadcasts.disabledDescription')}</AlertDescription>
-        </Alert>
-      ) : null}
+    <div className="flex flex-col gap-6">
+      {view.kind === 'list' ? null : notice}
       {view.kind === 'new' ? (
         <BroadcastEditor
           broadcast={null}
@@ -90,6 +90,7 @@ function BroadcastWorkspace({ canManage }: { canManage: boolean }) {
       ) : (
         <BroadcastList
           enabled={enabled}
+          notice={notice}
           onCreate={() => setView({ kind: 'new' })}
           onOpen={broadcastId => setView({ kind: 'open', broadcastId })}
         />

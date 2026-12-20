@@ -65,7 +65,7 @@ export function ConnectDomainForm({
   return (
     <form
       ref={formRef}
-      className="scroll-mt-4 space-y-3 rounded-md border bg-muted/20 p-4"
+      className="scroll-mt-4 space-y-3 rounded-2xl bg-well p-4"
       aria-labelledby="mail-domain-connect-title"
       onSubmit={submit}
     >
@@ -117,7 +117,7 @@ export function ConnectDomainForm({
             <label
               key={option.value}
               className={cn(
-                'flex max-w-xs min-w-56 flex-1 cursor-pointer gap-2 rounded-md border p-2.5 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+                'flex max-w-xs min-w-56 flex-1 cursor-pointer gap-2 rounded-xl border p-3 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
                 capability === option.value && 'border-primary bg-primary/5'
               )}
             >

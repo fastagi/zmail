@@ -60,11 +60,19 @@ describe('Continue with Google', () => {
     );
   });
 
-  it('starts from the sign-up page too', () => {
+  it('starts from the sign-up page for the first-run page, or for where an invitee came from', () => {
+    const { unmount } = renderWith(<RegisterForm googleEnabled />);
+    expect(screen.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+      'href',
+      '/api/auth/google?returnUrl=%2Fwelcome'
+    );
+    unmount();
+
+    window.history.replaceState(null, '', '/register?returnUrl=%2Fconsole%2Faccount%2Fspaces');
     renderWith(<RegisterForm googleEnabled />);
     expect(screen.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
       'href',
-      '/api/auth/google'
+      '/api/auth/google?returnUrl=%2Fconsole%2Faccount%2Fspaces'
     );
   });
 

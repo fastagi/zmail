@@ -21,7 +21,16 @@ export const ROUTES = {
   CONSOLE: {
     HOME: '/console',
     ORGANIZATIONS: '/console/organizations',
-    ORGANIZATION: '/console/organizations/:organizationId',
+    // The caller's own accounts, in their personal space.
+    ACCOUNTS: '/console/accounts',
+    ACCOUNT_CONNECT: '/console/accounts/connect',
+    // Settings of the signed-in person, the same in every space.
+    ACCOUNT_PROFILE: '/console/account/profile',
+    ACCOUNT_SPACES: '/console/account/spaces',
+    ACCOUNT_PREFERENCES: '/console/account/preferences',
+    ACCOUNT_NOTIFICATIONS: '/console/account/notifications',
+    ACCOUNT_SECURITY: '/console/account/security',
+    ACCOUNT_APPS: '/console/account/apps',
     ASSETS: '/console/assets',
     USAGE: '/console/usage',
     SETTINGS: '/console/settings',
@@ -29,6 +38,8 @@ export const ROUTES = {
     EMAILS: '/console/emails',
     // The organization admin area: owners and admins only.
     ADMIN: '/console/admin',
+    ADMIN_MEMBERS: '/console/admin/members',
+    ADMIN_SETTINGS: '/console/admin/settings',
     ADMIN_MAILBOXES: '/console/admin/mailboxes',
     ADMIN_PLATFORM_ACCOUNTS: '/console/admin/platform-accounts',
     ADMIN_AI_TRIAGE: '/console/admin/ai-triage',
@@ -85,10 +96,6 @@ export function getAuthRoute(route: AuthRoutes): string {
 
 export function getConsoleRoute(route: ConsoleRoutes): string {
   return ROUTES.CONSOLE[route];
-}
-
-export function getOrganizationRoute(organizationId: number | string): string {
-  return buildRoute(ROUTES.CONSOLE.ORGANIZATION, { organizationId });
 }
 
 export function getMailZoneDnsRoute(zoneId: number | string): string {

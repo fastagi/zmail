@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 
+import { EntryFrame, entryMainClassName } from '@/components/features/site/entry-frame';
 import { isWebFeatureEnabled } from '@/config/features';
 import { UnsubscribePanel } from '@/features/mailbox/components/unsubscribe-panel';
 
@@ -17,8 +18,10 @@ export default async function UnsubscribePage({ params }: PageProps) {
   if (!isWebFeatureEnabled('mailbox')) notFound();
   const { token } = await params;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 py-12">
-      <UnsubscribePanel token={token} />
-    </main>
+    <EntryFrame>
+      <main className={entryMainClassName}>
+        <UnsubscribePanel token={token} />
+      </main>
+    </EntryFrame>
   );
 }

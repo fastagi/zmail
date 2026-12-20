@@ -166,6 +166,7 @@ function OrganizationSettingForm({
         {canManage ? (
           <Button
             type="submit"
+            variant="outline"
             icon={<Save className="size-4" />}
             loading={setMutation.isPending}
             disabled={pending || value === locale.value}

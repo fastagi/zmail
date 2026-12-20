@@ -3,16 +3,17 @@ import type { DeveloperMessages } from './en-US';
 
 const messages = {
   title: '开发者',
-  description: '从你自己的后端发送注册验证码、重置密码和账单等事务邮件。',
+  description: '从你自己的应用发送收据、验证码和重置密码等邮件。',
   accessRequired: {
     title: '需要管理员开通开发者授权',
     description:
-      '开发者控制台用来管理 API 密钥、事务邮件模板、Webhook 和退信名单。开发者授权由组织的所有者或管理员按成员开通，并限定可以发信的域名。',
+      '开发者控制台用来管理 API 密钥、事务邮件模板、Webhook 和退信名单。开发者授权由团队的所有者或管理员按成员开通，并限定可以发信的域名。',
     contactHint: '请联系管理员，在「成员」页为你开通“开发者”。',
     backHome: '返回控制台',
   },
   tabs: {
     start: '快速上手',
+    'api-keys': 'API 密钥',
     templates: '事务模板',
     logs: '发送日志',
     limits: '额度与保护',
@@ -32,7 +33,7 @@ const messages = {
     todo: '待完成',
     domainTitle: '验证发信域名',
     domainDone: '从 {domain} 发信。',
-    domainTodo: '在邮件设置里接入域名并完成 DNS 验证。',
+    domainTodo: '在「域名与发信」里接入域名并完成 DNS 验证。',
     keyTitle: '创建只能发事务邮件的密钥',
     keyDone: '你的{mode}密钥 {prefix} 权限为 mail:transactional。',
     keyTodo: '一把属于你本人、权限恰为 mail:transactional 的{mode}密钥。',
@@ -52,7 +53,7 @@ const messages = {
     copyFailed: '复制失败，请选中密钥手动复制。',
     keySaved: '我已保存',
     keyScopeNote: '这把钥匙只能发事务邮件，不能群发、不能读收件箱。',
-    holderNote: '密钥属于你本人。持有人离开组织后这把钥匙立即失效，生产环境的验证码会停发。',
+    holderNote: '密钥属于你本人。持有人离开团队后这把钥匙立即失效，生产环境的验证码会停发。',
     samples: '代码示例',
     addRetryKey: '添加幂等键',
     replaceRetryKey: '为新邮件生成幂等键',
@@ -321,7 +322,7 @@ const messages = {
       '示例值只用于预览。它们按原样保存、所有成员可见，请填写虚构的示例，不要填真实的秘密值。',
     noDomain: '创建事务模板前，请先验证一个发信域名。',
     connectDomain: '前往域名设置',
-    noDomainAdminHint: '需要组织管理员先验证发信域名。',
+    noDomainAdminHint: '需要团队管理员先验证发信域名。',
     fallbackMismatch: '必填变量不能有默认值；可选变量的每一处使用都需要默认值。',
     save: '保存',
     cancel: '取消',

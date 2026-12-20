@@ -139,7 +139,7 @@ function delegatesOrganizationGuard(path: string, handler: RouteHandlerSource): 
     (route === 'organization-context/route.ts' ||
       route.startsWith('organization-invitations/') ||
       route.startsWith('organizations/')) &&
-    /\b(?:accept|create|get|list|remove|resend|resolve|revoke|transfer|update)Organization[A-Za-z]*Route\b/.test(
+    /\b(?:(?:accept|create|get|list|remove|resend|resolve|revoke|transfer|update)Organization[A-Za-z]*|ensurePersonalOrganization)Route\b/.test(
       handler.source
     )
   );

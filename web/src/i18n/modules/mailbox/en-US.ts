@@ -1,7 +1,7 @@
 const messages = {
   title: 'Mailboxes',
   description:
-    'Addresses of your organization on the mail domain: read what arrives and send from them.',
+    'Addresses of your team on the mail domain: read what arrives and send from them.',
   mailboxes: {
     title: 'Mailboxes',
     count: '{count} of {max} used',
@@ -19,7 +19,7 @@ const messages = {
     lockedShared:
       'Only members of this shared mailbox read it. To read it, add yourself as a member under Access; the access history records it.',
     lockedAwaiting:
-      'The owner has left the organization. Nobody reads this mailbox until it is handed over.',
+      'The owner has left the team. Nobody reads this mailbox until it is handed over.',
   },
   create: {
     domain: 'Domain',
@@ -34,7 +34,7 @@ const messages = {
     displayName: 'Display name (optional)',
     displayNamePlaceholder: 'Customer Support',
     limitReached:
-      'This organization has reached the limit of {max} mailboxes. Delete one to create another.',
+      'This team has reached the limit of {max} mailboxes. Delete one to create another.',
     displayNameInvalid:
       'Use a display name of up to 120 characters without <, >, or quotation marks.',
     type: 'Type',
@@ -48,8 +48,8 @@ const messages = {
     removeMember: 'Remove member {index}',
     addMember: 'Add another member',
     chooseMember: 'Choose a member',
-    membersLoading: 'Loading the organization members…',
-    membersFailed: 'The organization members could not be loaded.',
+    membersLoading: 'Loading the team members…',
+    membersFailed: 'The team members could not be loaded.',
     ownerRequired: 'Choose the owner of the personal mailbox.',
     membersRequired: 'Add at least one member, each only once.',
   },
@@ -114,24 +114,15 @@ const messages = {
     noMatch: 'No mailbox matches.',
     noReadableTitle: 'No mailbox to read',
     noReadable:
-      'You see the mailboxes of this organization to run them, not to read them. Open Manage mailboxes to change their access.',
+      'You see the mailboxes of this team to run them, not to read them. Open Manage mailboxes to change their access.',
   },
   inbox: {
     title: 'Inbox',
     description: 'Mail from every mailbox you read, newest first.',
-    subtitle:
-      '{mailboxes, plural, one {# mailbox} other {# mailboxes}} · {roles, plural, one {# role} other {# roles}}',
-    subtitleMailboxes: '{mailboxes, plural, one {# mailbox} other {# mailboxes}}',
     showSidebar: 'Show mailboxes',
     readingPane: 'Reading pane',
     resizeList: 'Resize message list',
     footer: {
-      label: 'Mail pages',
-      mail: 'Mail',
-      broadcasts: 'Broadcasts',
-      contacts: 'Contacts',
-      developers: 'Developers',
-      manage: 'Manage',
       shortcuts: 'Shortcuts',
     },
     reader: {
@@ -139,6 +130,11 @@ const messages = {
       toRole: 'To {address} · {role}',
       from: 'From {address}',
       fromRole: 'From {address} · {role}',
+    },
+    picker: {
+      allAccounts: 'All accounts',
+      allMailboxes: 'All mailboxes',
+      label: 'Mailboxes shown: {current}',
     },
     groups: {
       label: 'Roles & mailboxes',
@@ -175,11 +171,12 @@ const messages = {
     sourceTitle: 'Synced from a bound {name} account (read-only)',
     views: {
       label: 'Inbox views',
-      all: 'All mail',
+      all: 'Inbox',
       today: 'Today',
-      pending: 'Pending',
+      pending: 'Starred',
       snoozed: 'Snoozed',
       sent: 'Sent',
+      archive: 'Archive',
       queued: 'Queued',
       unreadCount: '{name}: {count} unread',
       count: '{name}: {count}',
@@ -212,11 +209,12 @@ const messages = {
       pending: 'Nothing starred to follow up',
       snoozed: 'No snoozed mail',
       sent: 'No sent mail yet',
+      archive: 'Nothing archived',
       unread: 'No unread mail',
       search: 'No mail matches this search',
       noMailboxes: 'No mailbox to read yet',
       noMailboxesManage: 'Create a mailbox, or give yourself access to one under Manage mailboxes.',
-      noMailboxesMember: 'An owner or admin of this organization can give you access to a mailbox.',
+      noMailboxesMember: 'An owner or admin of this team can give you access to a mailbox.',
       personalNoMailboxes: 'Connect your personal mailboxes',
       personalNoMailboxesHint:
         'Gmail, Outlook, 163, QQ, iCloud, and any IMAP mailbox — all in one unified inbox.',
@@ -225,6 +223,7 @@ const messages = {
       todayHint: 'Mail that arrives today shows here, read or not.',
       pendingHint: 'Star mail you need to come back to (S) and it waits here.',
       snoozedHint: 'Snoozed mail waits here until its reminder time arrives.',
+      archiveHint: 'Mail you archive (E) leaves the inbox and stays here.',
       sentHint: 'Mail sent from the mailboxes you read shows here.',
       unreadHint: 'You are all caught up.',
       searchHint: 'Search matches the subject, the sender, and the recipients. Try other words.',
@@ -297,7 +296,7 @@ const messages = {
   quota: {
     title: 'Sent today',
     own: 'Mailboxes you can see: sent {sent} · failed {failed} (UTC day)',
-    limit: 'Organization limit {limit} / rolling 24 hours',
+    limit: 'Team limit {limit} / rolling 24 hours',
     queued: 'Limit reached, queued',
   },
   palette: {
@@ -327,7 +326,7 @@ const messages = {
   },
   manage: {
     title: 'Manage mailboxes',
-    description: 'Create and delete the mailboxes of this organization, and open their access.',
+    description: 'Create and delete the mailboxes of this team, and open their access.',
   },
   views: {
     label: 'Mail views',
@@ -577,13 +576,12 @@ const messages = {
     },
   },
   emails: {
-    title: 'Emails',
-    description: "Every message sent and received across your organization's mailboxes.",
+    title: 'Delivery log',
+    description:
+      'Every message sent or received by the team’s mailboxes, and what happened to it.',
     send: 'Send email',
     sendUnavailable: 'Create a mailbox before you send email.',
     statsTitle: 'Last 7 days',
-    statsChart: 'Emails per day over the last 7 days',
-    statsDay: '{day}: {sent} sent, {failed} failed, {received} received',
     statusReceived: 'Received',
     statusQueued: 'Queued',
     statusWaiting: 'Queued: send limit full',
@@ -603,16 +601,16 @@ const messages = {
     search: 'Search emails',
     searchPlaceholder: 'Search subject or address',
     direction: 'Direction',
-    directionAll: 'All directions',
-    statusAll: 'All statuses',
+    directionAll: 'Sent and received',
+    statusAll: 'Any status',
     mailboxAll: 'All mailboxes',
     clearFilters: 'Clear filters',
     caption: 'Emails, newest first',
-    counterpart: 'To / From',
+    counterpart: 'To or from',
     status: 'Status',
     subject: 'Subject',
     mailbox: 'Mailbox',
-    time: 'Sent / Received',
+    time: 'Time',
     inbound: 'Received from',
     outbound: 'Sent to',
     range: '{from}–{to} of {total}',
@@ -628,8 +626,8 @@ const messages = {
     htmlSource: 'HTML source',
   },
   domain: {
-    title: 'Domain',
-    description: 'Send and receive on your company domain, and see where each domain stands.',
+    title: 'Domains and sending',
+    description: 'Your addresses, and the service that carries their mail.',
     emptyTitle: 'No mail domain',
     empty: 'The mail service is not ready yet. Try again later or contact support.',
     sending: 'Sending',
@@ -642,9 +640,9 @@ const messages = {
     inboundDisabled: 'Off',
     inboundHintDisabled: 'This environment cannot receive mail from outside yet.',
     maxMailboxes: 'Mailbox limit',
-    maxMailboxesValue: '{count} per organization',
+    maxMailboxesValue: '{count} per team',
     dailySendLimit: 'Daily send limit',
-    dailySendLimitValue: '{count} messages per organization in any 24 hours',
+    dailySendLimitValue: '{count} messages per team in any 24 hours',
     apiTitle: 'Send from your own systems',
     apiDescription:
       "Create an API key in the developer center to send from your website or backend with the team's addresses.",
@@ -688,7 +686,7 @@ const messages = {
       'Your token can no longer see the selected zone. Find the accessible zones again and pick one.',
     cfDomainOutsideZone: 'Use {zone} or a subdomain of it, such as mail.{zone}.',
     cfAlreadyConnected:
-      'This organization is already connected to a Cloudflare account. Reload the page to see it.',
+      'This team is already connected to a Cloudflare account. Reload the page to see it.',
     cfList: 'Find accessible zones',
     cfEmpty: 'No active zones visible to this token.',
     cfZone: 'Cloudflare zone',
@@ -696,7 +694,7 @@ const messages = {
     sesSummary: 'Send through your own Amazon SES account',
     sesTitle: 'Your own Amazon SES account',
     sesWhen:
-      "Send mail from your domains through your organization's Amazon SES account instead of this service's providers. Verify each domain as an identity in Amazon SES first. Zmail stores the keys encrypted and never shows the secret again.",
+      "Send mail from your domains through your team's Amazon SES account instead of this service's providers. Verify each domain as an identity in Amazon SES first. Zmail stores the keys encrypted and never shows the secret again.",
     sesPermissions: 'Required IAM permissions',
     sesAccessKeyId: 'Access key ID',
     sesSecretAccessKey: 'Secret access key',
@@ -759,11 +757,11 @@ const messages = {
     connectTitle: 'Connect your domain',
     connectAnotherTitle: 'Connect another domain',
     connectAnotherHint:
-      'An organization can connect up to {max} domains and create mailboxes on each of them.',
+      'A team can connect up to {max} domains and create mailboxes on each of them.',
     domainCount: '{count} of {max} domains connected',
     addDomainAction: 'Add domain',
     domainLimitReached:
-      'An organization can connect up to {max} domains. Remove one to add another.',
+      'A team can connect up to {max} domains. Remove one to add another.',
     mailboxCount: '{count, plural, =0 {No mailboxes} one {# mailbox} other {# mailboxes}}',
     showRecords: 'Show DNS records',
     hideRecords: 'Hide DNS records',
@@ -873,6 +871,8 @@ const messages = {
     recordHelpReceiving: 'Receiving (MX): mail sent to @{domain} arrives in Zmail.',
     recordHelpSending:
       'Sending (SPF, DKIM): proves mail really comes from your domain, so it stays out of spam.',
+    recordHelpVerification:
+      'Ownership: proves that you control the domain, so Amazon SES may send for it.',
     recordHelpDmarc:
       'DMARC: tells receiving servers what to do with mail that pretends to be from your domain.',
     recordHelpAuto:
@@ -880,6 +880,7 @@ const messages = {
     purposeReceiving: 'Receiving',
     purposeSending: 'Sending',
     purposeDmarc: 'DMARC',
+    purposeVerification: 'Ownership',
     recordOk: 'In place',
     recordMissing: 'Missing',
     recordConflict: 'Conflict',
@@ -998,7 +999,7 @@ const messages = {
   dns: {
     title: 'DNS records',
     description: 'Every record of the zone, read from Cloudflare on each visit.',
-    back: 'Back to domains',
+    back: 'Domains and sending',
     zonePending:
       'Cloudflare does not answer for {zone} until its name servers change. Records you add now take effect then.',
     tableLabel: 'DNS records',
@@ -1056,16 +1057,16 @@ const messages = {
       'An MX record of another mail service at a domain that receives in Zmail can only be deleted, not edited.',
   },
   organization: {
-    label: 'Organization',
-    loadFailed: 'Your organizations could not be loaded.',
-    emptyTitle: 'No organization yet',
+    label: 'Team',
+    loadFailed: 'Your teams could not be loaded.',
+    emptyTitle: 'No team yet',
     empty:
-      'Mailboxes belong to an organization. Create an organization or join one to send and receive mail.',
-    open: 'Go to organizations',
+      'Mailboxes belong to a team. Create a team or join one to send and receive mail.',
+    open: 'Go to teams',
     unavailable:
-      'The organization in this link is no longer available to you. Showing {name} instead.',
-    lostTitle: 'No access to this organization',
-    readOnly: 'Owners and admins of this organization create and delete mailboxes.',
+      'The team in this link is no longer available to you. Showing {name} instead.',
+    lostTitle: 'No access to this team',
+    readOnly: 'Owners and admins of this team create and delete mailboxes.',
   },
   access: {
     open: 'Access',
@@ -1080,11 +1081,11 @@ const messages = {
     permissionHint:
       'View reads mail. Reply also sends, replies, and deletes. Manage members also changes members and reads this history.',
     owner: 'Owner: {name}',
-    ownerLeft: 'Owner: left the organization',
+    ownerLeft: 'Owner: left the team',
     unknownUser: 'User #{id}',
     system: 'Zmail',
     awaiting:
-      'The owner has left the organization. New mail still arrives, but nobody reads it until you hand the mailbox over.',
+      'The owner has left the team. New mail still arrives, but nobody reads it until you hand the mailbox over.',
     members: {
       title: 'Members',
       empty: 'No members yet. Only owners and admins see this mailbox until someone is added.',
@@ -1093,12 +1094,12 @@ const messages = {
       candidate: 'New member',
       candidatePermission: 'Permission of the new member',
       add: 'Add member',
-      noCandidates: 'Every organization member is already a member.',
+      noCandidates: 'Every team member is already a member.',
       loadFailed: 'The members could not be loaded.',
     },
     webhooks: {
-      label: 'Push to organization webhooks',
-      hint: 'Sends the mail events of this mailbox (received, sent, delivered, bounced) to the webhooks of the organization. Off by default, because those endpoints see subjects and addresses.',
+      label: 'Push to team webhooks',
+      hint: 'Sends the mail events of this mailbox (received, sent, delivered, bounced) to the webhooks of the team. Off by default, because those endpoints see subjects and addresses.',
     },
     signature: {
       label: 'My signature',
@@ -1143,21 +1144,21 @@ const messages = {
       createdPersonal: '{actor} created the mailbox for {subject}',
       memberSet: '{actor} set {subject} to {permission}',
       memberRemoved: '{actor} removed {subject}',
-      memberLeft: '{subject} left the organization and lost access',
-      ownerLeft: '{subject} left the organization; the mailbox awaits handover',
-      ownerReturned: '{subject} rejoined the organization and owns the mailbox again',
+      memberLeft: '{subject} left the team and lost access',
+      ownerLeft: '{subject} left the team; the mailbox awaits handover',
+      ownerReturned: '{subject} rejoined the team and owns the mailbox again',
       handedOver: '{actor} handed the mailbox over to {subject}',
       sealedDeleted:
         '{actor} deleted the sealed history ({messages} messages, {broadcasts} broadcasts)',
-      webhooksOn: '{actor} turned organization webhooks on',
-      webhooksOff: '{actor} turned organization webhooks off',
+      webhooksOn: '{actor} turned team webhooks on',
+      webhooksOff: '{actor} turned team webhooks off',
       renamed: '{actor} renamed the mailbox to "{name}"',
       renamedCleared: '{actor} cleared the display name',
       connectionBound: '{actor} connected this account',
       connectionReconnected: '{actor} reconnected this account',
       connectionRevoked: '{actor} disconnected this account',
-      connectionForceDisconnected: '{actor} disconnected this account for the organization',
-      connectionRevokedOnLeave: 'Disconnected because {subject} left the organization',
+      connectionForceDisconnected: '{actor} disconnected this account for the team',
+      connectionRevokedOnLeave: 'Disconnected because {subject} left the team',
       agentGranted: "{actor} let an agent key of {subject} receive this mailbox's mail",
       agentRevoked: '{actor} revoked an agent key of {subject}',
       ownerAssigned: '{subject} accepted the invitation and now owns this reserved mailbox',
@@ -1208,7 +1209,7 @@ const messages = {
     },
     revokeReasons: {
       revoked: 'Revoked by a manager',
-      left_organization: 'The key owner left the organization',
+      left_organization: 'The key owner left the team',
       handed_over: 'The mailbox was handed over',
       member_removed: 'The key owner was removed from the mailbox',
       connection_revoked: 'The connected account was disconnected',
@@ -1239,7 +1240,7 @@ const messages = {
       chooseKey: 'Choose a key',
       keyHint: 'Only your live keys with the mail:agent scope are listed.',
       noKeys:
-        'You have no live API key with the mail:agent scope. Create one in Settings, under API keys, then come back.',
+        'You have no live API key with the mail:agent scope. Create one under Developers, API keys, under API keys, then come back.',
       createKey: 'Open API keys',
       keysFailed: 'Your API keys could not be loaded.',
       scope: 'What it receives',
@@ -1356,8 +1357,8 @@ const messages = {
     memberRemoved: 'Member removed',
     handedOver: 'Mailbox handed over',
     sealedDeleted: 'Deleted {messages} sealed messages and {broadcasts} broadcasts.',
-    webhooksOn: 'Organization webhooks turned on',
-    webhooksOff: 'Organization webhooks turned off',
+    webhooksOn: 'Team webhooks turned on',
+    webhooksOff: 'Team webhooks turned off',
     triageOn: 'AI triage turned on for this mailbox',
     triageOff: 'AI triage turned off for this mailbox',
     signatureSaved: 'Signature saved',
@@ -1365,7 +1366,7 @@ const messages = {
   },
   templates: {
     title: 'Templates',
-    description: 'Reusable emails with variables, shared by your organization.',
+    description: 'Mail the team sends often. Use one in a message or a broadcast.',
     new: 'New template',
     emptyTitle: 'No templates yet',
     emptyDescription:
@@ -1373,10 +1374,13 @@ const messages = {
     name: 'Name',
     subject: 'Subject',
     variables: 'Variables',
-    updated: 'Updated',
-    none: 'None',
     edit: 'Edit {name}',
     back: 'Back to templates',
+    search: 'Search templates',
+    noMatch: 'No templates match your search.',
+    updatedAt: 'Edited {time}',
+    stateUnsaved: 'Changes not saved yet',
+    stateSaved: 'Saved',
     startFrom: 'Start from',
     starterBlank: 'Blank',
     starterWelcome: 'Welcome',
@@ -1512,7 +1516,8 @@ const messages = {
   },
   contacts: {
     title: 'Contacts',
-    description: 'The people your organization sends broadcasts to, grouped in lists.',
+    description:
+      'The people this team sends broadcasts to. Your own address book is not shown here.',
     allContacts: 'All contacts',
     lists: 'Lists',
     listName: 'List name',
@@ -1534,9 +1539,9 @@ const messages = {
     add: 'Add contact',
     import: 'Import CSV',
     email: 'Email',
-    name: 'Name',
     status: 'Status',
     listsColumn: 'Lists',
+    person: 'Person',
     added: 'Added',
     emptyTitle: 'No contacts yet',
     emptyDescription:
@@ -1600,7 +1605,7 @@ const messages = {
   },
   broadcasts: {
     title: 'Broadcasts',
-    description: 'Write a message once and send it to everyone subscribed in a contact list.',
+    description: 'One message to everyone subscribed to a contact list.',
     new: 'New broadcast',
     emptyTitle: 'No broadcasts yet',
     emptyDescription:
@@ -1702,6 +1707,12 @@ const messages = {
         'No value and no fallback: contacts without the "{name}" field will not get this broadcast.',
     },
     previewTitle: 'Preview',
+    previewEmpty: 'Start writing to see the message here.',
+    draftUnsaved: 'Draft, with changes not saved yet',
+    draftSaved: 'Draft, saved',
+    peopleSection: 'People',
+    sendingSection: 'Sending',
+    sentFrom: 'From {address}',
     previewHint:
       'Rendered with the shared template values above; contact fields use sample or fallback text.',
     timezoneHint: 'Local time ({zone})',
@@ -1735,9 +1746,9 @@ const messages = {
     deleteDescription:
       '"{name}" and its recipient list are deleted. Messages already sent are kept.',
     limitPaused:
-      'Waiting for the daily send limit. Your organization has sent as many broadcast messages as it may in 24 hours. {pending, plural, one {# recipient is} other {# recipients are}} waiting and nothing is lost: sending continues on its own at about {time}. You can still pause or cancel.',
+      'Waiting for the daily send limit. Your team has sent as many broadcast messages as it may in 24 hours. {pending, plural, one {# recipient is} other {# recipients are}} waiting and nothing is lost: sending continues on its own at about {time}. You can still pause or cancel.',
     limitPausedNoTime:
-      'Waiting for the daily send limit. Your organization has sent as many broadcast messages as it may in 24 hours. {pending, plural, one {# recipient is} other {# recipients are}} waiting and nothing is lost: sending continues on its own once the 24-hour window has room. You can still pause or cancel.',
+      'Waiting for the daily send limit. Your team has sent as many broadcast messages as it may in 24 hours. {pending, plural, one {# recipient is} other {# recipients are}} waiting and nothing is lost: sending continues on its own once the 24-hour window has room. You can still pause or cancel.',
     limitAhead:
       'The daily send limit will pause this broadcast before it finishes. It continues on its own at about {time}, so the last messages go out later.',
     rateLabel: 'Send rate',
@@ -1786,9 +1797,10 @@ const messages = {
     reasonOther: 'Not sent',
   },
   unsubscribe: {
-    title: 'Unsubscribe',
-    description: 'Stop receiving these emails at this address.',
+    title: 'Stop these emails?',
+    description: 'This address will no longer receive them.',
     confirm: 'Unsubscribe',
+    hint: 'Changed your mind? Close this page and nothing happens.',
     doneTitle: 'You are unsubscribed',
     doneDescription: 'You will not receive these emails anymore.',
     invalidTitle: 'This link is not valid',
@@ -1798,9 +1810,9 @@ const messages = {
   platformAccounts: {
     title: 'Platform accounts',
     description:
-      'Accounts the team holds on outside platforms: the mailbox each was registered with, its role, and who is responsible for it.',
+      'Accounts the team holds on other websites: which mailbox registered them, and who looks after them.',
     search: 'Search by platform, handle, or address',
-    create: 'New account',
+    create: 'Add account',
     handOver: 'Hand over',
     filters: {
       role: 'Role',
@@ -1813,11 +1825,10 @@ const messages = {
       allStatuses: 'All statuses',
     },
     columns: {
-      platform: 'Platform',
-      handle: 'Handle',
+      platform: 'Account',
       role: 'Role',
-      mailbox: 'Registration mailbox',
-      owner: 'Owner',
+      mailbox: 'Registered with',
+      owner: 'Looked after by',
       status: 'Status',
       actions: 'Actions',
     },
@@ -1893,26 +1904,33 @@ const messages = {
     },
   },
   admin: {
-    title: 'Shared mailboxes',
-    description: 'Mailboxes your team works together. Owners and admins manage them here.',
+    title: 'Mailboxes',
+    description: 'Every address the team owns, in one list.',
     quota: '24-hour sends: {sent} / {limit}',
-    quotaHint: 'Send attempts of every mailbox of the organization in the last 24 hours.',
+    quotaHint: 'Send attempts of every mailbox of the team in the last 24 hours.',
     search: 'Search by name or address',
-    create: 'New shared mailbox',
+    create: 'New mailbox',
     import: 'Import',
     export: 'Export',
+    exportShared: 'Shared mailboxes',
+    exportPersonal: 'One-person mailboxes',
+    anyType: 'Any type',
+    types: { shared: 'Shared', personal: 'One person' },
+    memberCount: '{count, plural, one {# member} other {# members}}',
+    needsPerson: 'Needs a person',
+    note: 'Accounts people connect in Personal never appear here.',
     exported: 'Export downloaded',
     columns: {
-      name: 'Name',
-      address: 'Address',
-      members: 'Members',
-      sent: '24-hour send attempts',
+      name: 'Mailbox',
+      type: 'Type',
+      members: 'Who can use it',
+      sent: 'Sent, 24 h',
       actions: 'Actions',
     },
     noName: 'No name',
-    emptyTitle: 'No shared mailboxes yet',
+    emptyTitle: 'No mailboxes yet',
     empty: 'Create one, or import a spreadsheet of them.',
-    noMatches: 'No shared mailbox matches this search.',
+    noMatches: 'No mailbox matches.',
     editName: 'Edit name',
     editNameOf: 'Edit the name of {address}',
     moreActions: 'More actions for {address}',
@@ -1952,7 +1970,7 @@ const messages = {
       confirm: 'Create {count, plural, one {# mailbox} other {# mailboxes}}',
       result: '{created} created, {failed} failed',
       downloadFailed: 'Download failed rows',
-      memberNotFound: 'Not in the organization. Invite them first: {emails}',
+      memberNotFound: 'Not in the team. Invite them first: {emails}',
       close: 'Close',
       errors: {
         empty: 'The file has no rows to import.',
@@ -1981,7 +1999,7 @@ const messages = {
       variables: {
         member_name: 'Member name',
         mailbox_address: 'Mailbox address',
-        organization_name: 'Organization name',
+        organization_name: 'Team name',
         sign_in_url: 'Sign-in link',
       },
       preview: 'Preview',
@@ -2048,7 +2066,7 @@ const messages = {
       domainHint: 'A row with only a prefix gets an address on {domain}.',
       features: 'Features for invited members',
       featuresHint:
-        'Admins always have every feature. Existing members keep what they have. Developer can also be set per row with developer=yes; it covers the organization’s default mail domain.',
+        'Admins always have every feature. Existing members keep what they have. Developer can also be set per row with developer=yes; it covers the team’s default mail domain.',
       check: 'Check rows',
       checking: 'Checking the rows…',
       importing: 'Importing {count, plural, one {# row} other {# rows}}…',
@@ -2066,7 +2084,7 @@ const messages = {
       retryLoad: 'Try again',
       noDomainTitle: 'Connect a domain first',
       noDomainDescription:
-        'Personal mailboxes are created on a verified domain of your organization. Connect and verify one, then come back to import your roster.',
+        'Personal mailboxes are created on a verified domain of your team. Connect and verify one, then come back to import your roster.',
       connectDomain: 'Connect a domain',
       newPrefixLabel: 'New mailbox prefix for {email}',
       newPrefixPlaceholder: 'New prefix',
@@ -2128,7 +2146,7 @@ const messages = {
       rowErrors: {
         emailInvalid: 'Enter a valid email of up to 100 characters.',
         roleInvalid: 'Role must be member or admin.',
-        domainRequired: 'Use a verified domain of your organization, not the shared domain.',
+        domainRequired: 'Use a verified domain of your team, not the shared domain.',
         duplicate: 'An earlier row has the same email or mailbox.',
       },
       errors: {
@@ -2144,7 +2162,7 @@ const messages = {
     platformAccountNotFound: 'This account does not exist or was deleted.',
     importDuplicateRow: 'An earlier row has the same address.',
     accessInvalid:
-      'Choose current members of the organization, each only once, with View, Reply, or Manage members.',
+      'Choose current members of the team, each only once, with View, Reply, or Manage members.',
     accessConflict: 'This mailbox changed in the meantime. Refresh to see its current access.',
     broadcastNotFound: 'This broadcast does not exist or was deleted.',
     broadcastInvalid:
@@ -2157,15 +2175,15 @@ const messages = {
     contactExists: 'A contact with this address already exists.',
     contactInvalid:
       'Check the contact: a plain address, names of up to 100 characters, and field names of letters, digits, and underscores.',
-    contactLimitReached: 'This organization has 100,000 contacts. Delete some to add more.',
+    contactLimitReached: 'This team has 100,000 contacts. Delete some to add more.',
     contactListNotFound: 'This list does not exist or was deleted.',
     contactListNameTaken: 'Another list already has this name.',
-    contactListLimitReached: 'This organization has 100 lists. Delete one to create another.',
+    contactListLimitReached: 'This team has 100 lists. Delete one to create another.',
     contactImportInvalid:
       'The file could not be imported. Use UTF-8 CSV of at most 5 MB and 10,000 rows, with an email column in the header row.',
     templateInvalid:
       'Check the template: a name, a one-line subject, an HTML or text body, and well-formed placeholders are required.',
-    templateLimitReached: 'This organization has 200 templates. Delete one to create another.',
+    templateLimitReached: 'This team has 200 templates. Delete one to create another.',
     templateNameTaken: 'Another template already has this name.',
     templateKeyTaken: 'Another template already uses this key.',
     templateKindImmutable: 'A template cannot change between standard and transactional.',
@@ -2190,26 +2208,26 @@ const messages = {
     invalidInput: 'Check the fields and try again.',
     invalidResponse: 'The mailbox service returned invalid data.',
     limitReached:
-      'This organization has reached the mailbox limit. Delete a mailbox to create another.',
+      'This team has reached the mailbox limit. Delete a mailbox to create another.',
     mailboxNotFound: 'This mailbox does not exist or was deleted.',
     messageInvalid:
       'Enter 1 to 50 plain email addresses, a one-line subject, and a message of up to 256 KB.',
     messageNotFound: 'This message does not exist or was deleted.',
     organizationNotFound:
-      'This organization does not exist or you are no longer a member of it. Choose another organization.',
+      'This team does not exist or you are no longer a member of it. Choose another team.',
     organizationSuspended:
-      'This organization is suspended and cannot send or receive here. Contact Zmail support to restore it, or choose another organization.',
+      'This team is suspended and cannot send or receive here. Contact Zmail support to restore it, or choose another team.',
     permissionDenied:
       "You don't have permission for this mailbox. Refresh to see your current access.",
-    createDenied: 'Only owners and admins of the organization can create mailboxes.',
+    createDenied: 'Only owners and admins of the team can create mailboxes.',
     sendLimitReached:
-      'This organization has reached the 24-hour sending limit. Nothing was sent. Try again later.',
+      'This team has reached the 24-hour sending limit. Nothing was sent. Try again later.',
     sendingPaused:
       'Sending is paused: too many recent messages bounced or were reported as spam. Nothing was sent. Remove invalid addresses and try again later.',
     senderNotConfigured:
       'The message was NOT delivered: sending mail is not set up on this server. It is kept in Sent as failed.',
     tooLarge: 'The message is too large to send.',
-    triageUnavailable: 'AI triage is not available for this organization.',
+    triageUnavailable: 'AI triage is not available for this team.',
     unavailable: 'The mailbox service is temporarily unavailable.',
     folderNotFound: 'This folder does not exist or was deleted.',
     labelNotFound: 'This label does not exist or was deleted.',
@@ -2225,11 +2243,11 @@ const messages = {
       'This welcome email was sent moments ago or already 5 times today. Wait a little and try again.',
     roleNotFound: 'This role no longer exists. The list is refreshed.',
     roleNameTaken: 'Another role already has this name.',
-    roleLimitReached: 'This organization has 50 roles. Delete one to create another.',
-    domainNotFound: 'This domain is not connected to the organization.',
+    roleLimitReached: 'This team has 50 roles. Delete one to create another.',
+    domainNotFound: 'This domain is not connected to the team.',
     domainInvalid: 'Enter a domain name such as example.com.',
     domainTaken: 'This domain is already connected, or it is the shared domain.',
-    domainLimitReached: 'This organization has 10 domains. Remove one to connect another.',
+    domainLimitReached: 'This team has 10 domains. Remove one to connect another.',
     domainZoneNotFound:
       "The Cloudflare token of this server cannot reach a zone that contains this domain. Add the domain to that Cloudflare account, or give the token access to the domain's zone.",
     domainInUse: 'Delete the mailboxes on this domain before removing it.',
@@ -2237,14 +2255,14 @@ const messages = {
     domainsDisabled: 'Your own domains are not enabled on this server.',
     domainProviderFailed:
       'Cloudflare refused the request. If this domain uses your own Cloudflare token, check that the token still has its DNS and Email permissions; otherwise try again later.',
-    zoneNotFound: 'This zone does not exist or belongs to another organization.',
+    zoneNotFound: 'This zone does not exist or belongs to another team.',
     zonePending:
       'The name servers of this domain do not point at Cloudflare yet. Change them at your registrar, then check again.',
     zoneInUse: 'Remove the domains in this zone before removing the zone.',
     zoneStillDelegated:
       'The domain still uses the Cloudflare name servers. Change them back at your registrar first.',
     zoneLimitReached:
-      'This organization has reached its limit of zones. Remove an unused zone to add another apex domain.',
+      'This team has reached its limit of zones. Remove an unused zone to add another apex domain.',
     dnsRecordNotFound:
       'This record no longer exists in Cloudflare. Reload to see the current records.',
     dnsRecordInvalid:
@@ -2256,7 +2274,11 @@ const messages = {
   triageAdmin: {
     title: 'AI triage',
     description:
-      'Let AI sort incoming mail by what it needs from you and draft replies on request. Mailboxes join one by one from their access settings.',
+      'Sorts incoming team mail by what it needs from you. Personal mail is never included.',
+    mailboxesTitle: 'Mailboxes that use it',
+    mailboxesDescription: 'A colleague’s own mailbox is not listed; only they can turn it on.',
+    noMailboxes: 'There is no shared mailbox you manage yet.',
+    mailboxSwitch: 'AI triage for {address}',
     unavailableTitle: 'AI triage is not available',
     unavailable:
       'No AI provider is configured for this Zmail instance, so AI triage cannot be turned on. Ask the operator of this instance to configure one.',
@@ -2322,8 +2344,88 @@ const messages = {
       },
     },
     errors: {
-      unavailable: 'AI triage or AI reply drafts are off for this organization.',
+      unavailable: 'AI triage or AI reply drafts are off for this team.',
       modelFailed: 'The AI could not draft a reply. Try again later.',
+    },
+  },
+  accounts: {
+    title: 'Your accounts',
+    description:
+      'Mail accounts that belong to you. No team can see them, and they stay with you when you leave a team.',
+    add: 'Connect account',
+    loadFailed: 'Your accounts could not be loaded.',
+    connectionsFailed: 'Your connected accounts could not be loaded.',
+    emptyTitle: 'No accounts yet',
+    empty: 'Connect an account you already use to read its mail here.',
+    emptyNoProviders: 'Your mail accounts will show here.',
+    columns: {
+      account: 'Account',
+      access: 'Can do',
+      lastSynced: 'Last synced',
+      status: 'Status',
+      actions: 'Actions',
+    },
+    access: { read: 'Read', readSend: 'Read and send' },
+    status: {
+      active: 'Connected',
+      needs_reconnect: 'Sign in again',
+      revoked: 'Disconnected',
+      zmail: 'Active',
+    },
+    live: 'Live',
+    neverSynced: 'Not yet',
+    appPassword: '{provider} · app password',
+    freeAddress: 'Your free Zmail address',
+    zmailAddress: 'Zmail address',
+    manage: 'Manage',
+    manageLabel: 'Manage {address}',
+    reconnect: 'Reconnect',
+    reconnectLabel: 'Reconnect {address}',
+    dialog: {
+      description: 'Syncing, and what this account may do in Zmail.',
+      openInbox: 'Open in inbox',
+      settings: 'Signature, triage and agents',
+    },
+    signature: {
+      title: 'Signature',
+      description: 'Each account you can send from has its own, added below new messages.',
+      edit: 'Edit',
+      choose: 'Choose an account',
+    },
+    claim: {
+      title: 'Claim your free @{domain} address',
+      description: 'An address of your own that can receive and send right away.',
+      elsewhere: 'Your free address {address} is in another of your spaces.',
+      open: 'Open it',
+    },
+    personal: {
+      title: 'Your personal space is not ready',
+      open: 'Open personal space',
+      failed: 'Your personal space could not be opened. Try again.',
+    },
+    connect: {
+      title: 'Connect an account',
+      description: 'Type the address and Zmail picks the right way to sign in.',
+      back: 'Your accounts',
+      email: 'Email address',
+      emailPlaceholder: 'name@example.com',
+      continue: 'Continue',
+      notOffered: 'Zmail cannot connect this provider here. Choose one from the list.',
+      providers: 'Or choose a provider',
+      labels: { qq: 'QQ Mail', netease163: '163 / 126 Mail', custom: 'Any other mailbox' },
+      hints: {
+        google: 'Sign in with Google',
+        microsoft: 'Sign in with Microsoft',
+        appPassword: 'App password',
+        authorizationCode: 'Authorization code',
+        servers: 'IMAP and SMTP servers',
+      },
+      whereTitle: 'This account goes to Personal.',
+      where: 'Only you can read it.',
+      private: 'Only you can read this mail. No team can see it.',
+      loadFailed: 'The list of providers could not be loaded.',
+      unavailableTitle: 'No providers to connect',
+      unavailable: 'Connecting outside accounts is not turned on here.',
     },
   },
   external: {
@@ -2359,8 +2461,8 @@ const messages = {
       consentDescription: 'You will sign in on {provider} and come back here.',
       readOnly:
         'Read-only. Zmail copies your mail and never sends, deletes, or changes anything in {provider}.',
-      private: 'Only you can see this mail. Organization owners and admins cannot read it.',
-      leaving: 'The connection is removed when you leave the organization.',
+      private: 'Only you can see this mail. Team owners and admins cannot read it.',
+      leaving: 'The connection is removed when you leave the team.',
       backfill: 'Copy mail from the last',
       backfillOption: '{days} days',
       back: 'Back',
@@ -2382,11 +2484,11 @@ const messages = {
         notFound: 'This sign-in expired or was already used. Start again from your inbox.',
         mismatch:
           'You signed in to a different account than the one you are reconnecting. Sign in to the original account.',
-        taken: 'Another member of your organization already connected this account.',
+        taken: 'Another member of your team already connected this account.',
         limit: 'You have connected the most accounts allowed (10). Disconnect one first.',
         failed: 'The provider did not accept the sign-in. Try again.',
         denied: 'The sign-in was cancelled, so nothing was connected.',
-        unavailable: 'This provider is no longer available in your organization.',
+        unavailable: 'This provider is no longer available in your team.',
         missing:
           'This page is missing the details the provider sends back. Start again from your inbox.',
         generic: 'The mailbox could not be connected. Try again.',
@@ -2416,7 +2518,7 @@ const messages = {
       disconnected: 'Disconnected {address}',
       disconnectFailed: 'The mailbox could not be disconnected. Try again.',
       connectorOff:
-        'This provider is no longer enabled in your organization, so it cannot be reconnected.',
+        'This provider is no longer enabled in your team, so it cannot be reconnected.',
       add: 'Add external mailbox',
     },
     password: {
@@ -2502,13 +2604,13 @@ const messages = {
           'The mail server could not be reached over TLS on port 993. Check the server name and that the service offers IMAP.',
         refused:
           'The server refused the username or app password. Check them, and use an app password rather than your account password.',
-        taken: 'Another member of your organization already connected this account.',
+        taken: 'Another member of your team already connected this account.',
         limit: 'You have connected the most accounts allowed (10). Disconnect one first.',
         rateLimited:
           'Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.',
         rateLimitedLater: 'Too many attempts. Try again later.',
         invalid: 'These details cannot be used. Check them for stray characters.',
-        unavailable: 'This connector is no longer available in your organization.',
+        unavailable: 'This connector is no longer available in your team.',
         generic: 'The mailbox could not be connected. Try again.',
       },
     },
@@ -2542,8 +2644,8 @@ const messages = {
       failed: 'The synced mail could not be deleted. Try again.',
     },
     directory: {
-      title: 'External connections',
-      description: 'Outside mail accounts members connected to Zmail.',
+      title: 'Connected outside accounts',
+      description: 'Gmail, Outlook, and other accounts connected to this team.',
       privacy:
         'Addresses are masked. Message contents and message counts are never shown here: only the member who connected an account can read its mail.',
       emptyTitle: 'No external connections',
@@ -2558,7 +2660,7 @@ const messages = {
         created: 'Connected',
         actions: 'Actions',
       },
-      team: 'Organization',
+      team: 'Team',
       sharedBadge: 'Team mailbox',
       confirmShared:
         'Syncing stops now. The shared mailbox and its members stay, and anyone who manages its members can connect the account again. This action is recorded in the audit log.',

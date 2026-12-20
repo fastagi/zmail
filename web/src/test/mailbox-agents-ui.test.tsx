@@ -355,7 +355,7 @@ describe('mailbox Agent tab', () => {
     expect(await within(dialog).findByText(/You have no live API key/u)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open API keys' })).toHaveAttribute(
       'href',
-      '/console/settings'
+      '/console/developers?tab=api-keys'
     );
     expect(within(dialog).getByRole('button', { name: 'Authorize' })).toBeDisabled();
   });

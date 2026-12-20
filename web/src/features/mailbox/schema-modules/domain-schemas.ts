@@ -57,9 +57,17 @@ export const mailboxDomainSchema = strictObject({
 export const mailboxDomainListSchema = array(mailboxDomainSchema);
 
 export const mailDomainRecordSchema = strictObject({
-  purpose: union([literal('receiving'), literal('sending'), literal('dmarc')]),
+  // `verification` proves to Amazon SES that the organization owns an own-DNS domain.
+  purpose: union([
+    literal('verification'),
+    literal('receiving'),
+    literal('sending'),
+    literal('dmarc'),
+  ]),
   type: string(),
   name: string(),
+  // The name below the zone, as DNS hosts ask for it. Only own-DNS records carry it.
+  relative_name: optional(string()),
   content: string(),
   priority: optional(nonnegativeIntegerSchema),
   status: union([literal('ok'), literal('missing'), literal('conflict')]),

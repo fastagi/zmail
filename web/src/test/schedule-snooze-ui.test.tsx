@@ -489,9 +489,11 @@ describe('Snooze quick-action popover and Sidebar Snoozed view', () => {
     });
   });
 
-  it('renders Sidebar Snoozed view with live count badge and lets users unsnooze from Snoozed view', async () => {
+  it('renders the Snoozed view with live count badge and lets users unsnooze from Snoozed view', async () => {
     renderWithLocale(<InboxWorkspace />);
 
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+    fireEvent.click(document.querySelector('[data-view-menu]') as HTMLElement);
     const snoozedNav = await screen.findByRole('button', { name: 'Snoozed: 1' });
     expect(snoozedNav).toHaveTextContent('Snoozed');
     expect(snoozedNav).toHaveTextContent('1');

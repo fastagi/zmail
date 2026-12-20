@@ -117,8 +117,8 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-      <div className="space-y-2 lg:border-r lg:pr-4">
+    <div className="grid gap-7 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="space-y-2">
         <ul aria-label={t('templates.list')} className="space-y-1">
           {items.map(item => {
             const active = item.id === selected?.id;
@@ -129,8 +129,8 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
                   aria-current={active ? 'true' : undefined}
                   onClick={() => setChosenId(item.id)}
                   className={cn(
-                    'w-full rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted focus-ring',
-                    active && 'bg-muted'
+                    'w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-row-hover focus-ring',
+                    active && 'bg-tray'
                   )}
                 >
                   <span className="flex items-center gap-2">
@@ -237,14 +237,14 @@ function TemplateDetail({
         </div>
         <section className="space-y-1">
           <h3 className="text-xs text-muted-foreground">{t('templates.subject')}</h3>
-          <p className="rounded-md border px-3 py-2 text-sm break-words">{template.subject}</p>
+          <p className="rounded-xl bg-well px-3.5 py-2.5 text-sm break-words">{template.subject}</p>
         </section>
         <section className="space-y-1">
           <h3 className="text-xs text-muted-foreground">{t('templates.body')}</h3>
           {template.text_body.trim() === '' ? (
             <p className="text-sm text-muted-foreground">{t('templates.noText')}</p>
           ) : (
-            <p className="rounded-md border px-3 py-3 text-sm leading-relaxed break-words whitespace-pre-line">
+            <p className="rounded-xl bg-well px-3.5 py-3 text-sm leading-relaxed break-words whitespace-pre-line">
               {template.text_body}
             </p>
           )}
@@ -273,15 +273,15 @@ function TemplateDetail({
             </ul>
           )}
         </section>
-        <p className="rounded-md bg-warning-subtle px-3 py-2.5 text-xs leading-relaxed text-warning">
+        <p className="rounded-xl bg-warning-subtle px-3 py-2.5 text-xs leading-relaxed text-warning">
           {t('templates.sampleNote')}
         </p>
       </div>
       <section className="min-w-0 space-y-1.5">
         <h3 className="text-xs text-muted-foreground">{t('templates.preview')}</h3>
-        <div className="overflow-hidden rounded-md border">
+        <div className="overflow-hidden rounded-2xl bg-well">
           {sender ? (
-            <p className="truncate border-b px-3 py-2 text-xs text-muted-foreground">
+            <p className="truncate border-b border-divider px-3 py-2 text-xs text-muted-foreground">
               {t('templates.from', { sender })}
             </p>
           ) : null}

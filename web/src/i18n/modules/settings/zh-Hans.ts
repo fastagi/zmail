@@ -2,7 +2,6 @@ import type { LocaleMessageShape } from '../../locale-message-shape';
 import type { SettingsMessages } from './en-US';
 
 const messages = {
-  title: '设置',
   profile: {
     title: '个人资料',
     description: '你的姓名会在控制台和邀请中展示给团队成员。',
@@ -17,17 +16,10 @@ const messages = {
       failed: '个人资料保存失败，请重试。',
     },
   },
-  tabs: {
-    organizations: '组织',
-    notifications: '通知',
-    profile: '个人资料',
-    preferences: '偏好',
-    api: 'API',
-    security: '安全',
-    mailClients: '邮件客户端',
-  },
   security: {
     passwordTitle: '修改密码',
+    password: '密码',
+    cancel: '取消',
     passwordDescription:
       '修改密码后，所有设备上的登录都会退出，包括当前设备。之后请用新密码重新登录。',
     currentPassword: '当前密码',
@@ -87,7 +79,7 @@ const messages = {
     },
   },
   api: {
-    title: 'API 设置',
+    title: 'API 密钥',
     description: '用密钥让你自己的代码以你的身份收发邮件。每把密钥只能做你允许的事。',
     create: '创建密钥',
     loading: '正在加载 API 密钥...',
@@ -152,7 +144,7 @@ const messages = {
       },
       templatesCreate: {
         label: '创建邮件模板',
-        description: '让 AI 工具保存组织邮件模板供成员审阅；不能发送、修改或删除。',
+        description: '让 AI 工具保存团队邮件模板供成员审阅；不能发送、修改或删除。',
       },
     },
     expiresAt: '有效期',
@@ -165,19 +157,19 @@ const messages = {
     },
     restriction: {
       title: '使用范围（可选）',
-      organization: '只在一个组织里使用',
+      organization: '只在一个团队里使用',
       organizationHint:
-        '限定后，这把密钥只能在你选的组织里使用，你的代码也不用再带 Organization-Id 请求头。',
-      anyOrganization: '不限，我加入的组织都能用',
-      organizationsLoading: '正在加载你的组织...',
-      organizationsError: '你的组织没能加载出来，暂时无法限定这把密钥。',
+        '限定后，这把密钥只能在你选的团队里使用，你的代码也不用再带 Organization-Id 请求头。',
+      anyOrganization: '不限，我加入的团队都能用',
+      organizationsLoading: '正在加载你的团队...',
+      organizationsError: '你的团队没能加载出来，暂时无法限定这把密钥。',
       domains: '只用这些域名发信',
-      domainsHint: '都不勾选，就能用这个组织的任何域名发信。用其他域名发信会被拒绝。',
+      domainsHint: '都不勾选，就能用这个团队的任何域名发信。用其他域名发信会被拒绝。',
       domainsLoading: '正在加载域名...',
-      domainsError: '域名没能加载出来。你仍然可以只限定组织。',
-      domainsEmpty: '这个组织还没有可以发信的域名。',
+      domainsError: '域名没能加载出来。你仍然可以只限定团队。',
+      domainsEmpty: '这个团队还没有可以发信的域名。',
       onlyOrganization: '仅限 {organization}',
-      unknownOrganization: '组织 #{id}',
+      unknownOrganization: '团队 #{id}',
       onlyDomains: '仅从 {domains} 发信',
     },
     errors: {
@@ -215,7 +207,7 @@ const messages = {
       from: '发件邮箱',
       fromHint: '“from” 必须是你有发信权限的邮箱：{from}。',
       organizationHeader:
-        '指定密钥以哪个组织的身份操作（{organization}）。密钥属于你本人，同一把密钥可以在你加入的每个组织使用。',
+        '指定密钥以哪个团队的身份操作（{organization}）。密钥属于你本人，同一把密钥可以在你加入的每个团队使用。',
       boundOrganization:
         '这把密钥只能在 {organization} 里使用，所以示例不带 Organization-Id 请求头。',
       noAllowedSender:
@@ -230,9 +222,9 @@ const messages = {
       samplesUnavailable: '代码示例暂不可用：无法确定本站的 API 地址。',
       originDevHint:
         '仅开发环境可见：未设置 {name}，示例使用当前站点地址。部署前请设置为公开的 API 地址。',
-      noOrganizationTitle: '请先创建组织',
-      noOrganizationDescription: '邮件从组织的邮箱发出。先创建组织并添加邮箱，再回来创建密钥。',
-      createOrganization: '创建组织',
+      noOrganizationTitle: '请先创建团队',
+      noOrganizationDescription: '邮件从团队的邮箱发出。先创建团队并添加邮箱，再回来创建密钥。',
+      createOrganization: '创建团队',
       noMailboxTitle: '还没有可发信的邮箱',
       noMailboxManager:
         '你在 {organization} 里还没有可发信的邮箱。创建后回到这里，就能拿到填好的示例代码。',
@@ -242,12 +234,10 @@ const messages = {
     },
   },
   mailClients: {
-    title: '邮件客户端',
-    description:
-      '在 Apple 邮件、Outlook、Thunderbird 或手机自带的邮件 App 里收发 Zmail 的邮件。每台设备使用单独的密码，撤销其中一台不影响其他设备。',
     server: {
       title: '服务器设置',
       description: '在邮件 App 里手动添加账户时，填写以下信息。',
+      direction: '方向',
       incoming: '收件服务器（IMAP）',
       host: '服务器',
       port: '端口',
@@ -257,24 +247,22 @@ const messages = {
       usernameValue: '完整的 Zmail 邮箱地址，例如 you@acme.zmail.im',
       copyAddress: '复制 {address}',
       password: '密码',
-      passwordValue: '下方生成的客户端密码，不是账户登录密码',
+      passwordValue: '在这里添加设备时获得的密码，不是账户登录密码',
       copyHost: '复制服务器',
       copyPort: '复制端口',
       copied: '已复制',
       copyError: '复制失败，请手动选中文字复制。',
       outgoing: '发件服务器（SMTP）',
-      starttlsPort: '或端口（STARTTLS）',
+      outgoingAlternative: '发件（上面的端口不可用时）',
       copyStarttlsPort: '复制 STARTTLS 端口',
       sameSignIn: '用户名和密码与收件服务器相同。发件服务器需要开启身份验证。',
     },
     access: {
       unavailable: '这个 Zmail 服务器还没有开通邮件客户端，请联系服务器管理员。',
-      organization_disabled: '组织的所有者或管理员已关闭邮件客户端访问。',
-      feature_not_granted: '组织的所有者或管理员还没有给你开通邮件客户端，请联系他们授权。',
+      organization_disabled: '团队的所有者或管理员已关闭邮件客户端访问。',
+      feature_not_granted: '团队的所有者或管理员还没有给你开通邮件客户端，请联系他们授权。',
     },
     devices: {
-      title: '我的客户端密码',
-      description: '每台设备一个密码。撤销后，该设备会在一分钟内断开。',
       count: '已用 {count} / {limit} 台设备',
       add: '添加设备',
       loading: '正在加载设备…',
@@ -321,7 +309,7 @@ const messages = {
         totpWrong: '验证码不正确或已使用。',
         rateLimited: '尝试次数过多，请几分钟后再试。',
         limitReached: '你已经有 20 台设备，请先撤销一台。',
-        disabled: '这个组织已关闭邮件客户端访问。',
+        disabled: '这个团队已关闭邮件客户端访问。',
         failed: '密码生成失败，请重试。',
       },
     },
@@ -336,9 +324,8 @@ const messages = {
       done: '完成',
     },
     organization: {
-      title: '组织设置',
       description:
-        '关闭后，组织内所有人都无法从邮件 App 登录，成员也不能添加设备。已有密码会保留。',
+        '关闭后，团队内所有人都无法从邮件 App 登录，成员也不能添加设备。已有密码会保留。',
       toggle: '允许成员使用邮件客户端',
       saved: '已保存',
       saveError: '设置保存失败，请重试。',

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeveloperConsole } from '@/features/developer';
 import {
@@ -63,8 +63,10 @@ vi.mock('@/config/features', async importOriginal => {
       feature === 'webhook' ? state.webhookEnabled : original.isWebFeatureEnabled(feature),
   };
 });
+vi.mock('@/features/auth/store/auth-store', () => ({ useCurrentUser: () => null }));
 vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
   useMailboxDomains: () => state.domains,
+  useMailboxes: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
   useMailTemplates: () => state.templates,
@@ -77,6 +79,15 @@ vi.mock('@/features/developer/services/developer-service', () => ({
 vi.mock('@/features/api-key/services/api-key-service', () => ({ apiKeyService: apiKeys }));
 
 const FULL_ADDRESS = 'lilei@example.com';
+
+// The tabs load on first open; loading their modules here keeps slow machines out of the waits.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/features/api-key/components/api-key-panel'),
+    import('@/features/developer/components/send-log-tab'),
+    import('@/features/developer/components/transactional-templates-tab'),
+  ]);
+}, 60_000);
 
 describe('developer quick start and send log', () => {
   const clipboard = { writeText: vi.fn() };
@@ -151,7 +162,7 @@ describe('developer quick start and send log', () => {
     const steps = await screen.findByRole('list', { name: 'Setup steps' });
     expect(within(steps).getByText('Sending from acme.example.')).toBeInTheDocument();
     expect(within(steps).getAllByText('To do')).toHaveLength(2);
-    expect(screen.getByText(/leave the organization it stops working/u)).toBeInTheDocument();
+    expect(screen.getByText(/leave the team it stops working/u)).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Create a test key' }));
     await waitFor(() => expect(apiKeys.create).toHaveBeenCalled());
@@ -167,7 +178,12 @@ describe('developer quick start and send log', () => {
     expect(container.textContent).not.toContain(plaintext);
     // The create mutation's result held the plaintext too; it is dropped as soon as the page has it.
     expect(
-      JSON.stringify(queryClient.getMutationCache().getAll().map(mutation => mutation.state))
+      JSON.stringify(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .map(mutation => mutation.state)
+      )
     ).not.toContain(plaintext);
 
     fireEvent.click(screen.getByRole('button', { name: 'Show and copy' }));
@@ -187,7 +203,12 @@ describe('developer quick start and send log', () => {
     // The create mutation's result held the plaintext too; it is dropped with the page state.
     await waitFor(() =>
       expect(
-        JSON.stringify(queryClient.getMutationCache().getAll().map(mutation => mutation.state))
+        JSON.stringify(
+          queryClient
+            .getMutationCache()
+            .getAll()
+            .map(mutation => mutation.state)
+        )
       ).not.toContain(plaintext)
     );
   });
@@ -202,7 +223,9 @@ describe('developer quick start and send log', () => {
     const { container, rerender } = renderConsole();
     fireEvent.click(await screen.findByRole('button', { name: 'Create a test key' }));
     await waitFor(() =>
-      expect(screen.getByTestId('quick-start-key')).toHaveTextContent('fastbuild_test_ab12cd••••9z8y')
+      expect(screen.getByTestId('quick-start-key')).toHaveTextContent(
+        'fastbuild_test_ab12cd••••9z8y'
+      )
     );
 
     state.search = 'org=1&tab=start&mode=live';
@@ -500,7 +523,9 @@ describe('developer quick start and send log', () => {
     // Clicking Refresh refetches the send log.
     const callsBeforeRefresh = developer.log.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => expect(developer.log.mock.calls.length).toBeGreaterThan(callsBeforeRefresh));
+    await waitFor(() =>
+      expect(developer.log.mock.calls.length).toBeGreaterThan(callsBeforeRefresh)
+    );
 
     // Opening the direct-send row renders badge in detail header, latency, and event details.
     fireEvent.click(openDirectButton);
@@ -528,9 +553,9 @@ describe('developer quick start and send log', () => {
   });
 
   it('computes and formats delivery latency from sent_at or first accepted event', () => {
-    expect(
-      computeDeliveryLatencyMs('2026-11-19T14:22:08.000Z', '2026-11-19T14:22:09.250Z')
-    ).toBe(1250);
+    expect(computeDeliveryLatencyMs('2026-11-19T14:22:08.000Z', '2026-11-19T14:22:09.250Z')).toBe(
+      1250
+    );
     expect(
       computeDeliveryLatencyMs('2026-11-19T14:22:08.000Z', null, [
         { type: 'accepted', detail: '', occurred_at: '2026-11-19T14:22:08.420Z' },
@@ -566,9 +591,10 @@ describe('developer quick start and send log', () => {
     // Plain sending with an API key still works, so the empty state points there.
     expect(screen.getByRole('link', { name: 'Send with an API key' })).toHaveAttribute(
       'href',
-      '/console/settings?tab=api'
+      '/console/developers?org=1&tab=api-keys'
     );
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'API keys' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();
     expect(developer.log).not.toHaveBeenCalled();
     view.unmount();
 
@@ -582,6 +608,67 @@ describe('developer quick start and send log', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Send a test' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Transactional mail is not enabled on this instance.'
+    );
+  });
+});
+
+describe('developer console tabs by member grant', () => {
+  beforeEach(() => {
+    state.webhookEnabled = true;
+    state.domains.data = [domain({ domain: 'acme.example', kind: 'organization' })];
+    state.templates.data = [summary()];
+    state.template.data = template();
+    developer.log.mockReset().mockResolvedValue(page([]));
+    apiKeys.list.mockReset().mockResolvedValue(keyPage([]));
+  });
+
+  const asMember = (grants: { developer: boolean; api_keys: boolean }) => {
+    const list = organizations();
+    state.organizations.data = {
+      ...list,
+      items: list.items.map(item => ({
+        ...item,
+        role: 'member',
+        features: {
+          broadcasts: false,
+          contacts: false,
+          templates: false,
+          mail_clients: false,
+          ...grants,
+        },
+      })),
+    };
+  };
+  const tabNames = () => screen.getAllByRole('tab').map(tab => tab.textContent);
+
+  it('opens on API keys, and only those, for a member with just that grant', async () => {
+    asMember({ developer: false, api_keys: true });
+    state.search = 'org=1&tab=logs&mode=live';
+    const missing = renderWithLayoutMessages(true);
+
+    expect(tabNames()).toEqual(['API keys']);
+    expect(await screen.findByRole('heading', { name: 'API keys' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Key mode' })).toBeNull();
+    expect(developer.log).not.toHaveBeenCalled();
+    expect(missing).toEqual([]);
+  });
+
+  it('shows every tab to a member with developer access, which includes API keys', () => {
+    asMember({ developer: true, api_keys: false });
+    state.search = 'org=1&tab=start&mode=live';
+    renderConsole();
+
+    expect(tabNames()).toEqual([
+      'Quick start',
+      'API keys',
+      'Send log',
+      'Templates',
+      'Webhooks',
+      'Limits & protection',
+    ]);
+    expect(screen.getByRole('tab', { name: 'Quick start' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     );
   });
 });

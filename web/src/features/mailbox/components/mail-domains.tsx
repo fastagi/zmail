@@ -77,13 +77,16 @@ export function ConnectedDomains({
   };
 
   return (
-    <section aria-labelledby="mail-domains-connected" className="space-y-4 rounded-md border p-4">
+    <section aria-labelledby="mail-domains-connected" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 id="mail-domains-connected" className="text-base font-semibold">
+          <h2
+            id="mail-domains-connected"
+            className="text-[15px] font-semibold tracking-[-0.015em] text-text-main"
+          >
             {t('domain.connectedTitle')}
           </h2>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <p className="max-w-[640px] text-[13px] leading-[19px] text-text-muted">
             {t(
               !enabled
                 ? 'domain.connectedDisabled'
@@ -105,6 +108,7 @@ export function ConnectedDomains({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
                 disabled={atLimit}
                 aria-describedby={atLimit ? 'mail-domain-limit-hint' : undefined}
                 icon={<Plus className="size-4" />}
@@ -134,7 +138,7 @@ export function ConnectedDomains({
           {domains.data.length === 0 && unusedZones.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('domain.connectedEmpty')}</p>
           ) : (
-            <ul className="space-y-4">
+            <ul className="divide-y divide-divider border-y border-divider">
               {domains.data.map(domain => (
                 <li key={domain.id}>
                   <DomainCard domain={domain} canManage={canManage} />
@@ -186,16 +190,16 @@ function OwnCloudflareAccount({ organizationId }: { organizationId: number }) {
     <details
       open={open ?? connected}
       onToggle={event => setOpen(event.currentTarget.open)}
-      className="group rounded-md border"
+      className="group border-b border-divider"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
           aria-hidden="true"
         />
         {t('domain.cfSummary')}
       </summary>
-      <div className="border-t p-3">
+      <div className="pb-5">
         <CloudflareConnectionForm organizationId={organizationId} />
       </div>
     </details>
@@ -227,16 +231,16 @@ function OwnSESAccount({
     <details
       open={open ?? connected}
       onToggle={event => setOpen(event.currentTarget.open)}
-      className="group rounded-md border"
+      className="group border-b border-divider"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
           aria-hidden="true"
         />
         {t('domain.sesSummary')}
       </summary>
-      <div className="border-t p-3">
+      <div className="pb-5">
         <SESConnectionPanel organizationId={organizationId} domains={domains} />
       </div>
     </details>

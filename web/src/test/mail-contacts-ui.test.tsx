@@ -226,7 +226,10 @@ describe('mail contacts console', () => {
 
   it('chunks large CSV imports on the client, shows progress, and aggregates results', async () => {
     const header = 'email,first_name';
-    const dataRows = Array.from({ length: 650 }, (_, index) => `user${index}@example.com,User${index}`);
+    const dataRows = Array.from(
+      { length: 650 },
+      (_, index) => `user${index}@example.com,User${index}`
+    );
     const bigCsv = `${header}\n${dataRows.join('\n')}\n`;
 
     state.importContacts.mutateAsync
@@ -279,7 +282,9 @@ describe('mail contacts console', () => {
   it('downloads a sample CSV file from the import dialog', async () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(() => 'blob:contacts-sample');
+    const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(
+      () => 'blob:contacts-sample'
+    );
     const revokeObjectURL = vi.fn<(url: string) => void>();
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,

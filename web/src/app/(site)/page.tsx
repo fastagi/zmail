@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Braces, Inbox, Megaphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ROUTES } from '@/constants/routes';
 import { getT } from '@/i18n/server';
+import { cn } from '@/utils';
 
 const receiptRequest = `POST /v1/outbound-mail-messages
 X-API-Key: <key>
@@ -16,10 +18,8 @@ Content-Type: application/json
   "subject": "Receipt for order 1042",
   "text": "Thanks, Maya. We received your payment."
 }`;
-const previewTabClass =
-  'relative flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md px-1 text-center text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-primary';
-const previewPanelClass =
-  'col-start-1 row-start-1 motion-safe:transition-opacity motion-safe:duration-200';
+const personalItems = ['gmail', 'outlook', 'imap'] as const;
+const teamItems = ['help', 'billing', 'news'] as const;
 
 const workflows = [
   { key: 'inbox', icon: Inbox },
@@ -39,112 +39,72 @@ export default async function HomePage() {
 
   return (
     <div className="container">
-      <section className="grid items-center gap-10 py-14 md:py-20 lg:grid-cols-2 lg:gap-16 lg:py-28">
-        <div>
-          <h1 className="max-w-xl text-balance font-serif text-5xl leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-            {t('hero.title')}
-          </h1>
-          <p className="mt-6 max-w-lg text-pretty text-lg leading-relaxed text-text-muted">
-            {t('hero.description')}
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg">
-              <Link href="/register">
-                {t('hero.primary')}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <a href="#sending-api">{t('hero.secondary')}</a>
-            </Button>
-          </div>
+      <section className="pt-10 pb-14 md:pt-14">
+        <h1 className="max-w-[820px] text-[40px] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:text-5xl lg:text-[64px]">
+          {t('hero.title')}
+        </h1>
+        <p className="mt-5 max-w-[560px] text-base leading-7 text-pretty text-text-muted sm:text-lg">
+          {t('hero.description')}
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-2.5">
+          <Button asChild size="xl">
+            <Link href={ROUTES.AUTH.REGISTER}>{t('hero.primary')}</Link>
+          </Button>
+          <Button asChild variant="outline" size="xl">
+            <Link href={ROUTES.SITE.DOCS}>{t('hero.secondary')}</Link>
+          </Button>
         </div>
 
-        <figure className="min-w-0 rounded-3xl bg-primary/10 p-4 sm:p-8">
-          <figcaption className="mb-3 text-xs font-medium text-text-muted">
-            {t('preview.label')}
-          </figcaption>
-          <fieldset className="group min-w-0">
-            <legend className="sr-only">{t('preview.label')}</legend>
-            <div className="relative mb-3 grid grid-cols-2 rounded-lg bg-muted p-1">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-background shadow-pill motion-safe:transition-transform motion-safe:duration-200 group-has-[#preview-update:checked]:translate-x-full"
-              />
-              <label className={previewTabClass}>
-                <input type="radio" className="sr-only" name="mail-preview" defaultChecked />
-                <Inbox aria-hidden="true" className="size-4" />
-                {t('preview.inbox')}
-              </label>
-              <label className={previewTabClass}>
-                <input type="radio" className="sr-only" name="mail-preview" id="preview-update" />
-                <Megaphone aria-hidden="true" className="size-4" />
-                {t('preview.update')}
-              </label>
-            </div>
-            <div className="grid overflow-hidden rounded-2xl bg-bg-surface shadow-hairline">
-              <div
-                className={`${previewPanelClass} group-has-[#preview-update:checked]:invisible group-has-[#preview-update:checked]:opacity-0`}
-              >
-                <p className="border-b border-border px-5 py-3 text-sm text-text-muted">
-                  {t('preview.address')}
-                </p>
-                <div className="space-y-5 p-5 sm:p-7">
-                  <h2 className="text-xl font-semibold tracking-tight">{t('preview.subject')}</h2>
-                  <div>
-                    <p className="text-sm font-semibold">{t('preview.sender')}</p>
-                    <p className="mt-1 text-sm leading-relaxed text-text-muted">
-                      {t('preview.question')}
-                    </p>
-                  </div>
-                  <div className="border-s-2 border-primary ps-4">
-                    <p className="text-sm font-semibold">{t('preview.team')}</p>
-                    <p className="mt-1 text-sm leading-relaxed">{t('preview.reply')}</p>
-                  </div>
-                </div>
-              </div>
-              <div
-                className={`${previewPanelClass} invisible opacity-0 group-has-[#preview-update:checked]:visible group-has-[#preview-update:checked]:opacity-100`}
-              >
-                <p className="border-b border-border px-5 py-3 text-sm text-text-muted">
-                  {t('preview.address')}
-                </p>
-                <div className="space-y-5 p-5 sm:p-7">
-                  <h2 className="text-xl font-semibold tracking-tight">
-                    {t('preview.releaseSubject')}
-                  </h2>
-                  <p className="text-sm leading-relaxed">{t('preview.releaseBody')}</p>
-                  <p className="text-sm text-text-muted">{t('preview.team')}</p>
-                </div>
-              </div>
-            </div>
-          </fieldset>
-        </figure>
+        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <SpacePanel
+            className="bg-[#FBF3E8] dark:bg-[#7A4B00]/20"
+            title={t('spaces.personal.title')}
+            description={t('spaces.personal.description')}
+            items={personalItems.map(key => ({
+              key,
+              name: t(`spaces.personal.items.${key}.name`),
+              note: t(`spaces.personal.items.${key}.note`),
+            }))}
+          />
+          <SpacePanel
+            className="bg-[#E9F0F8] dark:bg-[#1F4B99]/20"
+            title={t('spaces.team.title')}
+            description={t('spaces.team.description')}
+            items={teamItems.map(key => ({
+              key,
+              name: `${key}@`,
+              note: t(`spaces.team.items.${key}`),
+            }))}
+          />
+        </div>
       </section>
 
-      <section className="border-t border-border py-12 md:py-16">
-        <h2 className="font-serif text-3xl tracking-tight md:text-4xl">{t('flows.heading')}</h2>
-        <div className="mt-8 grid gap-8 md:grid-cols-3">
+      <section className="border-t border-divider py-12">
+        <h2 className="text-[22px] font-semibold tracking-[-0.025em]">{t('flows.heading')}</h2>
+        <div className="mt-7 grid gap-8 md:grid-cols-3">
           {workflows.map(({ key, icon: Icon }) => (
             <div key={key}>
-              <Icon className="mb-4 size-5 text-primary" aria-hidden="true" />
-              <h3 className="text-lg font-semibold">{t(`flows.${key}.title`)}</h3>
-              <p className="mt-2 max-w-md leading-relaxed text-text-muted">
+              <Icon className="mb-3 size-5 text-text-subtle" aria-hidden="true" />
+              <h3 className="text-[15px] font-semibold">{t(`flows.${key}.title`)}</h3>
+              <p className="mt-1.5 max-w-md text-[14.5px] leading-[23px] text-text-muted">
                 {t(`flows.${key}.description`)}
               </p>
             </div>
           ))}
         </div>
       </section>
+
       <section
         id="sending-api"
-        className="grid scroll-mt-20 gap-6 border-t border-border py-12 md:grid-cols-2 md:py-16"
+        className="grid scroll-mt-20 gap-6 border-t border-divider py-12 md:grid-cols-2"
       >
         <div>
-          <h2 className="font-serif text-3xl tracking-tight md:text-4xl">{t('sample.title')}</h2>
-          <p className="mt-4 max-w-md leading-relaxed text-text-muted">{t('sample.description')}</p>
+          <h2 className="text-[22px] font-semibold tracking-[-0.025em]">{t('sample.title')}</h2>
+          <p className="mt-2 max-w-md text-[14.5px] leading-[23px] text-text-muted">
+            {t('sample.description')}
+          </p>
           <Button asChild variant="link" className="mt-4 px-0">
-            <Link href="/console/developers">
+            <Link href={ROUTES.CONSOLE.DEVELOPERS}>
               {t('sample.action')}
               <ArrowRight aria-hidden="true" />
             </Link>
@@ -153,11 +113,42 @@ export default async function HomePage() {
         <pre
           tabIndex={0}
           aria-label={t('sample.title')}
-          className="min-w-0 overflow-x-auto rounded-xl border border-border bg-bg-subtle p-5 text-xs leading-relaxed sm:text-sm"
+          className="focus-ring min-w-0 overflow-x-auto rounded-xl bg-[#1C1B20] px-5 py-[18px] font-mono text-[12.5px] leading-5 text-[#EDEDEF]"
         >
           <code>{receiptRequest}</code>
         </pre>
       </section>
+    </div>
+  );
+}
+
+/** One kind of space, with the sort of thing that lives in it. */
+function SpacePanel({
+  title,
+  description,
+  items,
+  className,
+}: {
+  title: string;
+  description: string;
+  items: ReadonlyArray<{ key: string; name: string; note: string }>;
+  className: string;
+}) {
+  return (
+    <div className={cn('min-w-0 rounded-[20px] p-5 sm:p-8', className)}>
+      <h2 className="text-[22px] font-semibold tracking-[-0.025em]">{title}</h2>
+      <p className="mt-2 text-[14.5px] leading-[22px] text-text-subtle">{description}</p>
+      <ul className="mt-5 space-y-2">
+        {items.map(item => (
+          <li
+            key={item.key}
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 rounded-xl bg-bg-surface px-3.5 py-3 text-[13.5px]"
+          >
+            <span className="font-medium">{item.name}</span>
+            <span className="text-text-muted">{item.note}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

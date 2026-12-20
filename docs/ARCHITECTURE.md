@@ -110,8 +110,8 @@ Browser feature -> /api allowlist Route Handler -> bounded server-only API clien
 `web/src/server/api-adapter/` owns credentials, trusted client-IP parsing, timeout, bounded upstream
 JSON, safe response headers, and generic display copy. It accepts code-owned relative paths only;
 do not replace the allowlist with a catch-all proxy. The optional organization feature is selected
-with `NEXT_PUBLIC_OPTIONAL_FEATURES=organization`, derives the active organization from
-`/console/organizations/:id`, and forwards `Organization-Id` to context-scoped operations. Explicit
+with `NEXT_PUBLIC_OPTIONAL_FEATURES=organization`, derives the active organization from the address
+(`?org=`, then the tab's last space), and forwards `Organization-Id` to context-scoped operations. Explicit
 member, invitation, ownership-transfer, and token-acceptance handlers map to fixed upstream paths;
 the invitation token exists only in a same-origin POST body, and the one-time invitation link a
 create or resend returns to its manager lives only in that confirmation's component state. The

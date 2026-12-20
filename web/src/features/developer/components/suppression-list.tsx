@@ -65,7 +65,7 @@ export function SuppressionList({ organizationId }: { organizationId: number }) 
   return (
     <section aria-labelledby="developer-suppressions-title" className="space-y-4">
       <div>
-        <h2 id="developer-suppressions-title" className="text-base font-semibold">
+        <h2 id="developer-suppressions-title" className="text-[15px] font-semibold tracking-[-0.015em]">
           {t('limits.suppressions.title')}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('limits.suppressions.description')}</p>

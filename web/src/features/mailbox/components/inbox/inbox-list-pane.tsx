@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, type RefObject } from 'react';
+import { lazy, Suspense, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Inbox } from 'lucide-react';
 
@@ -69,7 +69,6 @@ export function InboxListPane({
   id,
   organizationId,
   title,
-  subtitle,
   narrowedTo,
   urlState,
   counts,
@@ -99,7 +98,8 @@ export function InboxListPane({
   onBox,
   onOpenRow,
   onLoadMore,
-  onShowSidebar,
+  heading,
+  headerActions,
   onReconnectWithPassword,
   mailboxHref,
   checkedIds,
@@ -117,7 +117,6 @@ export function InboxListPane({
   id: string;
   organizationId: number;
   title: string;
-  subtitle: string | undefined;
   narrowedTo: Mailbox | null;
   urlState: InboxUrlState;
   counts: InboxCounts | undefined;
@@ -147,7 +146,9 @@ export function InboxListPane({
   onBox: (mailboxId: number) => void;
   onOpenRow: (rowId: number) => void;
   onLoadMore: () => void;
-  onShowSidebar: () => void;
+  /** The title as the menu of views, and the mailboxes listed with Compose. */
+  heading: ReactNode;
+  headerActions: ReactNode;
   onReconnectWithPassword: (preset: ExternalConnectPreset) => void;
   mailboxHref: (mailboxId: number) => string;
   checkedIds?: ReadonlySet<number>;
@@ -272,18 +273,18 @@ export function InboxListPane({
       id={id}
       aria-label={title}
       className={cn(
-        'my-2.5 ml-2.5 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface max-lg:mr-2.5 md:ml-0',
-        'lg:w-[var(--inbox-list-width,380px)] lg:max-w-[var(--inbox-list-max)] lg:flex-none lg:rounded-r-none lg:border-y-0 lg:border-r-0 xl:w-[var(--inbox-list-width,470px)]',
+        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg-surface',
+        'lg:w-[var(--inbox-list-width,380px)] lg:max-w-[var(--inbox-list-max)] lg:flex-none xl:w-[var(--inbox-list-width,420px)]',
         openItem && 'max-lg:hidden'
       )}
     >
       <InboxListHeader
         onRefresh={onRefresh}
         refreshing={!zoneReady || inboxFetching}
-        title={title}
-        mailboxSelected={narrowedTo !== null}
+        title={heading}
+        actions={headerActions}
+        narrowedTo={urlState.box === null && urlState.role === null ? null : title}
         copyAddress={narrowedTo?.address ?? null}
-        subtitle={subtitle}
         unread={urlState.unread}
         unreadCount={listingUnread(counts, urlState)}
         onUnreadChange={unread => onSetListing({ [TAB_PARAM]: unread ? UNREAD_TAB : null })}
@@ -303,7 +304,6 @@ export function InboxListPane({
             ? undefined
             : () => onSetListing({ [BOX_PARAM]: null, [ROLE_PARAM]: null })
         }
-        onShowSidebar={onShowSidebar}
         searchRef={searchRef}
         copilotOpen={copilotOpen}
         onToggleCopilot={onToggleCopilot}

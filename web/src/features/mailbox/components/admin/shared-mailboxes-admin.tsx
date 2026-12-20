@@ -1,9 +1,21 @@
 'use client';
 
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Download, Inbox, MoreHorizontal, Pencil, Plus, Trash2, Upload, Users } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  Inbox,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageNote } from '@/components/common/page';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,6 +24,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -21,21 +40,26 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { AdminPage } from '@/features/mailbox/components/admin/admin-page';
 import { DeleteMailboxDialog } from '@/features/mailbox/components/admin/delete-mailbox-dialog';
+import { ExternalConnections } from '@/features/mailbox/components/admin/external-connections-admin';
 import { RenameMailboxDialog } from '@/features/mailbox/components/admin/rename-mailbox-dialog';
 import {
-  MailOrganizationBoundary,
   MailPageHeader,
   OrganizationLostState,
   useMailOrganizationId,
 } from '@/features/mailbox/components/mail-organization';
 import { EmptyState, ErrorAlert } from '@/features/mailbox/components/mail-shared';
+import { useOrganizationPeople, useUserNames } from '@/features/mailbox/components/mailbox-people';
 import {
   useExportMailboxes,
   useMailboxDirectory,
 } from '@/features/mailbox/hooks/use-mailbox-admin';
-import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
-import type { MailboxDirectoryEntry, MailboxDirectoryFilters } from '@/features/mailbox/types';
+import type {
+  MailboxDirectoryEntry,
+  MailboxDirectoryFilters,
+  MailboxType,
+} from '@/features/mailbox/types';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
@@ -64,18 +88,21 @@ type Dialog =
 type DialogKind = NonNullable<Dialog>['kind'];
 
 /**
- * Admin page of the organization's shared mailboxes: the 24-hour send total, a searchable,
- * cursor-paged table, and create, rename, members, delete, import, and export. Owners and admins
- * only; the API remains the authority for every change.
+ * Every address the team owns: the 24-hour send total, a searchable, cursor-paged table, and
+ * create, rename, members, delete, import, and export; then the outside accounts connected to the
+ * team. Owners and admins only; the API remains the authority for every change.
  */
 export function SharedMailboxesAdmin() {
   const t = useT('mailbox');
-  const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader title={t('admin.title')} description={t('admin.description')} scope={scope} />
-      <MailOrganizationBoundary scope={scope}>{() => <SharedMailboxes />}</MailOrganizationBoundary>
-    </div>
+    <AdminPage title={t('admin.title')} description={t('admin.description')}>
+      {() => (
+        <>
+          <Mailboxes />
+          <ExternalConnections />
+        </>
+      )}
+    </AdminPage>
   );
 }
 
@@ -88,11 +115,16 @@ function useDebounced(value: string, delay: number): string {
   return debounced;
 }
 
-function SharedMailboxes() {
+const ANY_TYPE = 'any';
+
+function Mailboxes() {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   const [search, setSearch] = useState('');
   const query = useDebounced(search.trim(), SEARCH_DEBOUNCE_MS);
+  const [type, setType] = useState<MailboxType | null>(null);
+  const people = useOrganizationPeople(organizationId, true);
+  const nameOf = useUserNames(people.items);
   // Cursors of the pages before the current one; the first page has none.
   const [cursors, setCursors] = useState<string[]>([]);
   const [searched, setSearched] = useState(query);
@@ -107,17 +139,20 @@ function SharedMailboxes() {
     setSearched(query);
     setCursors([]);
   }
+  const filtering = query !== '' || type !== null;
 
-  const filters: MailboxDirectoryFilters =
-    query === '' ? { type: 'shared' } : { type: 'shared', q: query };
+  const filters: MailboxDirectoryFilters = {
+    ...(type ? { type } : {}),
+    ...(query === '' ? {} : { q: query }),
+  };
   const cursor = cursors.at(-1);
   const directory = useMailboxDirectory(organizationId, filters, cursor);
   const meta = directory.data?.meta;
   const items = directory.data?.items ?? [];
 
-  const runExport = async () => {
+  const runExport = async (exported: MailboxType) => {
     try {
-      await exportMailboxes.mutateAsync('shared');
+      await exportMailboxes.mutateAsync(exported);
       toast.success(t('admin.exported'));
     } catch (failure) {
       toast.error(t(resolveMailboxErrorKey(failure)));
@@ -127,52 +162,83 @@ function SharedMailboxes() {
   if (isOrganizationLost(directory.error)) return <OrganizationLostState />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground" title={t('admin.quotaHint')}>
+    <>
+      <MailPageHeader title={t('admin.title')} description={t('admin.description')}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              icon={<Download className="size-4" />}
+              loading={exportMailboxes.isPending}
+            >
+              {t('admin.export')}
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => void runExport('shared')}>
+              {t('admin.exportShared')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void runExport('personal')}>
+              {t('admin.exportPersonal')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          icon={<Upload className="size-4" />}
+          onClick={() => setDialog({ kind: 'import' })}
+        >
+          {t('admin.import')}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          icon={<Plus className="size-4" />}
+          onClick={() => setDialog({ kind: 'create' })}
+        >
+          {t('admin.create')}
+        </Button>
+      </MailPageHeader>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          aria-label={t('admin.search')}
+          placeholder={t('admin.search')}
+          className="w-full sm:w-80"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+        />
+        <Select
+          value={type ?? ANY_TYPE}
+          onValueChange={next => {
+            setType(next === ANY_TYPE ? null : (next as MailboxType));
+            setCursors([]);
+          }}
+        >
+          <SelectTrigger aria-label={t('admin.columns.type')} className="w-full sm:w-auto">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY_TYPE}>{t('admin.anyType')}</SelectItem>
+            <SelectItem value="shared">{t('admin.types.shared')}</SelectItem>
+            <SelectItem value="personal">{t('admin.types.personal')}</SelectItem>
+          </SelectContent>
+        </Select>
+        <p
+          className="text-[13px] text-text-muted tabular-nums sm:ml-auto"
+          title={t('admin.quotaHint')}
+        >
           {meta
             ? t('admin.quota', { sent: meta.sent_last_24h, limit: meta.daily_send_limit })
             : null}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            icon={<Download className="size-4" />}
-            loading={exportMailboxes.isPending}
-            onClick={() => void runExport()}
-          >
-            {t('admin.export')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            icon={<Upload className="size-4" />}
-            onClick={() => setDialog({ kind: 'import' })}
-          >
-            {t('admin.import')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            icon={<Plus className="size-4" />}
-            onClick={() => setDialog({ kind: 'create' })}
-          >
-            {t('admin.create')}
-          </Button>
-        </div>
       </div>
-
-      <Input
-        type="search"
-        aria-label={t('admin.search')}
-        placeholder={t('admin.search')}
-        className="max-w-sm"
-        value={search}
-        onChange={event => setSearch(event.target.value)}
-      />
 
       {directory.isPending ? (
         <Skeleton className="h-48 w-full" aria-hidden="true" />
@@ -185,32 +251,33 @@ function SharedMailboxes() {
       ) : items.length === 0 && cursors.length === 0 ? (
         <EmptyState
           icon={<Inbox className="size-5" aria-hidden="true" />}
-          title={query === '' ? t('admin.emptyTitle') : t('admin.noMatches')}
-          description={query === '' ? t('admin.empty') : undefined}
+          title={filtering ? t('admin.noMatches') : t('admin.emptyTitle')}
+          description={filtering ? undefined : t('admin.empty')}
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('admin.columns.name')}</TableHead>
-                <TableHead>{t('admin.columns.address')}</TableHead>
-                <TableHead className="text-right">{t('admin.columns.members')}</TableHead>
-                <TableHead className="text-right">{t('admin.columns.sent')}</TableHead>
-                <TableHead className="text-right">{t('admin.columns.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map(mailbox => (
-                <MailboxRow
-                  key={mailbox.id}
-                  mailbox={mailbox}
-                  onAction={kind => setDialog({ kind, mailbox })}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('admin.columns.name')}</TableHead>
+              <TableHead>{t('admin.columns.type')}</TableHead>
+              <TableHead>{t('admin.columns.members')}</TableHead>
+              <TableHead className="text-right">{t('admin.columns.sent')}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t('admin.columns.actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(mailbox => (
+              <MailboxRow
+                key={mailbox.id}
+                mailbox={mailbox}
+                owner={mailbox.owner_user_id === null ? null : nameOf(mailbox.owner_user_id)}
+                onAction={kind => setDialog({ kind, mailbox })}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {/* One page needs no pager. */}
@@ -239,6 +306,8 @@ function SharedMailboxes() {
           </Button>
         </div>
       ) : null}
+
+      <PageNote>{t('admin.note')}</PageNote>
 
       {opened.has('create') ? (
         <Suspense fallback={null}>
@@ -273,29 +342,43 @@ function SharedMailboxes() {
           if (items.length === 1) setCursors(previous => previous.slice(0, -1));
         }}
       />
-    </div>
+    </>
   );
 }
 
 function MailboxRow({
   mailbox,
+  owner,
   onAction,
 }: {
   mailbox: MailboxDirectoryEntry;
+  /** The one person a personal mailbox belongs to. */
+  owner: string | null;
   onAction: (kind: 'rename' | 'members' | 'delete') => void;
 }) {
   const t = useT('mailbox');
   return (
     <TableRow>
-      <TableCell className="font-medium">
-        {mailbox.display_name === '' ? (
-          <span className="text-muted-foreground">{t('admin.noName')}</span>
+      <TableCell>
+        <p className="font-medium text-text-main">
+          {mailbox.display_name === '' ? (
+            <span className="font-normal text-text-muted">{t('admin.noName')}</span>
+          ) : (
+            mailbox.display_name
+          )}
+        </p>
+        <p className="text-[13px] text-text-muted">{mailbox.address}</p>
+      </TableCell>
+      <TableCell className="text-text-subtle">{t(`admin.types.${mailbox.type}`)}</TableCell>
+      <TableCell className="text-text-subtle">
+        {mailbox.awaiting_handover ? (
+          <Badge variant="warning">{t('admin.needsPerson')}</Badge>
+        ) : mailbox.type === 'personal' ? (
+          owner
         ) : (
-          mailbox.display_name
+          t('admin.memberCount', { count: mailbox.member_count })
         )}
       </TableCell>
-      <TableCell className="font-mono text-xs">{mailbox.address}</TableCell>
-      <TableCell className="text-right tabular-nums">{mailbox.member_count}</TableCell>
       <TableCell className="text-right tabular-nums">{mailbox.sent_last_24h}</TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
@@ -324,10 +407,12 @@ function MailboxRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onAction('members')}>
-                <Users />
-                {t('admin.manageMembers')}
-              </DropdownMenuItem>
+              {mailbox.type === 'shared' ? (
+                <DropdownMenuItem onSelect={() => onAction('members')}>
+                  <Users />
+                  {t('admin.manageMembers')}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem variant="destructive" onSelect={() => onAction('delete')}>
                 <Trash2 />
                 {t('admin.delete')}

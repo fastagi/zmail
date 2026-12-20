@@ -3,40 +3,46 @@ import type { SiteMessages } from './en-US';
 
 const messages = {
   nav: {
-    home: '产品概览',
+    label: '网站',
     docs: '文档',
-    console: '控制台',
+    console: '打开 Zmail',
   },
   footer: {
-    tagline: '自有域名团队邮箱',
+    tagline: '个人和团队邮箱',
     copyright: '© {year} Zmail',
   },
   hero: {
-    title: '用自己的域名，和客户通信。',
+    title: '自己的邮件和团队的邮件，各归各处。',
     description:
-      '从产品更新、客户回信，到应用自动发送的收据，每封邮件都用客户熟悉的公司地址。团队可以在同一个工作区处理这些往来。',
+      '在只有你能看到的空间里收发个人邮件；用团队自己的域名处理客服、群发和应用发信。',
     primary: '创建账号',
-    secondary: '查看发信 API',
+    secondary: '阅读文档',
   },
-  preview: {
-    update: '产品更新',
-    releaseSubject: '秋季产品更新',
-    releaseBody:
-      '现在可以按月查看报表了。在「报表」里选好日期，就能查看团队当月的数据，也可以导出一份分享给同事。',
-    address: 'support@atlas.example',
-    label: '示例会话',
-    inbox: '团队收件箱',
-    subject: '回复：秋季产品更新',
-    sender: 'Maya Chen',
-    question: '新报表很好用。可以导出上个月的数据吗？',
-    reply: 'Maya，可以的。打开「报表」，选择上个月，再点击「导出」就好。',
-    team: 'Atlas 支持团队',
+  spaces: {
+    personal: {
+      title: '个人空间',
+      description: '所有邮箱账号集中到一个收件箱，别人都打不开。',
+      items: {
+        gmail: { name: 'Gmail', note: '收信和回复' },
+        outlook: { name: 'Outlook', note: '收信和回复' },
+        imap: { name: '任意 IMAP 邮箱', note: 'iCloud、QQ、163 等' },
+      },
+    },
+    team: {
+      title: '团队',
+      description: '在自己的域名上共用地址，每个人能看什么一清二楚。',
+      items: {
+        help: '一起回复客户',
+        billing: '从应用发送收据',
+        news: '群发产品更新',
+      },
+    },
   },
   sample: {
     title: '用 HTTP 发一封订单收据',
     description:
       '将示例发件地址换成你的邮箱，使用具备 mail:send 权限的密钥，并为每笔订单指定独立的幂等键。',
-    action: '进入开发者控制台',
+    action: '打开开发者页面',
   },
   flows: {
     heading: '团队怎样使用 Zmail',

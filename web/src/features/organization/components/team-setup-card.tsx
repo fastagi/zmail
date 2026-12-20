@@ -11,14 +11,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ROUTES } from '@/constants/routes';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
-import { useWorkspaceModeStore } from '@/features/mailbox/stores/workspace-mode';
-import { useCreateOrganization } from '@/features/organization/hooks/use-organizations';
+import {
+  useCreateOrganization,
+  useEnsurePersonalOrganization,
+} from '@/features/organization/hooks/use-organizations';
 import { createOrganizationSchema } from '@/features/organization/schemas';
 import type { Organization } from '@/features/organization/types';
 import {
   hasOrganizationFieldError,
   resolveOrganizationErrorKey,
 } from '@/features/organization/utils/organization-error';
+import { spaceHref } from '@/features/organization/utils/space-href';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
@@ -27,13 +30,7 @@ const ClaimPublicMailboxCard = lazy(async () => ({
     .ClaimPublicMailboxCard,
 }));
 
-function SimplePersonalModeHero({
-  onStart,
-  isPending,
-}: {
-  onStart: () => void;
-  isPending: boolean;
-}) {
+function SimplePersonalHero({ onStart, isPending }: { onStart: () => void; isPending: boolean }) {
   const t = useT('organization');
   return (
     <div className="rounded-xl bg-well p-4 sm:p-5">
@@ -69,7 +66,7 @@ function QueryAwarePersonalHero({
 
   if (canClaim && options.data) {
     return (
-      <Suspense fallback={<SimplePersonalModeHero onStart={onStart} isPending={isPending} />}>
+      <Suspense fallback={<SimplePersonalHero onStart={onStart} isPending={isPending} />}>
         <ClaimPublicMailboxCard
           options={options.data}
           variant="hero"
@@ -80,7 +77,7 @@ function QueryAwarePersonalHero({
     );
   }
 
-  return <SimplePersonalModeHero onStart={onStart} isPending={isPending} />;
+  return <SimplePersonalHero onStart={onStart} isPending={isPending} />;
 }
 
 /**
@@ -92,37 +89,24 @@ export function TeamSetupCard({ className }: { className?: string }) {
   const titleId = useId();
   const router = useRouter();
   const queryClient = useContext(QueryClientContext);
-  const setMode = useWorkspaceModeStore(state => state.setMode);
-  const personalMutation = useCreateOrganization();
+  const personalMutation = useEnsurePersonalOrganization();
 
-  const startPersonalMode = () => {
+  const startPersonal = () => {
     if (personalMutation.isPending) return;
-    personalMutation.mutate(
-      { name: 'Personal' },
-      {
-        onSuccess: organization => {
-          setMode('personal');
-          router.push(`${ROUTES.CONSOLE.MAILBOXES}?org=${organization.id}`);
-        },
-      }
-    );
+    personalMutation.mutate(undefined, {
+      onSuccess: organization => router.push(spaceHref(organization)),
+    });
   };
 
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-[14px] bg-card shadow-hairline p-6 text-left sm:p-8', className)}
+      className={cn('rounded-2xl bg-bg-surface p-6 text-left shadow-hairline sm:p-8', className)}
     >
       {queryClient ? (
-        <QueryAwarePersonalHero
-          onStart={startPersonalMode}
-          isPending={personalMutation.isPending}
-        />
+        <QueryAwarePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
       ) : (
-        <SimplePersonalModeHero
-          onStart={startPersonalMode}
-          isPending={personalMutation.isPending}
-        />
+        <SimplePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
       )}
 
       <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
@@ -150,13 +134,16 @@ export function TeamSetupCard({ className }: { className?: string }) {
 /**
  * The team name form on its own. Without `onCreated` it goes on to the new team's first mailbox;
  * the console home's setup guide passes `onCreated` and stays where it is, on the next step.
+ * `showInvitedHint` is off where the page itself says what an invited person should do.
  */
 export function TeamSetupForm({
   className,
   onCreated,
+  showInvitedHint = true,
 }: {
   className?: string;
   onCreated?: (organization: Organization) => void;
+  showInvitedHint?: boolean;
 }) {
   const t = useT('organization');
   const router = useRouter();
@@ -219,7 +206,9 @@ export function TeamSetupForm({
           </Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t('setup.invited')}</p>
+      {showInvitedHint ? (
+        <p className="text-xs text-muted-foreground">{t('setup.invited')}</p>
+      ) : null}
     </form>
   );
 }

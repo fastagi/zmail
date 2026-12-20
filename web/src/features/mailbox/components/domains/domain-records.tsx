@@ -20,6 +20,7 @@ import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
 const purposeKey = {
+  verification: 'domain.purposeVerification',
   receiving: 'domain.purposeReceiving',
   sending: 'domain.purposeSending',
   dmarc: 'domain.purposeDmarc',
@@ -89,6 +90,7 @@ export function RecordHelp({ domain }: { domain: MailDomain }) {
   const purposes = new Set(domain.records.map(record => record.purpose));
   const titleId = `mail-domain-${domain.id}-records-help`;
   const lines = [
+    purposes.has('verification') ? t('domain.recordHelpVerification') : null,
     purposes.has('receiving') ? t('domain.recordHelpReceiving', { domain: domain.name }) : null,
     purposes.has('sending') ? t('domain.recordHelpSending') : null,
     purposes.has('dmarc') ? t('domain.recordHelpDmarc') : null,

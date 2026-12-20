@@ -63,6 +63,10 @@ const moduleRegistry: ModuleRegistry = {
     'zh-Hans': () => import('./modules/webhook/zh-Hans'),
     'en-US': () => import('./modules/webhook/en-US'),
   },
+  account: {
+    'zh-Hans': () => import('./modules/account/zh-Hans'),
+    'en-US': () => import('./modules/account/en-US'),
+  },
   settings: {
     'zh-Hans': () => import('./modules/settings/zh-Hans'),
     'en-US': () => import('./modules/settings/en-US'),

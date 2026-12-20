@@ -10361,7 +10361,8 @@ paths:
           description: '`all` is inbound mail in `default` (every Inbox). `today` is inbound mail outside the
             trash that arrived since the start of today in `tz`. `pending` is mail of both directions the
             caller starred, outside `archive` and the trash. `sent` is outbound mail in `default` (every
-            Sent). Defaults to `all`.'
+            Sent). `snoozed` is mail outside the trash whose snooze has not ended. `archive` is inbound
+            mail in `archive`. Defaults to `all`.'
           schema:
             $ref: '#/components/schemas/InboxView'
         - name: role_id
@@ -21085,12 +21086,15 @@ components:
       type: string
       description: A unified inbox view. `all` is inbound mail in `default`; `today` is inbound mail outside
         the trash that arrived today; `pending` is mail the caller starred outside `archive` and the
-        trash, both directions; `sent` is outbound mail in `default`.
+        trash, both directions; `sent` is outbound mail in `default`; `snoozed` is mail outside the trash
+        whose snooze has not ended; `archive` is inbound mail in `archive`.
       enum:
         - all
         - today
         - pending
+        - snoozed
         - sent
+        - archive
     InboxItem:
       type: object
       additionalProperties: false
@@ -24107,7 +24111,9 @@ components:
       properties:
         purpose:
           type: string
+          description: '`verification` proves ownership to Amazon SES and exists only with `dns_mode` `external_dns_ses`.'
           enum:
+            - verification
             - receiving
             - sending
             - dmarc
@@ -24118,6 +24124,10 @@ components:
         name:
           type: string
           description: Fully qualified record name.
+          maxLength: 255
+        relative_name:
+          type: string
+          description: The name below the DNS zone, as DNS hosts ask for it. Only own-DNS records carry it.
           maxLength: 255
         content:
           type: string

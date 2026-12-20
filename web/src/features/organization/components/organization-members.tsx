@@ -1,16 +1,8 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
-import {
-  AlertCircle,
-  ArrowRightLeft,
-  LogOut,
-  MoreHorizontal,
-  RefreshCw,
-  UserMinus,
-} from 'lucide-react';
+import { AlertCircle, MoreHorizontal, RefreshCw, UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -48,15 +40,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ROUTES } from '@/constants/routes';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { MemberFeatureToggles } from '@/features/organization/components/member-feature-toggles';
-import { RoleBadge } from '@/features/organization/components/organization-directory';
+import { RoleBadge } from '@/features/organization/components/role-badge';
 import {
-  useForgetOrganization,
   useOrganizationMembers,
   useRemoveOrganizationMember,
-  useTransferOrganizationOwnership,
   useUpdateOrganizationMember,
   useUpdateOrganizationMemberFeatures,
 } from '@/features/organization/hooks/use-organizations';
@@ -69,26 +58,17 @@ import { formatOrganizationDate } from '@/features/organization/utils/format-org
 import { resolveOrganizationErrorKey } from '@/features/organization/utils/organization-error';
 import { useT } from '@/i18n';
 
-type PendingMemberAction =
-  | { kind: 'leave'; member: OrganizationMember }
-  | { kind: 'remove'; member: OrganizationMember }
-  | { kind: 'transfer'; member: OrganizationMember };
-
 export function OrganizationMembers({
   context,
-  headerAction,
-  memberDetail,
+  memberMailboxes,
 }: {
   context: OrganizationContext;
-  /** An optional action beside the heading, such as the mailbox roster import. */
-  headerAction?: ReactNode;
-  /** An optional line under a member's name, such as their personal mailbox addresses. */
-  memberDetail?: (member: OrganizationMember) => ReactNode;
+  /** The mailboxes a member has to themselves, when the mailbox feature is on. */
+  memberMailboxes?: (member: OrganizationMember) => ReactNode;
 }) {
   const t = useT('organization');
   const common = useT('common');
   const locale = useLocale();
-  const router = useRouter();
   const query = useOrganizationMembers(context.organization_id);
   const roleMutation = useUpdateOrganizationMember(context.organization_id);
   const isMobile = useIsMobile();
@@ -96,24 +76,21 @@ export function OrganizationMembers({
     canChangeRole(context, member) ? (
       <Select
         value={member.role}
-        disabled={
-          roleMutation.isPending &&
-          roleMutation.variables?.memberId === member.id
-        }
-        onValueChange={(role) => {
+        disabled={roleMutation.isPending && roleMutation.variables?.memberId === member.id}
+        onValueChange={role => {
           roleMutation.reset();
-          roleMutation.mutate({
-            memberId: member.id,
-            input: { role: role as OrganizationInvitationRole },
-          }, {
-            onSuccess: () => toast.success(t('roleUpdateSuccess')),
-          });
+          roleMutation.mutate(
+            {
+              memberId: member.id,
+              input: { role: role as OrganizationInvitationRole },
+            },
+            {
+              onSuccess: () => toast.success(t('roleUpdateSuccess')),
+            }
+          );
         }}
       >
-        <SelectTrigger
-          size="sm"
-          aria-label={`${t('changeRole')}: ${member.username}`}
-        >
+        <SelectTrigger size="sm" aria-label={`${t('changeRole')}: ${member.username}`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -126,69 +103,28 @@ export function OrganizationMembers({
     );
   const featureMutation = useUpdateOrganizationMemberFeatures(context.organization_id);
   const removeMutation = useRemoveOrganizationMember(context.organization_id);
-  const transferMutation = useTransferOrganizationOwnership(context.organization_id);
-  const forgetOrganization = useForgetOrganization();
-  const [pendingAction, setPendingAction] = useState<PendingMemberAction>();
+  const [removing, setRemoving] = useState<OrganizationMember>();
 
-  const closeAction = () => {
-    setPendingAction(undefined);
+  const closeRemoval = () => {
+    setRemoving(undefined);
     removeMutation.reset();
-    transferMutation.reset();
   };
-
-  const confirmAction = () => {
-    if (!pendingAction) return;
-    if (pendingAction.kind === 'transfer') {
-      transferMutation.mutate(
-        { new_owner_member_id: pendingAction.member.id },
-        {
-          onSuccess: () => {
-            toast.success(t('transferOwnershipSuccess'));
-            closeAction();
-          },
-        }
-      );
-      return;
-    }
-
-    removeMutation.mutate(pendingAction.member.id, {
+  const confirmRemoval = () => {
+    if (!removing) return;
+    removeMutation.mutate(removing.id, {
       onSuccess: () => {
-        const leaving = pendingAction.kind === 'leave';
-        toast.success(
-          t(leaving ? 'leaveOrganizationSuccess' : 'removeMemberSuccess')
-        );
-        closeAction();
-        if (leaving) {
-          forgetOrganization(context.organization_id);
-          router.push(ROUTES.CONSOLE.ORGANIZATIONS);
-        }
+        toast.success(t('removeMemberSuccess'));
+        closeRemoval();
       },
     });
   };
 
-  const mutationError =
-    roleMutation.error ?? removeMutation.error ?? transferMutation.error;
-
   return (
-    <section className="py-6" aria-labelledby="organization-members-heading">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="organization-members-heading" className="text-base font-semibold">
-            {t('membersTitle')}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('membersDescription')}
-          </p>
-        </div>
-        {headerAction}
-      </div>
-
-      {mutationError && !pendingAction ? (
-        <Alert variant="destructive" className="mb-4">
+    <section className="space-y-4" aria-label={t('membersTitle')}>
+      {roleMutation.error ? (
+        <Alert variant="destructive">
           <AlertCircle aria-hidden="true" className="size-4" />
-          <AlertDescription>
-            {t(resolveOrganizationErrorKey(mutationError))}
-          </AlertDescription>
+          <AlertDescription>{t(resolveOrganizationErrorKey(roleMutation.error))}</AlertDescription>
         </Alert>
       ) : null}
       {query.isPending ? <MemberTableSkeleton /> : null}
@@ -210,124 +146,102 @@ export function OrganizationMembers({
         </Alert>
       ) : null}
       {query.data?.items.length === 0 ? (
-        <div className="border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl bg-well px-4 py-10 text-center text-sm text-text-muted">
           {t('noMembers')}
         </div>
       ) : null}
       {query.data && query.data.items.length > 0 ? (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('member')}</TableHead>
-                {isMobile ? null : <TableHead>{t('role')}</TableHead>}
-                <TableHead className="hidden sm:table-cell">{t('featuresColumn')}</TableHead>
-                <TableHead className="hidden 2xl:table-cell">{t('joinedAt')}</TableHead>
-                <TableHead className="w-14 text-right">
-                  <span className="sr-only">{t('actions')}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {query.data.items.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <div className="flex min-w-40 items-center gap-3 sm:min-w-52">
-                      <Avatar>
-                        {member.avatar ? (
-                          <AvatarImage
-                            src={member.avatar}
-                            alt={member.nickname || member.username}
-                          />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('member')}</TableHead>
+              {isMobile ? null : <TableHead>{t('role')}</TableHead>}
+              {memberMailboxes && !isMobile ? (
+                <TableHead>{t('team.ownMailboxes')}</TableHead>
+              ) : null}
+              <TableHead className="hidden sm:table-cell">{t('featuresColumn')}</TableHead>
+              <TableHead className="hidden 2xl:table-cell">{t('joinedAt')}</TableHead>
+              <TableHead className="w-14 text-right">
+                <span className="sr-only">{t('actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {query.data.items.map(member => (
+              <TableRow key={member.id}>
+                <TableCell>
+                  <div className="flex min-w-40 items-center gap-3 sm:min-w-52">
+                    <Avatar>
+                      {member.avatar ? (
+                        <AvatarImage src={member.avatar} alt={member.nickname || member.username} />
+                      ) : null}
+                      <AvatarFallback className="text-xs font-medium">
+                        {memberInitials(member)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium">
+                          {member.nickname || member.username}
+                        </span>
+                        {member.id === context.membership_id ? (
+                          <span className="text-xs text-muted-foreground">{t('you')}</span>
                         ) : null}
-                        <AvatarFallback className="text-xs font-medium">
-                          {memberInitials(member)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">
-                            {member.nickname || member.username}
-                          </span>
-                          {member.id === context.membership_id ? (
-                            <span className="text-xs text-muted-foreground">{t('you')}</span>
-                          ) : null}
-                        </div>
-                        {isGeneratedUsername(member.username) ? null : (
-                          <p className="truncate text-xs text-muted-foreground">
-                            @{member.username}
-                          </p>
-                        )}
-                        {memberDetail?.(member)}
                       </div>
+                      {isGeneratedUsername(member.username) ? null : (
+                        <p className="truncate text-xs text-muted-foreground">@{member.username}</p>
+                      )}
+                      {isMobile ? memberMailboxes?.(member) : null}
                     </div>
-                    {isMobile ? <div className="mt-2">{roleControl(member)}</div> : null}
-                    <MemberFeatureToggles
-                      context={context}
-                      member={member}
-                      mutation={featureMutation}
-                      className="mt-2 sm:hidden"
-                    />
-                  </TableCell>
-                  {isMobile ? null : <TableCell>{roleControl(member)}</TableCell>}
-                  <TableCell className="hidden sm:table-cell">
-                    <MemberFeatureToggles
-                      context={context}
-                      member={member}
-                      mutation={featureMutation}
-                      className="min-w-56"
-                    />
-                  </TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground 2xl:table-cell">
-                    {formatOrganizationDate(member.joined_at, locale)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <MemberActions
-                      context={context}
-                      member={member}
-                      onAction={setPendingAction}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                  </div>
+                  {isMobile ? <div className="mt-2">{roleControl(member)}</div> : null}
+                  <MemberFeatureToggles
+                    context={context}
+                    member={member}
+                    mutation={featureMutation}
+                    className="mt-2 sm:hidden"
+                  />
+                </TableCell>
+                {isMobile ? null : <TableCell>{roleControl(member)}</TableCell>}
+                {memberMailboxes && !isMobile ? (
+                  <TableCell className="max-w-60">{memberMailboxes(member)}</TableCell>
+                ) : null}
+                <TableCell className="hidden sm:table-cell">
+                  <MemberFeatureToggles
+                    context={context}
+                    member={member}
+                    mutation={featureMutation}
+                    className="min-w-56"
+                  />
+                </TableCell>
+                <TableCell className="hidden text-sm text-muted-foreground 2xl:table-cell">
+                  {formatOrganizationDate(member.joined_at, locale)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {canRemove(context, member) ? (
+                    <MemberActions member={member} onRemove={() => setRemoving(member)} />
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
 
-      <MemberActionDialog
-        action={pendingAction}
-        error={pendingAction?.kind === 'transfer' ? transferMutation.error : removeMutation.error}
-        loading={transferMutation.isPending || removeMutation.isPending}
-        onClose={closeAction}
-        onConfirm={confirmAction}
+      <RemoveMemberDialog
+        member={removing}
+        error={removeMutation.error}
+        loading={removeMutation.isPending}
+        onClose={closeRemoval}
+        onConfirm={confirmRemoval}
         commonCancel={common('cancel')}
       />
     </section>
   );
 }
 
-function MemberActions({
-  context,
-  member,
-  onAction,
-}: {
-  context: OrganizationContext;
-  member: OrganizationMember;
-  onAction: (action: PendingMemberAction) => void;
-}) {
+function MemberActions({ member, onRemove }: { member: OrganizationMember; onRemove: () => void }) {
   const t = useT('organization');
-  const self = member.id === context.membership_id;
-  const canLeave = self && member.role !== 'owner';
-  const canRemove =
-    !self &&
-    ((context.role === 'owner' && member.role !== 'owner') ||
-      (context.role === 'admin' && member.role === 'member'));
-  const canTransfer =
-    context.role === 'owner' && !self && member.role !== 'owner';
-
-  if (!canLeave && !canRemove && !canTransfer) return null;
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -344,44 +258,24 @@ function MemberActions({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {canTransfer ? (
-          <DropdownMenuItem onSelect={() => onAction({ kind: 'transfer', member })}>
-            <ArrowRightLeft />
-            {t('transferOwnership')}
-          </DropdownMenuItem>
-        ) : null}
-        {canRemove ? (
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => onAction({ kind: 'remove', member })}
-          >
-            <UserMinus />
-            {t('removeMember')}
-          </DropdownMenuItem>
-        ) : null}
-        {canLeave ? (
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => onAction({ kind: 'leave', member })}
-          >
-            <LogOut />
-            {t('leaveOrganization')}
-          </DropdownMenuItem>
-        ) : null}
+        <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+          <UserMinus />
+          {t('removeMember')}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function MemberActionDialog({
-  action,
+function RemoveMemberDialog({
+  member,
   commonCancel,
   error,
   loading,
   onClose,
   onConfirm,
 }: {
-  action?: PendingMemberAction;
+  member?: OrganizationMember;
   commonCancel: string;
   error: unknown;
   loading: boolean;
@@ -389,33 +283,17 @@ function MemberActionDialog({
   onConfirm: () => void;
 }) {
   const t = useT('organization');
-  const title = action?.kind === 'transfer'
-    ? 'transferOwnershipTitle'
-    : action?.kind === 'leave'
-      ? 'leaveOrganizationTitle'
-      : 'removeMemberTitle';
-  const description = action?.kind === 'transfer'
-    ? 'transferOwnershipDescription'
-    : action?.kind === 'leave'
-      ? 'leaveOrganizationDescription'
-      : 'removeMemberDescription';
-  const command = action?.kind === 'transfer'
-    ? 'transferOwnership'
-    : action?.kind === 'leave'
-      ? 'leaveOrganization'
-      : 'removeMember';
-
   return (
     <Dialog
-      open={Boolean(action)}
-      onOpenChange={(open) => {
+      open={Boolean(member)}
+      onOpenChange={open => {
         if (!open && !loading) onClose();
       }}
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(title)}</DialogTitle>
-          <DialogDescription>{t(description)}</DialogDescription>
+          <DialogTitle>{t('removeMemberTitle')}</DialogTitle>
+          <DialogDescription>{t('removeMemberDescription')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
           {error ? (
@@ -423,9 +301,7 @@ function MemberActionDialog({
               <AlertDescription>{t(resolveOrganizationErrorKey(error))}</AlertDescription>
             </Alert>
           ) : null}
-          <p className="text-sm font-medium">
-            {action?.member.nickname || action?.member.username}
-          </p>
+          <p className="text-sm font-medium">{member?.nickname || member?.username}</p>
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>
@@ -433,13 +309,8 @@ function MemberActionDialog({
               {commonCancel}
             </Button>
           </DialogClose>
-          <Button
-            type="button"
-            variant={action?.kind === 'transfer' ? 'default' : 'destructive'}
-            loading={loading}
-            onClick={onConfirm}
-          >
-            {t(command)}
+          <Button type="button" variant="destructive" loading={loading} onClick={onConfirm}>
+            {t('removeMember')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -447,15 +318,17 @@ function MemberActionDialog({
   );
 }
 
-function canChangeRole(
-  context: OrganizationContext,
-  member: OrganizationMember
-): boolean {
+/** Owners remove anyone but themselves; admins remove members. Leaving is a team setting. */
+function canRemove(context: OrganizationContext, member: OrganizationMember): boolean {
+  if (member.id === context.membership_id) return false;
   return (
-    context.role === 'owner' &&
-    member.id !== context.membership_id &&
-    member.role !== 'owner'
+    (context.role === 'owner' && member.role !== 'owner') ||
+    (context.role === 'admin' && member.role === 'member')
   );
+}
+
+function canChangeRole(context: OrganizationContext, member: OrganizationMember): boolean {
+  return context.role === 'owner' && member.id !== context.membership_id && member.role !== 'owner';
 }
 
 function memberInitials(member: OrganizationMember): string {
@@ -465,7 +338,7 @@ function memberInitials(member: OrganizationMember): string {
 
 function MemberTableSkeleton() {
   return (
-    <div className="space-y-3 rounded-md border p-4" aria-hidden="true">
+    <div className="space-y-3" aria-hidden="true">
       <Skeleton className="h-8 w-full" />
       <Skeleton className="h-12 w-full" />
       <Skeleton className="h-12 w-full" />

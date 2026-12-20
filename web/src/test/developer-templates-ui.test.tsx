@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeveloperConsole } from '@/features/developer';
 import { ApiErrorCode } from '@/http/codes';
@@ -82,6 +82,11 @@ vi.mock('@/features/api-key/services/api-key-service', () => ({
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 describe('developer console', () => {
+  // The tab loads on first open; loading it here keeps a busy machine from timing a test out.
+  beforeAll(async () => {
+    await import('@/features/developer/components/transactional-templates-tab');
+  });
+
   beforeEach(() => {
     window.sessionStorage.clear();
     toast.success.mockReset();
@@ -107,7 +112,14 @@ describe('developer console', () => {
       within(tablist)
         .getAllByRole('tab')
         .map(tab => tab.textContent)
-    ).toEqual(['Quick start', 'Templates', 'Send log', 'Limits & protection', 'Webhooks']);
+    ).toEqual([
+      'Quick start',
+      'API keys',
+      'Send log',
+      'Templates',
+      'Webhooks',
+      'Limits & protection',
+    ]);
     // Unknown values fall back to the first tab and live mode.
     expect(screen.getByRole('tab', { name: 'Quick start' })).toHaveAttribute(
       'aria-selected',
@@ -137,11 +149,16 @@ describe('developer console', () => {
     state.domains.data = [domain({ transactional_enabled: false })];
     renderConsole();
     expect(screen.getByText('Transactional mail is not enabled')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).toBeNull();
+    // API keys and webhooks do not depend on transactional mail, so the tabs stay.
+    expect(screen.getByRole('tab', { name: 'API keys' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();
   });
 
   it('member sees transactional templates read-only', async () => {
-    state.organizations.data = organizations('member');
+    // The developer grant opens the tab; without a scope the API refuses developer writes.
+    state.organizations.data = organizations('member', {
+      features: { ...memberGrants, developer: true },
+    });
     state.search = 'org=1&tab=templates';
     const { container } = renderConsole();
 
@@ -205,7 +222,9 @@ describe('developer console', () => {
     const list = await screen.findByRole('list', { name: 'Transactional templates' });
     expect(within(list).getByText('Out of scope')).toBeInTheDocument();
     expect(
-      screen.getByText('Its sender domain is no longer in your scope, so this template is read-only.')
+      screen.getByText(
+        'Its sender domain is no longer in your scope, so this template is read-only.'
+      )
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     // Creating stays possible inside the scope.
@@ -460,7 +479,9 @@ describe('developer console', () => {
   it('clears the new-template draft after saving', async () => {
     state.templates.data = [];
     state.search = 'org=1&tab=templates';
-    state.save.mutateAsync.mockResolvedValue(template({ id: 9, name: 'Login code', key: 'login-code' }));
+    state.save.mutateAsync.mockResolvedValue(
+      template({ id: 9, name: 'Login code', key: 'login-code' })
+    );
     renderConsole();
 
     fireEvent.click(await screen.findByRole('button', { name: 'New template' }));

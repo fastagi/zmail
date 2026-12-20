@@ -173,7 +173,7 @@ export function SendLogDetail({
   return (
     <section
       aria-label={t('detail.title', { template: templateLabel, to: entry.to_masked })}
-      className="min-w-0 space-y-3 rounded-md border p-4"
+      className="min-w-0 space-y-3 rounded-2xl bg-well p-4"
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

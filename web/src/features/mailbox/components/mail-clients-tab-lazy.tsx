@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * The mail apps settings tab, loaded only when it is shown: its dialogs, guides, and schemas stay
- * out of the settings page's first load.
+ * The mail apps panel, loaded only when it is shown: its dialogs, guides, and schemas stay
+ * out of the account page's first load.
  */
 export const LazyMailClientsTab = dynamic(
   () =>
