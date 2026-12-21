@@ -191,6 +191,8 @@ export interface MockMailboxStoreDependencies {
   memberEmails: (organizationId: number) => Map<number, string>;
   /** The organization half of a roster import: pending invitations and new ones. */
   rosterInviter: MockRosterInviter;
+  /** An organization's first mailbox gets a used-looking demo inbox instead of the welcome message. */
+  demoInbox: boolean;
 }
 
 /** One directory page as the route validated its query. */
