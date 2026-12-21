@@ -337,6 +337,42 @@ describe('the records', () => {
     expect(text.value).not.toMatch(/invite|token=|Ben/iu);
   });
 
+  it('names the DNS host it found and writes the records its way', async () => {
+    server.domains = [ownDNSDomain({ records: ownDNSRecords().slice(0, 2) })];
+    service.previewMailDomain.mockResolvedValue({
+      name: 'acme.example',
+      apex: 'acme.example',
+      existing_mx: [],
+      suggested_capability: 'send_receive',
+      detected_dns_provider: 'huawei_cloud',
+      has_cname_conflict: false,
+    });
+    open();
+    expect(await title('Add these records at Huawei Cloud')).toBeInTheDocument();
+    expect(screen.getByText(/Found from its name servers/u)).toBeInTheDocument();
+    expect(screen.getByText(/leave the host empty instead of typing @/u)).toBeInTheDocument();
+    expect(screen.getByText('(leave empty)')).toBeInTheDocument();
+    expect(screen.getByText('10 inbound-smtp.eu-west-1.amazonaws.com')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Huawei Cloud help page/u })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^https:\/\/support\.huaweicloud\.com\//u)
+    );
+
+    press('Ask a colleague to add them');
+    const text = (await screen.findByLabelText('Instructions')) as HTMLTextAreaElement;
+    expect(text.value).toContain('The DNS of this domain is at Huawei Cloud.');
+    expect(text.value).toContain('Host: (leave empty)');
+  });
+
+  it('asks where the DNS is when it could not tell', async () => {
+    server.domains = [ownDNSDomain({ records: ownDNSRecords().slice(0, 2) })];
+    service.previewMailDomain.mockRejectedValue(new Error('lookup failed'));
+    open();
+    expect(await title(/Add these records where you manage acme\.example/u)).toBeInTheDocument();
+    expect(await screen.findByText(/We couldn’t tell/u)).toBeInTheDocument();
+    expect(screen.getByText(/Some consoles want it empty/u)).toBeInTheDocument();
+  });
+
   it('shows new name servers only after the copied records were checked', async () => {
     const zone = {
       id: 3,

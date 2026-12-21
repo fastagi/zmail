@@ -113,10 +113,17 @@ func detectDNSProvider(nsHosts []string) string {
 		switch {
 		case dnsHostMatches(host, "alidns.com"), dnsHostMatches(host, "hichina.com"):
 			return "alibaba_cloud"
-		case dnsHostMatches(host, "dnspod.net"):
+		case dnsHostMatches(host, "dnspod.net"), dnsHostMatches(host, "dnspod.com"),
+			dnsHostMatches(host, "dnsv2.com"), dnsHostMatches(host, "dnsv3.com"),
+			dnsHostMatches(host, "dnsv4.com"), dnsHostMatches(host, "dnsv5.com"):
 			return "tencent_dnspod"
-		case dnsHostMatches(host, "hwclouddns.com"):
+		case dnsHostMatches(host, "hwclouddns.com"), dnsHostMatches(host, "huaweicloud-dns.com"),
+			dnsHostMatches(host, "huaweicloud-dns.cn"), dnsHostMatches(host, "huaweicloud-dns.net"),
+			dnsHostMatches(host, "huaweicloud-dns.org"), dnsHostMatches(host, "hwclouds-dns.com"),
+			dnsHostMatches(host, "hwclouds-dns.net"):
 			return "huawei_cloud"
+		case dnsHostMatches(host, "myhostadmin.net"):
+			return "west_cn"
 		case dnsHostMatches(host, "domaincontrol.com"):
 			return "godaddy"
 		case dnsHostMatches(host, "registrar-servers.com"):

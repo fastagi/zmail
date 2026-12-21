@@ -163,6 +163,9 @@ func (h *Handler) PreviewMailDomain(c *gin.Context) {
 		Apex:                preview.Apex,
 		ExistingMX:          preview.ExistingMX,
 		SuggestedCapability: string(preview.SuggestedCapability),
+		DetectedDNSProvider: preview.DetectedDNSProvider,
+		ExistingSPF:         preview.ExistingSPF,
+		HasCNAMEConflict:    preview.HasCNAMEConflict,
 	})
 }
 

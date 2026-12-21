@@ -24403,6 +24403,28 @@ components:
             maxLength: 253
         suggested_capability:
           $ref: '#/components/schemas/MailDomainCapability'
+        detected_dns_provider:
+          type: string
+          description: The DNS host found from the apex name servers, so a client can say where to add
+            the records. Omitted when none is recognized or the lookup failed; clients treat an unknown
+            value as none.
+          enum:
+            - alibaba_cloud
+            - tencent_dnspod
+            - huawei_cloud
+            - west_cn
+            - godaddy
+            - namecheap
+            - cloudflare
+        existing_spf:
+          type: string
+          description: The name's current SPF text, omitted when it has none. A new sender is merged into
+            it instead of a second SPF record.
+          maxLength: 4096
+        has_cname_conflict:
+          type: boolean
+          description: The name is a CNAME, which cannot also carry MX or TXT records; `false` when the
+            lookup failed.
     MailCloudflareChecksResponse:
       type: object
       required: [code, message, data]

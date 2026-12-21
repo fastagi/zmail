@@ -156,6 +156,11 @@ export class MockDomainStore {
         apex,
         existing_mx: existing,
         suggested_capability: existing.length > 0 ? 'send_only' : 'send_receive',
+        has_cname_conflict: false,
+        ...(mockDnsProvider(apex) ? { detected_dns_provider: mockDnsProvider(apex) } : {}),
+        ...(existing.length > 0
+          ? { existing_spf: 'v=spf1 include:spf.mail.example.net ~all' }
+          : {}),
       },
     };
   }
@@ -173,9 +178,11 @@ export class MockDomainStore {
       return { ok: false, error: 'limit' };
     }
     const apex = apexOf(name);
+    // A domain whose DNS host the mock knows keeps its DNS there and gets records to add by hand.
+    const ownDns = !operatorApexes.has(apex) && mockDnsProvider(apex) !== undefined;
     const zones = this.dependencies.zones;
     let zoneId: number | null = null;
-    if (!operatorApexes.has(apex)) {
+    if (!operatorApexes.has(apex) && !ownDns) {
       const existing = zones.findByApex(apex);
       if (existing && existing.organizationId !== organizationId) {
         return { ok: false, error: 'taken' };
@@ -196,8 +203,14 @@ export class MockDomainStore {
       zone_name: apex,
       capability,
       status: 'pending',
-      // No setup runs in a pending zone; elsewhere sending records still propagate.
-      records: zonePending ? [] : requiredRecords(name, capability, false),
+      ...(ownDns ? { dns_mode: 'external_dns_ses' as const } : {}),
+      // No setup runs in a pending zone; elsewhere sending records still propagate. Own DNS starts
+      // with the ownership record alone, as the API does.
+      records: ownDns
+        ? ownDnsRecords(name, apex, capability, 'ownership')
+        : zonePending
+          ? []
+          : requiredRecords(name, capability, false),
       setting_up: false,
       zone_check_limited: false,
       checked_at: now,
@@ -260,7 +273,24 @@ export class MockDomainStore {
   /** The setup and check in one: every record is in place, and a managed zone holds them. */
   private verify(state: DomainState): MailDomain {
     const now = this.dependencies.now().toISOString();
-    const records = requiredRecords(state.domain.name, state.domain.capability, true);
+    const own = state.domain.dns_mode === 'external_dns_ses';
+    // Own DNS takes two checks: the ownership record is found first, then the rest.
+    if (own && state.domain.status === 'pending' && state.domain.records.length <= 1) {
+      state.domain = {
+        ...state.domain,
+        records: ownDnsRecords(
+          state.domain.name,
+          state.domain.zone_name,
+          state.domain.capability,
+          'rest'
+        ),
+        checked_at: now,
+      };
+      return this.view(state);
+    }
+    const records = own
+      ? ownDnsRecords(state.domain.name, state.domain.zone_name, state.domain.capability, 'done')
+      : requiredRecords(state.domain.name, state.domain.capability, true);
     state.domain = {
       ...state.domain,
       status: 'verified',
@@ -367,5 +397,106 @@ function requiredRecords(
       content: 'v=DMARC1; p=none',
       status: 'ok',
     },
+  ];
+}
+
+/**
+ * A DNS host for a mock domain, so each guide can be seen locally: a word in the name picks one
+ * (`aliyun`, `dnspod`, `huawei`, `west`, `cloudflare`), and other `.cn` names use Alibaba Cloud.
+ */
+function mockDnsProvider(apex: string): string | undefined {
+  const hosts: [string, string][] = [
+    ['aliyun', 'alibaba_cloud'],
+    ['dnspod', 'tencent_dnspod'],
+    ['huawei', 'huawei_cloud'],
+    ['west', 'west_cn'],
+    ['cloudflare', 'cloudflare'],
+  ];
+  const match = hosts.find(([word]) => apex.includes(word));
+  if (match) return match[1];
+  return apex.endsWith('.cn') ? 'alibaba_cloud' : undefined;
+}
+
+/**
+ * The records an own-DNS domain needs, as Amazon SES would give them: the ownership record alone,
+ * then all of them with the rest still missing, then all found. An apex already has an SPF record
+ * from its other mail service, so its SPF is a change to that one.
+ */
+function ownDnsRecords(
+  name: string,
+  apex: string,
+  capability: MailDomainCapability,
+  stage: 'ownership' | 'rest' | 'done'
+): MailDomainRecord[] {
+  const relative = (host: string) => (host === apex ? '@' : host.slice(0, -(apex.length + 1)));
+  const record = (
+    fields: Omit<MailDomainRecord, 'relative_name' | 'status'>,
+    status: MailDomainRecord['status'] = stage === 'done' ? 'ok' : 'missing',
+    found?: string
+  ): MailDomainRecord => ({
+    ...fields,
+    relative_name: relative(fields.name),
+    status,
+    ...(found ? { found } : {}),
+  });
+  const ownership = record(
+    {
+      purpose: 'verification',
+      type: 'TXT',
+      name: `_zmail-verify.${name}`,
+      content: 'zmail-verify=mock-token-3f9a',
+    },
+    stage === 'ownership' ? 'missing' : 'ok'
+  );
+  if (stage === 'ownership') return [ownership];
+  const oldSpf =
+    name === apex && stage !== 'done' ? 'v=spf1 include:spf.mail.example.net ~all' : '';
+  return [
+    ownership,
+    ...(capability === 'send_receive'
+      ? [
+          record({
+            purpose: 'receiving' as const,
+            type: 'MX',
+            name,
+            content: 'inbound-smtp.us-east-1.amazonaws.com',
+            priority: 10,
+          }),
+        ]
+      : []),
+    ...['a1b2', 'c3d4', 'e5f6'].map(token =>
+      record({
+        purpose: 'sending' as const,
+        type: 'CNAME',
+        name: `${token}._domainkey.${name}`,
+        content: `${token}.dkim.amazonses.com`,
+      })
+    ),
+    record({
+      purpose: 'sending',
+      type: 'MX',
+      name: `zmail-bounce.${name}`,
+      content: 'feedback-smtp.us-east-1.amazonses.com',
+      priority: 10,
+    }),
+    record({
+      purpose: 'sending',
+      type: 'TXT',
+      name: `zmail-bounce.${name}`,
+      content: 'v=spf1 include:amazonses.com ~all',
+    }),
+    record(
+      {
+        purpose: 'sending',
+        type: 'TXT',
+        name,
+        content: oldSpf
+          ? 'v=spf1 include:spf.mail.example.net include:amazonses.com ~all'
+          : 'v=spf1 include:amazonses.com ~all',
+      },
+      stage === 'done' ? 'ok' : oldSpf ? 'conflict' : 'missing',
+      oldSpf
+    ),
+    record({ purpose: 'dmarc', type: 'TXT', name: `_dmarc.${name}`, content: 'v=DMARC1; p=none;' }),
   ];
 }

@@ -7,6 +7,12 @@ import {
   plainDnsText,
   recordsHandoff,
 } from '@/features/mailbox/utils/dns-handoff';
+import {
+  type DnsProviderGuide,
+  providerHost,
+  providerValue,
+  showsPriority,
+} from '@/features/mailbox/utils/dns-provider-guides';
 import { isSwitching } from '@/features/mailbox/utils/setup-step';
 import { useT } from '@/i18n';
 
@@ -16,8 +22,23 @@ import type { HandoffContent } from './handoff-dialog';
  * The instructions for whoever manages the domain's DNS, for where its setup stands. Only while the
  * switch is under way do they say to delete MX records: `oldHosts`, where those are known.
  */
-export function useHandoff(domain: MailDomain, oldHosts: readonly string[] = []): HandoffContent {
+export function useHandoff(
+  domain: MailDomain,
+  oldHosts: readonly string[] = [],
+  guide?: DnsProviderGuide
+): HandoffContent {
   const t = useT('mailbox');
+  // A known host gets its own reminders; otherwise the generic note about @ and line types.
+  const hostNote =
+    guide && guide.key !== 'other'
+      ? [
+          t('setup.provider.handoff', {
+            provider: t(`setup.provider.names.${guide.key}`),
+          }),
+          ...guide.tips.map(tip => `- ${t(`setup.provider.tips.${tip}`)}`),
+          ...(guide.docsUrl ? [guide.docsUrl] : []),
+        ].join('\n')
+      : t('setup.handoff.hostNote');
   const user = useCurrentUser();
   const name = [user?.name, user?.email].filter(Boolean).join(', ');
   const contact = name === '' ? '' : t('setup.handoff.contact', { name });
@@ -47,8 +68,16 @@ export function useHandoff(domain: MailDomain, oldHosts: readonly string[] = [])
           current: t('setup.check.now'),
           changeTo: t('setup.check.should'),
           editNote: t('setup.records.spfEdit'),
-          hostNote: t('setup.handoff.hostNote'),
+          hostNote,
           contact,
+          blank: t('setup.provider.blank'),
+          ...(guide
+            ? {
+                hostFor: record => providerHost(record, guide),
+                valueFor: record => providerValue(record, guide),
+                priorityFor: record => showsPriority(record, guide),
+              }
+            : {}),
         }),
   };
 }

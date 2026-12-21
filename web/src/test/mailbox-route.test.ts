@@ -1892,13 +1892,21 @@ describe('mailbox browser route boundary', () => {
       apex: 'example.org',
       existing_mx: ['mx1.provider.example', 'mx2.provider.example'],
       suggested_capability: 'send_only',
+      has_cname_conflict: false,
+      existing_spf: 'v=spf1 include:spf.mail.example.net ~all',
     });
     expect((await (await preview(route, { name: 'mail.example.org' })).json()).data).toEqual({
       name: 'mail.example.org',
       apex: 'example.org',
       existing_mx: [],
       suggested_capability: 'send_receive',
+      has_cname_conflict: false,
     });
+    // A word in the name picks the mock's DNS host, which keeps the domain's DNS there.
+    expect(
+      (await (await preview(route, { name: 'shop.aliyun-demo.cn' })).json()).data
+        .detected_dns_provider
+    ).toBe('alibaba_cloud');
     await expectError(
       await preview(route, { name: 'not a domain' }),
       422,
