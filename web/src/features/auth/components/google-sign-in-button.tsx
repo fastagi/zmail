@@ -18,12 +18,12 @@ export function GoogleSignInButton({ returnUrl }: GoogleSignInButtonProps) {
   const t = useT();
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 text-xs uppercase text-text-muted" aria-hidden="true">
+      <div className="flex items-center gap-3 text-xs text-text-muted" aria-hidden="true">
         <span className="h-px flex-1 bg-border" />
         {t.auth('orDivider')}
         <span className="h-px flex-1 bg-border" />
       </div>
-      <Button asChild variant="outline" className="w-full font-semibold">
+      <Button asChild variant="outline" size="lg" className="w-full">
         <a href={googleSignInStartHref(returnUrl)}>
           <GoogleMark />
           {t.auth('continueWithGoogle')}

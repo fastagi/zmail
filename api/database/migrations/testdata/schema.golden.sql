@@ -883,6 +883,7 @@ TABLE organizations
   COLUMN daily_send_limit integer
   COLUMN outbound_provider_policy character varying(32) NOT NULL DEFAULT 'cloudflare'::character varying
   COLUMN outbound_provider_next_ses boolean NOT NULL DEFAULT false
+  COLUMN kind character varying(16) NOT NULL DEFAULT 'team'::character varying
 
 TABLE password_reset_tokens
   COLUMN id bigint NOT NULL DEFAULT nextval('password_reset_tokens_id_seq'::regclass)
@@ -1504,6 +1505,7 @@ CONSTRAINT organization_memberships.fk_organization_memberships_user FOREIGN KEY
 CONSTRAINT organization_memberships.organization_memberships_pkey PRIMARY KEY (id)
 CONSTRAINT organization_memberships.organization_memberships_role_check CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'admin'::character varying, 'member'::character varying])::text[])))
 CONSTRAINT organizations.chk_organizations_daily_send_limit CHECK (((daily_send_limit IS NULL) OR ((daily_send_limit >= 1) AND (daily_send_limit <= 1000000))))
+CONSTRAINT organizations.chk_organizations_kind CHECK (((kind)::text = ANY ((ARRAY['team'::character varying, 'personal'::character varying])::text[])))
 CONSTRAINT organizations.chk_organizations_outbound_provider_policy CHECK (((outbound_provider_policy)::text = ANY ((ARRAY['cloudflare'::character varying, 'ses'::character varying, 'cloudflare_then_ses'::character varying, 'round_robin'::character varying])::text[])))
 CONSTRAINT organizations.fk_organizations_creator FOREIGN KEY (created_by) REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT
 CONSTRAINT organizations.organizations_pkey PRIMARY KEY (id)
@@ -1876,6 +1878,7 @@ INDEX CREATE INDEX idx_organization_memberships_user_created ON organization_mem
 INDEX CREATE INDEX idx_organization_memberships_user_role ON organization_memberships USING btree (user_id, role)
 INDEX CREATE UNIQUE INDEX organization_memberships_pkey ON organization_memberships USING btree (id)
 INDEX CREATE INDEX idx_organizations_created_by ON organizations USING btree (created_by)
+INDEX CREATE UNIQUE INDEX idx_organizations_personal_owner ON organizations USING btree (created_by) WHERE ((kind)::text = 'personal'::text)
 INDEX CREATE UNIQUE INDEX idx_organizations_slug ON organizations USING btree (slug)
 INDEX CREATE UNIQUE INDEX organizations_pkey ON organizations USING btree (id)
 INDEX CREATE INDEX idx_password_reset_tokens_expires_at ON password_reset_tokens USING btree (expires_at)

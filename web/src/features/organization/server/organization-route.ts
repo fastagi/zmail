@@ -137,6 +137,29 @@ export async function createOrganizationRoute(request: Request): Promise<NextRes
   });
 }
 
+export async function ensurePersonalOrganizationRoute(request: Request): Promise<NextResponse> {
+  const resolution = resolveOrganizationRoute();
+  if (!resolution.available) return resolution.response;
+  const guard = guardSameOriginMutation(request);
+  if (guard) return guard;
+  const authentication = await authenticateOrganizationBackend(resolution.backend);
+  if (!authentication.authenticated) return authentication.response;
+
+  if (authentication.backend === 'go-api') {
+    return forwardAuthenticatedGoApi(request, {
+      method: 'PUT',
+      path: 'organizations/personal',
+      accessToken: authentication.accessToken,
+    });
+  }
+  const { organization, created } = mockOrganizationStore.ensurePersonal(authentication.user);
+  return apiSuccessResponse(organization, {
+    status: created ? 201 : 200,
+    ...(created ? { message: 'created' } : {}),
+    headers: noStoreHeaders(),
+  });
+}
+
 export async function getOrganizationRoute(
   request: Request,
   rawOrganizationId: string
@@ -420,6 +443,12 @@ function mockOrganizationError(error: MockOrganizationStoreError): {
         status: 409,
         errorCode: ApiErrorCode.ORGANIZATION_INVITATION_ALREADY_PENDING,
         message: 'Organization invitation is already pending',
+      };
+    case 'organization_personal':
+      return {
+        status: 409,
+        errorCode: ApiErrorCode.ORGANIZATION_PERSONAL_SPACE,
+        message: 'A personal space cannot have other members',
       };
     case 'member_already_exists':
       return {

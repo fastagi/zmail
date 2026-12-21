@@ -43,13 +43,13 @@ export function BroadcastPreview({
   return (
     <section
       aria-label={t('broadcasts.previewTitle')}
-      className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start"
+      className="min-w-0 space-y-3 rounded-2xl bg-well p-4 sm:p-6 lg:sticky lg:top-4 lg:self-start"
     >
       <div className="space-y-1">
-        <h3 className="text-sm font-medium">{t('broadcasts.previewTitle')}</h3>
+        <h2 className="text-sm font-medium">{t('broadcasts.previewTitle')}</h2>
         <p className="text-xs text-muted-foreground">{t('broadcasts.previewHint')}</p>
       </div>
-      <p className="rounded-md border px-3 py-2 text-sm font-medium break-words">
+      <p className="rounded-xl bg-bg-surface px-3.5 py-2.5 text-sm font-medium break-words">
         {rendered.subject || '\u00A0'}
       </p>
       <Tabs value={tab} onValueChange={value => setChosenTab(value as 'html' | 'text')}>
@@ -58,11 +58,15 @@ export function BroadcastPreview({
           <TabsTrigger value="text">{t('templates.previewText')}</TabsTrigger>
         </TabsList>
         <TabsContent value="html" className="pt-2">
-          <MailHtmlFrame html={rendered.html} title={t('broadcasts.previewTitle')} />
+          <MailHtmlFrame
+            html={rendered.html}
+            title={t('broadcasts.previewTitle')}
+            allowRemoteImages
+          />
         </TabsContent>
         <TabsContent value="text" className="pt-2">
           {rendered.text ? (
-            <pre className="max-h-96 overflow-auto rounded-md border p-3 font-sans text-sm break-words whitespace-pre-wrap">
+            <pre className="max-h-96 overflow-auto rounded-xl bg-bg-surface p-3.5 font-sans text-sm break-words whitespace-pre-wrap">
               {rendered.text}
             </pre>
           ) : (
@@ -99,8 +103,10 @@ export function SharedValues({
   const fromContact = fields.filter(field => contactVariables.includes(field.name));
   const shared = fields.filter(field => !contactVariables.includes(field.name));
   return (
-    <fieldset className="space-y-3 rounded-md border p-3">
-      <legend className="px-1 text-sm font-medium">{t('broadcasts.values.title')}</legend>
+    <fieldset className="space-y-3 border-t border-divider pt-4">
+      <legend className="float-left w-full text-sm font-medium">
+        {t('broadcasts.values.title')}
+      </legend>
       <p className="text-xs text-muted-foreground">
         {fromContact.length > 0
           ? t('broadcasts.values.fromContact', {

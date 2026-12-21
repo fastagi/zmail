@@ -19,12 +19,33 @@ import type {
 } from '@/features/developer/schemas';
 
 /** The sections of the developer console, in tab order. */
-export const DEVELOPER_TABS = ['start', 'templates', 'logs', 'limits', 'webhooks'] as const;
+export const DEVELOPER_TABS = [
+  'start',
+  'api-keys',
+  'logs',
+  'templates',
+  'webhooks',
+  'limits',
+] as const;
 export type DeveloperTab = (typeof DEVELOPER_TABS)[number];
 
-/** The tabs the console shows: the Webhooks tab needs the `webhook` feature. */
-export function developerTabs(webhookEnabled: boolean): readonly DeveloperTab[] {
-  return webhookEnabled ? DEVELOPER_TABS : DEVELOPER_TABS.filter(tab => tab !== 'webhooks');
+/**
+ * The tabs the console shows. API keys follow the member's `api_keys` grant and every other tab
+ * the `developer` grant; the Webhooks tab also needs the instance's `webhook` feature.
+ */
+export function developerTabs({
+  developer,
+  apiKeys,
+  webhookEnabled,
+}: {
+  developer: boolean;
+  apiKeys: boolean;
+  webhookEnabled: boolean;
+}): readonly DeveloperTab[] {
+  return DEVELOPER_TABS.filter(tab => {
+    if (tab === 'api-keys') return apiKeys;
+    return developer && (tab !== 'webhooks' || webhookEnabled);
+  });
 }
 
 /** Which API keys the console shows: live keys deliver, test keys only render and record. */

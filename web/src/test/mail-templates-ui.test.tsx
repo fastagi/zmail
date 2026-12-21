@@ -31,10 +31,9 @@ const state = vi.hoisted(() => {
 });
 
 vi.mock('sonner', () => ({ toast }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn() }),
-  usePathname: () => '/console/mail-templates',
-  useSearchParams: () => new URLSearchParams(),
+vi.mock('next/navigation', async () => (await import('./address-navigation')).navigation);
+vi.mock('@/features/auth/store/auth-store', () => ({
+  useCurrentUser: () => ({ email: 'ann@example.com' }),
 }));
 vi.mock('@/features/organization/hooks/use-organizations', () => ({
   useOrganizations: () => state.organizations,
@@ -58,6 +57,7 @@ vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
 
 describe('mail templates console', () => {
   beforeEach(() => {
+    window.history.pushState(null, '', '/console/mail-templates?org=1');
     toast.success.mockReset();
     toast.error.mockReset();
     state.organizations.data = page([
@@ -100,6 +100,18 @@ describe('mail templates console', () => {
     expect(screen.getByText('Welcome, {{first_name|friend}}')).toBeInTheDocument();
     expect(screen.getByText('code')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse templates' })).toBeInTheDocument();
+  });
+
+  it('searches templates by name and subject', () => {
+    renderTemplates();
+    const search = screen.getByRole('searchbox', { name: 'Search templates' });
+    fireEvent.change(search, { target: { value: 'nothing like it' } });
+    expect(screen.getByText('No templates match your search.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Welcome' })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'WELC' } });
+    expect(screen.getByRole('button', { name: 'Edit Welcome' })).toBeInTheDocument();
   });
 
   it('templates page lists only standard templates', () => {
@@ -108,47 +120,87 @@ describe('mail templates console', () => {
     expect(state.templateKinds.every(kind => kind === 'standard')).toBe(true);
   });
 
-  it('shows an empty state with a create action', () => {
+  it('leads an empty team to the library, or to a blank template', () => {
     state.templates.data = [];
     renderTemplates();
     expect(screen.getByText('No templates yet')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'New template' }));
-    expect(screen.getByRole('group', { name: 'Start from' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse templates' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    expect(screen.getByText(/No blocks yet/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is saved yet/u)).toBeNull();
   });
 
-  it('starts from a starter, previews it with sample values, and saves only used samples', async () => {
-    state.save.mutateAsync.mockResolvedValue(template({ id: 9, name: 'Onboarding' }));
+  it('saves a library template as an ordinary one and leads on to a broadcast', async () => {
     const { container } = renderTemplates();
-    fireEvent.click(screen.getByRole('button', { name: 'New template' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Welcome' }));
-
-    expect(screen.getByLabelText('Subject')).toHaveValue(
-      'Welcome to {{company|our team}}, {{first_name|there}}'
-    );
-    // The preview fills the samples and the sandboxed frame shows the rendered HTML.
-    expect(screen.getByText('Welcome to Acme, Ann')).toBeInTheDocument();
+    await startFromLibrary('Welcome');
+    // The team has a "Welcome" already.
+    expect(screen.getByLabelText('Name')).toHaveValue('Welcome 2');
+    expect(screen.queryByRole('link', { name: 'Use in a broadcast' })).toBeNull();
     const frame = container.querySelector('iframe');
     expect(frame?.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
-    expect(frame?.getAttribute('srcdoc')).toContain('Welcome, Ann!');
-    expect(screen.getByLabelText('action_url')).toHaveValue('https://example.com/start');
+    expect(frame?.getAttribute('srcdoc')).toContain('Hi Ann,');
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Onboarding' } });
+    state.save.mutateAsync.mockImplementation(({ input }) =>
+      Promise.resolve(template({ ...input, id: 9, html_body: input.html, text_body: input.text }))
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(state.save.mutateAsync).toHaveBeenCalled());
+    expect(await screen.findByRole('link', { name: 'Use in a broadcast' })).toHaveAttribute(
+      'href',
+      '/console/mail-broadcasts?org=1&template=9'
+    );
     const [{ input, templateId }] = state.save.mutateAsync.mock.calls[0] as [
       { input: Record<string, unknown>; templateId?: number },
     ];
     expect(templateId).toBeUndefined();
     expect(input).toMatchObject({
-      name: 'Onboarding',
-      subject: 'Welcome to {{company|our team}}, {{first_name|there}}',
-      sample_variables: {
-        first_name: 'Ann',
-        company: 'Acme',
-        action_url: 'https://example.com/start',
-      },
+      name: 'Welcome 2',
+      subject: 'Welcome to Acme',
+      sample_variables: { first_name: 'Ann', action_url: 'https://example.com/start' },
     });
-    expect(toast.success).toHaveBeenCalledWith('Template created');
+    expect(screen.queryByText(/Nothing is saved yet/u)).toBeNull();
+  });
+
+  it('offers no broadcast for a reply, or without the grant', async () => {
+    state.save.mutateAsync.mockImplementation(({ input }) =>
+      Promise.resolve(template({ ...input, id: 9, html_body: input.html, text_body: input.text }))
+    );
+    const view = renderTemplates();
+    await startFromLibrary('Quote follow-up');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Use in a broadcast' })).toBeNull();
+    view.unmount();
+
+    asMember({ broadcasts: false });
+    renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    expect(screen.queryByRole('link', { name: 'Use in a broadcast' })).toBeNull();
+  });
+
+  it('suggests another name when a new template meets one it did not know of', async () => {
+    state.save.mutateAsync.mockRejectedValue(
+      new ApiError('taken', ApiErrorCode.MAILBOX_TEMPLATE_NAME_TAKEN, 409)
+    );
+    renderTemplates();
+    await startFromLibrary('Newsletter');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText(
+        'There is already a template with this name. We suggested another one.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Newsletter 2');
+  });
+
+  it('keeps the edits when the team has no room for another template', async () => {
+    state.save.mutateAsync.mockRejectedValue(
+      new ApiError('full', ApiErrorCode.MAILBOX_TEMPLATE_LIMIT_REACHED, 409)
+    );
+    renderTemplates();
+    await startFromLibrary('Newsletter');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Delete one you no longer use/u)).toBeInTheDocument();
+    expect(screen.getByLabelText('Subject')).toHaveValue('{{issue_title}}');
   });
 
   it('builds a new template from blocks and saves the design with the rendered bodies', async () => {
@@ -277,6 +329,9 @@ describe('mail templates console', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
     const dialog = screen.getByRole('dialog');
+    // A test usually goes to the person sending it.
+    expect(within(dialog).getByLabelText('To')).toHaveValue('ann@example.com');
+    expect(within(dialog).getByText(/It counts toward your sending limit/u)).toBeInTheDocument();
     expect(within(dialog).getByLabelText('From')).toHaveTextContent('hello@mail.example.com');
 
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'not an address' } });
@@ -296,6 +351,25 @@ describe('mail templates console', () => {
       })
     );
     expect(toast.success).toHaveBeenCalledWith('Test sent');
+  });
+
+  it('says how to get a mailbox a test can go from', () => {
+    state.mailboxes.data = [];
+    const view = renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
+    expect(screen.getByRole('link', { name: 'Create a mailbox' })).toHaveAttribute(
+      'href',
+      '/console/admin/mailboxes?org=1'
+    );
+    view.unmount();
+
+    asMember({});
+    renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
+    expect(screen.getByText('Ask an admin for a mailbox you can send from.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create a mailbox' })).toBeNull();
   });
 
   it('says a test send at the limit is queued', async () => {
@@ -363,8 +437,11 @@ describe('mail templates console', () => {
     expect(state.save.mutateAsync).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Welcome' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Quick test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Hello' } });
+    const add = screen.getByRole('group', { name: 'Add' });
+    fireEvent.click(within(add).getByRole('button', { name: 'Text' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'Hi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send test' }));
 
     const dialog = await screen.findByRole('dialog');
@@ -417,17 +494,74 @@ describe('mail templates console', () => {
     expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
   });
 
+  it('copies an API example with the saved template, and only with the API keys grant', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const view = renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    openMore();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy API example' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('API example copied'));
+    const body = JSON.parse(writeText.mock.calls[0]?.[0] as string) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(['from', 'to', 'template']);
+    expect(body.to).toEqual(['recipient@example.com']);
+    expect(body.template).toMatchObject({ id: 4 });
+    vi.unstubAllGlobals();
+    view.unmount();
+
+    asMember({ api_keys: false });
+    renderTemplates();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
+    openMore();
+    expect(screen.getByRole('menuitem', { name: 'Delete template' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Copy API example' })).toBeNull();
+  });
+
   it('deletes a template after confirmation and returns to the list', async () => {
     state.remove.mutateAsync.mockResolvedValue(undefined);
     renderTemplates();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Welcome' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete template' }));
+    openMore();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete template' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(state.remove.mutateAsync).toHaveBeenCalledWith(4));
     expect(toast.success).toHaveBeenCalledWith('Template deleted');
     expect(await screen.findByRole('button', { name: 'New template' })).toBeInTheDocument();
   });
 });
+
+function openMore() {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'More' }), { key: 'Enter' });
+}
+
+async function startFromLibrary(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Browse templates' }));
+  fireEvent.click(await screen.findByRole('button', { name: `Preview ${name}` }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Use template' }));
+  await screen.findByLabelText('Name');
+}
+
+function asMember(features: Record<string, boolean>) {
+  state.organizations.data = page([
+    {
+      id: 1,
+      name: 'Acme',
+      slug: 'acme',
+      role: 'member',
+      features: {
+        broadcasts: true,
+        contacts: true,
+        templates: true,
+        api_keys: true,
+        mail_clients: true,
+        developer: false,
+        ...features,
+      },
+      created_at: now(),
+      updated_at: now(),
+    },
+  ]);
+}
 
 function summary() {
   return {

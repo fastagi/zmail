@@ -24,8 +24,6 @@ const messages = {
   readError: '无法更新通知已读状态。',
   markAllError: '无法将通知全部标为已读。',
   push: {
-    sectionTitle: '通知',
-    sectionDescription: '选择 Zmail 如何提醒你有新邮件。',
     deviceTitle: '本设备新邮件提醒',
     deviceDescription: '有新邮件时，在这台设备上弹出系统通知，即使 Zmail 不在前台也能收到。',
     deviceSwitch: '本设备新邮件提醒',

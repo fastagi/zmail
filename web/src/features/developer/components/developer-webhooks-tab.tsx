@@ -35,8 +35,17 @@ const SAMPLE_PAYLOAD = JSON.stringify(
   2
 );
 
-/** The developer console's webhook tab: endpoints that subscribe to transactional mail events. */
-export function DeveloperWebhooksTab({ organizationId }: { organizationId: number }) {
+/**
+ * The team's webhooks. Owners and admins subscribe an endpoint to any event; a member with
+ * developer access only to the transactional mail events their grant covers.
+ */
+export function DeveloperWebhooksTab({
+  organizationId,
+  canManage = false,
+}: {
+  organizationId: number;
+  canManage?: boolean;
+}) {
   const t = useT('developer');
 
   return (
@@ -44,16 +53,19 @@ export function DeveloperWebhooksTab({ organizationId }: { organizationId: numbe
       <div className="min-w-0">
         <WebhookManagement
           organizationId={organizationId}
-          eventTypePrefix={TRANSACTIONAL_EVENT_PREFIX}
+          eventTypePrefix={canManage ? undefined : TRANSACTIONAL_EVENT_PREFIX}
         />
       </div>
-      <aside className="min-w-0 space-y-6 py-6">
+      <aside className="min-w-0 space-y-6">
         <section aria-labelledby="developer-webhook-events">
           <h3 id="developer-webhook-events" className="text-sm font-semibold">
             {t('webhooks.eventsTitle')}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">{t('webhooks.eventsDescription')}</p>
-          <ul aria-labelledby="developer-webhook-events" className="mt-3 divide-y border-y">
+          <ul
+            aria-labelledby="developer-webhook-events"
+            className="mt-3 divide-y divide-divider border-y border-divider"
+          >
             {TRANSACTIONAL_EVENTS.map(event => (
               <li key={event} className="py-2">
                 <span className="font-mono text-xs">{`${TRANSACTIONAL_EVENT_PREFIX}${event}`}</span>
@@ -70,7 +82,7 @@ export function DeveloperWebhooksTab({ organizationId }: { organizationId: numbe
           </h3>
           <pre
             data-testid="developer-webhook-sample"
-            className="mt-2 overflow-x-auto rounded-lg border bg-muted p-4 font-mono text-xs leading-relaxed"
+            className="mt-2 overflow-x-auto rounded-xl bg-well p-4 font-mono text-xs leading-relaxed"
           >
             {SAMPLE_PAYLOAD}
           </pre>

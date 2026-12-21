@@ -17,7 +17,7 @@ EXPECTED_ROUTE_BUDGETS = {
     "/login": 900_000,
     "/register": 900_000,
     "/console": 1_000_000,
-    "/console/organizations/[organizationId]": 1_120_000,
+    "/console/admin/members": 1_120_000,
 }
 
 

@@ -222,7 +222,7 @@ function GrantForm({
           <div className="space-y-2 rounded-md border p-3 text-sm">
             <p>{t('agents.form.noKeys')}</p>
             <Button asChild size="sm" variant="outline" icon={<KeyRound className="size-3.5" />}>
-              <Link href={ROUTES.CONSOLE.SETTINGS}>{t('agents.form.createKey')}</Link>
+              <Link href={`${ROUTES.CONSOLE.DEVELOPERS}?tab=api-keys`}>{t('agents.form.createKey')}</Link>
             </Button>
           </div>
         ) : (

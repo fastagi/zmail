@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageSection } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -127,25 +128,21 @@ export function WebhookManagement({
   };
 
   return (
-    <div className="space-y-10 py-6">
-      <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Webhook className="size-4 text-muted-foreground" aria-hidden="true" />
-            {t('title')}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          icon={<Plus className="size-4" />}
-          disabled={eventTypes.isError || (Boolean(eventTypePrefix) && eventTypes.isPending)}
-          onClick={() => setEditor('create')}
-        >
-          {t('actions.create')}
-        </Button>
-      </header>
+    <div className="space-y-10">
+      <PageSection
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <Button
+            type="button"
+            icon={<Plus className="size-4" />}
+            disabled={eventTypes.isError || (Boolean(eventTypePrefix) && eventTypes.isPending)}
+            onClick={() => setEditor('create')}
+          >
+            {t('actions.create')}
+          </Button>
+        }
+      />
 
       <section aria-labelledby="webhook-endpoints-heading">
         <SectionHeading
@@ -868,7 +865,7 @@ function Pagination({
 function EndpointStatus({ status }: { status: WebhookEndpoint['status'] }) {
   const t = useT('webhook');
   return (
-    <Badge variant={status === 'active' ? 'outline' : 'secondary'}>
+    <Badge variant={status === 'active' ? 'success' : 'secondary'}>
       {t(status === 'active' ? 'endpointStatus.active' : 'endpointStatus.disabled')}
     </Badge>
   );
@@ -904,7 +901,7 @@ function AttemptOutcome({ attempt }: { attempt: WebhookAttempt }) {
         : t('outcome.failed');
   return (
     <div className="space-y-1">
-      <Badge variant={attempt.outcome === 'failed' ? 'destructive' : 'outline'}>{label}</Badge>
+      <Badge variant={attempt.outcome === 'failed' ? 'danger' : 'success'}>{label}</Badge>
       {attempt.http_status ? (
         <div className="font-mono text-xs">HTTP {attempt.http_status}</div>
       ) : null}
@@ -953,7 +950,7 @@ function EmptyState({
   description: string;
 }) {
   return (
-    <div className="flex min-h-36 flex-col items-center justify-center gap-3 border border-dashed p-6 text-center">
+    <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-2xl bg-well p-6 text-center">
       <div className="text-muted-foreground" aria-hidden="true">
         {icon}
       </div>

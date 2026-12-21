@@ -51,19 +51,19 @@ export function LimitsTab({
     <div className="space-y-8">
       <div className="grid gap-8 lg:grid-cols-2">
         <section aria-labelledby="developer-lanes-title" className="min-w-0">
-          <h2 id="developer-lanes-title" className="text-base font-semibold">
+          <h2 id="developer-lanes-title" className="text-[15px] font-semibold tracking-[-0.015em]">
             {t('limits.lanesTitle')}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('limits.lanesDescription')}</p>
           <SendLanes organization={organization} settings={settings} />
         </section>
         <section aria-labelledby="developer-rules-title" className="min-w-0">
-          <h2 id="developer-rules-title" className="text-base font-semibold">
+          <h2 id="developer-rules-title" className="text-[15px] font-semibold tracking-[-0.015em]">
             {t('limits.rulesTitle')}
           </h2>
-          <ul aria-label={t('limits.rulesTitle')} className="mt-4 space-y-2.5">
+          <ul aria-label={t('limits.rulesTitle')} className="mt-2 divide-y divide-divider">
             {PROTECTION_RULES.map(rule => (
-              <li key={rule} className="flex items-start gap-3 rounded-md border px-3.5 py-3">
+              <li key={rule} className="flex items-start gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">
                     {t(`limits.rules.${rule}.name`)}

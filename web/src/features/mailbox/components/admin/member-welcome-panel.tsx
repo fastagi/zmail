@@ -53,12 +53,14 @@ export function MemberWelcomePanel({ organizationId }: { organizationId: number 
   const query = useMemberWelcomeSetting(organizationId);
 
   return (
-    <section className="border-t py-6" aria-labelledby="member-welcome-heading">
+    <section aria-labelledby="member-welcome-heading">
       <div className="mb-5">
-        <h2 id="member-welcome-heading" className="text-base font-semibold">
+        <h2 id="member-welcome-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
           {t('admin.memberWelcome.title')}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('admin.memberWelcome.description')}</p>
+        <p className="mt-1 max-w-[640px] text-[13px] leading-[19px] text-text-muted">
+          {t('admin.memberWelcome.description')}
+        </p>
       </div>
       {query.isPending ? (
         <div className="max-w-2xl space-y-4" aria-hidden="true">
@@ -278,7 +280,7 @@ function MemberWelcomeForm({
 
       {preview.data ? (
         <div
-          className="space-y-3 rounded-md border bg-muted/30 p-4"
+          className="space-y-3 rounded-xl bg-well p-4"
           aria-label={t('admin.memberWelcome.previewTitle')}
           role="region"
         >
@@ -387,11 +389,11 @@ function MemberWelcomeMails({ organizationId }: { organizationId: number }) {
             </AlertDescription>
           </Alert>
         ) : query.data.length === 0 ? (
-          <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl bg-well px-4 py-6 text-center text-sm text-muted-foreground">
             {t('admin.memberWelcome.mails.empty')}
           </p>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y divide-divider border-y border-divider">
             {query.data.map(mail => (
               <MemberWelcomeMailRow
                 key={mail.mailbox_id}

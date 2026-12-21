@@ -2,11 +2,22 @@ import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DeveloperAccessRequired } from '@/features/developer';
-import { MemberFeatureGate } from '@/features/mailbox/components/member-feature-gate';
+import DevelopersPage from '@/app/(protected)/(console)/console/developers/page';
 import { messages } from '@/i18n/modules';
 import zhHansDeveloper from '@/i18n/modules/developer/zh-Hans';
 
+vi.mock('@/features/developer/components/developer-console', () => ({
+  DeveloperConsole: () => <p>Developer console</p>,
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('not found');
+  },
+}));
+vi.mock('@/config/features', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/config/features')>()),
+  isWebFeatureEnabled: () => true,
+}));
 const grants = vi.hoisted(() => ({ features: undefined as Record<string, boolean> | undefined }));
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useChosenMemberFeatures: () => grants.features,
@@ -30,17 +41,14 @@ function renderPage() {
       locale="zh-Hans"
       messages={{ ...messages, developer: zhHansDeveloper } as unknown as AbstractIntlMessages}
     >
-      <MemberFeatureGate feature="developer" fallback={<DeveloperAccessRequired />}>
-        <p>Developer console</p>
-      </MemberFeatureGate>
+      <DevelopersPage />
     </NextIntlClientProvider>
   );
 }
 
 describe('developer console access', () => {
   it('explains how to get developer access instead of failing on every request', () => {
-    // API keys alone no longer open the developer console.
-    grants.features = memberGrants;
+    grants.features = { ...memberGrants, api_keys: false };
     renderPage();
 
     expect(screen.getByRole('status')).toHaveTextContent('需要管理员开通开发者授权');
@@ -48,8 +56,15 @@ describe('developer console access', () => {
     expect(screen.queryByText('Developer console')).not.toBeInTheDocument();
   });
 
+  it('opens for a member with only the API keys grant', () => {
+    grants.features = memberGrants;
+    renderPage();
+
+    expect(screen.getByText('Developer console')).toBeInTheDocument();
+  });
+
   it('opens for a member with developer access', () => {
-    grants.features = { ...memberGrants, developer: true };
+    grants.features = { ...memberGrants, api_keys: false, developer: true };
     renderPage();
 
     expect(screen.getByText('Developer console')).toBeInTheDocument();

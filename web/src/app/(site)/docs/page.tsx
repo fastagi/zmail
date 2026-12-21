@@ -1,17 +1,10 @@
+import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  KeyRound,
-  Mail,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowRight } from 'lucide-react';
 import { DocsCodeTabs } from '@/components/features/site/docs-code-tabs';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
 import { getT } from '@/i18n/server';
 import {
@@ -41,18 +34,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const STATUS_ITEMS = [
-  { key: 'queued', badgeClass: 'bg-muted text-text-subtle border-border' },
-  { key: 'sent', badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20' },
-  {
-    key: 'accepted',
-    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-  },
-  {
-    key: 'bounced',
-    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
-  },
-  { key: 'failed', badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20' },
+  { key: 'queued', variant: 'secondary' },
+  { key: 'sent', variant: 'info' },
+  { key: 'accepted', variant: 'success' },
+  { key: 'bounced', variant: 'warning' },
+  { key: 'failed', variant: 'danger' },
 ] as const;
+
+const sectionClassName = 'scroll-mt-24 border-t border-divider py-10';
+const bodyClassName = 'text-[14.5px] leading-[23px] text-text-subtle';
 
 export default async function DocsPage() {
   const t = await getT('docs');
@@ -62,7 +52,7 @@ export default async function DocsPage() {
     { id: 'templates', name: t('toc.templates') },
     { id: 'status-idempotency', name: t('toc.statusIdempotency') },
     { id: 'auth-permissions', name: t('toc.authPermissions') },
-    { id: 'enterprise-mail', name: t('toc.enterpriseMail') },
+    { id: 'team-mail', name: t('toc.enterpriseMail') },
   ];
 
   const copyLabel = t('code.copy');
@@ -87,404 +77,292 @@ export default async function DocsPage() {
     { id: 'json', label: t('code.tabs.statusJson'), code: STATUS_QUERY_RESPONSE },
   ];
 
-  const enterpriseSteps = [
-    {
-      num: t('enterprise.steps.step1Num'),
-      name: t('enterprise.steps.step1Title'),
-      body: t('enterprise.steps.step1Desc'),
-    },
-    {
-      num: t('enterprise.steps.step2Num'),
-      name: t('enterprise.steps.step2Title'),
-      body: t('enterprise.steps.step2Desc'),
-    },
-    {
-      num: t('enterprise.steps.step3Num'),
-      name: t('enterprise.steps.step3Title'),
-      body: t('enterprise.steps.step3Desc'),
-    },
-  ];
+  const highlights = ['endpoint', 'auth', 'domain'] as const;
+  const templateReasons = ['nonEngineer', 'masking'] as const;
+  const idempotencyPoints = ['omit', 'reuse', 'conflict'] as const;
+  const teamSteps = ['step1', 'step2', 'step3'] as const;
 
   return (
-    <div className="container max-w-6xl py-10 md:py-16">
-      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
-        {/* Sticky desktop TOC */}
-        <aside className="hidden lg:block">
-          <nav aria-label={t('toc.heading')} className="sticky top-24 space-y-6">
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                {t('toc.heading')}
-              </p>
-              <ul className="space-y-1 border-l border-border/70">
-                {tocItems.map(item => (
-                  <li key={item.id}>
-                    <a
-                      href={`#${item.id}`}
-                      className="-ml-px block border-l border-transparent py-1.5 pl-4 text-sm text-text-muted transition-colors hover:border-primary hover:text-foreground"
-                    >
-                      {item.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="rounded-xl border border-border/70 bg-bg-surface/70 p-4">
-              <p className="text-xs font-medium text-foreground">{t('cta.heading')}</p>
-              <div className="mt-3 flex flex-col gap-2">
-                <Button asChild size="sm" className="w-full justify-between">
-                  <Link href={ROUTES.CONSOLE.DEVELOPERS}>
-                    <span>{t('hero.primaryCta')}</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </nav>
-        </aside>
-
-        {/* Main documentation column */}
-        <article className="min-w-0 max-w-3xl">
-          {/* Hero */}
-          <header className="border-b border-border/60 pb-10">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-bg-surface px-3 py-1 text-xs font-medium text-text-subtle">
-              <BookOpen className="size-3.5 text-primary" aria-hidden="true" />
-              <span>{t('hero.eyebrow')}</span>
-            </div>
-            <h1 className="mt-4 font-serif text-4xl tracking-tight sm:text-5xl">
-              {t('hero.title')}
-            </h1>
-            <p className="mt-4 text-pretty text-base leading-relaxed text-text-muted sm:text-lg">
-              {t('hero.description')}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button asChild>
-                <Link href={ROUTES.CONSOLE.DEVELOPERS}>
-                  {t('hero.primaryCta')}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={ROUTES.CONSOLE.MAILBOXES}>{t('hero.secondaryCta')}</Link>
-              </Button>
-            </div>
-
-            {/* Mobile TOC */}
-            <nav aria-label={t('toc.heading')} className="mt-8 flex flex-wrap gap-2 lg:hidden">
-              {tocItems.map(item => (
+    <div className="container pt-8 lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-14">
+      <aside className="hidden lg:block">
+        <nav aria-label={t('toc.heading')} className="sticky top-24">
+          <ul className="space-y-3.5 text-sm text-text-muted">
+            {tocItems.map(item => (
+              <li key={item.id}>
                 <a
-                  key={item.id}
                   href={`#${item.id}`}
-                  className="rounded-full border border-border/70 bg-bg-surface px-3 py-1 text-xs font-medium text-text-subtle transition-colors hover:border-primary/50 hover:text-primary"
+                  className="focus-ring block rounded-sm hover:text-text-main"
                 >
                   {item.name}
                 </a>
-              ))}
-            </nav>
-          </header>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
 
-          {/* Section 1: 30-Second Quickstart */}
-          <section id="quickstart" className="scroll-mt-24 border-b border-border/60 py-12">
-            <p className="font-mono text-xs font-medium text-primary">{t('quickstart.badge')}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {t('quickstart.heading')}
-            </h2>
-            <p className="mt-3 leading-relaxed text-text-muted">{t('quickstart.summary')}</p>
+      <article className="min-w-0">
+        <header className="pb-10">
+          <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.03em]">
+            {t('hero.title')}
+          </h1>
+          <p className="mt-2 max-w-[640px] text-[14.5px] leading-[22px] text-text-muted">
+            {t('hero.description')}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Button asChild>
+              <Link href={ROUTES.CONSOLE.DEVELOPERS}>{t('hero.primaryCta')}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={ROUTES.CONSOLE.MAILBOXES}>{t('hero.secondaryCta')}</Link>
+            </Button>
+          </div>
 
-            {/* Endpoint pill */}
-            <div className="mt-6 inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-bg-surface px-3 py-2 font-mono text-xs sm:text-sm">
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                <code>POST</code>
-              </span>
-              <code className="break-all text-foreground">https://zmail.im/v1/emails</code>
-            </div>
+          <nav
+            aria-label={t('toc.heading')}
+            className="mt-7 flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-text-muted lg:hidden"
+          >
+            {tocItems.map(item => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="focus-ring rounded-sm underline decoration-border underline-offset-[3px] hover:text-text-main"
+              >
+                {item.name}
+              </a>
+            ))}
+          </nav>
+        </header>
 
-            {/* Key highlights */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  {t('quickstart.highlights.endpointLabel')}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
-                  {t('quickstart.highlights.endpointDesc')}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  {t('quickstart.highlights.authLabel')}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
-                  {t('quickstart.highlights.authDesc')}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-4">
-                <p className="text-xs font-semibold text-foreground">
-                  {t('quickstart.highlights.domainLabel')}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
-                  {t('quickstart.highlights.domainDesc')}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-4">
+        <DocsSection
+          id="quickstart"
+          title={t('quickstart.heading')}
+          summary={t('quickstart.summary')}
+          aside={
+            <>
               <DocsCodeTabs
                 tabs={directTabs}
                 copyLabel={copyLabel}
                 copiedLabel={copiedLabel}
                 ariaLabel={t('code.aria.directSend')}
               />
-
-              <div className="pt-2">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {t('quickstart.responseHeading')}
-                </h3>
-                <p className="mt-1 mb-3 text-sm text-text-muted">
-                  {t('quickstart.responseNote', { id: '{id}' })}
-                </p>
-                <DocsCodeTabs
-                  tabs={[
-                    { id: 'response', label: t('code.tabs.json'), code: DIRECT_SEND_RESPONSE },
-                  ]}
-                  copyLabel={copyLabel}
-                  copiedLabel={copiedLabel}
-                  ariaLabel={t('code.aria.directResponse')}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Section 2: Template Sending */}
-          <section id="templates" className="scroll-mt-24 border-b border-border/60 py-12">
-            <p className="font-mono text-xs font-medium text-primary">{t('templates.badge')}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {t('templates.heading')}
-            </h2>
-            <p className="mt-3 leading-relaxed text-text-muted">{t('templates.summary')}</p>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Sparkles className="size-4 text-primary" aria-hidden="true" />
-                  <span>{t('templates.reasons.nonEngineerTitle')}</span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-text-muted">
-                  {t('templates.reasons.nonEngineerDesc')}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
-                  <span>{t('templates.reasons.maskingTitle')}</span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-text-muted">
-                  {t('templates.reasons.maskingDesc')}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6">
               <DocsCodeTabs
-                tabs={templateTabs}
+                tabs={[{ id: 'response', label: t('code.tabs.json'), code: DIRECT_SEND_RESPONSE }]}
                 copyLabel={copyLabel}
                 copiedLabel={copiedLabel}
-                ariaLabel={t('code.aria.templateSend')}
+                ariaLabel={t('code.aria.directResponse')}
               />
-            </div>
-          </section>
+            </>
+          }
+        >
+          <Endpoint method="POST" url="https://zmail.im/v1/emails" />
+          {highlights.map(key => (
+            <Point
+              key={key}
+              title={t(`quickstart.highlights.${key}Label`)}
+              body={t(`quickstart.highlights.${key}Desc`)}
+            />
+          ))}
+          <Point
+            title={t('quickstart.responseHeading')}
+            body={t('quickstart.responseNote', { id: '{id}' })}
+          />
+        </DocsSection>
 
-          {/* Section 3: Status & Idempotency */}
-          <section id="status-idempotency" className="scroll-mt-24 border-b border-border/60 py-12">
-            <p className="font-mono text-xs font-medium text-primary">{t('status.badge')}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {t('status.heading')}
-            </h2>
-            <p className="mt-3 leading-relaxed text-text-muted">{t('status.summary')}</p>
+        <DocsSection
+          id="templates"
+          title={t('templates.heading')}
+          summary={t('templates.summary')}
+          aside={
+            <DocsCodeTabs
+              tabs={templateTabs}
+              copyLabel={copyLabel}
+              copiedLabel={copiedLabel}
+              ariaLabel={t('code.aria.templateSend')}
+            />
+          }
+        >
+          {templateReasons.map(key => (
+            <Point
+              key={key}
+              title={t(`templates.reasons.${key}Title`)}
+              body={t(`templates.reasons.${key}Desc`)}
+            />
+          ))}
+        </DocsSection>
 
-            <div className="mt-6 inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-border/80 bg-bg-surface px-3 py-2 font-mono text-xs sm:text-sm">
-              <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300">
-                <code>GET</code>
-              </span>
-              <code className="break-all text-foreground">https://zmail.im/v1/emails/{'{id}'}</code>
-            </div>
-
-            <div className="mt-5">
-              <p className="mb-3 text-sm text-text-muted">
-                {t('status.queryDesc', { id: '{id}' })}
-              </p>
+        <DocsSection
+          id="status-idempotency"
+          title={t('status.heading')}
+          summary={t('status.summary')}
+          aside={
+            <>
               <DocsCodeTabs
                 tabs={statusTabs}
                 copyLabel={copyLabel}
                 copiedLabel={copiedLabel}
                 ariaLabel={t('code.aria.statusQuery')}
               />
-            </div>
-
-            {/* Status table */}
-            <div className="mt-8">
-              <h3 className="text-base font-semibold text-foreground">
-                {t('status.lifecycleHeading')}
-              </h3>
-              <div className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border border-border/70 bg-bg-surface/50">
-                {STATUS_ITEMS.map(({ key, badgeClass }) => (
-                  <div
-                    key={key}
-                    className="flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
-                  >
-                    <span
-                      className={`inline-flex w-fit shrink-0 items-center rounded-md border px-2 py-0.5 font-mono text-xs font-medium ${badgeClass}`}
-                    >
-                      {t(`status.statuses.${key}.name`)}
-                    </span>
-                    <p className="text-sm text-text-muted">{t(`status.statuses.${key}.desc`)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Idempotency-Key */}
-            <div className="mt-8 space-y-4">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="size-4 text-primary" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-foreground">
-                  {t('status.idempotencyHeading')}
-                </h3>
-              </div>
-              <ul className="space-y-2.5 text-sm leading-relaxed text-text-muted">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>{t('status.idempotencyPoints.omit')}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>{t('status.idempotencyPoints.reuse')}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>{t('status.idempotencyPoints.conflict')}</span>
-                </li>
-              </ul>
               <DocsCodeTabs
                 tabs={[{ id: 'idempotency', label: t('code.tabs.curl'), code: IDEMPOTENCY_CURL }]}
                 copyLabel={copyLabel}
                 copiedLabel={copiedLabel}
                 ariaLabel={t('status.idempotencyHeading')}
               />
-            </div>
-          </section>
-
-          {/* Section 4: Auth & Permissions */}
-          <section id="auth-permissions" className="scroll-mt-24 border-b border-border/60 py-12">
-            <p className="font-mono text-xs font-medium text-primary">{t('auth.badge')}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {t('auth.heading')}
-            </h2>
-            <p className="mt-3 leading-relaxed text-text-muted">{t('auth.summary')}</p>
-
-            <div className="mt-6 space-y-3">
-              <h3 className="text-sm font-semibold text-foreground">{t('auth.headersHeading')}</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <KeyRound className="size-4 text-primary" aria-hidden="true" />
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                      {t('auth.bearerBadge')}
-                    </span>
-                  </div>
-                  <p className="mt-2 break-all font-mono text-xs text-foreground">
-                    {t('auth.bearerTitle')}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-text-muted">
-                    {t('auth.bearerDesc')}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-border/70 bg-bg-surface/60 p-4">
-                  <KeyRound className="size-4 text-text-muted" aria-hidden="true" />
-                  <p className="mt-2 break-all font-mono text-xs text-foreground">
-                    {t('auth.xApiKeyTitle')}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-text-muted">
-                    {t('auth.xApiKeyDesc')}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-2 rounded-xl border border-border/70 bg-bg-surface/50 p-5">
-              <h3 className="text-sm font-semibold text-foreground">{t('auth.orgScopeHeading')}</h3>
-              <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-text-muted marker:text-text-muted">
-                <li>{t('auth.orgBound')}</li>
-                <li>{t('auth.legacyMultiOrg')}</li>
-              </ul>
-            </div>
-
-            <div className="mt-6 rounded-xl border border-border/70 bg-bg-surface/50 p-5">
-              <h3 className="text-sm font-semibold text-foreground">{t('auth.grantHeading')}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-text-muted">{t('auth.grantDesc')}</p>
-              <Button asChild variant="link" className="mt-2 h-auto px-0 text-sm">
-                <Link href={ROUTES.CONSOLE.ORGANIZATIONS}>
-                  {t('auth.grantCta')}
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </Button>
-            </div>
-          </section>
-
-          {/* Section 5: Enterprise Mailboxes */}
-          <section id="enterprise-mail" className="scroll-mt-24 border-b border-border/60 py-12">
-            <p className="font-mono text-xs font-medium text-primary">{t('enterprise.badge')}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {t('enterprise.heading')}
-            </h2>
-            <p className="mt-3 leading-relaxed text-text-muted">{t('enterprise.summary')}</p>
-
-            <ol className="mt-6 space-y-4">
-              {enterpriseSteps.map(step => (
-                <li
-                  key={step.num}
-                  className="flex gap-4 rounded-xl border border-border/70 bg-bg-surface/60 p-5"
+            </>
+          }
+        >
+          <Endpoint method="GET" url="https://zmail.im/v1/emails/{id}" />
+          <p className={bodyClassName}>{t('status.queryDesc', { id: '{id}' })}</p>
+          <div>
+            <h3 className="text-[15px] font-semibold">{t('status.lifecycleHeading')}</h3>
+            <dl className="mt-1">
+              {STATUS_ITEMS.map(({ key, variant }) => (
+                <div
+                  key={key}
+                  className="flex flex-col gap-1.5 border-b border-divider py-3 sm:flex-row sm:gap-4"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-xs font-semibold text-primary">
-                    {step.num}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-semibold text-foreground">{step.name}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-text-muted">{step.body}</p>
-                  </div>
-                </li>
+                  <dt className="w-24 shrink-0">
+                    <Badge variant={variant} className="font-mono">
+                      {t(`status.statuses.${key}.name`)}
+                    </Badge>
+                  </dt>
+                  <dd className="text-[13.5px] leading-5 text-text-subtle">
+                    {t(`status.statuses.${key}.desc`)}
+                  </dd>
+                </div>
               ))}
-            </ol>
-          </section>
+            </dl>
+          </div>
+          <div>
+            <h3 className="text-[15px] font-semibold">{t('status.idempotencyHeading')}</h3>
+            <ul className="mt-1.5 list-disc space-y-2 pl-5 text-[14.5px] leading-[23px] text-text-subtle marker:text-text-muted">
+              {idempotencyPoints.map(key => (
+                <li key={key}>{t(`status.idempotencyPoints.${key}`)}</li>
+              ))}
+            </ul>
+          </div>
+        </DocsSection>
 
-          {/* Bottom CTA */}
-          <section className="pt-12">
-            <div className="rounded-2xl border border-border/80 bg-bg-surface p-6 sm:p-8">
-              <div className="flex items-center gap-2 text-primary">
-                <Mail className="size-5" aria-hidden="true" />
-                <span className="text-sm font-semibold">Zmail</span>
-              </div>
-              <h2 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t('cta.heading')}
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-text-muted">
-                {t('cta.description')}
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Button asChild>
-                  <Link href={ROUTES.CONSOLE.DEVELOPERS}>
-                    {t('cta.developers')}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href={ROUTES.CONSOLE.MAILBOXES}>{t('cta.mailboxes')}</Link>
-                </Button>
-              </div>
+        <DocsSection
+          id="auth-permissions"
+          title={t('auth.heading')}
+          summary={t('auth.summary')}
+          aside={
+            <div>
+              <h3 className="text-[15px] font-semibold">{t('auth.headersHeading')}</h3>
+              <dl className="mt-1">
+                <div className="border-b border-divider py-3">
+                  <dt className="flex flex-wrap items-center gap-2">
+                    <code className="font-mono text-[12.5px] break-all">
+                      {t('auth.bearerTitle')}
+                    </code>
+                    <Badge variant="secondary">{t('auth.bearerBadge')}</Badge>
+                  </dt>
+                  <dd className="mt-1 text-[13.5px] leading-5 text-text-subtle">
+                    {t('auth.bearerDesc')}
+                  </dd>
+                </div>
+                <div className="border-b border-divider py-3">
+                  <dt>
+                    <code className="font-mono text-[12.5px] break-all">
+                      {t('auth.xApiKeyTitle')}
+                    </code>
+                  </dt>
+                  <dd className="mt-1 text-[13.5px] leading-5 text-text-subtle">
+                    {t('auth.xApiKeyDesc')}
+                  </dd>
+                </div>
+              </dl>
             </div>
-          </section>
-        </article>
-      </div>
+          }
+        >
+          <div>
+            <h3 className="text-[15px] font-semibold">{t('auth.orgScopeHeading')}</h3>
+            <ul className="mt-1.5 list-disc space-y-2 pl-5 text-[14.5px] leading-[23px] text-text-subtle marker:text-text-muted">
+              <li>{t('auth.orgBound')}</li>
+              <li>{t('auth.legacyMultiOrg')}</li>
+            </ul>
+          </div>
+          <div>
+            <Point title={t('auth.grantHeading')} body={t('auth.grantDesc')} />
+            <Button asChild variant="link" className="mt-1 px-0">
+              <Link href={ROUTES.CONSOLE.ADMIN_MEMBERS}>
+                {t('auth.grantCta')}
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </DocsSection>
+
+        <section id="team-mail" className={sectionClassName}>
+          <h2 className="text-[19px] leading-6 font-semibold tracking-[-0.02em]">
+            {t('enterprise.heading')}
+          </h2>
+          <p className={`mt-2 max-w-[640px] ${bodyClassName}`}>{t('enterprise.summary')}</p>
+          <ol className="mt-6 grid gap-6 md:grid-cols-3">
+            {teamSteps.map((step, index) => (
+              <li key={step} className="min-w-0">
+                <h3 className="text-[15px] font-semibold">
+                  <span className="text-text-muted tabular-nums">{index + 1}. </span>
+                  {t(`enterprise.steps.${step}Title`)}
+                </h3>
+                <p className={`mt-1.5 ${bodyClassName}`}>{t(`enterprise.steps.${step}Desc`)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </article>
     </div>
+  );
+}
+
+/** A topic: the explanation on the left, the request or reference it explains on the right. */
+function DocsSection({
+  id,
+  title,
+  summary,
+  aside,
+  children,
+}: {
+  id: string;
+  title: string;
+  summary: string;
+  aside: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      className={`${sectionClassName} grid gap-x-14 gap-y-7 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]`}
+    >
+      <div className="min-w-0 space-y-5">
+        <div>
+          <h2 className="text-[19px] leading-6 font-semibold tracking-[-0.02em]">{title}</h2>
+          <p className={`mt-2 ${bodyClassName}`}>{summary}</p>
+        </div>
+        {children}
+      </div>
+      <div className="min-w-0 space-y-4">{aside}</div>
+    </section>
+  );
+}
+
+function Point({ title, body }: { title: string; body: string }) {
+  return (
+    <div>
+      <h3 className="text-[15px] font-semibold">{title}</h3>
+      <p className={`mt-1 ${bodyClassName}`}>{body}</p>
+    </div>
+  );
+}
+
+function Endpoint({ method, url }: { method: string; url: string }) {
+  return (
+    <p className="rounded-xl bg-well px-3.5 py-2.5 font-mono text-[12.5px] leading-5 break-all">
+      <code>
+        <span className="font-semibold">{method}</span> {url}
+      </code>
+    </p>
   );
 }

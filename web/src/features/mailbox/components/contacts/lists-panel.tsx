@@ -57,19 +57,14 @@ export function ListsPanel({
         type="button"
         aria-current={selectedId === id ? 'true' : undefined}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-sm focus-ring',
-          selectedId === id ? 'bg-muted font-medium' : 'hover:bg-muted/60'
+          'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-ring',
+          selectedId === id ? 'bg-tray font-medium' : 'hover:bg-row-hover'
         )}
         onClick={() => onSelect(id)}
       >
         <span className="min-w-0 truncate">{label}</span>
         {count === null ? null : (
-          <Badge
-            variant={selectedId === id ? 'secondary' : 'outline'}
-            className="shrink-0 px-1.5 py-0 text-xs tabular-nums"
-          >
-            {count}
-          </Badge>
+          <span className="shrink-0 text-xs text-text-muted tabular-nums">{count}</span>
         )}
       </button>
     </li>
@@ -79,9 +74,7 @@ export function ListsPanel({
     <nav aria-label={t('contacts.lists')} className="space-y-3">
       <ul className="space-y-0.5">{item(t('contacts.allContacts'), null, undefined)}</ul>
       <div className="space-y-1">
-        <h2 className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {t('contacts.lists')}
-        </h2>
+        <h2 className="px-3 text-xs font-medium text-text-muted">{t('contacts.lists')}</h2>
         {loading ? (
           <Skeleton className="h-16 w-full" aria-hidden="true" />
         ) : lists.length === 0 ? (
@@ -157,7 +150,7 @@ export function SelectedListActions({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-3">
       {renaming ? (
         <form onSubmit={rename} className="flex flex-1 items-center gap-2">
           <Label htmlFor={inputId} className="sr-only">

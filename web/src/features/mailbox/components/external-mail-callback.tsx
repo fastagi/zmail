@@ -74,11 +74,18 @@ function inboxHref(organizationId: number, mailboxId?: number): string {
   return `${ROUTES.CONSOLE.MAILBOXES}?${params.toString()}`;
 }
 
+/** Where the sign-in started: the accounts page, or the inbox. */
+function originHref({ organizationId, returnTo }: PendingExternalAuthorization): string {
+  if (returnTo !== 'accounts') return inboxHref(organizationId);
+  return `${ROUTES.CONSOLE.ACCOUNTS}?${MAIL_ORGANIZATION_PARAM}=${organizationId}`;
+}
+
 /**
  * The page the provider sends the browser back to (roadmap §5.1, item 3). It reads `state` and
  * `code` (or the provider's `error`), finds the organization the sign-in started from in session
  * storage under that `state`, finishes the sign-in once, and then opens the inbox on the mailbox:
- * `201` says it is syncing the chosen days, `200` that it reconnected. A refusal is explained in
+ * `201` says it is syncing the chosen days, `200` that it reconnected. A sign-in started on the
+ * accounts page goes back there instead. A refusal is explained in
  * plain language with a way to try another account.
  */
 export function ExternalMailCallback() {
@@ -169,7 +176,9 @@ function CallbackBody({
   // Hooks need an organization; 0 disables nothing here because they only run on demand.
   const organizationId = pending?.organizationId ?? 0;
   const complete = useCompleteExternalMailAuthorization(organizationId);
-  const retry = useBeginExternalAuthorization(organizationId);
+  const retry = useBeginExternalAuthorization(organizationId, {
+    returnTo: pending?.returnTo,
+  });
   const started = useRef(false);
 
   let initial: CallbackState = { status: 'working' };
@@ -206,7 +215,11 @@ function CallbackBody({
           } else {
             toast.success(t('external.callback.reconnected'));
           }
-          router.replace(inboxHref(pending.organizationId, connection.mailbox_id));
+          router.replace(
+            pending.returnTo === 'accounts'
+              ? originHref(pending)
+              : inboxHref(pending.organizationId, connection.mailbox_id)
+          );
         },
         onError: error => setView({ status: 'failed', reason: failureOf(error), pending }),
       }
@@ -256,8 +269,12 @@ function CallbackBody({
             </Button>
           ) : null}
           <Button asChild variant={again ? 'outline' : 'default'}>
-            <Link href={again ? inboxHref(again.organizationId) : ROUTES.CONSOLE.MAILBOXES}>
-              {t('external.callback.backToInbox')}
+            <Link href={again ? originHref(again) : ROUTES.CONSOLE.MAILBOXES}>
+              {t(
+                again?.returnTo === 'accounts'
+                  ? 'accounts.connect.back'
+                  : 'external.callback.backToInbox'
+              )}
             </Link>
           </Button>
         </div>

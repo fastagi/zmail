@@ -28,11 +28,14 @@ vi.mock('sonner', () => ({
 }));
 
 function renderPanel() {
-  return render(
+  const view = render(
     <NextIntlClientProvider locale="en-US" messages={messages as unknown as AbstractIntlMessages}>
       <AccountSecurityPanel />
     </NextIntlClientProvider>
   );
+  // The form opens from its row.
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  return view;
 }
 
 function fields() {
@@ -76,7 +79,7 @@ describe('AccountSecurityPanel', () => {
     expect(mocks.changePassword).toHaveBeenCalledWith('old-secret', 'new-secret');
     expectCleared(inputs);
     expect(mocks.reset).toHaveBeenCalled();
-    expect(mocks.replace).toHaveBeenCalledWith('/login?returnUrl=%2Fconsole%2Fsettings');
+    expect(mocks.replace).toHaveBeenCalledWith('/login?returnUrl=%2Fconsole%2Faccount%2Fsecurity');
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       expect.stringContaining('Every session has been signed out')
     );

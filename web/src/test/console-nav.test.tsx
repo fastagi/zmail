@@ -3,23 +3,27 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ConsoleLayout from '@/app/(protected)/(console)/console/layout';
-import {
-  DEFAULT_WORKSPACE_MODE,
-  useWorkspaceModeStore,
-} from '@/features/mailbox/stores/workspace-mode';
+import type { Organization } from '@/features/organization/types';
 import { messages } from '@/i18n/modules';
 
 const state = vi.hoisted(() => ({
-  pathname: '/console/mailboxes',
-  features: undefined as
-    { broadcasts: boolean; contacts: boolean; templates: boolean; api_keys: boolean } | undefined,
+  pathname: '/console/emails',
+  search: '',
+  organizations: [] as unknown[] | undefined,
+  failed: false,
+  replace: vi.fn(),
+  push: vi.fn(),
+  ensure: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  usePathname: () => state.pathname,
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock('next/navigation', () => {
+  const router = { replace: state.replace, push: state.push };
+  return {
+    useRouter: () => router,
+    usePathname: () => state.pathname,
+    useSearchParams: () => new URLSearchParams(state.search),
+  };
+});
 vi.mock('@/features/auth/hooks/use-auth', () => ({
   useLogout: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -27,13 +31,32 @@ vi.mock('@/features/auth/store/auth-store', () => ({
   useAuthStore: { use: { user: () => ({ name: 'Ada', email: 'ada@example.com' }) } },
 }));
 vi.mock('@/config/features', () => ({
-  isWebFeatureEnabled: (feature: string) => feature === 'mailbox',
+  isWebFeatureEnabled: (feature: string) => feature === 'mailbox' || feature === 'organization',
 }));
-vi.mock('@/components/theme-toggle', () => ({ ThemeToggle: () => null }));
-vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
-  useChosenMemberFeatures: () => state.features,
+vi.mock('@/features/organization/hooks/use-organizations', () => ({
+  useOrganizations: () => ({
+    data: state.organizations ? { items: state.organizations } : undefined,
+    isPending: !state.organizations && !state.failed,
+  }),
+  useEnsurePersonalOrganization: () => ({ mutate: state.ensure, isIdle: true }),
 }));
-vi.mock('@/components/common', () => ({ LanguageSwitcher: () => null }));
+vi.mock('@/features/mailbox/components/personal-nav', () => ({
+  default: () => <a href="/console/mailboxes">Personal inbox</a>,
+}));
+
+function space(id: number, name: string, extra: Partial<Organization> = {}) {
+  return { id, name, slug: name.toLowerCase(), role: 'owner', kind: 'team', ...extra };
+}
+
+const personal = space(1, 'Personal', { kind: 'personal' });
+const everyFeature = {
+  broadcasts: true,
+  contacts: true,
+  templates: true,
+  api_keys: true,
+  mail_clients: true,
+  developer: true,
+};
 
 function layoutTree() {
   return (
@@ -45,115 +68,175 @@ function layoutTree() {
   );
 }
 
-function renderLayout() {
-  return render(layoutTree());
-}
+const sidebar = () => within(screen.getByRole('complementary'));
+const linkNames = () =>
+  within(sidebar().getByRole('navigation'))
+    .getAllByRole('link')
+    .map(link => link.textContent);
 
 describe('console navigation', () => {
   beforeEach(() => {
-    state.pathname = '/console/mailboxes';
-    state.features = undefined;
+    state.pathname = '/console/emails';
+    state.search = '';
+    state.organizations = [personal, space(2, 'Atlas'), space(3, 'Borealis')];
+    state.replace.mockReset();
+    state.push.mockReset();
+    state.ensure.mockReset();
     window.localStorage.clear();
-    useWorkspaceModeStore.setState({
-      mode: DEFAULT_WORKSPACE_MODE,
-      isPersonal: false,
-    });
+    window.sessionStorage.clear();
   });
 
-  it('hides the entries a member has not been granted in the active organization', () => {
-    state.pathname = '/console/emails';
-    state.features = { broadcasts: false, contacts: true, templates: false, api_keys: false };
-    renderLayout();
+  it('lists a team menu in three groups for an owner, every link in that team', () => {
+    render(layoutTree());
 
-    expect(screen.getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
-    for (const name of ['Broadcasts', 'Templates', 'Developers']) {
-      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
-    }
-    expect(screen.getByRole('link', { name: 'Mailboxes' })).toBeInTheDocument();
-  });
-
-  it('shows every entry until the grants are known', () => {
-    state.pathname = '/console/emails';
-    renderLayout();
-
-    for (const name of ['Broadcasts', 'Contacts', 'Templates', 'Developers']) {
-      expect(screen.getByRole('link', { name })).toBeInTheDocument();
-    }
-  });
-
-  it('folds to an icon rail on the mailboxes page, like Gmail keeps one navigation', () => {
-    renderLayout();
-
-    const mailboxes = screen.getByRole('link', { name: 'Mailboxes' });
-    expect(mailboxes).toHaveAttribute('title', 'Mailboxes');
-    expect(mailboxes).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('complementary')).toHaveAttribute('data-compact', 'true');
-  });
-
-  it('manages organizations under Settings instead of the sidebar', () => {
-    state.pathname = '/console/organizations/1';
-    renderLayout();
-
-    const sidebar = screen.getByRole('complementary');
-    expect(within(sidebar).queryByRole('link', { name: 'Organizations' })).toBeNull();
-    expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-  });
-
-  it('keeps the labelled sidebar on the other console pages', () => {
-    state.pathname = '/console/emails';
-    renderLayout();
-
-    expect(screen.getByRole('link', { name: 'Mailboxes' })).not.toHaveAttribute('title');
-    expect(screen.getByRole('complementary')).toHaveAttribute('data-compact', 'false');
-  });
-
-  // #80: a mouse click leaves DOM focus on the rail link; `focus-within` kept the
-  // rail expanded over the Mailboxes compose button until the user clicked elsewhere.
-  it('expands the compact rail for hover or keyboard focus, not for a stale click focus', () => {
-    renderLayout();
-
-    const rail = screen.getByRole('complementary');
-    expect(rail.className).not.toMatch(/focus-within/);
-    expect(rail.className).toContain('has-[:focus-visible]:w-[220px]');
-    expect(rail.className).toContain('hover:w-[220px]');
-    const label = within(rail).getByText('Mailboxes');
-    expect(label.className).not.toMatch(/focus-within/);
-    expect(label.className).toContain('group-has-[:focus-visible]/rail:opacity-100');
-  });
-
-  // #79: below the desktop breakpoint the rail is hidden; a header menu replaces it.
-  it('offers the same destinations in a mobile menu that closes on navigation', async () => {
-    const view = renderLayout();
-
-    const menuButton = screen.getByRole('button', { name: 'Open navigation menu' });
-    expect(menuButton).toHaveClass('md:hidden');
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
-
-    menuButton.focus();
-    fireEvent.click(menuButton);
-    const sheet = await screen.findByRole('dialog', { name: 'Console navigation' });
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    const sheetNav = within(sheet).getByRole('navigation', { name: 'Console navigation' });
-    for (const name of [
-      'Console',
-      'Emails',
-      'Mailboxes',
+    expect(linkNames()).toEqual([
+      'Overview',
+      'Inbox',
+      'Delivery log',
       'Broadcasts',
       'Contacts',
       'Templates',
       'Developers',
-      'Settings',
-      'Return to site',
-    ]) {
-      expect(within(sheetNav).getByRole('link', { name })).toBeInTheDocument();
-    }
-    expect(within(sheetNav).getByRole('link', { name: 'Mailboxes' })).toHaveAttribute(
+      'Members',
+      'Mailboxes',
+      'Domains and sending',
+      'AI triage',
+      'Platform accounts',
+      'Team settings',
+    ]);
+    const log = sidebar().getByRole('link', { name: 'Delivery log' });
+    expect(log).toHaveAttribute('href', '/console/emails?org=2');
+    expect(log).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('hides managing and what a member was not granted', () => {
+    state.organizations = [
+      personal,
+      space(2, 'Atlas', {
+        role: 'member',
+        features: { ...everyFeature, broadcasts: false, templates: false, developer: false },
+      }),
+    ];
+    render(layoutTree());
+
+    // Developers stays for a member who may only hold API keys.
+    expect(linkNames()).toEqual(['Overview', 'Inbox', 'Delivery log', 'Contacts', 'Developers']);
+    expect(sidebar().queryByRole('group', { name: 'Manage team' })).toBeNull();
+  });
+
+  it('shows the personal menu alone in the personal space and leaves team pages', async () => {
+    state.search = 'org=1';
+    render(layoutTree());
+
+    expect(await sidebar().findByRole('link', { name: 'Personal inbox' })).toBeInTheDocument();
+    expect(sidebar().queryByRole('link', { name: 'Broadcasts' })).toBeNull();
+    expect(state.replace).toHaveBeenCalledWith('/console/mailboxes?org=1');
+  });
+
+  it('keeps API keys reachable in the personal space for someone without a team', () => {
+    state.organizations = [personal];
+    state.pathname = '/console/developers';
+    render(layoutTree());
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it('guesses no menu while the spaces load, and keeps the team pages when they cannot', () => {
+    state.organizations = undefined;
+    const view = render(layoutTree());
+    expect(sidebar().queryByRole('link', { name: 'Delivery log' })).not.toBeInTheDocument();
+
+    state.failed = true;
+    view.rerender(layoutTree());
+    expect(sidebar().getByRole('link', { name: 'Delivery log' })).toBeInTheDocument();
+    state.failed = false;
+  });
+
+  it('opens the accounts page in the personal space even when a team was active', () => {
+    state.pathname = '/console/accounts';
+    render(layoutTree());
+    expect(state.replace).toHaveBeenCalledWith('/console/accounts?org=1');
+    // The personal menu is there at once, without waiting for the new address.
+    expect(screen.queryByRole('link', { name: 'Delivery log' })).not.toBeInTheDocument();
+  });
+
+  it('switches between the personal space and the teams from one menu', () => {
+    render(layoutTree());
+
+    fireEvent.keyDown(sidebar().getByRole('button', { name: 'Switch space, now Atlas' }), {
+      key: 'Enter',
+    });
+    const menu = screen.getByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'APersonalOnly you',
+      'AAtlasOwner',
+      'BBorealisOwner',
+      'Create a team',
+      'Manage spaces',
+    ]);
+    expect(within(menu).getByRole('menuitem', { name: /Personal/u })).toHaveAttribute(
+      'href',
+      '/console/mailboxes?org=1'
+    );
+    const other = within(menu).getByRole('menuitem', { name: /Borealis/u });
+    expect(other).toHaveAttribute('href', '/console?org=3');
+    fireEvent.click(other);
+    expect(window.sessionStorage.getItem('zmail.activeOrganizationId')).toBe('3');
+  });
+
+  it('starts in the space last used, and in a team before the personal space', () => {
+    const { unmount } = render(layoutTree());
+    expect(sidebar().getByRole('button', { name: 'Switch space, now Atlas' })).toBeInTheDocument();
+    unmount();
+
+    window.localStorage.setItem('zmail.lastOrganizationId', '3');
+    render(layoutTree());
+    expect(
+      sidebar().getByRole('button', { name: 'Switch space, now Borealis' })
+    ).toBeInTheDocument();
+  });
+
+  it('gives account settings their own menu with the way back', () => {
+    state.pathname = '/console/account/security';
+    render(layoutTree());
+
+    expect(linkNames()).toEqual(['Profile', 'Spaces', 'Preferences', 'Security', 'Mail apps']);
+    expect(sidebar().getByRole('link', { name: 'Security' })).toHaveAttribute(
       'aria-current',
       'page'
     );
+    expect(sidebar().getByRole('link', { name: 'Back to Atlas' })).toHaveAttribute(
+      'href',
+      '/console?org=2'
+    );
+  });
+
+  it('opens a personal space once for an account without one', () => {
+    state.organizations = undefined;
+    const view = render(layoutTree());
+    expect(state.ensure).not.toHaveBeenCalled();
+
+    state.organizations = [space(2, 'Atlas')];
+    view.rerender(layoutTree());
+    expect(state.ensure).toHaveBeenCalledTimes(1);
+  });
+
+  // #79: below the sidebar breakpoint a header menu offers the same destinations.
+  it('offers the same menu on narrow screens, closing on navigation', async () => {
+    const view = render(layoutTree());
+
+    const menuButton = screen.getByRole('button', { name: 'Open navigation menu' });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    menuButton.focus();
+    fireEvent.click(menuButton);
+    const sheet = await screen.findByRole('dialog', { name: 'Console navigation' });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    for (const name of ['Overview', 'Inbox', 'Contacts', 'Members', 'Account settings']) {
+      expect(within(sheet).getByRole('link', { name })).toBeInTheDocument();
+    }
 
     fireEvent.keyDown(sheet, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -161,32 +244,8 @@ describe('console navigation', () => {
 
     fireEvent.click(menuButton);
     await screen.findByRole('dialog', { name: 'Console navigation' });
-    state.pathname = '/console/emails';
+    state.pathname = '/console/mail-contacts';
     view.rerender(layoutTree());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  });
-
-  it('hides B2B-only nav items in Personal Mode while keeping Mailboxes, Settings, and the mode toggle', () => {
-    state.pathname = '/console/mailboxes';
-    useWorkspaceModeStore.getState().setMode('personal');
-    renderLayout();
-
-    expect(screen.getByRole('link', { name: 'Mailboxes' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Console view' })).toHaveAttribute(
-      'data-mode',
-      'personal'
-    );
-    for (const name of [
-      'Console',
-      'Organizations',
-      'Emails',
-      'Broadcasts',
-      'Contacts',
-      'Templates',
-      'Developers',
-    ]) {
-      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
-    }
   });
 });

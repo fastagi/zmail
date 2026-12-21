@@ -11,6 +11,7 @@ import type {
   organizationContextSchema,
   organizationInvitationRoleSchema,
   organizationInvitationSchema,
+  organizationKindSchema,
   organizationInvitationStatusSchema,
   organizationInvitationCreateResultSchema,
   organizationMemberSchema,
@@ -32,6 +33,7 @@ export type DeveloperScope = Infer<typeof developerScopeSchema>;
 export type UpdateOrganizationMemberFeaturesInput = Infer<
   typeof updateOrganizationMemberFeaturesSchema
 >;
+export type OrganizationKind = Infer<typeof organizationKindSchema>;
 export type Organization = Infer<typeof organizationSchema>;
 export type OrganizationContext = Infer<typeof organizationContextSchema>;
 export type PaginationMeta = Infer<typeof paginationMetaSchema>;

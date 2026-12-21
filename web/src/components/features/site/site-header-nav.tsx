@@ -24,12 +24,39 @@ export async function SiteHeaderNav() {
   const t = await getTranslations();
 
   return (
-    <div className="flex items-center gap-2 sm:gap-4">
+    <nav aria-label={t('site.nav.label')} className="flex items-center gap-1 sm:gap-2">
+      <Link
+        href={ROUTES.CONSOLE.HOME}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'interactive rounded-md max-sm:hidden'
+        )}
+      >
+        {t('site.nav.console')}
+      </Link>
       <Link
         href={ROUTES.SITE.DOCS}
         className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'interactive rounded-md')}
       >
         {t('site.nav.docs')}
+      </Link>
+      <Link
+        href={ROUTES.SITE.TEMPLATES}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'interactive rounded-md max-md:hidden'
+        )}
+      >
+        {t('site.nav.templates')}
+      </Link>
+      <Link
+        href={ROUTES.SITE.PRICING}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'interactive rounded-md max-sm:hidden'
+        )}
+      >
+        {t('site.nav.pricing')}
       </Link>
       <Link
         href={ROUTES.AUTH.LOGIN}
@@ -41,8 +68,8 @@ export async function SiteHeaderNav() {
         href={ROUTES.AUTH.REGISTER}
         className={cn(buttonVariants({ size: 'sm' }), 'interactive rounded-md max-sm:hidden')}
       >
-        {t('auth.getStarted')}
+        {t('auth.createAnAccount')}
       </Link>
-    </div>
+    </nav>
   );
 }

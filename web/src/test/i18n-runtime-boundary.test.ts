@@ -34,6 +34,7 @@ describe('i18n runtime boundary', () => {
     const authLayout = readSource('app/(auth)/layout.tsx');
 
     expect(authLayout).not.toMatch(/^\s*['"]use client['"];?/);
-    expect(authLayout).toContain("@/i18n/server");
+    // The layout only selects the messages its forms need; that runs on the server.
+    expect(authLayout).toContain('next-intl/server');
   });
 });

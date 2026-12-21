@@ -37,9 +37,8 @@ import {
   suggestHandleFromUser,
   type PublicMailboxOptions,
 } from '@/features/mailbox/services/public-mailbox-service';
-import { useWorkspaceModeStore } from '@/features/mailbox/stores/workspace-mode';
 import type { Mailbox } from '@/features/mailbox/types';
-import { useCreateOrganization } from '@/features/organization/hooks/use-organizations';
+import { useEnsurePersonalOrganization } from '@/features/organization/hooks/use-organizations';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
@@ -93,7 +92,7 @@ export interface ClaimPublicMailboxCardProps {
   debounceMs?: number;
   /** Called after claiming succeeds with the newly created mailbox and owning org id. */
   onClaimed?: (mailbox: Mailbox, organizationId: number) => void;
-  /** Optional fallback action (e.g. enter Personal Mode without claiming yet). */
+  /** Optional fallback action (e.g. open Personal without claiming yet). */
   onSkip?: () => void;
   skipPending?: boolean;
   className?: string;
@@ -117,8 +116,7 @@ export function ClaimPublicMailboxCard({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const currentUser = useOptionalCurrentUser();
-  const setMode = useWorkspaceModeStore(state => state.setMode);
-  const createOrganization = useCreateOrganization();
+  const ensurePersonal = useEnsurePersonalOrganization();
   const claimMutation = useClaimPublicMailbox();
 
   const defaultDomain = options.domains[0] ?? 'zmail.im';
@@ -146,7 +144,7 @@ export function ClaimPublicMailboxCard({
     debounceMs,
   });
 
-  const isSubmitting = createOrganization.isPending || claimMutation.isPending;
+  const isSubmitting = ensurePersonal.isPending || claimMutation.isPending;
   const availabilityData =
     !availability.isDebouncing && availability.data?.local_part === trimmedLocalPart
       ? availability.data
@@ -180,7 +178,7 @@ export function ClaimPublicMailboxCard({
     try {
       let targetOrgId = organizationId ?? createdOrgId;
       if (targetOrgId === null) {
-        const org = await createOrganization.mutateAsync({ name: 'Personal' });
+        const org = await ensurePersonal.mutateAsync();
         targetOrgId = org.id;
         setCreatedOrgId(org.id);
       }
@@ -195,7 +193,6 @@ export function ClaimPublicMailboxCard({
         },
       });
 
-      setMode('personal');
       toast.success(t('publicMailbox.claimedSuccess', { address: mailbox.address }));
 
       if (onClaimed) {
@@ -244,7 +241,6 @@ export function ClaimPublicMailboxCard({
                   type="button"
                   size="sm"
                   onClick={() => {
-                    setMode('personal');
                     router.push(
                       `${ROUTES.CONSOLE.MAILBOXES}?org=${options.claimed_organization_id}`
                     );

@@ -1,5 +1,4 @@
 const messages = {
-  title: 'Settings',
   profile: {
     title: 'Profile',
     description: 'Your name is shown to teammates in the console and in invitations.',
@@ -14,17 +13,10 @@ const messages = {
       failed: 'The profile could not be saved. Try again.',
     },
   },
-  tabs: {
-    organizations: 'Organizations',
-    notifications: 'Notifications',
-    profile: 'Profile',
-    preferences: 'Preferences',
-    api: 'API',
-    security: 'Security',
-    mailClients: 'Mail apps',
-  },
   security: {
     passwordTitle: 'Change password',
+    password: 'Password',
+    cancel: 'Cancel',
     passwordDescription:
       'Changing your password signs you out on every device, this one included. Sign in again with the new password afterwards.',
     currentPassword: 'Current password',
@@ -87,7 +79,7 @@ const messages = {
     },
   },
   api: {
-    title: 'API settings',
+    title: 'API keys',
     description:
       'Keys let your own code send and read mail as you. Each key only does what you allow.',
     create: 'Create key',
@@ -156,7 +148,7 @@ const messages = {
       templatesCreate: {
         label: 'Create mail templates',
         description:
-          'Let an AI tool save organization templates for people to review. It cannot send, edit, or delete.',
+          'Let an AI tool save team templates for people to review. It cannot send, edit, or delete.',
       },
     },
     expiresAt: 'Expiry',
@@ -169,21 +161,21 @@ const messages = {
     },
     restriction: {
       title: 'Limits (optional)',
-      organization: 'Use only in one organization',
+      organization: 'Use only in one team',
       organizationHint:
-        'A limited key works only in the organization you pick, and your code no longer has to send the Organization-Id header.',
-      anyOrganization: 'Any organization I belong to',
-      organizationsLoading: 'Loading your organizations...',
+        'A limited key works only in the team you pick, and your code no longer has to send the Organization-Id header.',
+      anyOrganization: 'Any team I belong to',
+      organizationsLoading: 'Loading your teams...',
       organizationsError:
-        'Your organizations could not be loaded, so this key cannot be limited right now.',
+        'Your teams could not be loaded, so this key cannot be limited right now.',
       domains: 'Send only from these domains',
       domainsHint:
-        'Leave all unchecked to send from any domain of this organization. Email from any other domain is refused.',
+        'Leave all unchecked to send from any domain of this team. Email from any other domain is refused.',
       domainsLoading: 'Loading domains...',
-      domainsError: 'Domains could not be loaded. You can still limit the key to the organization.',
-      domainsEmpty: 'This organization has no domains to send from yet.',
+      domainsError: 'Domains could not be loaded. You can still limit the key to the team.',
+      domainsEmpty: 'This team has no domains to send from yet.',
       onlyOrganization: 'Only in {organization}',
-      unknownOrganization: 'organization #{id}',
+      unknownOrganization: 'team #{id}',
       onlyDomains: 'Sends only from {domains}',
     },
     errors: {
@@ -222,7 +214,7 @@ const messages = {
       from: 'Send from',
       fromHint: '"from" must be a mailbox you may send from: {from}.',
       organizationHeader:
-        'says which organization the key acts in ({organization}). A key belongs to you, so one key works in every organization you are a member of.',
+        'says which team the key acts in ({organization}). A key belongs to you, so one key works in every team you are a member of.',
       boundOrganization:
         'This key only works in {organization}, so the example sends no Organization-Id header.',
       noAllowedSender:
@@ -238,10 +230,10 @@ const messages = {
         'Code samples are temporarily unavailable: the API address for this site could not be determined.',
       originDevHint:
         "Development only: {name} is not set, so the sample uses this site's address. Set it to the public API origin before deploying.",
-      noOrganizationTitle: 'Create an organization first',
+      noOrganizationTitle: 'Create a team first',
       noOrganizationDescription:
-        "Mail is sent from an organization's mailboxes. Create an organization, add a mailbox, then come back for your key.",
-      createOrganization: 'Create organization',
+        "Mail is sent from a team's mailboxes. Create a team, add a mailbox, then come back for your key.",
+      createOrganization: 'Create team',
       noMailboxTitle: 'No mailbox to send from',
       noMailboxManager:
         'You have no mailbox in {organization} you can send from yet. Create one, then come back here for a ready-to-run example.',
@@ -251,12 +243,10 @@ const messages = {
     },
   },
   mailClients: {
-    title: 'Mail apps',
-    description:
-      "Read and send your Zmail mail in Apple Mail, Outlook, Thunderbird, or your phone's mail app. Each device gets its own password, so you can remove one without touching the others.",
     server: {
       title: 'Server settings',
       description: 'Enter these in your mail app when you add the account by hand.',
+      direction: 'Direction',
       incoming: 'Incoming mail (IMAP)',
       host: 'Server',
       port: 'Port',
@@ -266,26 +256,24 @@ const messages = {
       usernameValue: 'Your full Zmail address, such as you@acme.zmail.im',
       copyAddress: 'Copy {address}',
       password: 'Password',
-      passwordValue: 'A mail client password from below, never your account password',
+      passwordValue: 'The password you get when you add a device here, never your account password',
       copyHost: 'Copy server',
       copyPort: 'Copy port',
       copied: 'Copied',
       copyError: 'Copying failed. Select the text and copy it yourself.',
       outgoing: 'Outgoing mail (SMTP)',
-      starttlsPort: 'Or port (STARTTLS)',
+      outgoingAlternative: 'Outgoing, if the port above is blocked',
       copyStarttlsPort: 'Copy STARTTLS port',
       sameSignIn:
         'The same username and password as incoming mail. Turn on authentication for the outgoing server.',
     },
     access: {
       unavailable: 'Mail apps are not set up on this Zmail server yet. Ask whoever runs it.',
-      organization_disabled: 'An owner or admin turned off mail app access for this organization.',
+      organization_disabled: 'An owner or admin turned off mail apps for this team.',
       feature_not_granted:
-        'An owner or admin has not given you mail apps in this organization. Ask them to grant it.',
+        'An owner or admin has not given you mail apps in this team. Ask them to grant it.',
     },
     devices: {
-      title: 'My mail client passwords',
-      description: 'One per device. Revoking a password signs that device out within a minute.',
       count: '{count} of {limit} devices',
       add: 'Add device',
       loading: 'Loading devices…',
@@ -334,7 +322,7 @@ const messages = {
         totpWrong: 'That code is incorrect or already used.',
         rateLimited: 'Too many attempts. Try again in a few minutes.',
         limitReached: 'You already have 20 devices. Revoke one first.',
-        disabled: 'Mail app access is off for this organization.',
+        disabled: 'Mail apps are off for this team.',
         failed: 'The password could not be created. Try again.',
       },
     },
@@ -350,9 +338,8 @@ const messages = {
       done: 'Done',
     },
     organization: {
-      title: 'Organization settings',
       description:
-        'Turned off, nobody in this organization can sign in from a mail app, and members cannot add devices. Existing passwords are kept.',
+        'Turned off, nobody in this team can sign in from a mail app, and members cannot add devices. Existing passwords are kept.',
       toggle: 'Allow members to use mail apps',
       saved: 'Saved',
       saveError: 'The setting could not be saved. Try again.',

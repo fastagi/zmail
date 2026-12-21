@@ -352,7 +352,7 @@ function paragraphs(source: string): string[] {
 }
 
 /** Black or white, whichever reads better on the color. */
-function contrastText(hex: string): string {
+export function contrastText(hex: string): string {
   const value = Number.parseInt(hex.slice(1), 16);
   const r = (value >> 16) & 255;
   const g = (value >> 8) & 255;

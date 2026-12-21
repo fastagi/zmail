@@ -1,10 +1,23 @@
-import type { MemberImportResult, MemberImportRowResult } from '@/features/mailbox/types';
+import type {
+  MemberImportFeatures,
+  MemberImportResult,
+  MemberImportRowResult,
+} from '@/features/mailbox/types';
 import { importRowErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import type { useT } from '@/i18n';
 
 export type MailboxT = ReturnType<typeof useT<'mailbox'>>;
 
+/** New members get contacts, templates, and mail apps, as an ordinary invitation does. */
+export const DEFAULT_MEMBER_FEATURES: MemberImportFeatures = {
+  broadcasts: false,
+  contacts: true,
+  templates: true,
+  api_keys: false,
+  mail_clients: true,
+  developer: false,
+};
 /** Row codes a different mailbox prefix fixes; the row can take a new one inline. */
 const PREFIX_ERROR_CODES: readonly string[] = [
   ApiErrorCode.MAILBOX_IMPORT_DUPLICATE_ROW,

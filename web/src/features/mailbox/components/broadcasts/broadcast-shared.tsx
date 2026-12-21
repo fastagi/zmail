@@ -143,10 +143,12 @@ export function StatusBadge({
     <Badge
       variant={
         status === 'sending' || status === 'scheduled' || waiting
-          ? 'default'
+          ? 'info'
           : status === 'paused'
-            ? 'outline'
-            : 'secondary'
+            ? 'warning'
+            : status === 'sent'
+              ? 'success'
+              : 'secondary'
       }
       className="gap-1.5"
     >
@@ -217,6 +219,7 @@ export function BackButton({ onBack }: { onBack: () => void }) {
       type="button"
       size="sm"
       variant="ghost"
+      className="-ml-2 w-fit text-text-subtle"
       icon={<ArrowLeft className="size-4" />}
       onClick={onBack}
     >

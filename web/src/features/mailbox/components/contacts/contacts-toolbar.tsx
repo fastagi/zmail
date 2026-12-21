@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { Plus, Search, Upload, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,8 +27,6 @@ export function ContactsToolbar({
   onQuery,
   onStatus,
   onClearFilters,
-  onAdd,
-  onImport,
 }: {
   query: string;
   status: MailContactStatus | undefined;
@@ -36,15 +34,13 @@ export function ContactsToolbar({
   onQuery: (value: string) => void;
   onStatus: (value: MailContactStatus | undefined) => void;
   onClearFilters: () => void;
-  onAdd: () => void;
-  onImport: () => void;
 }) {
   const t = useT('mailbox');
   const searchId = useId();
   const statusId = useId();
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div className="relative min-w-48 flex-1">
+      <div className="relative min-w-48 flex-1 sm:max-w-80">
         <Label htmlFor={searchId} className="sr-only">
           {t('contacts.search')}
         </Label>
@@ -101,17 +97,6 @@ export function ContactsToolbar({
           {t('emails.clearFilters')}
         </Button>
       ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        icon={<Upload className="size-4" aria-hidden="true" />}
-        onClick={onImport}
-      >
-        {t('contacts.import')}
-      </Button>
-      <Button type="button" icon={<Plus className="size-4" aria-hidden="true" />} onClick={onAdd}>
-        {t('contacts.add')}
-      </Button>
     </div>
   );
 }

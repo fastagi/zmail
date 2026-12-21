@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Loader2, LogIn, Mail, UserPlus } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
+import {
+  EntryFrame,
+  EntryHeading,
+  entryMainClassName,
+} from '@/components/features/site/entry-frame';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Logo } from '@/components/ui/icons';
 import { ROUTES } from '@/constants/routes';
 import { withReturnUrl } from '@/features/auth/utils/return-url';
 import {
@@ -18,11 +21,11 @@ import { useT } from '@/i18n';
 
 type InviteStatus = 'checking' | 'unauthenticated' | 'missing';
 
-const acceptTarget = `${ROUTES.CONSOLE.ORGANIZATIONS}?accept=1`;
+const acceptTarget = `${ROUTES.CONSOLE.ACCOUNT_SPACES}?accept=1`;
 
 /**
  * Where an invitation mail links: `/invite#<token>`. The token stays out of every URL a server
- * sees; it is kept in this tab while the invitee signs in or signs up, then the organization page
+ * sees; it is kept in this tab while the invitee signs in or signs up, then the Spaces page
  * offers it in the accept dialog.
  */
 export default function InvitePage() {
@@ -76,70 +79,45 @@ export default function InvitePage() {
 
   if (status === 'checking') {
     return (
-      <main
-        aria-busy="true"
-        className="flex min-h-svh flex-col items-center justify-center bg-bg-canvas px-4 py-12"
-      >
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">{t('inviteLanding.checking')}</p>
-        </div>
-      </main>
+      <EntryFrame>
+        <main aria-busy="true" className={entryMainClassName}>
+          <p role="status" className="flex items-center gap-2.5 text-sm text-text-muted">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            {t('inviteLanding.checking')}
+          </p>
+        </main>
+      </EntryFrame>
     );
   }
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center bg-bg-canvas px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-center gap-2.5">
-          <Logo className="size-8 text-primary" />
-          <span className="text-xl font-semibold tracking-tight text-foreground">Zmail</span>
-        </div>
-
+    <EntryFrame>
+      <main className={entryMainClassName}>
         {status === 'missing' ? (
-          <Card>
-            <CardHeader className="items-center text-center">
-              <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-error">
-                <AlertCircle className="size-6" aria-hidden="true" />
-              </div>
-              <CardTitle className="text-xl">{t('inviteLanding.invalidTitle')}</CardTitle>
-              <CardDescription className="leading-relaxed">
-                {t('inviteLanding.invalidDescription')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Button asChild className="w-full">
-                <Link href={ROUTES.AUTH.LOGIN}>{t('inviteLanding.goToLogin')}</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <>
+            <EntryHeading
+              title={t('inviteLanding.invalidTitle')}
+              description={t('inviteLanding.invalidDescription')}
+            />
+            <Button asChild size="lg" className="w-full">
+              <Link href={ROUTES.AUTH.LOGIN}>{t('inviteLanding.goToLogin')}</Link>
+            </Button>
+          </>
         ) : (
-          <Card>
-            <CardHeader className="items-center text-center">
-              <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Mail className="size-6" aria-hidden="true" />
-              </div>
-              <CardTitle className="text-xl">{t('inviteLanding.title')}</CardTitle>
-              <CardDescription className="leading-relaxed">
-                {t('inviteLanding.hint')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Button asChild className="w-full" icon={<UserPlus className="size-4" />}>
+          <>
+            <EntryHeading title={t('inviteLanding.title')} description={t('inviteLanding.hint')} />
+            <div className="flex flex-col gap-2.5">
+              <Button asChild size="lg" className="w-full">
                 <Link href={registerHref}>{t('inviteLanding.registerCta')}</Link>
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="w-full"
-                icon={<LogIn className="size-4" />}
-              >
+              <Button asChild variant="outline" size="lg" className="w-full">
                 <Link href={loginHref}>{t('inviteLanding.loginCta')}</Link>
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+            <p className="text-[13.5px] leading-5 text-text-muted">{t('inviteLanding.privacy')}</p>
+          </>
         )}
-      </div>
-    </main>
+      </main>
+    </EntryFrame>
   );
 }

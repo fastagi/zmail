@@ -1,7 +1,7 @@
 const messages = {
   title: 'Outbound webhooks',
   description:
-    'Manage organization subscriptions, signing secrets, and minimized delivery records.',
+    'Manage team subscriptions, signing secrets, and minimized delivery records.',
   endpoints: {
     title: 'Endpoints',
     description: 'Each endpoint has an independent signing secret and a finite event subscription.',
@@ -111,9 +111,9 @@ const messages = {
   errors: {
     generic: 'The webhook operation failed. Try again.',
     unavailable: 'The webhook service is temporarily unavailable.',
-    forbidden: 'You cannot manage webhooks for this organization.',
+    forbidden: 'You cannot manage webhooks for this team.',
     endpointNotFound: 'This webhook endpoint does not exist or was deleted.',
-    deliveryNotFound: 'This delivery does not exist or belongs to another organization.',
+    deliveryNotFound: 'This delivery does not exist or belongs to another team.',
     invalidTarget: 'The target URL violates the webhook network security policy.',
     invalidEventType: 'The selected event type is outside the finite catalog.',
     versionConflict: 'The endpoint changed elsewhere. The latest state has been loaded.',

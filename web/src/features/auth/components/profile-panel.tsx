@@ -3,18 +3,21 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
+import { PageHeader } from '@/components/common/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authService } from '@/features/auth/services/auth-service';
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { getAuthErrorCode } from '@/features/auth/utils/auth-failure';
+import { SpaceTile } from '@/features/organization/components/space-tile';
 import { ApiErrorCode } from '@/http/codes';
 import { useT } from '@/i18n';
 
 const maxNameLength = 50;
+const formId = 'profile-form';
 
-/** The signed-in user's profile: the name shown to teammates and the sign-in email. */
+/** The profile page of the signed-in user: the name shown to teammates and the sign-in email. */
 export function ProfilePanel() {
   const t = useT();
   const user = useAuthStore.use.user();
@@ -47,15 +50,24 @@ export function ProfilePanel() {
   };
 
   return (
-    <section aria-labelledby="profile-title" className="max-w-xl space-y-5 py-2">
-      <div className="space-y-1">
-        <h2 id="profile-title" className="text-lg font-semibold">
-          {t('settings.profile.title')}
-        </h2>
-        <p className="text-sm text-text-muted">{t('settings.profile.description')}</p>
-      </div>
+    <>
+      <PageHeader
+        title={t('settings.profile.title')}
+        description={t('settings.profile.description')}
+      >
+        <Button type="submit" form={formId} loading={pending} disabled={trimmed === user?.name}>
+          {t('settings.profile.submit')}
+        </Button>
+      </PageHeader>
 
-      <form onSubmit={submit} noValidate className="space-y-4" aria-busy={pending}>
+      <form
+        id={formId}
+        onSubmit={submit}
+        noValidate
+        className="max-w-xl space-y-5"
+        aria-busy={pending}
+      >
+        <SpaceTile name={user?.name || user?.email || ''} personal className="size-16 text-xl" />
         <div className="space-y-2">
           <Label htmlFor="profile-name">{t('settings.profile.name')}</Label>
           <Input
@@ -81,10 +93,7 @@ export function ProfilePanel() {
           <Input id="profile-email" root readOnly value={user?.email ?? ''} />
           <p className="text-xs text-text-muted">{t('settings.profile.emailHint')}</p>
         </div>
-        <Button type="submit" loading={pending} disabled={trimmed === user?.name}>
-          {t('settings.profile.submit')}
-        </Button>
       </form>
-    </section>
+    </>
   );
 }

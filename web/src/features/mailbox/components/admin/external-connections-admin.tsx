@@ -1,10 +1,10 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { EyeOff, Link2 } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageNote, PageSection } from '@/components/common/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,8 +18,6 @@ import {
 } from '@/components/ui/table';
 import { ProviderMark } from '@/features/mailbox/components/provider-mark';
 import {
-  MailOrganizationBoundary,
-  MailPageHeader,
   OrganizationLostState,
   useMailOrganizationId,
 } from '@/features/mailbox/components/mail-organization';
@@ -31,7 +29,6 @@ import {
 import type { ExternalMailDirectoryEntry } from '@/features/mailbox/external-mail-schemas';
 import { useExternalMailDirectory } from '@/features/mailbox/hooks/use-external-mail';
 import { useForceDisconnectExternalMail } from '@/features/mailbox/hooks/use-external-mail-actions';
-import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { providerName, statusDotClassName } from '@/features/mailbox/utils/external-mail';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
@@ -40,26 +37,11 @@ import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
 /**
- * Admin page of the outside accounts members connected (roadmap §5.2): who connected which
+ * The part of the team's Mailboxes page about outside accounts (roadmap §5.2): who connected which
  * provider, with the address masked, its status and times, and a forced Disconnect. Message
  * contents and counts never reach this page; the API returns none. Owners and admins only.
  */
-export function ExternalConnectionsAdmin() {
-  const t = useT('mailbox');
-  const scope = useMailOrganization();
-  return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('external.directory.title')}
-        description={t('external.directory.description')}
-        scope={scope}
-      />
-      <MailOrganizationBoundary scope={scope}>{() => <ExternalConnections />}</MailOrganizationBoundary>
-    </div>
-  );
-}
-
-function ExternalConnections() {
+export function ExternalConnections() {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   // Cursors of the pages before the current one; the first page has none.
@@ -72,12 +54,10 @@ function ExternalConnections() {
   if (isOrganizationLost(directory.error)) return <OrganizationLostState />;
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <EyeOff className="size-4" aria-hidden="true" />
-        <AlertDescription>{t('external.directory.privacy')}</AlertDescription>
-      </Alert>
-
+    <PageSection
+      title={t('external.directory.title')}
+      description={t('external.directory.description')}
+    >
       {directory.isPending ? (
         <Skeleton className="h-48 w-full" aria-hidden="true" />
       ) : directory.error || !directory.data ? (
@@ -93,35 +73,33 @@ function ExternalConnections() {
           description={t('external.directory.empty')}
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('external.directory.columns.account')}</TableHead>
-                <TableHead>{t('external.directory.columns.provider')}</TableHead>
-                <TableHead>{t('external.directory.columns.owner')}</TableHead>
-                <TableHead>{t('external.directory.columns.status')}</TableHead>
-                <TableHead>{t('external.directory.columns.lastSynced')}</TableHead>
-                <TableHead>{t('external.directory.columns.created')}</TableHead>
-                <TableHead className="text-right">
-                  {t('external.directory.columns.actions')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map(entry => (
-                <ConnectionRow
-                  key={entry.id}
-                  organizationId={organizationId}
-                  entry={entry}
-                  confirming={confirming === entry.id}
-                  onConfirm={() => setConfirming(entry.id)}
-                  onCancel={() => setConfirming(null)}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('external.directory.columns.account')}</TableHead>
+              <TableHead>{t('external.directory.columns.provider')}</TableHead>
+              <TableHead>{t('external.directory.columns.owner')}</TableHead>
+              <TableHead>{t('external.directory.columns.status')}</TableHead>
+              <TableHead>{t('external.directory.columns.lastSynced')}</TableHead>
+              <TableHead>{t('external.directory.columns.created')}</TableHead>
+              <TableHead className="text-right">
+                {t('external.directory.columns.actions')}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(entry => (
+              <ConnectionRow
+                key={entry.id}
+                organizationId={organizationId}
+                entry={entry}
+                confirming={confirming === entry.id}
+                onConfirm={() => setConfirming(entry.id)}
+                onCancel={() => setConfirming(null)}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {/* One page needs no pager. */}
@@ -158,7 +136,8 @@ function ExternalConnections() {
           </Button>
         </nav>
       ) : null}
-    </div>
+      <PageNote>{t('external.directory.privacy')}</PageNote>
+    </PageSection>
   );
 }
 
@@ -276,12 +255,9 @@ function ConnectionRow({
               role="group"
               aria-labelledby={`force-disconnect-${entry.id}`}
               aria-describedby={`force-disconnect-${entry.id}-detail`}
-              className="space-y-3 rounded-lg border border-border-main bg-bg-canvas p-3 outline-none"
+              className="space-y-3 rounded-xl bg-well p-3.5 outline-none"
             >
-              <p
-                id={`force-disconnect-${entry.id}`}
-                className="text-sm font-medium text-text-main"
-              >
+              <p id={`force-disconnect-${entry.id}`} className="text-sm font-medium text-text-main">
                 {t('external.directory.confirmTitle', { address, owner })}
               </p>
               <p id={`force-disconnect-${entry.id}-detail`} className="text-xs text-text-muted">
@@ -319,5 +295,3 @@ function ConnectionRow({
     </Fragment>
   );
 }
-
-export default ExternalConnectionsAdmin;

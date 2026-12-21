@@ -1,31 +1,15 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
-import {
-  AlertCircle,
-  Copy,
-  KeyRound,
-  Lock,
-  Plus,
-  RotateCw,
-  Smartphone,
-  Trash2,
-} from 'lucide-react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
+import { AlertCircle, Copy, KeyRound, Lock, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 
+import { PageNote, PageSection, SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -38,7 +22,16 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { totpService } from '@/features/auth/services/totp-service';
 import { useCurrentUser } from '@/features/auth/store/auth-store';
 import { ConfirmDialog } from '@/features/mailbox/components/confirm-dialog';
@@ -51,7 +44,6 @@ import {
   useRevokeMailAppPassword,
   useUpdateMailClientSettings,
 } from '@/features/mailbox/hooks/use-mail-app-passwords';
-import { useChosenMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import {
   MAIL_APP_PASSWORD_NAME_MAX_LENGTH,
@@ -60,6 +52,9 @@ import {
   type MailClientProtocol,
 } from '@/features/mailbox/mail-client-schemas';
 import type { Mailbox } from '@/features/mailbox/types';
+import { SpaceTile } from '@/features/organization/components/space-tile';
+import { useOrganizations } from '@/features/organization/hooks/use-organizations';
+import type { Organization } from '@/features/organization/types';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
@@ -106,19 +101,75 @@ function ownMailboxAddresses(
 }
 
 /**
- * Settings tab for reading and sending mail in desktop and phone mail apps: the servers to enter, the member's
- * own mail client passwords (one per device, the secret shown once), setup steps per app, and, for
- * owners and admins, the organization switch. The API stays the authority on every rule.
+ * Reading and sending mail in desktop and phone mail apps: the caller's passwords in each of their
+ * spaces (one per device, the secret shown once), the servers to enter, and setup steps per app.
+ * Owners and admins also switch mail apps on or off for a team. The API stays the authority.
  */
 export function MailClientsTab() {
   const t = useT('settings.mailClients');
-  const organization = useChosenMailOrganization();
-  const organizationId = organization?.id;
-  const canManage = organization?.role === 'owner' || organization?.role === 'admin';
-  const passwords = useMailAppPasswords(organizationId);
+  const account = useT('account.apps');
+  const organizations = useOrganizations();
+  const items = organizations.data?.items ?? [];
+  const spaces = [
+    ...items.filter(item => item.kind === 'personal'),
+    ...items.filter(item => item.kind !== 'personal'),
+  ];
+  // The servers and whether this Zmail runs a mail gateway are the same for every space.
+  const shared = useMailAppPasswords(spaces[0]?.id).data;
+
+  if (organizations.isPending) return <Skeleton className="h-40 w-full" aria-hidden="true" />;
+  if (organizations.isError) {
+    return (
+      <Alert variant="destructive">
+        <AlertCircle className="size-4" />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>{account('loadError')}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<RotateCw className="size-3.5" />}
+            onClick={() => organizations.refetch()}
+          >
+            {account('retry')}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (spaces.length === 0) return <PageNote>{account('noSpaces')}</PageNote>;
+  // Without a gateway there is no server to point a mail app at.
+  if (shared?.access.reason === 'unavailable') {
+    return <PageNote>{t('access.unavailable')}</PageNote>;
+  }
+
+  return (
+    <div className="space-y-10">
+      {spaces.map(space => (
+        <SpaceDevices key={space.id} space={space} />
+      ))}
+      {shared ? <ServerSettings server={shared.server} /> : null}
+      <MailClientGuides />
+    </div>
+  );
+}
+
+/** The caller's devices in one space, with the addresses they sign in with there. */
+function SpaceDevices({ space }: { space: Organization }) {
+  const t = useT('settings.mailClients');
+  const account = useT('account.apps');
+  const nav = useT('nav');
+  const headingId = useId();
+  const personal = space.kind === 'personal';
+  const canManage = !personal && space.role !== 'member';
+  const passwords = useMailAppPasswords(space.id);
+  const mailboxes = useMailboxes(space.id);
+  const user = useCurrentUser();
+  const copy = useCopy();
   const [createOpen, setCreateOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<MailAppPassword | null>(null);
-  const revoke = useRevokeMailAppPassword(organizationId);
+  const revoke = useRevokeMailAppPassword(space.id);
+  const name = personal ? nav('space.personal') : space.name;
+  const addresses = ownMailboxAddresses(mailboxes.data ?? [], user?.id);
 
   const confirmRevoke = async () => {
     if (!revokeTarget) return;
@@ -135,95 +186,91 @@ export function MailClientsTab() {
   const canAdd = list !== undefined && list.access.enabled && list.items.length < list.limit;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">{t('title')}</h2>
-        <p className="text-sm text-muted-foreground">{t('description')}</p>
+    <section aria-labelledby={headingId}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider pb-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <SpaceTile name={name} id={space.id} personal={personal} />
+          <div className="min-w-0">
+            <h2
+              id={headingId}
+              className="truncate text-[15px] font-semibold tracking-[-0.015em] text-text-main"
+            >
+              {name}
+            </h2>
+            {list ? (
+              <p className="text-[13px] leading-[19px] text-text-muted">
+                {t('devices.count', { count: list.items.length, limit: list.limit })}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<Plus className="size-4" />}
+          disabled={!canAdd}
+          onClick={() => setCreateOpen(true)}
+        >
+          {t('devices.add')}
+        </Button>
       </div>
 
       {list && !list.access.enabled && list.access.reason ? (
-        <Alert>
-          <Lock className="size-4" />
-          <AlertDescription>{t(`access.${list.access.reason}`)}</AlertDescription>
-        </Alert>
+        <PageNote className="mt-3 flex items-start gap-2">
+          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{t(`access.${list.access.reason}`)}</span>
+        </PageNote>
       ) : null}
 
-      {list ? <ServerCard server={list.server} organizationId={organizationId} /> : null}
+      {addresses.length > 0 ? (
+        <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-divider py-3 text-[13px]">
+          <dt className="text-text-muted">{account('signIn')}</dt>
+          {addresses.map(address => (
+            <dd key={address} className="flex min-w-0 items-center gap-1">
+              <code className="font-mono break-all">{address}</code>
+              <CopyButton
+                label={t('server.copyAddress', { address })}
+                onClick={() => void copy(address)}
+              />
+            </dd>
+          ))}
+        </dl>
+      ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('devices.title')}</CardTitle>
-          <CardDescription>
-            {t('devices.description')}
-            {list ? (
-              <span className="block">
-                {t('devices.count', { count: list.items.length, limit: list.limit })}
-              </span>
-            ) : null}
-          </CardDescription>
-          <CardAction>
+      {passwords.isPending ? (
+        <p role="status" className="py-6 text-sm text-text-muted">
+          {t('devices.loading')}
+        </p>
+      ) : passwords.isError ? (
+        <Alert variant="destructive" className="mt-3">
+          <AlertCircle className="size-4" />
+          <AlertTitle>{t('devices.loadError')}</AlertTitle>
+          <AlertDescription>
             <Button
-              size="sm"
-              icon={<Plus className="size-4" />}
-              disabled={!canAdd}
-              onClick={() => setCreateOpen(true)}
+              size="xs"
+              variant="outline"
+              icon={<RotateCw className="size-3" />}
+              onClick={() => passwords.refetch()}
             >
-              {t('devices.add')}
+              {t('devices.retry')}
             </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          {passwords.isPending ? (
-            <p className="flex min-h-24 items-center justify-center text-sm text-muted-foreground">
-              {t('devices.loading')}
-            </p>
-          ) : passwords.isError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertTitle>{t('devices.loadError')}</AlertTitle>
-              <AlertDescription>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  icon={<RotateCw className="size-3" />}
-                  onClick={() => passwords.refetch()}
-                >
-                  {t('devices.retry')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : list && list.items.length === 0 ? (
-            <div className="flex min-h-32 flex-col items-center justify-center gap-3 border border-dashed p-6 text-center">
-              <Smartphone className="size-7 text-muted-foreground" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-medium">{t('devices.emptyTitle')}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t('devices.emptyDescription')}
-                </p>
-              </div>
-              {canAdd ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  icon={<Plus className="size-4" />}
-                  onClick={() => setCreateOpen(true)}
-                >
-                  {t('devices.add')}
-                </Button>
-              ) : null}
-            </div>
-          ) : list ? (
-            <DeviceList items={list.items} onRevoke={setRevokeTarget} />
-          ) : null}
-        </CardContent>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      ) : list && list.items.length === 0 ? (
+        <div className="border-b border-divider py-5">
+          <p className="text-sm font-medium text-text-main">{t('devices.emptyTitle')}</p>
+          <p className="mt-[3px] text-[13px] leading-[19px] text-text-muted">
+            {t('devices.emptyDescription')}
+          </p>
+        </div>
+      ) : list ? (
+        <DeviceList items={list.items} onRevoke={setRevokeTarget} />
+      ) : null}
 
-      {canManage ? <OrganizationSwitch organizationId={organizationId} /> : null}
-
-      <MailClientGuides />
+      {canManage ? <OrganizationSwitch organizationId={space.id} /> : null}
 
       {createOpen ? (
-        <CreateDeviceDialog organizationId={organizationId} onClose={() => setCreateOpen(false)} />
+        <CreateDeviceDialog organizationId={space.id} onClose={() => setCreateOpen(false)} />
       ) : null}
 
       <ConfirmDialog
@@ -237,23 +284,13 @@ export function MailClientsTab() {
         onConfirm={() => void confirmRevoke()}
         onCancel={() => setRevokeTarget(null)}
       />
-    </div>
+    </section>
   );
 }
 
-function ServerCard({
-  server,
-  organizationId,
-}: {
-  server: MailAppPasswordList['server'];
-  organizationId: number | undefined;
-}) {
+function useCopy() {
   const t = useT('settings.mailClients.server');
-  const user = useCurrentUser();
-  const mailboxes = useMailboxes(organizationId ?? 0);
-  const addresses = ownMailboxAddresses(mailboxes.data ?? [], user?.id);
-
-  const copy = async (value: string) => {
+  return async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       toast.success(t('copied'));
@@ -261,83 +298,64 @@ function ServerCard({
       toast.error(t('copyError'));
     }
   };
+}
 
-  const signInRows = (
-    <>
-      <dt className="text-muted-foreground">{t('username')}</dt>
-      <dd className="min-w-0 space-y-1">
-        {addresses.length > 0 ? (
-          addresses.map(address => (
-            <div key={address} className="flex min-w-0 items-center gap-2">
-              <code className="break-all font-mono">{address}</code>
-              <CopyButton
-                label={t('copyAddress', { address })}
-                onClick={() => void copy(address)}
-              />
-            </div>
-          ))
-        ) : (
-          <span>{t('usernameValue')}</span>
-        )}
-      </dd>
-      <ServerRow label={t('password')} value={t('passwordValue')} />
-    </>
+function ServerSettings({ server }: { server: MailAppPasswordList['server'] }) {
+  const t = useT('settings.mailClients.server');
+  const copy = useCopy();
+  const value = (text: string, label: string) => (
+    <span className="inline-flex items-center gap-1">
+      <code className="font-mono">{text}</code>
+      <CopyButton label={label} onClick={() => void copy(text)} />
+    </span>
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium">{t('incoming')}</h3>
-          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]">
-            <ServerRow
-              label={t('host')}
-              value={server.imap_host}
-              copyLabel={t('copyHost')}
-              onCopy={copy}
-            />
-            <ServerRow
-              label={t('port')}
-              value={String(server.imap_port)}
-              copyLabel={t('copyPort')}
-              onCopy={copy}
-            />
-            <ServerRow label={t('security')} value={t('securityValue')} />
-            {signInRows}
-          </dl>
-        </section>
-        <section className="space-y-2 border-t pt-4">
-          <h3 className="text-sm font-medium">{t('outgoing')}</h3>
-          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[8rem_1fr]">
-            <ServerRow
-              label={t('host')}
-              value={server.smtp_host}
-              copyLabel={t('copyHost')}
-              onCopy={copy}
-            />
-            <ServerRow
-              label={t('port')}
-              value={String(server.smtp_port)}
-              copyLabel={t('copyPort')}
-              onCopy={copy}
-            />
-            <ServerRow label={t('security')} value={t('securityValue')} />
-            <ServerRow
-              label={t('starttlsPort')}
-              value={String(server.smtp_starttls_port)}
-              copyLabel={t('copyStarttlsPort')}
-              onCopy={copy}
-            />
-            {signInRows}
-          </dl>
-          <p className="text-xs text-muted-foreground">{t('sameSignIn')}</p>
-        </section>
-      </CardContent>
-    </Card>
+    <PageSection title={t('title')} description={t('description')}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>
+              <span className="sr-only">{t('direction')}</span>
+            </TableHead>
+            <TableHead>{t('host')}</TableHead>
+            <TableHead>{t('port')}</TableHead>
+            <TableHead>{t('security')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell className="font-medium">{t('incoming')}</TableCell>
+            <TableCell>{value(server.imap_host, t('copyHost'))}</TableCell>
+            <TableCell>{value(String(server.imap_port), t('copyPort'))}</TableCell>
+            <TableCell>{t('securityValue')}</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell className="font-medium">{t('outgoing')}</TableCell>
+            <TableCell>{value(server.smtp_host, t('copyHost'))}</TableCell>
+            <TableCell>{value(String(server.smtp_port), t('copyPort'))}</TableCell>
+            <TableCell>{t('securityValue')}</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell className="text-text-muted">{t('outgoingAlternative')}</TableCell>
+            <TableCell>
+              <code className="font-mono">{server.smtp_host}</code>
+            </TableCell>
+            <TableCell>{value(String(server.smtp_starttls_port), t('copyStarttlsPort'))}</TableCell>
+            <TableCell>STARTTLS</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+      <PageNote>
+        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+          <dt className="font-medium">{t('username')}</dt>
+          <dd>{t('usernameValue')}</dd>
+          <dt className="font-medium">{t('password')}</dt>
+          <dd>{t('passwordValue')}</dd>
+        </dl>
+        <p className="mt-2">{t('sameSignIn')}</p>
+      </PageNote>
+    </PageSection>
   );
 }
 
@@ -354,30 +372,6 @@ function CopyButton({ label, onClick }: { label: string; onClick: () => void }) 
     >
       <Copy className="size-3" />
     </Button>
-  );
-}
-
-function ServerRow({
-  label,
-  value,
-  copyLabel,
-  onCopy,
-}: {
-  label: string;
-  value: string;
-  copyLabel?: string;
-  onCopy?: (value: string) => Promise<void>;
-}) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="flex min-w-0 items-center gap-2">
-        {onCopy ? <code className="break-all font-mono">{value}</code> : <span>{value}</span>}
-        {onCopy && copyLabel ? (
-          <CopyButton label={copyLabel} onClick={() => void onCopy(value)} />
-        ) : null}
-      </dd>
-    </>
   );
 }
 
@@ -399,9 +393,12 @@ function DeviceList({
   );
 
   return (
-    <ul className="divide-y">
+    <ul>
       {items.map(password => (
-        <li key={password.id} className="flex items-start justify-between gap-3 py-3">
+        <li
+          key={password.id}
+          className="flex items-start justify-between gap-3 border-b border-divider py-3.5"
+        >
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="break-words font-medium">{password.name}</span>
@@ -441,6 +438,7 @@ function DeviceList({
 
 function OrganizationSwitch({ organizationId }: { organizationId: number | undefined }) {
   const t = useT('settings.mailClients.organization');
+  const switchId = useId();
   const settings = useMailClientSettings(organizationId, true);
   const update = useUpdateMailClientSettings(organizationId);
 
@@ -454,23 +452,17 @@ function OrganizationSwitch({ organizationId }: { organizationId: number | undef
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="mail-client-access">{t('toggle')}</Label>
-          <Switch
-            id="mail-client-access"
-            checked={settings.data?.access_enabled ?? false}
-            disabled={settings.data === undefined || update.isPending}
-            onCheckedChange={value => void change(value)}
-          />
-        </div>
-      </CardContent>
-    </Card>
+    <SettingRow
+      title={<Label htmlFor={switchId}>{t('toggle')}</Label>}
+      description={t('description')}
+    >
+      <Switch
+        id={switchId}
+        checked={settings.data?.access_enabled ?? false}
+        disabled={settings.data === undefined || update.isPending}
+        onCheckedChange={value => void change(value)}
+      />
+    </SettingRow>
   );
 }
 

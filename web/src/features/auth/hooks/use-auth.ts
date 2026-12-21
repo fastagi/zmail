@@ -48,8 +48,10 @@ export function useRegister() {
     retry: false,
     onSuccess: () => {
       toast.success(t('auth.accountCreated'));
-      // An invitee who signed up from the invitation link goes back to accept it.
-      router.replace(resolveReturnUrl(searchParams?.get('returnUrl') ?? null));
+      // An invitee who signed up from the invitation link goes back to accept it; anyone else starts
+      // on the first-run page.
+      const returnUrl = searchParams?.get('returnUrl');
+      router.replace(returnUrl ? resolveReturnUrl(returnUrl) : authConfig.routes.afterRegister);
     },
   });
 }

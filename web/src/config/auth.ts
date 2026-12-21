@@ -5,6 +5,8 @@ export const authConfig = {
     register: '/register',
     forgotPassword: '/forgot-password',
     afterLogin: '/console',
+    /** The first-run page a new account starts on. */
+    afterRegister: '/welcome',
     afterLogout: '/login',
   },
 

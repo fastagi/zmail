@@ -2,6 +2,8 @@
 export interface QuickReplyDraft {
   mode: 'reply' | 'replyAll';
   body: string;
+  /** Details a saved reply left to fill in, checked before sending. */
+  hints?: readonly string[];
 }
 
 // Held for this page only: moving to another message and back finds the text again, while a reload

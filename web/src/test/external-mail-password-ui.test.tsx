@@ -84,7 +84,7 @@ describe('app password connect step', () => {
     const consent = screen.getByRole('dialog', { name: 'Before you connect IMAP' });
     expect(consent).toHaveTextContent('Read-only.');
     expect(consent).toHaveTextContent('Only you can see this mail.');
-    expect(consent).toHaveTextContent('The connection is removed when you leave the organization.');
+    expect(consent).toHaveTextContent('The connection is removed when you leave the team.');
     expect(consent).toHaveTextContent('You need an app password, not your account password');
     expect(consent).toHaveTextContent('Where to find an app password');
     // The OAuth backfill choice moves to the form.
@@ -298,7 +298,7 @@ describe('app password connect step', () => {
     [
       'account taken',
       apiError(ApiErrorCode.MAILBOX_EXTERNAL_ACCOUNT_TAKEN, 409),
-      'Another member of your organization already connected this account.',
+      'Another member of your team already connected this account.',
     ],
     [
       'connection limit',
@@ -338,7 +338,7 @@ describe('app password connect step', () => {
     [
       'connector gone',
       apiError(ApiErrorCode.MAILBOX_EXTERNAL_PROVIDER_UNAVAILABLE, 404),
-      'This connector is no longer available in your organization.',
+      'This connector is no longer available in your team.',
     ],
     [
       'anything else',
@@ -647,7 +647,7 @@ describe('sync status in the connected mailboxes dialog', () => {
     for (const id of [3, 4]) {
       expect(within(rowOf(id)).queryByRole('button', { name: 'Reconnect' })).toBeNull();
       expect(rowOf(id)).toHaveTextContent(
-        'This provider is no longer enabled in your organization, so it cannot be reconnected.'
+        'This provider is no longer enabled in your team, so it cannot be reconnected.'
       );
     }
     expect(within(rowOf(4)).getByRole('button', { name: 'Delete synced mail now' })).toBeEnabled();
@@ -818,7 +818,6 @@ describe('copy', () => {
       const chinese = flatten(zhMailbox.external[section]);
       expect(Object.keys(chinese).sort(), section).toEqual(Object.keys(english).sort());
     }
-    expect(zhNav.adminExternalConnections).not.toBe('');
     expect(Object.keys(zhNav).sort()).toEqual(Object.keys(enNav).sort());
   });
 });

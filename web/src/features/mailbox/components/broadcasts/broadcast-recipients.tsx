@@ -49,9 +49,11 @@ export function RecipientTable({
     live
   );
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div className="space-y-2">
-        <h3 className="font-medium">{t('broadcasts.recipients')}</h3>
+        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+          {t('broadcasts.recipients')}
+        </h2>
         <Tabs
           value={status ?? 'all'}
           onValueChange={value => {
@@ -89,61 +91,65 @@ export function RecipientTable({
         <p className="text-sm text-muted-foreground">{t('broadcasts.noRecipients')}</p>
       ) : (
         <>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('broadcasts.email')}</TableHead>
-                  <TableHead>{t('broadcasts.status')}</TableHead>
-                  <TableHead>{t('broadcasts.delivery')}</TableHead>
-                  <TableHead>{t('broadcasts.reason')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recipients.data.items.map(recipient => {
-                  const code = recipient.failure_code;
-                  return (
-                    <TableRow key={recipient.id}>
-                      <TableCell className="max-w-72 truncate">{recipient.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={recipient.status === 'sent' ? 'secondary' : 'outline'}>
-                          {t(recipientKey[recipient.status])}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span className="flex flex-wrap gap-1">
-                          {recipient.last_event ? (
-                            <Badge
-                              variant={
-                                recipient.last_event === 'delivered' ? 'secondary' : 'outline'
-                              }
-                            >
-                              {t(mailEventKey[recipient.last_event])}
-                            </Badge>
-                          ) : null}
-                          {recipient.contact_status === 'unsubscribed' ? (
-                            <Badge variant="outline">{t('broadcasts.contactUnsubscribed')}</Badge>
-                          ) : recipient.contact_status === 'suppressed' ? (
-                            <Badge variant="outline">{t('broadcasts.contactSuppressed')}</Badge>
-                          ) : null}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {knownReason(code) ? (
-                          t(reasonKey[code])
-                        ) : code ? (
-                          <span className="flex flex-wrap items-baseline gap-x-1.5">
-                            {t('broadcasts.reasonOther')}
-                            <code className="text-xs">{code}</code>
-                          </span>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('broadcasts.email')}</TableHead>
+                <TableHead>{t('broadcasts.status')}</TableHead>
+                <TableHead>{t('broadcasts.delivery')}</TableHead>
+                <TableHead>{t('broadcasts.reason')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {recipients.data.items.map(recipient => {
+                const code = recipient.failure_code;
+                return (
+                  <TableRow key={recipient.id}>
+                    <TableCell className="max-w-72 truncate">{recipient.email}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          recipient.status === 'sent'
+                            ? 'success'
+                            : recipient.status === 'failed'
+                              ? 'danger'
+                              : 'secondary'
+                        }
+                      >
+                        {t(recipientKey[recipient.status])}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      <span className="flex flex-wrap gap-1">
+                        {recipient.last_event ? (
+                          <Badge
+                            variant={recipient.last_event === 'delivered' ? 'success' : 'warning'}
+                          >
+                            {t(mailEventKey[recipient.last_event])}
+                          </Badge>
                         ) : null}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                        {recipient.contact_status === 'unsubscribed' ? (
+                          <Badge variant="outline">{t('broadcasts.contactUnsubscribed')}</Badge>
+                        ) : recipient.contact_status === 'suppressed' ? (
+                          <Badge variant="outline">{t('broadcasts.contactSuppressed')}</Badge>
+                        ) : null}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {knownReason(code) ? (
+                        t(reasonKey[code])
+                      ) : code ? (
+                        <span className="flex flex-wrap items-baseline gap-x-1.5">
+                          {t('broadcasts.reasonOther')}
+                          <code className="text-xs">{code}</code>
+                        </span>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
           {recipients.data.meta.last_page > 1 ? (
             <div className="flex items-center justify-end gap-3">
               <Button

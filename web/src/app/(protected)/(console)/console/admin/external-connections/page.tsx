@@ -1,9 +1,8 @@
-import { ExternalConnectionsAdmin } from '@/features/mailbox/components/admin/external-connections-admin';
+import { ROUTES } from '@/constants/routes';
 
-export default function AdminExternalConnectionsPage() {
-  return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
-      <ExternalConnectionsAdmin />
-    </div>
-  );
+import { redirectKeepingOrg, type OrgSearchParams } from '../org-redirect';
+
+/** Outside accounts are listed under the team's mailboxes now. */
+export default async function AdminExternalConnectionsPage({ searchParams }: OrgSearchParams) {
+  await redirectKeepingOrg(ROUTES.CONSOLE.ADMIN_MAILBOXES, searchParams);
 }

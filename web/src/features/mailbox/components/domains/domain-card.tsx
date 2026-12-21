@@ -109,13 +109,8 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
   };
 
   return (
-    <article
-      aria-labelledby={headingId}
-      className="rounded-md border"
-      data-domain={domain.name}
-      data-expanded={open}
-    >
-      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 p-3', open && 'border-b')}>
+    <article aria-labelledby={headingId} data-domain={domain.name} data-expanded={open}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
         <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
         <h3 id={headingId} className="min-w-0 font-semibold break-all">
           {domain.name}
@@ -132,13 +127,9 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
           </Badge>
         ) : null}
         <Badge
-          variant="outline"
+          variant={verified ? 'success' : 'warning'}
           data-testid="mail-domain-status"
           data-state={domain.status}
-          className={cn(
-            'border-transparent',
-            verified ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-          )}
         >
           {t(
             settingUp
@@ -267,12 +258,12 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
         </div>
       </div>
       {!open && error ? (
-        <p role="alert" className="px-3 pb-3 text-sm text-error">
+        <p role="alert" className="pb-3 text-sm text-error">
           {error}
         </p>
       ) : null}
       {open ? (
-        <div id={detailsId} className="space-y-3 p-3">
+        <div id={detailsId} className="space-y-3 pb-5">
           {ownDNS ? (
             <DomainSetupSteps ownDNS current={ready ? 3 : 1} />
           ) : (

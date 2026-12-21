@@ -19,7 +19,6 @@ import {
   Inbox,
   Mail,
   MailOpen,
-  PanelLeft,
   RefreshCw,
   Sparkles,
   Star,
@@ -29,7 +28,6 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Kbd } from '@/components/ui/kbd';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   canArchiveInboxItem,
@@ -100,17 +98,16 @@ function useRowTime(zone: string): (iso: string) => string {
 }
 
 /**
- * The head of the unified inbox list (§11.0, §11.5): the serif title with its subtitle, a way out
- * of a narrowing (back to every mailbox, or into that mailbox's own workspace), the search field,
- * and the All / Unread tabs. `unreadCount` is shown on the Unread tab when the counts know it for
- * this listing. `onShowSidebar` opens the mailboxes below 1024px, where the sidebar is a rail or
- * hidden.
+ * The head of the unified inbox list (§11.0, §11.5): the title, which opens the views, and which
+ * mailboxes are listed; the search field; what the list is narrowed to, with the way out (back to
+ * every mailbox, or into that mailbox's own workspace); and the tabs. `unreadCount` is shown on
+ * the Unread tab when the counts know it for this listing.
  */
 export function InboxListHeader({
   title,
-  mailboxSelected,
+  actions,
+  narrowedTo = null,
   copyAddress = null,
-  subtitle,
   unread,
   unreadCount,
   onUnreadChange,
@@ -124,7 +121,6 @@ export function InboxListHeader({
   onSearch,
   mailboxHref = null,
   onClearMailbox,
-  onShowSidebar,
   searchRef,
   onRefresh,
   refreshing,
@@ -135,10 +131,13 @@ export function InboxListHeader({
   refreshing: boolean;
   copilotOpen?: boolean;
   onToggleCopilot?: () => void;
-  title: string;
-  mailboxSelected: boolean;
+  /** The title, or the menu that is also the title. */
+  title: ReactNode;
+  /** Which mailboxes are listed, and Compose. */
+  actions?: ReactNode;
+  /** The mailbox or role the list is narrowed to. */
+  narrowedTo?: string | null;
   copyAddress?: string | null;
-  subtitle?: string;
   unread: boolean;
   unreadCount?: number;
   onUnreadChange: (unread: boolean) => void;
@@ -155,7 +154,6 @@ export function InboxListHeader({
   onSearch: (q: string) => void;
   mailboxHref?: string | null;
   onClearMailbox?: () => void;
-  onShowSidebar?: () => void;
   /** The search field, which `/` focuses. */
   searchRef?: Ref<HTMLInputElement>;
 }) {
@@ -194,62 +192,46 @@ export function InboxListHeader({
   );
 
   return (
-    <div className="shrink-0 px-4 pt-[22px] pb-2.5 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2">
-        {onShowSidebar ? (
-          <Button
-            type="button"
-            isIcon
-            size="sm"
-            variant="ghost"
-            aria-label={t('inbox.showSidebar')}
-            title={t('inbox.showSidebar')}
-            className="-ml-2 shrink-0 lg:hidden"
-            onClick={onShowSidebar}
-          >
-            <PanelLeft className="size-4" />
-          </Button>
-        ) : null}
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <h1
-            className={cn(
-              'min-w-0 leading-tight font-semibold tracking-[-0.01em]',
-              mailboxSelected
-                ? 'break-all rounded-md bg-blue-50 px-2 py-1 font-sans text-[13px] leading-[18px] font-medium tracking-normal text-blue-800 dark:bg-blue-950 dark:text-blue-200'
-                : 'truncate text-[22px] font-semibold tracking-[-0.02em]'
-            )}
-          >
+    <div className="shrink-0 px-4 pt-5 pb-2.5 sm:px-5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {typeof title === 'string' ? (
+          <h1 className="min-w-0 truncate text-[22px] leading-tight font-semibold tracking-[-0.025em]">
             {title}
           </h1>
-          {copyAddress ? (
-            <CopyAddressButton
-              address={copyAddress}
-              label={t('inbox.copyAddress', { address: copyAddress })}
-              copiedLabel={t('inbox.addressCopied', { address: copyAddress })}
-              failedLabel={t('inbox.copyAddressFailed')}
-              size="xs"
-            />
-          ) : null}
-          {subtitle ? <span className="shrink-0 text-text-muted">{subtitle}</span> : null}
+        ) : (
+          title
+        )}
+        {actions ? <div className="flex min-w-0 items-center gap-2">{actions}</div> : null}
+      </div>
+      <div className="mt-3.5 flex min-w-0 items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <InboxSearchBar
+            q={q}
+            onSearch={onSearch}
+            unread={unread}
+            onUnreadChange={onUnreadChange}
+            attachments={attachments}
+            onAttachmentsChange={onAttachmentsChange}
+            dateRange={dateRange}
+            onDateRangeChange={onDateRangeChange}
+            searchRef={searchRef}
+          />
         </div>
         {onToggleCopilot ? (
           <Button
             type="button"
-            size="xs"
-            variant={copilotOpen ? 'secondary' : 'outline'}
+            isIcon
+            size="sm"
+            variant={copilotOpen ? 'secondary' : 'ghost'}
             data-copilot-toggle=""
             aria-pressed={copilotOpen}
             aria-label={t('copilot.headerButtonAria')}
             title={`${t('copilot.headerButton')} (⌘J)`}
-            className="shrink-0 gap-1.5"
+            className="shrink-0"
             onClick={onToggleCopilot}
           >
-            <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
-            <span>{t('copilot.headerButton')}</span>
-            <Kbd aria-hidden="true" className="max-sm:hidden">
-              ⌘J
-            </Kbd>
-          </Button>
+            <Sparkles className="size-4" aria-hidden="true" />
+                      </Button>
         ) : null}
         <Button
           type="button"
@@ -264,42 +246,45 @@ export function InboxListHeader({
         >
           <RefreshCw className={cn('size-4', manual.spinning && 'motion-safe:animate-spin')} />
         </Button>
-        {mailboxHref ? (
-          <Button asChild size="sm" isIcon variant="ghost">
-            <Link
-              href={mailboxHref}
-              aria-label={t('inbox.openInMailbox')}
-              title={t('inbox.openInMailbox')}
-            >
-              <ExternalLink className="size-4" />
-            </Link>
-          </Button>
-        ) : null}
-        {onClearMailbox ? (
-          <Button
-            type="button"
-            isIcon
-            size="sm"
-            variant="ghost"
-            aria-label={t('inbox.clearMailbox')}
-            title={t('inbox.clearMailbox')}
-            onClick={onClearMailbox}
-          >
-            <X className="size-4" />
-          </Button>
-        ) : null}
       </div>
-      <InboxSearchBar
-        q={q}
-        onSearch={onSearch}
-        unread={unread}
-        onUnreadChange={onUnreadChange}
-        attachments={attachments}
-        onAttachmentsChange={onAttachmentsChange}
-        dateRange={dateRange}
-        onDateRangeChange={onDateRangeChange}
-        searchRef={searchRef}
-      />
+      {copyAddress || mailboxHref || onClearMailbox ? (
+        <div className="mt-2 flex min-w-0 items-center gap-0.5 rounded-[10px] bg-well py-0.5 pr-1 pl-3 text-[13px]">
+          <span className="min-w-0 flex-1 truncate font-medium">{narrowedTo}</span>
+          {copyAddress ? (
+            <CopyAddressButton
+              address={copyAddress}
+              label={t('inbox.copyAddress', { address: copyAddress })}
+              copiedLabel={t('inbox.addressCopied', { address: copyAddress })}
+              failedLabel={t('inbox.copyAddressFailed')}
+              size="xs"
+            />
+          ) : null}
+          {mailboxHref ? (
+            <Button asChild size="sm" isIcon variant="ghost">
+              <Link
+                href={mailboxHref}
+                aria-label={t('inbox.openInMailbox')}
+                title={t('inbox.openInMailbox')}
+              >
+                <ExternalLink className="size-4" />
+              </Link>
+            </Button>
+          ) : null}
+          {onClearMailbox ? (
+            <Button
+              type="button"
+              isIcon
+              size="sm"
+              variant="ghost"
+              aria-label={t('inbox.clearMailbox')}
+              title={t('inbox.clearMailbox')}
+              onClick={onClearMailbox}
+            >
+              <X className="size-4" />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div
         role="tablist"
         aria-label={t('inbox.tabs.label')}
@@ -788,7 +773,7 @@ export function InboxListSkeleton({ rows = 6 }: { rows?: number }) {
 /** The head of the list while the page loads: the title, the search field, the tabs. */
 export function InboxListHeaderSkeleton() {
   return (
-    <div aria-hidden="true" className="shrink-0 px-4 pt-[22px] pb-2.5 sm:px-6">
+    <div aria-hidden="true" className="shrink-0 px-4 pt-5 pb-2.5 sm:px-5">
       <Skeleton className="h-[35px] w-40" />
       <Skeleton className="mt-3 h-8 w-full" />
       <div className="mt-3.5 h-[31px] border-b border-border-subtle" />

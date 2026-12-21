@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, KeyRound, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageNote } from '@/components/common/page';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useApiKeys, useCreateApiKey } from '@/features/api-key/hooks/use-api-keys';
@@ -217,11 +219,14 @@ export function QuickStartTab({
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+    <div className="grid gap-9 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
       <div className="min-w-0 space-y-5">
-        <ol aria-label={t('start.steps')} className="space-y-3">
+        <ol
+          aria-label={t('start.steps')}
+          className="divide-y divide-divider border-b border-divider"
+        >
           {steps.map((step, index) => (
-            <li key={step.title} className="flex gap-3 rounded-md border p-4">
+            <li key={step.title} className="flex items-start gap-3 py-4 first:pt-0">
               <span
                 aria-hidden="true"
                 className={cn(
@@ -237,14 +242,9 @@ export function QuickStartTab({
                   {step.description}
                 </p>
               </div>
-              <span
-                className={cn(
-                  'flex-none text-xs',
-                  step.done ? 'text-success' : 'text-muted-foreground'
-                )}
-              >
+              <Badge variant={step.done ? 'success' : 'secondary'}>
                 {step.done ? t('start.done') : t('start.todo')}
-              </span>
+              </Badge>
             </li>
           ))}
         </ol>
@@ -267,7 +267,7 @@ export function QuickStartTab({
         <div
           role="group"
           aria-label={t('start.snippetMode')}
-          className="inline-flex rounded-md bg-muted p-0.5"
+          className="inline-flex rounded-xl bg-tray p-[3px]"
         >
           <Button
             type="button"
@@ -406,7 +406,7 @@ function KeyPanel({
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md border bg-muted/40 px-3">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl bg-well px-3">
           <span className="flex-none text-xs text-muted-foreground">{t('start.keyLabel')}</span>
           <code className="min-w-0 flex-1 truncate font-mono text-sm" data-testid="quick-start-key">
             {shown}
@@ -456,9 +456,7 @@ function KeyPanel({
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">{t('start.keyScopeNote')}</p>
-      <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs leading-relaxed text-warning">
-        {t('start.holderNote')}
-      </p>
+      <PageNote>{t('start.holderNote')}</PageNote>
     </section>
   );
 }
@@ -491,7 +489,7 @@ function CodeSamples({
         <div
           role="group"
           aria-label={t('start.language')}
-          className="inline-flex rounded-md bg-muted p-0.5"
+          className="inline-flex rounded-xl bg-tray p-[3px]"
         >
           {LANGUAGES.map(item => (
             <Button
@@ -521,7 +519,7 @@ function CodeSamples({
         aria-label={t('start.samples')}
         tabIndex={0}
         aria-busy={!snippets && !unavailable}
-        className="max-w-full overflow-x-auto rounded-md border bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
+        className="max-w-full overflow-x-auto rounded-xl bg-well p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
       >
         {snippets ? (
           <code>{snippets[language]}</code>

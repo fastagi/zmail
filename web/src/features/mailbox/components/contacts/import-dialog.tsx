@@ -47,9 +47,7 @@ const sampleContactsCsv =
 const sampleContactsFilename = 'contacts-sample.csv';
 
 type ContactImportErrorKey =
-  | MailboxErrorKey
-  | 'contacts.importTooLarge'
-  | 'contacts.importPayloadTooLarge';
+  MailboxErrorKey | 'contacts.importTooLarge' | 'contacts.importPayloadTooLarge';
 
 function resolveContactImportErrorKey(failure: unknown): ContactImportErrorKey {
   if (

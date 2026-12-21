@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getOrganizationRoute } from '@/constants/routes';
+import { ROUTES } from '@/constants/routes';
 import {
   canEditPrefix,
   isTaken,
@@ -53,7 +53,7 @@ export function WelcomePreviewNote({
           : t('admin.rosterImport.welcomePreviewOff')}
       </span>
       <Link
-        href={`${getOrganizationRoute(organizationId)}?tab=invitations`}
+        href={`${ROUTES.CONSOLE.ADMIN_MEMBERS}?org=${organizationId}&tab=invitations`}
         className="font-medium text-foreground underline underline-offset-4"
         onClick={onNavigate}
       >

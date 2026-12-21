@@ -4,16 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
+import {
+  EntryHeading,
+  entryLinkClassName,
+} from '@/components/features/site/entry-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -131,14 +127,9 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
   };
 
   return (
-    <Card className="border-none shadow-none bg-transparent">
-      <CardHeader className="space-y-1 px-0">
-        <CardTitle className="text-2xl font-bold tracking-tight">
-          {t.auth('createAccount')}
-        </CardTitle>
-        <CardDescription>{t.auth('getStarted')}</CardDescription>
-      </CardHeader>
-      <CardContent className="px-0 pt-4">
+    <>
+      <EntryHeading title={t.auth('createAccount')} description={t.auth('getStarted')} />
+      <div>
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isPending}>
           {error && (
             <Alert variant="destructive">
@@ -168,7 +159,6 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                 placeholder={t.auth('enterEmail')}
                 required
                 disabled={isPending}
-                className="bg-bg-canvas"
                 value={email}
                 errorText={emailError}
                 onChange={event => {
@@ -210,7 +200,7 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                   placeholder={t.auth('enterVerificationCode')}
                   required
                   disabled={isPending}
-                  className="bg-bg-canvas font-mono tracking-widest"
+                  className="font-mono tracking-widest"
                   value={code}
                   errorText={codeError}
                   onChange={event => {
@@ -228,7 +218,6 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                   placeholder={t.auth('enterFullName')}
                   required
                   disabled={isPending}
-                  className="bg-bg-canvas"
                   value={name}
                   errorText={nameError}
                   onChange={event => {
@@ -244,9 +233,9 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                   name="password"
                   type="password"
                   autoComplete="new-password"
+                  aria-describedby="password-hint"
                   required
                   disabled={isPending}
-                  className="bg-bg-canvas"
                   value={password}
                   errorText={passwordError}
                   onChange={event => {
@@ -254,10 +243,13 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                     clearMutationError();
                   }}
                 />
+                <p id="password-hint" className="text-[12.5px] leading-[18px] text-text-muted">
+                  {t.auth('passwordHint')}
+                </p>
               </div>
 
               {consentRequired ? (
-                <div className="flex items-start space-x-2 pt-2">
+                <div className="flex items-start gap-2.5">
                   <Checkbox
                     id="terms"
                     name="terms"
@@ -269,11 +261,8 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                     }}
                     required
                   />
-                  <div className="grid gap-1.5 leading-none">
-                    <label
-                      htmlFor="terms"
-                      className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                    >
+                  <div>
+                    <label htmlFor="terms" className="block text-[13px] leading-[19px] text-text-subtle">
                       {t.auth('agreeToTerms')}{' '}
                       {termsUrl ? (
                         <LegalLink href={termsUrl}>{t.auth('termsOfService')}</LegalLink>
@@ -289,7 +278,7 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
 
               <Button
                 type="submit"
-                className="w-full font-semibold"
+                size="lg" className="w-full"
                 disabled={consentRequired && !acceptedTerms}
                 loading={isPending}
               >
@@ -301,20 +290,20 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
 
         {googleEnabled && (
           <div className="mt-4">
-            <GoogleSignInButton returnUrl={returnUrl} />
+            <GoogleSignInButton returnUrl={returnUrl ?? authConfig.routes.afterRegister} />
           </div>
         )}
-      </CardContent>
-      <CardFooter className="px-0 flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground mt-2">
-        {t.auth('hasAccount')}
+      </div>
+      <p className="text-[13.5px] leading-5 text-text-muted">
+        {t.auth('hasAccount')}{' '}
         <Link
           href={withReturnUrl(authConfig.routes.login, returnUrl)}
-          className="font-medium text-primary hover:underline hover:text-primary-deep transition-colors"
+          className={entryLinkClassName}
         >
           {t.auth('signIn')}
         </Link>
-      </CardFooter>
-    </Card>
+      </p>
+    </>
   );
 }
 
@@ -325,7 +314,7 @@ function LegalLink({ href, children }: { href: string; children: React.ReactNode
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-semibold text-foreground underline underline-offset-2 hover:text-primary"
+      className={entryLinkClassName}
     >
       {children}
     </a>

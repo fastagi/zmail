@@ -2,15 +2,13 @@ import type { LocaleMessageShape } from '../../locale-message-shape';
 import type { UsageMessages } from './en-US';
 
 const messages = {
-  title: '用量',
-  description: '查看当前 UTC 周期内的业务用量和有效限额。',
   user: {
     title: '个人用量',
     description: '当前账户的有限指标目录。',
   },
   organization: {
-    title: '组织用量',
-    description: '当前组织的有限指标目录，仅组织管理员可见。',
+    title: '团队用量',
+    description: '这个团队的使用情况，只有所有者和管理员能看到。',
   },
   columns: {
     metric: '指标',

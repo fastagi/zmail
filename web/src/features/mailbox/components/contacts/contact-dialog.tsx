@@ -33,7 +33,10 @@ import {
 } from '@/features/mailbox/hooks/use-mail-contacts';
 import { MAIL_CONTACT_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailContact, MailContactList, MailContactStatus } from '@/features/mailbox/types';
-import { resolveMailboxErrorKey, type MailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
+import {
+  resolveMailboxErrorKey,
+  type MailboxErrorKey,
+} from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 
 import { ConfirmDialog } from './contact-shared';

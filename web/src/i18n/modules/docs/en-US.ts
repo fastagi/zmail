@@ -1,24 +1,23 @@
 const messages = {
   meta: {
-    title: 'Documentation & API Guide',
+    title: 'Documentation and API guide',
     description:
-      'Send transactional emails in 30 seconds with POST /v1/emails, use templates with automatic OTP masking, check delivery status, and set up Zmail enterprise mailboxes.',
+      'Send email from your app with POST /v1/emails, use templates that mask one-time codes, check delivery status, and set up mail for your team.',
   },
   hero: {
-    eyebrow: 'Documentation',
-    title: 'Zmail API & Quickstart Guide',
+    title: 'Send a message',
     description:
-      'Send transactional emails over a single HTTP endpoint without pre-created templates, or set up enterprise team mailboxes on your own domain.',
-    primaryCta: 'Get API Key in Developer Console',
-    secondaryCta: 'Open Mailbox Console',
+      'Send a receipt or a code from your server with one request, or set up mailboxes for your team on your own domain.',
+    primaryCta: 'Create a key in Developers',
+    secondaryCta: 'Open your inbox',
   },
   toc: {
     heading: 'On this page',
-    quickstart: '30-Second Quickstart',
-    templates: 'Template Sending',
-    statusIdempotency: 'Status & Idempotency',
-    authPermissions: 'Auth & Permissions',
-    enterpriseMail: 'Enterprise Mailboxes',
+    quickstart: 'Send a message',
+    templates: 'Templates',
+    statusIdempotency: 'Status and safe retries',
+    authPermissions: 'Keys and access',
+    enterpriseMail: 'Mail for your team',
   },
   code: {
     copy: 'Copy',
@@ -40,47 +39,42 @@ const messages = {
     },
   },
   quickstart: {
-    badge: '01 · Direct Send',
-    heading: '30-Second Quickstart (No Template Required)',
+    heading: 'Send your first message',
     summary:
-      'Send HTML or plain-text email directly from your code using a single endpoint. No pre-created mailbox or template is needed — only a verified sending domain.',
+      'Send HTML or plain text from your code through one endpoint. You need a verified sending domain, but no mailbox and no template.',
     highlights: {
       endpointLabel: 'Endpoint',
       endpointDesc: 'Accepts direct HTML/text or template payloads on the same URL.',
-      authLabel: 'Organization-bound key',
+      authLabel: 'A key belongs to one team',
       authDesc:
-        'Pass Authorization: Bearer <ZMAIL_API_KEY>. No Organization-Id header is needed for org-bound keys.',
+        'Create it under Developers in your team and pass Authorization: Bearer ZMAIL_API_KEY. The key names the team, so no Organization-Id header is needed.',
       domainLabel: 'Verified domain only',
       domainDesc:
-        'Send from any address on your verified domain, such as "YourApp <noreply@yourdomain.com>".',
+        'Send from any address on your verified domain, such as noreply@yourdomain.com.',
     },
     responseHeading: 'Response',
     responseNote:
       'Returns 202 Accepted with a Location header pointing to /v1/emails/{id} so you can poll delivery status.',
   },
   templates: {
-    badge: '02 · Templates (Optional)',
-    heading: 'Template Sending & Automatic OTP Masking',
+    heading: 'Templates, with one-time codes masked',
     summary:
       'Switch to template mode on the exact same POST /v1/emails endpoint by passing template and variables instead of from, subject, and html.',
-    whenTitle: 'When to use templates',
     reasons: {
-      nonEngineerTitle: 'Non-engineer copy edits',
+      nonEngineerTitle: 'Copy edits without a deploy',
       nonEngineerDesc:
-        'Product and operations teams can update email copy and subjects in the console without redeploying your backend.',
-      maskingTitle: 'Automatic OTP masking (••••••)',
+        'Anyone who can edit the team’s Templates changes the text and subject there. Your backend stays as it is.',
+      maskingTitle: 'One-time codes are masked (••••••)',
       maskingDesc:
-        'Variables marked as sensitive (such as login verification codes) are delivered to the recipient in full, while automatically redacted as •••••• in send logs and console history.',
+        'Variables marked as sensitive, such as login codes, reach the recipient in full and appear as •••••• in the team’s Delivery log.',
     },
   },
   status: {
-    badge: '03 · Delivery & Retries',
-    heading: 'Delivery Status & Idempotent Retries',
+    heading: 'Status and safe retries',
     summary:
-      'Track every message through its delivery lifecycle and safely retry timed-out requests without sending duplicate emails.',
-    queryHeading: 'Query email status',
+      'Follow each message through delivery, and retry a request that timed out without sending a second email.',
     queryDesc: 'Poll GET /v1/emails/{id} using the id returned by POST /v1/emails.',
-    lifecycleHeading: 'Status lifecycle',
+    lifecycleHeading: 'What each status means',
     statuses: {
       queued: {
         name: 'queued',
@@ -100,7 +94,7 @@ const messages = {
       },
       failed: {
         name: 'failed',
-        desc: 'Delivery could not complete after retries; inspect the error details in logs.',
+        desc: 'Delivery could not complete after retries; the reason is in the team’s Delivery log.',
       },
     },
     idempotencyHeading: 'Idempotency-Key header (optional)',
@@ -113,52 +107,40 @@ const messages = {
     },
   },
   auth: {
-    badge: '04 · Security & Access',
-    heading: 'Authentication & Permissions',
+    heading: 'Keys and access',
     summary:
-      'Authenticate every API call with a scoped API key and delegate developer access cleanly per organization.',
+      'Every API call carries an API key with limited scopes. Each team decides who can create them.',
     headersHeading: 'Authentication headers',
-    bearerTitle: 'Authorization: Bearer <ZMAIL_API_KEY>',
+    bearerTitle: 'Authorization: Bearer ZMAIL_API_KEY',
     bearerBadge: 'Recommended',
     bearerDesc: 'Standard HTTP bearer token header used across all examples above.',
-    xApiKeyTitle: 'X-API-Key: <ZMAIL_API_KEY>',
+    xApiKeyTitle: 'X-API-Key: ZMAIL_API_KEY',
     xApiKeyDesc: 'Alternative header supported for legacy clients and proxies.',
-    orgScopeHeading: 'Organization scoping',
+    orgScopeHeading: 'Which team a request is for',
     orgBound:
-      'Organization-bound keys (default for new keys) automatically infer your organization — omit the Organization-Id header.',
+      'A key made for one team (the default for new keys) already names it. Leave out the Organization-Id header.',
     legacyMultiOrg:
-      'Legacy multi-organization keys must include Organization-Id: <org_id> on every request.',
-    grantHeading: 'Granting Developer access',
+      'An older key that covers several teams must send Organization-Id: ORG_ID with every request. The value is the team’s id.',
+    grantHeading: 'Give someone developer access',
     grantDesc:
-      'Organization admins can open Organization Management (/console/organizations) to assign a teammate Member + Developer permissions with a domain allowlist. Developers can then create API keys and send from approved domains without full admin access.',
-    grantCta: 'Manage organization members',
+      'A team owner or admin opens Members under Manage team and gives a member developer access for chosen domains. That person can then create API keys and send from those domains without becoming an admin.',
+    grantCta: 'Open Members',
   },
   enterprise: {
-    badge: '05 · Team Mail',
-    heading: 'Enterprise Mailbox Quickstart',
+    heading: 'Mail for your team',
     summary:
-      'Beyond transactional APIs, Zmail runs full team email on your own domain in three steps.',
+      'Beyond the API, a team can run all of its email on its own domain. It takes three steps.',
     steps: {
-      step1Num: '01',
-      step1Title: 'Bind your domain via Cloudflare',
+      step1Title: 'Connect your domain',
       step1Desc:
-        'Connect your domain in Domain Settings and choose Send-only (for transactional API mail) or Full Send & Receive (for team mailboxes). DNS records (SPF, DKIM, DMARC, MX) are provisioned automatically.',
-      step2Num: '02',
-      step2Title: 'Invite colleagues & assign mailboxes',
+        'Under Manage team, open Domains and sending. Connect the domain through Cloudflare and choose send only (for app mail) or send and receive (for mailboxes). The SPF, DKIM, DMARC and MX records are set up for you.',
+      step2Title: 'Invite colleagues and give them addresses',
       step2Desc:
-        'Invite teammates in Organization Settings and assign company addresses (such as alice@yourdomain.com or shared support@yourdomain.com) in minutes.',
-      step3Num: '03',
-      step3Title: 'Connect IMAP/SMTP or sync existing mailboxes',
+        'Invite people under Members, then create their addresses under Mailboxes, such as alice@yourdomain.com or a shared support@yourdomain.com.',
+      step3Title: 'Read mail where you like',
       step3Desc:
-        'Use Zmail directly on the web, connect Apple Mail / Outlook / Thunderbird via IMAP & SMTP, or sync existing mailboxes from Feishu, Gmail, 163, and QQ Mail.',
+        'Use Zmail on the web, or add Apple Mail, Outlook or Thunderbird under Account settings, Mail apps. To bring in your own Gmail, Feishu, 163 or QQ mailbox, open Manage accounts in Personal.',
     },
-  },
-  cta: {
-    heading: 'Ready to send your first email?',
-    description:
-      'Generate an organization-bound API key in the developer console or configure your team mailboxes now.',
-    developers: 'Get API Key in Developer Console',
-    mailboxes: 'Open Mailbox Console',
   },
 } as const;
 

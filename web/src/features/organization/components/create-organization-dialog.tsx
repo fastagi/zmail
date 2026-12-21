@@ -21,8 +21,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getOrganizationRoute } from '@/constants/routes';
+import { ROUTES } from '@/constants/routes';
 import { useCreateOrganization } from '@/features/organization/hooks/use-organizations';
+import type { Organization } from '@/features/organization/types';
 import { createOrganizationSchema } from '@/features/organization/schemas';
 import {
   hasOrganizationFieldError,
@@ -30,12 +31,26 @@ import {
 } from '@/features/organization/utils/organization-error';
 import { useT } from '@/i18n';
 
-export function CreateOrganizationDialog() {
+/**
+ * Names a new team. On its own it brings the button that opens it; with `open` the caller owns the
+ * dialog and there is no button. `onCreated` replaces going to the new team's members.
+ */
+export function CreateOrganizationDialog({
+  open: controlledOpen,
+  onOpenChange,
+  onCreated,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onCreated?: (organization: Organization) => void;
+} = {}) {
   const t = useT('organization');
   const common = useT('common');
   const router = useRouter();
   const mutation = useCreateOrganization();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -73,7 +88,8 @@ export function CreateOrganizationDialog() {
         toast.success(t('createSuccess'));
         setOpen(false);
         resetForm();
-        router.push(getOrganizationRoute(organization.id));
+        if (onCreated) onCreated(organization);
+        else router.push(`${ROUTES.CONSOLE.ADMIN_MEMBERS}?org=${organization.id}`);
       },
     });
   };
@@ -93,9 +109,11 @@ export function CreateOrganizationDialog() {
         if (!nextOpen) resetForm();
       }}
     >
-      <DialogTrigger asChild>
-        <Button icon={<Plus className="size-4" />}>{t('create')}</Button>
-      </DialogTrigger>
+      {controlledOpen === undefined ? (
+        <DialogTrigger asChild>
+          <Button icon={<Plus className="size-4" />}>{t('create')}</Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent {...dialogDismissGuard(dirty || mutation.isPending)}>
         <DialogHeader>
           <DialogTitle>{t('create')}</DialogTitle>

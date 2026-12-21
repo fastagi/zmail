@@ -25,7 +25,6 @@ import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 /**
  * A managed zone no domain uses: its DNS can still be edited, and it can be removed from Zmail
@@ -67,19 +66,13 @@ export function ZoneCard({ zone, canManage }: { zone: MailZone; canManage: boole
   };
 
   return (
-    <article aria-labelledby={headingId} className="rounded-md border" data-zone={zone.name}>
-      <div className="flex flex-wrap items-center gap-3 border-b p-3">
+    <article aria-labelledby={headingId} data-zone={zone.name}>
+      <div className="flex flex-wrap items-center gap-3 py-3">
         <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
         <h3 id={headingId} className="min-w-0 font-semibold break-all">
           {zone.name}
         </h3>
-        <Badge
-          variant="outline"
-          className={cn(
-            'border-transparent',
-            active ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-          )}
-        >
+        <Badge variant={active ? 'success' : 'warning'}>
           {t(active ? 'domain.zoneStatusActive' : 'domain.zoneStatusPending')}
         </Badge>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -103,7 +96,7 @@ export function ZoneCard({ zone, canManage }: { zone: MailZone; canManage: boole
           ) : null}
         </div>
       </div>
-      <div className="space-y-3 p-3">
+      <div className="space-y-3 pb-4">
         <p className="text-sm text-muted-foreground">{t('domain.zoneUnused')}</p>
         {error ? (
           <p role="alert" className="text-sm break-words text-error">
