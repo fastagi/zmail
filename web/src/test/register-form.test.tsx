@@ -65,7 +65,7 @@ describe('two-step registration form', () => {
     );
     renderForm();
 
-    expect(screen.getByRole('link', { name: 'Sign In' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/login?returnUrl=%2Fconsole%2Forganizations%3Finvitation%3Doinv_a'
     );
@@ -75,7 +75,7 @@ describe('two-step registration form', () => {
     renderForm();
 
     expect(screen.queryByLabelText('Verification code')).toBeNull();
-    expect(screen.queryByLabelText('Full Name')).toBeNull();
+    expect(screen.queryByLabelText('Name')).toBeNull();
     expect(screen.queryByLabelText('Password')).toBeNull();
 
     await sendCode();
@@ -83,7 +83,7 @@ describe('two-step registration form', () => {
     expect(service.requestRegistrationCode).toHaveBeenCalledWith('ann@example.com');
     expect(screen.getByText(/If ann@example.com can be registered/u)).toBeInTheDocument();
     expect(screen.getByLabelText('Verification code')).toHaveAttribute('autocomplete', 'one-time-code');
-    expect(screen.getByLabelText('Full Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
   });
 
@@ -92,10 +92,10 @@ describe('two-step registration form', () => {
     await sendCode();
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '04 29 17' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ann' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret-123' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sign Up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(mutation.mutate).toHaveBeenCalledWith({
       name: 'Ann',
@@ -117,7 +117,7 @@ describe('two-step registration form', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
-    expect(screen.getByRole('button', { name: 'Sign Up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled();
   });
 
   it('asks consent only for the one configured document', async () => {
@@ -139,9 +139,9 @@ describe('two-step registration form', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByText(/Terms of Service/u)).toBeNull();
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '042917' } });
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ann' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret-123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign Up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(mutation.mutate).toHaveBeenCalledWith({
       name: 'Ann',
@@ -196,7 +196,7 @@ describe('two-step registration form', () => {
     await sendCode();
 
     mutation.error = new ApiError('raw backend detail', errorCode, 400);
-    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ann' } });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(copy);
     expect(screen.getByLabelText('Verification code')).toHaveAttribute('aria-invalid', 'true');

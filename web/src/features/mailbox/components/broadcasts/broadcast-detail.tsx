@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import { AlertCircle, Clock, Gauge, Pause, Play, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageHeader } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { RecipientTable } from '@/features/mailbox/components/broadcasts/broadcast-recipients';
@@ -28,6 +29,7 @@ import {
   usePauseMailBroadcast,
   useResumeMailBroadcast,
 } from '@/features/mailbox/hooks/use-mail-broadcasts';
+import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailBroadcast } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
@@ -47,6 +49,13 @@ export function BroadcastDetail({
   const pause = usePauseMailBroadcast(organizationId);
   const resume = useResumeMailBroadcast(organizationId);
   const remove = useDeleteMailBroadcast(organizationId);
+  const mailboxes = useMailboxes(organizationId);
+  // The API resumes for anyone who may send from the mailbox, and stops for them and for owners
+  // and admins.
+  const canSend =
+    mailboxes.data?.some(mailbox => mailbox.id === broadcast.mailbox_id && mailbox.access.send) ??
+    false;
+  const canStop = canManage || canSend;
   const when = useWhen();
   const formatter = useDateTimeFormat();
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | 'resume' | null>(null);
@@ -143,11 +152,19 @@ export function BroadcastDetail({
   const clean = counts.sent > 0 && counts.failed + counts.bounced + counts.complained === 0;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-6">
+      <div className="space-y-2">
         <BackButton onBack={onBack} />
-        <div className="flex flex-wrap gap-2">
-          {running && canManage && (broadcast.status === 'sending' || waiting) ? (
+        <PageHeader
+          title={<span className="break-words">{broadcast.name}</span>}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              <StatusBadge broadcast={broadcast} />
+              {when(broadcast)}
+            </span>
+          }
+        >
+          {running && canStop && (broadcast.status === 'sending' || waiting) ? (
             <Button
               type="button"
               size="sm"
@@ -159,7 +176,7 @@ export function BroadcastDetail({
               {t('broadcasts.pause')}
             </Button>
           ) : null}
-          {paused && canManage ? (
+          {paused && canSend ? (
             <Button
               type="button"
               size="sm"
@@ -171,7 +188,7 @@ export function BroadcastDetail({
             </Button>
           ) : null}
           {running ? (
-            canManage ? (
+            canStop ? (
               <Button
                 type="button"
                 size="sm"
@@ -193,14 +210,7 @@ export function BroadcastDetail({
               {t('broadcasts.delete')}
             </Button>
           )}
-        </div>
-      </div>
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-semibold break-words">{broadcast.name}</h2>
-          <StatusBadge broadcast={broadcast} />
-        </div>
-        <p className="text-sm text-muted-foreground">{when(broadcast)}</p>
+        </PageHeader>
       </div>
       {broadcast.stop_reason === 'send_limit_reached' && running ? (
         <Alert data-testid="broadcast-limit">
@@ -256,18 +266,16 @@ export function BroadcastDetail({
       ) : null}
       <dl
         data-testid="broadcast-stats"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:grid-cols-5"
       >
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-md border px-3 py-2">
+          <div key={label} className="border-t border-divider pt-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="text-xl font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
-      {clean ? (
-        <p className="text-sm text-muted-foreground">{t('broadcasts.noProblems')}</p>
-      ) : null}
+      {clean ? <p className="text-sm text-muted-foreground">{t('broadcasts.noProblems')}</p> : null}
       {running ? <ProgressSummary broadcast={broadcast} /> : null}
       <Progress broadcast={broadcast} />
       <RecipientTable broadcastId={broadcast.id} counts={counts} live={running} />
@@ -319,7 +327,8 @@ function ProgressSummary({ broadcast }: { broadcast: MailBroadcast }) {
   const rate = progress?.rate_per_minute;
   const finish = progress?.estimated_finish_at;
   const waitingToStart =
-    status === 'scheduled' || (status === 'paused' && broadcast.stop_reason === 'test_wave_complete');
+    status === 'scheduled' ||
+    (status === 'paused' && broadcast.stop_reason === 'test_wave_complete');
   const eta = finish
     ? t('broadcasts.etaValue', {
         time: formatter.format(new Date(finish)),
@@ -336,8 +345,8 @@ function ProgressSummary({ broadcast }: { broadcast: MailBroadcast }) {
         : t('broadcasts.etaMeasuring');
   return (
     <section className="space-y-2" aria-label={t('broadcasts.etaLabel')}>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-md border px-3 py-2">
+      <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        <div className="border-t border-divider pt-3">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Gauge className="size-3.5" aria-hidden="true" />
             {t('broadcasts.rateLabel')}
@@ -352,7 +361,7 @@ function ProgressSummary({ broadcast }: { broadcast: MailBroadcast }) {
                 : '—'}
           </dd>
         </div>
-        <div className="rounded-md border px-3 py-2">
+        <div className="border-t border-divider pt-3">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock className="size-3.5" aria-hidden="true" />
             {t('broadcasts.etaLabel')}

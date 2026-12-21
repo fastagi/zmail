@@ -129,6 +129,9 @@ func (r *repository) grantAdmin(ctx context.Context, organizationID, userID uint
 			}
 			return findErr
 		}
+		if organization.toDomain().IsPersonal() {
+			return domain.ErrOrganizationPersonal
+		}
 		if _, userErr := findUndeletedUserForUpdate(tx, userID); userErr != nil {
 			if errors.Is(userErr, gorm.ErrRecordNotFound) {
 				return domain.ErrUserNotFound

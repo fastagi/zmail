@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeveloperConsole } from '@/features/developer';
+import type { MailTemplateInput } from '@/features/mailbox/types';
+import { templateCatalog } from '@/features/mailbox/utils/template-gallery/catalog';
+import { templateFallbacks } from '@/features/mailbox/utils/template-render';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
+import { locales } from '@/i18n/locales';
 import { messages } from '@/i18n/modules';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -79,9 +83,16 @@ vi.mock('@/features/api-key/services/api-key-service', () => ({
   },
 }));
 
+const transactionalEntries = templateCatalog.filter(entry => entry.kind === 'transactional');
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 describe('developer console', () => {
+  // The tab loads on first open; loading it here keeps a busy machine from timing a test out.
+  beforeAll(async () => {
+    await import('@/features/developer/components/transactional-templates-tab');
+  });
+
   beforeEach(() => {
     window.sessionStorage.clear();
     toast.success.mockReset();
@@ -107,7 +118,14 @@ describe('developer console', () => {
       within(tablist)
         .getAllByRole('tab')
         .map(tab => tab.textContent)
-    ).toEqual(['Quick start', 'Templates', 'Send log', 'Limits & protection', 'Webhooks']);
+    ).toEqual([
+      'Quick start',
+      'API keys',
+      'Send log',
+      'Templates',
+      'Webhooks',
+      'Limits & protection',
+    ]);
     // Unknown values fall back to the first tab and live mode.
     expect(screen.getByRole('tab', { name: 'Quick start' })).toHaveAttribute(
       'aria-selected',
@@ -137,11 +155,16 @@ describe('developer console', () => {
     state.domains.data = [domain({ transactional_enabled: false })];
     renderConsole();
     expect(screen.getByText('Transactional mail is not enabled')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).toBeNull();
+    // API keys and webhooks do not depend on transactional mail, so the tabs stay.
+    expect(screen.getByRole('tab', { name: 'API keys' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();
   });
 
   it('member sees transactional templates read-only', async () => {
-    state.organizations.data = organizations('member');
+    // The developer grant opens the tab; without a scope the API refuses developer writes.
+    state.organizations.data = organizations('member', {
+      features: { ...memberGrants, developer: true },
+    });
     state.search = 'org=1&tab=templates';
     const { container } = renderConsole();
 
@@ -167,6 +190,71 @@ describe('developer console', () => {
     expect(
       screen.getByText('Only owners, admins, and developers can change transactional templates.')
     ).toBeInTheDocument();
+  });
+
+  it.each(transactionalEntries)(
+    'prefills the dialog with $slug, and what it saves meets the contract',
+    async entry => {
+      state.templates.data = [];
+      state.save.mutateAsync.mockResolvedValue(template());
+      for (const language of locales) {
+        window.sessionStorage.clear();
+        state.save.mutateAsync.mockClear();
+        state.search = `org=1&tab=templates&starter=${entry.slug}&lang=${language}`;
+        const view = renderConsole();
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getByLabelText('Key')).toHaveValue(entry.slug);
+        expect(state.replace).toHaveBeenLastCalledWith(
+          '/console/developers?org=1&tab=templates&mode=live',
+          { scroll: false }
+        );
+        fireEvent.change(within(dialog).getByLabelText('Sender local part'), {
+          target: { value: 'no-reply' },
+        });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(state.save.mutateAsync).toHaveBeenCalledOnce());
+        const [{ input }] = state.save.mutateAsync.mock.calls[0] as [{ input: MailTemplateInput }];
+        // The rules of "Transactional templates" in contracts/mail/DELIVERY.md.
+        expect(input.kind).toBe('transactional');
+        expect(input.key).toMatch(/^[a-z][a-z0-9-]{0,63}$/u);
+        expect(input.from_address).toBe('no-reply@acme.example');
+        expect(input.design).toBeNull();
+        const uses = templateFallbacks({
+          subject: input.subject,
+          html: input.html ?? '',
+          text: input.text ?? '',
+        });
+        const declared = [...(input.variable_definitions ?? [])];
+        expect(declared.map(item => item.name).sort()).toEqual(uses?.map(use => use.name));
+        for (const { name, secret, required } of declared) {
+          expect({ secret, required }).toEqual(entry.definitions?.[name]);
+          if (secret) expect(required).toBe(true);
+          expect(uses?.find(use => use.name === name)?.fallback === null).toBe(required);
+          expect(input.sample_variables?.[name]).toBeTruthy();
+        }
+        view.unmount();
+      }
+    }
+  );
+
+  it('asks before a library template replaces an unfinished one', async () => {
+    state.search = 'org=1&tab=templates';
+    const first = renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'New template' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Half done' } });
+    first.unmount();
+
+    state.search = 'org=1&tab=templates&starter=signup-code';
+    const second = renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep mine' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Half done');
+    second.unmount();
+
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace it' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Sign-up code');
+    // `signup-code` is taken by the team's own template.
+    expect(screen.getByLabelText('Key')).toHaveValue('signup-code-2');
   });
 
   it('a developer writes templates only from domains in their scope', async () => {
@@ -205,7 +293,9 @@ describe('developer console', () => {
     const list = await screen.findByRole('list', { name: 'Transactional templates' });
     expect(within(list).getByText('Out of scope')).toBeInTheDocument();
     expect(
-      screen.getByText('Its sender domain is no longer in your scope, so this template is read-only.')
+      screen.getByText(
+        'Its sender domain is no longer in your scope, so this template is read-only.'
+      )
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     // Creating stays possible inside the scope.
@@ -460,7 +550,9 @@ describe('developer console', () => {
   it('clears the new-template draft after saving', async () => {
     state.templates.data = [];
     state.search = 'org=1&tab=templates';
-    state.save.mutateAsync.mockResolvedValue(template({ id: 9, name: 'Login code', key: 'login-code' }));
+    state.save.mutateAsync.mockResolvedValue(
+      template({ id: 9, name: 'Login code', key: 'login-code' })
+    );
     renderConsole();
 
     fireEvent.click(await screen.findByRole('button', { name: 'New template' }));

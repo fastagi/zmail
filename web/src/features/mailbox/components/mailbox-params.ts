@@ -10,6 +10,8 @@ export const MAILBOX_PARAM = 'mailbox';
  */
 export const COMPOSE_PARAM = 'compose';
 export const COMPOSE_RESUME = 'new';
+/** `compose=drafts` opens the saved drafts. */
+export const COMPOSE_DRAFTS = 'drafts';
 
 /**
  * Query parameters naming mail of one organization: the open message, the narrowed mailbox or

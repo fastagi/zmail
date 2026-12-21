@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ROUTES } from '@/constants/routes';
 import type { SendReadiness } from '@/features/api-key/hooks/use-send-readiness';
 import { buildSendSnippets, type SendSnippets } from '@/features/api-key/utils/send-snippets';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
@@ -30,7 +31,11 @@ export const API_KEY_PLACEHOLDER = 'YOUR_API_KEY';
 
 const LANGUAGES = ['curl', 'node', 'python'] as const;
 type Language = (typeof LANGUAGES)[number];
-const LANGUAGE_LABELS: Record<Language, string> = { curl: 'curl', node: 'Node.js', python: 'Python' };
+const LANGUAGE_LABELS: Record<Language, string> = {
+  curl: 'curl',
+  node: 'Node.js',
+  python: 'Python',
+};
 
 /**
  * How to send a first message with a key: what is still missing (an organization, a mailbox), or
@@ -68,7 +73,7 @@ export function SendQuickStart({
         icon={<Building2 className="size-4" aria-hidden="true" />}
         title={t('noOrganizationTitle')}
         description={t('noOrganizationDescription')}
-        action={{ href: '/console/organizations', label: t('createOrganization') }}
+        action={{ href: ROUTES.CONSOLE.ACCOUNT_SPACES, label: t('createOrganization') }}
       />
     );
   }
@@ -272,7 +277,7 @@ function CodeSamples({
         <div
           role="group"
           aria-label={t('language')}
-          className="inline-flex rounded-md bg-muted p-0.5"
+          className="inline-flex rounded-xl bg-tray p-[3px]"
         >
           {LANGUAGES.map(item => (
             <Button
@@ -302,7 +307,7 @@ function CodeSamples({
         aria-label={t('samples')}
         tabIndex={0}
         aria-busy={!snippets && !unavailable}
-        className="max-h-80 max-w-full overflow-auto rounded-md border bg-muted p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
+        className="max-h-80 max-w-full overflow-auto rounded-xl bg-well p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
       >
         {snippets ? (
           <code>{snippets[language]}</code>

@@ -12,6 +12,7 @@ export const AVAILABLE_MODULES = [
   'usage',
   'webhook',
   'settings',
+  'account',
   'errors',
   'metadata',
   'test',

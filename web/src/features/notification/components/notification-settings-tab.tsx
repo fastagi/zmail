@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * The settings Notifications tab loads its panel on demand, so the push and device code stays out
- * of the settings route's first load.
+ * The notifications page loads its panel on demand, so the push and device code stays out
+ * of the account route's first load.
  */
 export const NotificationSettingsTab = dynamic(
   async () =>

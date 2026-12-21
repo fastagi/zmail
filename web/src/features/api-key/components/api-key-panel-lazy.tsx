@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * The API keys settings tab, loaded only when it is shown: its create dialog, scope and expiry
- * choices, and code samples stay out of the settings page's first load.
+ * The API keys tab of the developer console, loaded only when it is shown: its create dialog, scope
+ * and expiry choices, and code samples stay out of the page's first load.
  */
 export const LazyApiKeyPanel = dynamic(
   () => import('@/features/api-key/components/api-key-panel').then(feature => feature.ApiKeyPanel),

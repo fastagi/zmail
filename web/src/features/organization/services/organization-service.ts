@@ -64,6 +64,11 @@ export const organizationService = {
     return parseOrganizationResponse(value);
   },
 
+  async ensurePersonal(): Promise<Organization> {
+    const value = await request.put<unknown>('/organizations/personal');
+    return parseOrganizationResponse(value);
+  },
+
   async update(
     organizationId: number,
     input: UpdateOrganizationInput

@@ -2,9 +2,10 @@
 const messages = {
   // Page titles
   welcomeBack: 'Welcome back',
-  signInToContinue: 'Sign in to continue to your account',
-  createAccount: 'Create account',
-  getStarted: 'Get started',
+  signInToContinue: 'Your personal mail and your teams, with one account.',
+  createAccount: 'Create your account',
+  createAnAccount: 'Create an account',
+  getStarted: 'It’s yours. You can join or create teams afterwards.',
   registrationDisabled: 'Registration Disabled',
   registrationDisabledMessage:
     'Registration is currently disabled for this platform. Please contact your administrator for access.',
@@ -14,27 +15,30 @@ const messages = {
   email: 'Email',
   password: 'Password',
   confirmPassword: 'Confirm Password',
-  fullName: 'Full Name',
+  fullName: 'Name',
 
   // Form placeholders
   enterEmail: 'Enter your email',
   enterPassword: 'Enter your password',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  passwordHint: 'At least 8 characters.',
   createPassword: 'Create a strong password',
   confirmYourPassword: 'Confirm your password',
   enterFullName: 'Enter your full name',
 
   // Actions
-  login: 'Sign In',
+  login: 'Sign in',
   logout: 'Sign Out',
   register: 'Sign Up',
-  signIn: 'Sign In',
-  signUp: 'Sign Up',
+  signIn: 'Sign in',
+  signUp: 'Create account',
   forgotPassword: 'Forgot password?',
   resetTitle: 'Reset your password',
-  resetRequestDescription: 'Enter the email of your account. We will send you a reset code.',
+  resetRequestDescription: 'We’ll email you a code that works for 30 minutes.',
   resetConfirmDescription: 'Enter the code from the email and choose a new password.',
   resetDoneDescription: 'Your password was changed. Sign in with the new password.',
-  resetSendCode: 'Send reset code',
+  resetSendCode: 'Send code',
   resetCodeSent: 'If {email} has an account, a reset code is on its way. It expires in 30 minutes.',
   resetCode: 'Reset code',
   resetNewPassword: 'New password',
@@ -65,7 +69,7 @@ const messages = {
   googleCancelled: 'Google sign-in was cancelled.',
   googleEmailUnverified: 'Google has not verified the email of this account. Verify it with Google, or use another account.',
   googleRegistrationClosed:
-    'This Google account has no Zmail account, and sign-up is closed. Ask an organization admin to invite you.',
+    'This Google account has no Zmail account, and sign-up is closed. Ask a team admin to invite you.',
   googleAccountUnavailable: 'This account cannot sign in. Contact your administrator.',
   googleTotpRequired:
     'This account uses an authenticator app. Sign in with your email, password, and authenticator code.',
@@ -74,9 +78,9 @@ const messages = {
   googleFailed: 'Google sign-in failed. Try again in a moment.',
 
   // Links
-  noAccount: "Don't have an account?",
-  inviteOnly: 'No account yet? Ask an organization admin to invite you.',
-  hasAccount: 'Already have an account?',
+  noAccount: 'New here?',
+  inviteOnly: 'No account yet? Ask a team admin to invite you.',
+  hasAccount: 'Have an account?',
   rememberMe: 'Remember me',
 
   // Terms
@@ -91,15 +95,6 @@ const messages = {
   passwordReqCase: 'Contains uppercase and lowercase letters',
   passwordReqNumber: 'Contains at least one number',
   passwordReqSpecial: 'Contains at least one special character',
-
-  // Decorative panel
-  heroTitle: 'Mail for your whole team',
-  heroSubtitle:
-    'Send and receive on your own domains, broadcast product updates to your contacts, and see how every message lands.',
-  feature1: 'Multiple custom domains',
-  feature2: 'Staged broadcasts with automatic pauses',
-  feature3: 'Templates and contact lists',
-  feature4: 'Organizations and member roles',
 
   // Validation messages
   nameRequired: 'Name is required',
@@ -142,9 +137,6 @@ const messages = {
   signUpWithGoogle: 'Sign up with Google',
   signUpWithApple: 'Sign up with Apple',
   signUpWithGithub: 'Sign up with GitHub',
-
-  // Footer
-  copyright: '© {year} Zmail. All rights reserved.',
 } as const;
 
 export default messages;

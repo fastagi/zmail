@@ -912,6 +912,8 @@ never appear.
 | `today` | `inbound` | Any except `trash` | `created_at` is in today (see below) | No |
 | `pending` | Both | Any except `archive` and `trash` | The caller starred it | No |
 | `sent` | `outbound` | `default` | | Allowed |
+| `snoozed` | Both | Any except `trash` | Its snooze has not ended | No |
+| `archive` | `inbound` | `archive` | | No |
 
 `all` and `sent` are every mailbox's Inbox and Sent. `today` is what arrived today, read or not,
 including mail archived or filed since; mail moved to the trash leaves it. `pending` is the caller's
@@ -919,7 +921,7 @@ own stars.
 
 | Query | Meaning |
 |---|---|
-| `view` | `all`, `today`, `pending`, or `sent` |
+| `view` | `all`, `today`, `pending`, `snoozed`, `sent`, or `archive` |
 | `role_id` | A positive mail role id, or `none` for mailboxes without a role. A role the caller cannot see matches nothing. |
 | `mailbox_id` | One mailbox. A mailbox the caller may not read, or another organization's, matches nothing. |
 | `unread` | `true` or `false`, as in the single-mailbox list; outbound messages are always read |

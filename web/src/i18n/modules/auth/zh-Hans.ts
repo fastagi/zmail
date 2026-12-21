@@ -5,11 +5,12 @@ import type { AuthMessages } from './en-US';
 const messages = {
   // Page titles
   welcomeBack: '欢迎回来',
-  signInToContinue: '登录以继续访问你的账号',
+  signInToContinue: '一个账号，收发个人邮件，也能处理团队邮件。',
   createAccount: '创建账号',
-  getStarted: '开始使用 Zmail',
+  createAnAccount: '创建账号',
+  getStarted: '账号归你个人所有，之后可以随时加入或创建团队。',
   registrationDisabled: '注册已关闭',
-  registrationDisabledMessage: '当前暂未开放公开注册，请联系组织管理员邀请你加入。',
+  registrationDisabledMessage: '当前暂未开放公开注册，请联系团队管理员邀请你加入。',
   backToSignIn: '返回登录',
 
   // Form labels
@@ -21,6 +22,9 @@ const messages = {
   // Form placeholders
   enterEmail: '请输入邮箱地址',
   enterPassword: '请输入密码',
+  showPassword: '显示密码',
+  hidePassword: '隐藏密码',
+  passwordHint: '至少 8 个字符。',
   createPassword: '创建一个强密码',
   confirmYourPassword: '请再次输入密码',
   enterFullName: '请输入你的姓名',
@@ -30,13 +34,13 @@ const messages = {
   logout: '退出登录',
   register: '注册',
   signIn: '登录',
-  signUp: '注册',
+  signUp: '创建账号',
   forgotPassword: '忘记密码？',
   resetTitle: '重置密码',
-  resetRequestDescription: '输入账号的邮箱，我们会发送一个重置验证码。',
+  resetRequestDescription: '我们会把验证码发到你的邮箱，30 分钟内有效。',
   resetConfirmDescription: '输入邮件中的验证码，并设置新密码。',
   resetDoneDescription: '密码已修改，请用新密码登录。',
-  resetSendCode: '发送重置验证码',
+  resetSendCode: '发送验证码',
   resetCodeSent: '如果 {email} 有账号，重置验证码已发出，30 分钟内有效。',
   resetCode: '重置验证码',
   resetNewPassword: '新密码',
@@ -65,7 +69,7 @@ const messages = {
   orDivider: '或',
   googleCancelled: '已取消 Google 登录。',
   googleEmailUnverified: '这个 Google 账号的邮箱还没有通过 Google 验证。请先在 Google 完成验证，或换一个账号。',
-  googleRegistrationClosed: '这个 Google 账号还没有 Zmail 账号，而本站已关闭注册。请联系组织管理员邀请你加入。',
+  googleRegistrationClosed: '这个 Google 账号还没有 Zmail 账号，而本站已关闭注册。请联系团队管理员邀请你加入。',
   googleAccountUnavailable: '这个账号无法登录，请联系管理员。',
   googleTotpRequired: '这个账号开启了验证器两步验证，请用邮箱、密码和验证码登录。',
   googleStateInvalid: 'Google 登录已过期，或是在另一个浏览器里发起的。请重试。',
@@ -74,7 +78,7 @@ const messages = {
 
   // Links
   noAccount: '没有账号？',
-  inviteOnly: '没有账号？请联系组织管理员邀请你加入。',
+  inviteOnly: '没有账号？请联系团队管理员邀请你加入。',
   hasAccount: '已有账号？',
   rememberMe: '记住我',
 
@@ -90,14 +94,6 @@ const messages = {
   passwordReqCase: '包含大小写字母',
   passwordReqNumber: '包含至少一个数字',
   passwordReqSpecial: '包含至少一个特殊字符',
-
-  // Decorative panel
-  heroTitle: '团队的邮件中心',
-  heroSubtitle: '用自己的域名收发邮件，向联系人群发产品更新，送达情况一目了然',
-  feature1: '绑定多个自有域名',
-  feature2: '分批群发与自动暂停保护',
-  feature3: '模板与联系人管理',
-  feature4: '多组织与成员权限',
 
   // Validation messages
   nameRequired: '请输入姓名',
@@ -140,9 +136,6 @@ const messages = {
   signUpWithGoogle: '使用 Google 注册',
   signUpWithApple: '使用 Apple 注册',
   signUpWithGithub: '使用 GitHub 注册',
-
-  // Footer
-  copyright: '© {year} Zmail。保留所有权利。',
 } as const satisfies LocaleMessageShape<AuthMessages>;
 
 export default messages;

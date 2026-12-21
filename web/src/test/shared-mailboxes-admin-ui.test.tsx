@@ -75,6 +75,17 @@ vi.mock('@/features/mailbox/services/mailbox-admin-service', () => ({
   mailboxAdminService: service,
 }));
 
+vi.mock('@/features/mailbox/hooks/use-external-mail', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/mailbox/hooks/use-external-mail')>()),
+  useExternalMailDirectory: () => ({
+    data: { items: [], meta: { has_more: false, next_cursor: null } },
+    isPending: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
 const created = '2026-11-16T10:00:00Z';
 
 function entry(id: number, address: string, displayName: string, members = 1, sent = 0) {
@@ -199,10 +210,42 @@ describe('shared mailbox admin', () => {
     expect(row).not.toBeNull();
     const cells = within(row as HTMLElement).getAllByRole('cell');
     expect(cells.map(cell => cell.textContent)).toEqual(
-      expect.arrayContaining(['Docs', 'docs@zgi.ai', '5', '0'])
+      expect.arrayContaining(['Docsdocs@zgi.ai', 'Shared', '5 members', '0'])
     );
-    expect(screen.getByRole('columnheader', { name: '24-hour send attempts' })).toBeInTheDocument();
-    expect(service.directory).toHaveBeenCalledWith(1, { type: 'shared' }, undefined);
+    expect(screen.getByRole('columnheader', { name: 'Sent, 24 h' })).toBeInTheDocument();
+    expect(service.directory).toHaveBeenCalledWith(1, {}, undefined);
+  });
+
+  it('lists one-person mailboxes with whom they belong to, and filters by type', async () => {
+    const own = { type: 'personal' as const, owner_user_id: 2 };
+    service.directory.mockResolvedValue({
+      ...directoryPage([], null),
+      items: [
+        { ...entry(20, 'op@zgi.ai', 'Op'), ...own },
+        { ...entry(21, 'gone@zgi.ai', 'Gone'), ...own, owner_user_id: 99, awaiting_handover: true },
+      ],
+    });
+    renderPage();
+    const row = (await screen.findByText('op@zgi.ai')).closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('One person');
+    expect(row).toHaveTextContent('operator');
+    expect(screen.getByText('gone@zgi.ai').closest('tr')).toHaveTextContent('Needs a person');
+    await openRowMenu('op@zgi.ai');
+    expect(await screen.findByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Manage members' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+    chooseOption(screen.getByLabelText('Type'), 'Shared');
+    await waitFor(() =>
+      expect(service.directory).toHaveBeenLastCalledWith(1, { type: 'shared' }, undefined)
+    );
+  });
+
+  it('shows the connected outside accounts on the same page', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'Connected outside accounts' })
+    ).toBeInTheDocument();
   });
 
   it('searches by name or address', async () => {
@@ -212,7 +255,7 @@ describe('shared mailbox admin', () => {
       target: { value: ' bus ' },
     });
     expect(await screen.findByText('business@zgi.ai')).toBeInTheDocument();
-    expect(service.directory).toHaveBeenCalledWith(1, { type: 'shared', q: 'bus' }, undefined);
+    expect(service.directory).toHaveBeenCalledWith(1, { q: 'bus' }, undefined);
   });
 
   it('pages with the cursor', async () => {
@@ -221,7 +264,7 @@ describe('shared mailbox admin', () => {
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('sales@zgi.ai')).toBeInTheDocument();
-    expect(service.directory).toHaveBeenLastCalledWith(1, { type: 'shared' }, 'c2');
+    expect(service.directory).toHaveBeenLastCalledWith(1, {}, 'c2');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(await screen.findByText('docs@zgi.ai')).toBeInTheDocument();
@@ -303,7 +346,7 @@ describe('shared mailbox admin', () => {
       created_at: created,
     }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New shared mailbox' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New mailbox' }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByLabelText('Address');
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
@@ -351,7 +394,7 @@ describe('shared mailbox admin', () => {
 
     expect(await screen.findByText('1 ready, 1 with errors')).toBeInTheDocument();
     expect(
-      screen.getByText('Not in the organization. Invite them first: ghost@people.test')
+      screen.getByText('Not in the team. Invite them first: ghost@people.test')
     ).toBeInTheDocument();
     const rows = [
       { address: 'ops@mail.example.com', display_name: 'Ops', members: 'member@people.test' },
@@ -370,7 +413,7 @@ describe('shared mailbox admin', () => {
     );
     expect(text).toBe(
       '\ufeffaddress,display_name,members,error\r\n' +
-        'bad@mail.example.com,Bad,ghost@people.test,Not in the organization. Invite them first: ghost@people.test\r\n'
+        'bad@mail.example.com,Bad,ghost@people.test,Not in the team. Invite them first: ghost@people.test\r\n'
     );
   });
 
@@ -529,7 +572,8 @@ describe('shared mailbox admin', () => {
       filename: 'shared-mailboxes.csv',
     });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Export' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Shared mailboxes' }));
     await waitFor(() => expect(service.exportMailboxes).toHaveBeenCalledWith(1, 'shared'));
     await waitFor(() => expect(saved.blobs).toHaveLength(1));
   });

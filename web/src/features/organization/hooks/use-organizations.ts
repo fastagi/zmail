@@ -2,6 +2,7 @@
 
 import {
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -101,6 +102,36 @@ export function useCreateOrganization() {
       queryClient.invalidateQueries({ queryKey: organizationKeys.list() });
     },
   });
+}
+
+/** Opens the caller's personal space, creating it on first use, and adds it to the list. */
+const ensurePersonalKey = ['organizations', 'ensure-personal'] as const;
+
+export function useEnsurePersonalOrganization() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ensurePersonalKey,
+    mutationFn: () => organizationService.ensurePersonal(),
+    meta: LOCAL_ERROR_HANDLING_META,
+    onSuccess: (organization) => {
+      queryClient.setQueryData<OrganizationPage>(organizationKeys.list(), (page) =>
+        page && !page.items.some((item) => item.id === organization.id)
+          ? { ...page, items: [...page.items, organization] }
+          : page
+      );
+      return queryClient.invalidateQueries({ queryKey: organizationKeys.list() });
+    },
+  });
+}
+
+/** Whether opening the personal space was refused, wherever on the page it was tried. */
+export function usePersonalOrganizationFailed(): boolean {
+  const statuses = useMutationState({
+    filters: { mutationKey: ensurePersonalKey },
+    select: (mutation) => mutation.state.status,
+  });
+  return statuses.at(-1) === 'error';
 }
 
 export function useUpdateOrganization(organizationId: number) {

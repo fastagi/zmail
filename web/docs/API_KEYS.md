@@ -1,6 +1,6 @@
 # API Key Browser Feature
 
-The default API key feature provides a real management surface at `/console/settings` and browser
+The default API key feature provides a real management surface at `/console/developers?tab=api-keys` and browser
 routes under `/api/api-keys`. Its shared HTTP and security behavior is defined in
 [`../../contracts/API_KEYS.md`](../../contracts/API_KEYS.md).
 

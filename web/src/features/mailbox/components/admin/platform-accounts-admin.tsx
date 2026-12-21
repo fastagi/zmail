@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { AdminPage } from '@/features/mailbox/components/admin/admin-page';
 import { HandOverPlatformAccountsDialog } from '@/features/mailbox/components/admin/hand-over-platform-accounts-dialog';
 import { PlatformAccountDrawer } from '@/features/mailbox/components/admin/platform-account-drawer';
 import {
@@ -36,7 +37,6 @@ import {
   type PlatformAccountLookups,
 } from '@/features/mailbox/components/admin/platform-account-lookups';
 import {
-  MailOrganizationBoundary,
   MailPageHeader,
   OrganizationLostState,
   useMailOrganizationId,
@@ -44,7 +44,6 @@ import {
 import { memberName } from '@/features/mailbox/components/mailbox-people';
 import { ConfirmDialog } from '@/features/mailbox/components/confirm-dialog';
 import { EmptyState, ErrorAlert } from '@/features/mailbox/components/mail-shared';
-import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import {
   useDeletePlatformAccount,
   usePlatformAccounts,
@@ -58,7 +57,6 @@ import {
 } from '@/features/mailbox/platform-account-schemas';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 /** How long typing pauses before the search runs. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -87,18 +85,10 @@ type Dialog =
  */
 export function PlatformAccountsAdmin() {
   const t = useT('mailbox');
-  const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('platformAccounts.title')}
-        description={t('platformAccounts.description')}
-        scope={scope}
-      />
-      <MailOrganizationBoundary scope={scope}>
-        {() => <PlatformAccounts />}
-      </MailOrganizationBoundary>
-    </div>
+    <AdminPage title={t('platformAccounts.title')} description={t('platformAccounts.description')}>
+      {() => <PlatformAccounts />}
+    </AdminPage>
   );
 }
 
@@ -151,31 +141,29 @@ function PlatformAccounts() {
     setDraft(current => ({ ...current, ...next }));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {meta ? t('platformAccounts.total', { count: meta.total }) : null}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            icon={<ArrowRightLeft className="size-4" />}
-            onClick={() => setDialog({ kind: 'handover' })}
-          >
-            {t('platformAccounts.handOver')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            icon={<Plus className="size-4" />}
-            onClick={() => setDialog({ kind: 'create' })}
-          >
-            {t('platformAccounts.create')}
-          </Button>
-        </div>
-      </div>
+    <>
+      <MailPageHeader
+        title={t('platformAccounts.title')}
+        description={t('platformAccounts.description')}
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          icon={<ArrowRightLeft className="size-4" />}
+          onClick={() => setDialog({ kind: 'handover' })}
+        >
+          {t('platformAccounts.handOver')}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          icon={<Plus className="size-4" />}
+          onClick={() => setDialog({ kind: 'create' })}
+        >
+          {t('platformAccounts.create')}
+        </Button>
+      </MailPageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -224,6 +212,11 @@ function PlatformAccounts() {
           }))}
           onChange={status => changeFilter({ status })}
         />
+        {meta ? (
+          <p className="text-[13px] text-text-muted tabular-nums sm:ml-auto">
+            {t('platformAccounts.total', { count: meta.total })}
+          </p>
+        ) : null}
       </div>
 
       {ledger.isPending ? (
@@ -241,33 +234,30 @@ function PlatformAccounts() {
           description={filtering ? undefined : t('platformAccounts.empty')}
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('platformAccounts.columns.platform')}</TableHead>
-                <TableHead>{t('platformAccounts.columns.handle')}</TableHead>
-                <TableHead>{t('platformAccounts.columns.role')}</TableHead>
-                <TableHead>{t('platformAccounts.columns.mailbox')}</TableHead>
-                <TableHead>{t('platformAccounts.columns.owner')}</TableHead>
-                <TableHead>{t('platformAccounts.columns.status')}</TableHead>
-                <TableHead className="text-right">
-                  {t('platformAccounts.columns.actions')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map(account => (
-                <AccountRow
-                  key={account.id}
-                  account={account}
-                  lookups={lookups}
-                  onAction={kind => setDialog({ kind, account })}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('platformAccounts.columns.platform')}</TableHead>
+              <TableHead>{t('platformAccounts.columns.mailbox')}</TableHead>
+              <TableHead>{t('platformAccounts.columns.role')}</TableHead>
+              <TableHead>{t('platformAccounts.columns.owner')}</TableHead>
+              <TableHead>{t('platformAccounts.columns.status')}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t('platformAccounts.columns.actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(account => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                lookups={lookups}
+                onAction={kind => setDialog({ kind, account })}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {/* One page needs no pager. */}
@@ -320,7 +310,7 @@ function PlatformAccounts() {
           if (items.length === 1 && page > 1) setPage(current => current - 1);
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -359,22 +349,18 @@ function FilterSelect({
   );
 }
 
-const statusStyles: Record<PlatformAccountStatus, string> = {
-  invited: 'border-transparent bg-info-subtle text-info',
-  awaiting_confirmation: 'border-transparent bg-warning-subtle text-warning',
-  active: 'border-transparent bg-success-subtle text-success',
-  timed_out: 'border-transparent bg-error-subtle text-error',
-  needs_review: 'border-transparent bg-warning-subtle text-warning',
-  retired: 'border-transparent bg-muted text-muted-foreground',
-};
+const statusVariants = {
+  invited: 'info',
+  awaiting_confirmation: 'info',
+  active: 'success',
+  timed_out: 'danger',
+  needs_review: 'warning',
+  retired: 'secondary',
+} as const satisfies Record<PlatformAccountStatus, string>;
 
 export function PlatformAccountStatusBadge({ status }: { status: PlatformAccountStatus }) {
   const t = useT('mailbox');
-  return (
-    <Badge variant="outline" className={statusStyles[status]}>
-      {t(`platformAccounts.statuses.${status}`)}
-    </Badge>
-  );
+  return <Badge variant={statusVariants[status]}>{t(`platformAccounts.statuses.${status}`)}</Badge>;
 }
 
 function AccountRow({
@@ -392,30 +378,32 @@ function AccountRow({
   const role = account.role_id === null ? undefined : lookups.roleName(account.role_id);
   return (
     <TableRow>
-      <TableCell className="font-medium">{account.platform}</TableCell>
       <TableCell>
-        {account.profile_url ? (
-          <a
-            href={account.profile_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-primary hover:underline"
-          >
-            {account.handle}
-          </a>
-        ) : (
-          account.handle
-        )}
+        <p className="font-medium text-text-main">{account.platform}</p>
+        <p className="text-[13px] text-text-muted">
+          {account.profile_url ? (
+            <a
+              href={account.profile_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-sm focus-ring hover:text-text-main hover:underline"
+            >
+              {account.handle}
+            </a>
+          ) : (
+            account.handle
+          )}
+        </p>
       </TableCell>
-      <TableCell>{role ?? none}</TableCell>
-      <TableCell className={cn(account.mailbox_address && 'font-mono text-xs')}>
+      <TableCell className="text-text-subtle">
         {account.mailbox_address ??
           (account.mailbox_id === null ? (
             none
           ) : (
-            <span className="text-muted-foreground">{t('platformAccounts.hiddenMailbox')}</span>
+            <span className="text-text-muted">{t('platformAccounts.hiddenMailbox')}</span>
           ))}
       </TableCell>
+      <TableCell className="text-text-subtle">{role ?? none}</TableCell>
       <TableCell>
         {account.owner_user_id === null ? none : lookups.nameOf(account.owner_user_id)}
       </TableCell>

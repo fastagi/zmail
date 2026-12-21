@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, MailX } from 'lucide-react';
 
+import { EntryHeading } from '@/components/features/site/entry-frame';
 import { Button } from '@/components/ui/button';
 import { MAIL_UNSUBSCRIBE_TOKEN_PATTERN } from '@/features/mailbox/schemas';
 import { useT } from '@/i18n';
@@ -33,42 +33,34 @@ export function UnsubscribePanel({ token }: { token: string }) {
 
   const done = state === 'done';
   const invalid = state === 'invalid';
+  const title = done ? 'doneTitle' : invalid ? 'invalidTitle' : 'title';
+  const description = done
+    ? 'doneDescription'
+    : invalid
+      ? 'invalidDescription'
+      : state === 'failed'
+        ? 'failed'
+        : 'description';
   return (
-    <section className="w-full max-w-md space-y-5 rounded-2xl bg-card p-8 text-center shadow-hairline">
-      <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
-        {done ? (
-          <CheckCircle2 className="size-6" aria-hidden="true" />
-        ) : (
-          <MailX className="size-6" aria-hidden="true" />
-        )}
-      </div>
-      <div className="space-y-2">
-        <h1 className="text-xl font-semibold">
-          {t(
-            done
-              ? 'unsubscribe.doneTitle'
-              : invalid
-                ? 'unsubscribe.invalidTitle'
-                : 'unsubscribe.title'
-          )}
-        </h1>
-        <p role="status" className="text-sm text-muted-foreground">
-          {t(
-            done
-              ? 'unsubscribe.doneDescription'
-              : invalid
-                ? 'unsubscribe.invalidDescription'
-                : state === 'failed'
-                  ? 'unsubscribe.failed'
-                  : 'unsubscribe.description'
-          )}
-        </p>
-      </div>
+    <>
+      <EntryHeading
+        title={t(`unsubscribe.${title}`)}
+        description={<span role="status">{t(`unsubscribe.${description}`)}</span>}
+      />
       {done || invalid ? null : (
-        <Button type="button" loading={state === 'pending'} onClick={() => void confirm()}>
-          {t('unsubscribe.confirm')}
-        </Button>
+        <>
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            loading={state === 'pending'}
+            onClick={() => void confirm()}
+          >
+            {t('unsubscribe.confirm')}
+          </Button>
+          <p className="text-[13.5px] leading-5 text-text-muted">{t('unsubscribe.hint')}</p>
+        </>
       )}
-    </section>
+    </>
   );
 }

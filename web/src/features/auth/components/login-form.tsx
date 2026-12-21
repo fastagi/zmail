@@ -4,16 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import {
+  EntryHeading,
+  entryLinkClassName,
+} from '@/components/features/site/entry-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authConfig } from '@/config/auth';
@@ -89,12 +85,9 @@ export function LoginForm({
   };
 
   return (
-    <Card className="border-none shadow-none bg-transparent">
-      <CardHeader className="space-y-1 px-0">
-        <CardTitle className="text-2xl font-bold tracking-tight">{t.auth('signIn')}</CardTitle>
-        <CardDescription>{t.auth('signInToContinue')}</CardDescription>
-      </CardHeader>
-      <CardContent className="px-0 pt-4">
+    <>
+      <EntryHeading title={t.auth('signIn')} description={t.auth('signInToContinue')} />
+      <div>
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isPending}>
           {error ? (
             <Alert variant="destructive">
@@ -118,7 +111,6 @@ export function LoginForm({
               placeholder={t.auth('enterEmail')}
               required
               disabled={isPending}
-              className="bg-bg-canvas"
               value={email}
               errorText={emailError}
               onChange={event => {
@@ -129,19 +121,7 @@ export function LoginForm({
             />
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">{t.auth('password')}</Label>
-              {demoCredentials ? (
-                <span className="text-sm text-text-muted">{t.auth('demoCredentialsHint')}</span>
-              ) : (
-                <Link
-                  href={authConfig.routes.forgotPassword}
-                  className="text-sm font-medium text-primary hover:underline"
-                >
-                  {t.auth('forgotPassword')}
-                </Link>
-              )}
-            </div>
+            <Label htmlFor="password">{t.auth('password')}</Label>
             <div className="relative">
               <Input
                 id="password"
@@ -151,7 +131,7 @@ export function LoginForm({
                 placeholder={t.auth('enterPassword')}
                 required
                 disabled={isPending}
-                className="bg-bg-canvas pr-10"
+                className="pr-10"
                 value={password}
                 errorText={passwordError}
                 onChange={event => {
@@ -161,7 +141,7 @@ export function LoginForm({
               />
               <button
                 type="button"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={t.auth(showPassword ? 'hidePassword' : 'showPassword')}
                 aria-pressed={showPassword}
                 disabled={isPending}
                 onClick={() => setShowPassword(prev => !prev)}
@@ -187,7 +167,7 @@ export function LoginForm({
                 required
                 maxLength={32}
                 disabled={isPending}
-                className="bg-bg-canvas font-mono"
+                className="font-mono"
                 aria-describedby="totp-code-hint"
                 value={totpCode}
                 onChange={event => {
@@ -200,7 +180,7 @@ export function LoginForm({
               </p>
               <button
                 type="button"
-                className="text-sm font-medium text-primary hover:underline"
+                className={`text-[13.5px] ${entryLinkClassName}`}
                 onClick={() => {
                   setNeedsCode(false);
                   setTotpCode('');
@@ -212,7 +192,7 @@ export function LoginForm({
               </button>
             </div>
           ) : null}
-          <Button type="submit" className="w-full font-semibold" loading={isPending}>
+          <Button type="submit" size="lg" className="w-full" loading={isPending}>
             {t.auth('login')}
           </Button>
         </form>
@@ -224,29 +204,36 @@ export function LoginForm({
         )}
 
         {demoCredentials && (
-          <div className="mt-4 rounded-lg border border-border/60 bg-bg-surface/80 p-3 text-sm text-text-subtle">
+          <div className="mt-4 rounded-xl bg-bg-surface px-3.5 py-3 text-[13px] leading-[19px] break-words text-text-subtle shadow-hairline">
             <p className="font-medium text-text-main">{t.auth('demoCredentials')}</p>
             <p>
               {demoCredentials.email} / {demoCredentials.password}
             </p>
           </div>
         )}
-      </CardContent>
-      <CardFooter className="px-0 flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground mt-2">
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13.5px] leading-5 text-text-muted">
+        {demoCredentials ? (
+          <p>{t.auth('demoCredentialsHint')}</p>
+        ) : (
+          <Link href={authConfig.routes.forgotPassword} className={entryLinkClassName}>
+            {t.auth('forgotPassword')}
+          </Link>
+        )}
         {registrationEnabled ? (
-          <>
-            {t.auth('noAccount')}
+          <p>
+            {t.auth('noAccount')}{' '}
             <Link
               href={withReturnUrl(authConfig.routes.register, returnUrl)}
-              className="font-medium text-primary hover:underline hover:text-primary-deep transition-colors"
+              className={entryLinkClassName}
             >
-              {t.auth('signUp')}
+              {t.auth('createAnAccount')}
             </Link>
-          </>
+          </p>
         ) : (
-          t.auth('inviteOnly')
+          <p>{t.auth('inviteOnly')}</p>
         )}
-      </CardFooter>
-    </Card>
+      </div>
+    </>
   );
 }

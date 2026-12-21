@@ -562,7 +562,7 @@ describe('organization mail domains', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Connect' }).closest('form')!);
 
     expect(
-      await screen.findByText('Review the choice above, then press Connect again.')
+      await screen.findByText(/Another service receives mail for this domain, so “Send only” is chosen/u)
     ).toBeInTheDocument();
     expect(state.connect.mutateAsync).not.toHaveBeenCalled();
   });
@@ -827,7 +827,7 @@ describe('organization mail domains', () => {
   it('links back to the domains of the same organization', () => {
     renderDnsPage();
 
-    expect(screen.getByRole('link', { name: 'Back to domains' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Domains and sending' })).toHaveAttribute(
       'href',
       '/console/admin/domains?org=1'
     );
@@ -1018,7 +1018,7 @@ describe('organization mail domains', () => {
     const add = screen.getByRole('button', { name: 'Add domain' });
     expect(add).toBeDisabled();
     expect(add).toHaveAccessibleDescription(
-      'An organization can connect up to 10 domains. Remove one to add another.'
+      'A team can connect up to 10 domains. Remove one to add another.'
     );
   });
 

@@ -141,6 +141,7 @@ function renderWithProviders(
               organization: {
                 id: 10,
                 name: 'Zmail HQ',
+                personal: false,
                 canManage: true,
                 features: {
                   broadcasts: true,

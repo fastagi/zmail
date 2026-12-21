@@ -279,7 +279,7 @@ export interface MailLogFilters {
   q?: string;
 }
 
-export type InboxView = 'all' | 'today' | 'pending' | 'snoozed' | 'sent';
+export type InboxView = 'all' | 'today' | 'pending' | 'snoozed' | 'sent' | 'archive';
 
 /**
  * Filters of the unified inbox, combined with AND; an absent field does not narrow it. `roleId`

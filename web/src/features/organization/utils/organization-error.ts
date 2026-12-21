@@ -15,6 +15,7 @@ export type OrganizationErrorKey =
   | 'errors.developerDomainNotAllowed'
   | 'errors.memberNotFound'
   | 'errors.notFound'
+  | 'errors.personalSpace'
   | 'errors.ownershipTransferRequired'
   | 'errors.ownershipTransferTargetInvalid'
   | 'errors.rateLimited'
@@ -46,6 +47,9 @@ export function resolveOrganizationErrorKey(error: unknown): OrganizationErrorKe
   }
   if (error.errorCode === ApiErrorCode.ORGANIZATION_NOT_FOUND) {
     return 'errors.notFound';
+  }
+  if (error.errorCode === ApiErrorCode.ORGANIZATION_PERSONAL_SPACE) {
+    return 'errors.personalSpace';
   }
   if (error.errorCode === ApiErrorCode.ORGANIZATION_SUSPENDED) {
     return 'errors.suspended';

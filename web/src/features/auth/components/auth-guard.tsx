@@ -55,8 +55,8 @@ export function AuthGuard({
 
     // If not loading and not authenticated, redirect to login
     if (status === 'unauthenticated') {
-      // Encode current path for redirect after login
-      const returnUrl = encodeURIComponent(pathname);
+      // Encode the current address, query included, for the redirect after login
+      const returnUrl = encodeURIComponent(`${pathname}${window.location.search}`);
       router.replace(`${redirectTo}?returnUrl=${returnUrl}`);
     }
   }, [pathname, redirectTo, router, status]);

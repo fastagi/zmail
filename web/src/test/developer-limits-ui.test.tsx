@@ -47,7 +47,9 @@ describe('developer limits and protection tab', () => {
     expect(bars).toHaveLength(3);
     expect(bars[0]).toHaveAttribute('aria-valuenow', '37');
     expect(bars[0]).toHaveAttribute('aria-valuemax', '500');
-    expect(screen.queryByText('Usage is visible to admins and developers.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Usage is visible to admins and developers.')
+    ).not.toBeInTheDocument();
   });
 
   it('member sees limits but no usage', async () => {
@@ -74,7 +76,9 @@ describe('developer limits and protection tab', () => {
 
     const list = await screen.findByRole('list', { name: 'Send lanes' });
     await waitFor(() =>
-      expect(within(within(list).getAllByRole('listitem')[0]!).getByText('37 / 500')).toBeInTheDocument()
+      expect(
+        within(within(list).getAllByRole('listitem')[0]!).getByText('37 / 500')
+      ).toBeInTheDocument()
     );
     expect(developer.sendLanes).toHaveBeenCalled();
     expect(developer.suppressions).toHaveBeenCalled();
@@ -201,6 +205,7 @@ function renderTab({ canManage, developer = false }: { canManage: boolean; devel
           organization={{
             id: 1,
             name: 'Acme',
+            personal: false,
             canManage,
             features: { ...allFeatures, developer },
             developerScope: developer ? { all_domains: true, domains: [] } : null,

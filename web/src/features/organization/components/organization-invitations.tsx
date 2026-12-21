@@ -27,7 +27,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { CreateOrganizationInvitationDialog } from '@/features/organization/components/create-organization-invitation-dialog';
 import { InvitationLinkPanel } from '@/features/organization/components/invitation-link-panel';
 import {
   useCreateOrganizationInvitation,
@@ -111,26 +110,23 @@ export function OrganizationInvitations({ organizationId }: { organizationId: nu
   };
 
   return (
-    <section className="py-6" aria-labelledby="organization-invitations-heading">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 id="organization-invitations-heading" className="text-base font-semibold">
-            {t('invitationsTitle')}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('invitationsDescription')}</p>
-        </div>
-        <CreateOrganizationInvitationDialog organizationId={organizationId} />
-      </div>
+    <section className="space-y-4" aria-label={t('invitationsTitle')}>
+      <p className="max-w-[640px] text-[13px] leading-[19px] text-text-muted">
+        {t('invitationsDescription')}
+      </p>
 
       {overview.total > 0 ? (
-        <ul
-          aria-label={t('summaryLabel')}
-          className="mb-4 flex flex-wrap gap-2 text-sm"
-        >
-          <SummaryChip tone="success">{t('summaryJoined', { count: overview.joined })}</SummaryChip>
-          <SummaryChip tone="warning">{t('summaryWaiting', { count: overview.waiting })}</SummaryChip>
+        <ul aria-label={t('summaryLabel')} className="flex flex-wrap gap-2">
+          <li>
+            <Badge variant="success">{t('summaryJoined', { count: overview.joined })}</Badge>
+          </li>
+          <li>
+            <Badge variant="warning">{t('summaryWaiting', { count: overview.waiting })}</Badge>
+          </li>
           {overview.expired > 0 ? (
-            <SummaryChip tone="muted">{t('summaryExpired', { count: overview.expired })}</SummaryChip>
+            <li>
+              <Badge variant="secondary">{t('summaryExpired', { count: overview.expired })}</Badge>
+            </li>
           ) : null}
         </ul>
       ) : null}
@@ -154,104 +150,102 @@ export function OrganizationInvitations({ organizationId }: { organizationId: nu
         </Alert>
       ) : null}
       {query.data?.items.length === 0 ? (
-        <div className="border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl bg-well px-4 py-10 text-center text-sm text-text-muted">
           {t('noInvitations')}
         </div>
       ) : null}
       {query.data && query.data.items.length > 0 ? (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('email')}</TableHead>
-                <TableHead>{t('role')}</TableHead>
-                <TableHead>{t('status')}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t('expiresAt')}</TableHead>
-                <TableHead className="w-32 text-right">
-                  <span className="sr-only">{t('actions')}</span>
-                </TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('email')}</TableHead>
+              <TableHead>{t('role')}</TableHead>
+              <TableHead>{t('status')}</TableHead>
+              <TableHead className="hidden lg:table-cell">{t('expiresAt')}</TableHead>
+              <TableHead className="w-32 text-right">
+                <span className="sr-only">{t('actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {overview.ordered.map(invitation => (
+              <TableRow key={invitation.id}>
+                <TableCell className="font-medium">{invitation.email}</TableCell>
+                <TableCell>{t(`roles.${invitation.role}`)}</TableCell>
+                <TableCell>
+                  <InvitationStatusBadge status={invitation.status} />
+                  {invitation.status === 'pending' ? (
+                    <>
+                      <InvitationEmailState invitation={invitation} />
+                      <p className="mt-1 max-w-[20rem] text-xs text-muted-foreground">
+                        {invitation.email_send_status === 'accepted_by_provider' ||
+                        invitation.email_send_status === 'failed'
+                          ? t('invitationLink.rowHint')
+                          : t('invitationLink.rowHintWithoutEmail')}
+                      </p>
+                    </>
+                  ) : null}
+                </TableCell>
+                <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
+                  {formatOrganizationDate(invitation.expires_at, locale)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {invitation.status === 'pending' ? (
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        icon={<Send className="size-3.5" />}
+                        aria-label={t('resendInvitationLabel', { email: invitation.email })}
+                        loading={resend.isPending && resend.variables === invitation.id}
+                        disabled={resend.isPending || cooldown.remaining(invitation.id) > 0}
+                        onClick={() => resendInvitation(invitation)}
+                      >
+                        {cooldown.remaining(invitation.id) > 0
+                          ? t('resendInvitationCooldown', {
+                              seconds: cooldown.remaining(invitation.id),
+                            })
+                          : t('resendInvitation')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        icon={<Trash2 className="size-3.5" />}
+                        onClick={() => {
+                          mutation.reset();
+                          setSelected(invitation);
+                        }}
+                      >
+                        {t('revokeInvitation')}
+                      </Button>
+                    </div>
+                  ) : overview.canInviteAgain(invitation) ? (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        icon={<RotateCcw className="size-3.5" />}
+                        aria-label={t('reinviteLabel', { email: invitation.email })}
+                        loading={
+                          reinvite.isPending &&
+                          (reinvite.variables as { email?: string } | undefined)?.email ===
+                            invitation.email
+                        }
+                        disabled={reinvite.isPending}
+                        onClick={() => inviteAgain(invitation)}
+                      >
+                        {t('reinvite')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {overview.ordered.map(invitation => (
-                <TableRow key={invitation.id}>
-                  <TableCell className="font-medium">{invitation.email}</TableCell>
-                  <TableCell>{t(`roles.${invitation.role}`)}</TableCell>
-                  <TableCell>
-                    <InvitationStatusBadge status={invitation.status} />
-                    {invitation.status === 'pending' ? (
-                      <>
-                        <InvitationEmailState invitation={invitation} />
-                        <p className="mt-1 max-w-[20rem] text-xs text-muted-foreground">
-                          {invitation.email_send_status === 'accepted_by_provider' ||
-                          invitation.email_send_status === 'failed'
-                            ? t('invitationLink.rowHint')
-                            : t('invitationLink.rowHintWithoutEmail')}
-                        </p>
-                      </>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
-                    {formatOrganizationDate(invitation.expires_at, locale)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {invitation.status === 'pending' ? (
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          icon={<Send className="size-3.5" />}
-                          aria-label={t('resendInvitationLabel', { email: invitation.email })}
-                          loading={resend.isPending && resend.variables === invitation.id}
-                          disabled={resend.isPending || cooldown.remaining(invitation.id) > 0}
-                          onClick={() => resendInvitation(invitation)}
-                        >
-                          {cooldown.remaining(invitation.id) > 0
-                            ? t('resendInvitationCooldown', {
-                                seconds: cooldown.remaining(invitation.id),
-                              })
-                            : t('resendInvitation')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          icon={<Trash2 className="size-3.5" />}
-                          onClick={() => {
-                            mutation.reset();
-                            setSelected(invitation);
-                          }}
-                        >
-                          {t('revokeInvitation')}
-                        </Button>
-                      </div>
-                    ) : overview.canInviteAgain(invitation) ? (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          icon={<RotateCcw className="size-3.5" />}
-                          aria-label={t('reinviteLabel', { email: invitation.email })}
-                          loading={
-                            reinvite.isPending &&
-                            (reinvite.variables as { email?: string } | undefined)?.email ===
-                              invitation.email
-                          }
-                          disabled={reinvite.isPending}
-                          onClick={() => inviteAgain(invitation)}
-                        >
-                          {t('reinvite')}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
 
       <Dialog
@@ -366,31 +360,10 @@ export function summarizeInvitations(items: OrganizationInvitation[]) {
   };
 }
 
-function SummaryChip({
-  tone,
-  children,
-}: {
-  tone: 'success' | 'warning' | 'muted';
-  children: React.ReactNode;
-}) {
-  return (
-    <li
-      className={
-        tone === 'success'
-          ? 'rounded-full bg-success-subtle px-2.5 py-0.5 text-success'
-          : tone === 'warning'
-            ? 'rounded-full bg-warning-subtle px-2.5 py-0.5 text-warning'
-            : 'rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground'
-      }
-    >
-      {children}
-    </li>
-  );
-}
-
 function InvitationStatusBadge({ status }: { status: OrganizationInvitationStatus }) {
   const t = useT('organization');
-  const variant = status === 'pending' ? 'default' : status === 'expired' ? 'outline' : 'secondary';
+  const variant =
+    status === 'pending' ? 'warning' : status === 'accepted' ? 'success' : 'secondary';
   return <Badge variant={variant}>{t(`invitationStatus.${status}`)}</Badge>;
 }
 
@@ -415,7 +388,7 @@ function InvitationEmailState({ invitation }: { invitation: OrganizationInvitati
 
 function InvitationTableSkeleton() {
   return (
-    <div className="space-y-3 rounded-md border p-4" aria-hidden="true">
+    <div className="space-y-3" aria-hidden="true">
       <Skeleton className="h-8 w-full" />
       <Skeleton className="h-10 w-full" />
       <Skeleton className="h-10 w-full" />

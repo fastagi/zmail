@@ -591,6 +591,22 @@ func TestInboxUnreadNeverListsOutbound(t *testing.T) {
 	}
 }
 
+func TestInboxArchiveListsOnlyArchivedInboundMail(t *testing.T) {
+	f := newInboxFixture(t)
+	kept := f.deliverAt(t, f.team, delivery{subject: "kept"}, minutes(1))
+	older := f.deliverAt(t, f.team, delivery{subject: "older"}, minutes(2))
+	newer := f.deliverAt(t, f.team, delivery{subject: "newer"}, minutes(3))
+	trashed := f.deliverAt(t, f.team, delivery{subject: "trashed"}, minutes(4))
+	archive, trash := domain.MailPlacementArchive, domain.MailPlacementTrash
+	f.change(t, f.b, f.team.ID, MessageUpdate{Placement: &archive}, older.ID, newer.ID)
+	f.change(t, f.b, f.team.ID, MessageUpdate{Placement: &trash}, trashed.ID)
+
+	query := domain.InboxQuery{MailboxIDs: []uint{f.team.ID}, MembershipID: f.c.MembershipID, View: domain.InboxViewArchive, Limit: 10}
+	expectIDs(t, "archive", idsOf(f.inbox(t, query)), newer.ID, older.ID)
+	query.View = domain.InboxViewAll
+	expectIDs(t, "inbox", idsOf(f.inbox(t, query)), kept.ID, f.teamMessage.ID)
+}
+
 func TestInboxCountUnreadOnlyGivenMailboxes(t *testing.T) {
 	f := newInboxFixture(t)
 	ctx := context.Background()

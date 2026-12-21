@@ -149,7 +149,7 @@ export function SESConnectionPanel({
             </Button>
           </div>
 
-          <div className="space-y-2 rounded-md border bg-muted/20 p-3.5">
+          <div className="space-y-2 rounded-xl bg-well p-3.5">
             <h4 className="text-sm font-medium">{t('domain.sesDomainsTitle')}</h4>
             <p className="text-xs text-muted-foreground">
               {t('domain.sesDomainsHint', { region: connection.region })}
@@ -157,7 +157,7 @@ export function SESConnectionPanel({
             {domains.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('domain.sesDomainsEmpty')}</p>
             ) : (
-              <ul className="divide-y rounded-md border bg-background">
+              <ul className="divide-y divide-divider">
                 {domains.map(domain => (
                   <li
                     key={domain.id}
@@ -295,7 +295,7 @@ function ConnectionStatus({ connection }: { connection: SESConnection }) {
   );
   return (
     <div
-      className="space-y-3 rounded-md border bg-muted/20 p-3.5 text-sm"
+      className="space-y-3 rounded-xl bg-well p-3.5 text-sm"
       data-testid="ses-connection-status"
     >
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
@@ -386,7 +386,7 @@ function ConnectForm({
       onSubmit={event => void submit(event)}
       aria-label={t('domain.sesTitle')}
     >
-      <div className="rounded-md border bg-muted/20 p-3 text-xs">
+      <div className="rounded-xl bg-well p-3 text-xs">
         <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">
           <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
           {t('domain.sesPermissions')}

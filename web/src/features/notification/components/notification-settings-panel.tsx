@@ -5,6 +5,8 @@ import { useLocale } from 'next-intl';
 import { BellOff, BellRing, Info, Loader2, Smartphone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { SettingRow } from '@/components/common/page';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,10 +22,7 @@ import {
   useNotificationPreference,
   useReplaceNotificationPreference,
 } from '@/features/notification/hooks/use-notifications';
-import type {
-  NotificationPreference,
-  WebPushSubscription,
-} from '@/features/notification/types';
+import type { NotificationPreference, WebPushSubscription } from '@/features/notification/types';
 import {
   useWebPushDevice,
   type WebPushDeviceStatus,
@@ -34,28 +33,20 @@ import { cn } from '@/utils';
 type PreferenceField = keyof NotificationPreference;
 
 /**
- * The settings "Notifications" tab: new-mail alerts on this device, the account-wide channel
+ * The account's notification settings: new-mail alerts on this device, the account-wide channel
  * switches (the same preference the notification center edits), and the registered devices.
  */
 export function NotificationSettingsPanel() {
-  const t = useT('notification');
   const device = useWebPushDevice();
 
   return (
-    <section aria-labelledby="notification-settings-title" className="max-w-2xl space-y-8 py-2">
-      <div className="space-y-1">
-        <h2 id="notification-settings-title" className="text-lg font-semibold">
-          {t('push.sectionTitle')}
-        </h2>
-        <p className="text-sm text-text-muted">{t('push.sectionDescription')}</p>
-      </div>
-
+    <div className="space-y-8">
       <ThisDeviceSection device={device} />
       <ChannelSection />
       {device.status === 'on' || device.status === 'off' || device.status === 'denied' ? (
         <DeviceListSection device={device} />
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -80,16 +71,11 @@ function ThisDeviceSection({ device }: { device: Device }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-4">
-        <span className="min-w-0 flex-1">
-          <span id="web-push-device-label" className="block text-sm font-medium">
-            {t('push.deviceTitle')}
-          </span>
-          <span className="mt-1 block text-xs leading-5 text-text-muted">
-            {t('push.deviceDescription')}
-          </span>
-        </span>
-        <div className="flex shrink-0 items-center gap-2 pt-0.5">
+      <SettingRow
+        title={<span id="web-push-device-label">{t('push.deviceTitle')}</span>}
+        description={t('push.deviceDescription')}
+      >
+        <div className="flex items-center gap-2">
           {device.pending ? (
             <Loader2 className="size-4 animate-spin text-text-muted" aria-hidden="true" />
           ) : null}
@@ -100,7 +86,7 @@ function ThisDeviceSection({ device }: { device: Device }) {
             onCheckedChange={checked => void toggle(checked)}
           />
         </div>
-      </div>
+      </SettingRow>
       {device.pending ? (
         <p role="status" className="text-xs text-text-muted">
           {t('push.enabling')}
@@ -141,7 +127,7 @@ function DeviceStatusNote({
   }
   if (status === 'ios-needs-install') {
     return (
-      <div className="rounded-lg border border-border-main bg-bg-subtle px-4 py-3 text-sm">
+      <div className="rounded-xl bg-well px-4 py-3 text-sm">
         <p className="flex items-center gap-2 font-medium">
           <Smartphone className="size-4 shrink-0" aria-hidden="true" />
           {t('push.iosTitle')}
@@ -157,7 +143,7 @@ function DeviceStatusNote({
   }
   if (status === 'denied') {
     return (
-      <div className="rounded-lg border border-border-main bg-bg-subtle px-4 py-3 text-sm">
+      <div className="rounded-xl bg-well px-4 py-3 text-sm">
         <p className="flex items-center gap-2 font-medium">
           <BellOff className="size-4 shrink-0" aria-hidden="true" />
           {t('push.deniedTitle')}
@@ -205,7 +191,9 @@ function ChannelSection() {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold">{t('push.channelsTitle')}</h3>
+      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+        {t('push.channelsTitle')}
+      </h2>
       {preference.isPending ? (
         <div className="space-y-2" aria-hidden="true">
           <Skeleton className="h-14 w-full" />
@@ -219,27 +207,16 @@ function ChannelSection() {
           </Button>
         </div>
       ) : (
-        <div className="rounded-lg border border-border-main px-4">
-          {rows.map(row => (
-            <label
-              key={row.field}
-              className="flex min-h-16 cursor-pointer items-center gap-4 border-b py-3 last:border-b-0"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{row.label}</span>
-                <span className="mt-1 block text-xs leading-5 text-text-muted">
-                  {row.description}
-                </span>
-              </span>
-              <Switch
-                aria-label={row.label}
-                checked={preference.data[row.field]}
-                disabled={replace.isPending}
-                onCheckedChange={checked => void update(row.field, checked)}
-              />
-            </label>
-          ))}
-        </div>
+        rows.map(row => (
+          <SettingRow key={row.field} title={row.label} description={row.description}>
+            <Switch
+              aria-label={row.label}
+              checked={preference.data[row.field]}
+              disabled={replace.isPending}
+              onCheckedChange={checked => void update(row.field, checked)}
+            />
+          </SettingRow>
+        ))
       )}
     </div>
   );
@@ -267,7 +244,9 @@ function DeviceListSection({ device }: { device: Device }) {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold">{t('push.devicesTitle')}</h3>
+      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+        {t('push.devicesTitle')}
+      </h2>
       {list.isPending ? (
         <Skeleton className="h-14 w-full" aria-hidden="true" />
       ) : list.isError ? (
@@ -280,11 +259,11 @@ function DeviceListSection({ device }: { device: Device }) {
       ) : !list.data || list.data.length === 0 ? (
         <p className="text-sm text-text-muted">{t('push.devicesEmpty')}</p>
       ) : (
-        <ul className="divide-y rounded-lg border border-border-main">
+        <ul>
           {list.data.map(item => {
             const current = item.id === device.deviceId;
             return (
-              <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+              <li key={item.id} className="flex items-center gap-3 border-b border-divider py-3.5">
                 <BellRing
                   className={cn('size-4 shrink-0', current ? 'text-primary' : 'text-text-muted')}
                   aria-hidden="true"
@@ -292,11 +271,7 @@ function DeviceListSection({ device }: { device: Device }) {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="truncate">{label(item)}</span>
-                    {current ? (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                        {t('push.thisDevice')}
-                      </span>
-                    ) : null}
+                    {current ? <Badge variant="success">{t('push.thisDevice')}</Badge> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-text-muted">
                     {t('push.addedOn', { date: formatter.format(new Date(item.created_at)) })}

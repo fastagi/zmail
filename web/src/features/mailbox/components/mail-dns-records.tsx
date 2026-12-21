@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageHeader, PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,6 @@ import {
 import { ROUTES } from '@/constants/routes';
 import {
   MailOrganizationBoundary,
-  MailPageHeader,
   OrganizationLostState,
   useMailOrganizationId,
 } from '@/features/mailbox/components/mail-organization';
@@ -74,7 +73,6 @@ import {
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 const editableTypes: readonly MailDnsRecordType[] = ['A', 'AAAA', 'CNAME', 'TXT', 'MX'];
 const proxiableTypes: readonly MailDnsRecordType[] = ['A', 'AAAA', 'CNAME'];
@@ -123,25 +121,37 @@ export function MailDnsRecordsPage({ zoneId }: { zoneId: number }) {
   const t = useT('mailbox');
   const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader title={t('dns.title')} description={t('dns.description')} scope={scope}>
-        <Button asChild size="sm" variant="outline">
-          <Link
-            href={
-              scope.status === 'ready'
-                ? mailOrganizationHref(ROUTES.CONSOLE.MAIL_DOMAIN, scope.organization.id)
-                : ROUTES.CONSOLE.MAIL_DOMAIN
-            }
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t('dns.back')}
-          </Link>
-        </Button>
-      </MailPageHeader>
+    <>
+      {scope.status === 'ready' ? null : <DnsHeader title={t('dns.title')} />}
       <MailOrganizationBoundary scope={scope}>
         {organization => <ZoneRecords zoneId={zoneId} canManage={organization.canManage} />}
       </MailOrganizationBoundary>
-    </div>
+    </>
+  );
+}
+
+function DnsHeader({
+  title,
+  organizationId,
+  children,
+}: {
+  title: ReactNode;
+  organizationId?: number;
+  children?: ReactNode;
+}) {
+  const t = useT('mailbox');
+  const { MAIL_DOMAIN } = ROUTES.CONSOLE;
+  return (
+    <PageHeader
+      title={title}
+      description={t('dns.description')}
+      back={{
+        href: organizationId ? mailOrganizationHref(MAIL_DOMAIN, organizationId) : MAIL_DOMAIN,
+        label: t('dns.back'),
+      }}
+    >
+      {children}
+    </PageHeader>
   );
 }
 
@@ -155,73 +165,58 @@ function ZoneRecords({ zoneId, canManage }: { zoneId: number; canManage: boolean
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, setDeleting] = useState<MailDnsRecord | null>(null);
 
-  if (zone.isPending || records.isPending) {
-    return (
-      <div className="space-y-4" aria-hidden="true">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-48 w-full" />
-      </div>
-    );
-  }
   if (isOrganizationLost(zone.error) || isOrganizationLost(records.error)) {
     return <OrganizationLostState />;
   }
-  if (zone.error || !zone.data) {
+  const failed = zone.error ? zone : records;
+  if (zone.isPending || records.isPending || !zone.data || !records.data) {
     return (
-      <ErrorAlert
-        message={t(resolveMailboxErrorKey(zone.error))}
-        retryLabel={t('actions.retry')}
-        onRetry={() => void zone.refetch()}
-      />
-    );
-  }
-  if (records.error || !records.data) {
-    return (
-      <ErrorAlert
-        message={t(resolveMailboxErrorKey(records.error))}
-        retryLabel={t('actions.retry')}
-        onRetry={() => void records.refetch()}
-      />
+      <>
+        <DnsHeader title={zone.data?.name ?? t('dns.title')} organizationId={organizationId} />
+        {zone.isPending || records.isPending ? (
+          <Skeleton className="h-48 w-full" aria-hidden="true" />
+        ) : (
+          <ErrorAlert
+            message={t(resolveMailboxErrorKey(failed.error))}
+            retryLabel={t('actions.retry')}
+            onRetry={() => void failed.refetch()}
+          />
+        )}
+      </>
     );
   }
 
   const current = zone.data;
   const active = current.status === 'active';
   return (
-    <section aria-labelledby="mail-dns-zone" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="mail-dns-zone" className="text-lg font-semibold break-all">
-          {current.name}
-        </h2>
-        <Badge
-          variant="outline"
-          className={cn(
-            'border-transparent',
-            active ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-          )}
-        >
-          {t(active ? 'domain.zoneStatusActive' : 'domain.zoneStatusPending')}
-        </Badge>
+    <>
+      <DnsHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="break-all">{current.name}</span>
+            <Badge variant={active ? 'success' : 'warning'} className="tracking-normal">
+              {t(active ? 'domain.zoneStatusActive' : 'domain.zoneStatusPending')}
+            </Badge>
+          </span>
+        }
+        organizationId={organizationId}
+      >
         {canManage ? (
           <Button
             type="button"
             size="sm"
-            className="ml-auto"
             icon={<Plus className="size-4" />}
             onClick={() => setDialog({ mode: 'create' })}
           >
             {t('dns.add')}
           </Button>
         ) : null}
-      </div>
+      </DnsHeader>
       {active ? null : (
         <Alert className="border-warning/40 bg-warning-subtle text-warning">
           <AlertDescription>{t('dns.zonePending', { zone: current.name })}</AlertDescription>
         </Alert>
       )}
-      <p className="text-sm text-muted-foreground">
-        {canManage ? t('dns.lockedHint') : t('dns.readOnly')}
-      </p>
       {records.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('dns.empty')}</p>
       ) : (
@@ -232,6 +227,7 @@ function ZoneRecords({ zoneId, canManage }: { zoneId: number; canManage: boolean
           onDelete={setDeleting}
         />
       )}
+      <PageNote>{canManage ? t('dns.lockedHint') : t('dns.readOnly')}</PageNote>
       {dialog ? (
         <RecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'create'}
@@ -247,7 +243,7 @@ function ZoneRecords({ zoneId, canManage }: { zoneId: number; canManage: boolean
           onClose={() => setDeleting(null)}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 

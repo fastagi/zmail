@@ -115,7 +115,6 @@ export function InboxSearchBar({
 
   return (
     <div
-      className="mt-3"
       onFocus={() => {
         setFocused(true);
         void loadParser();

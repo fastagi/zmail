@@ -10,7 +10,6 @@ function Header({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () 
   return (
     <InboxListHeader
       title="Inbox"
-      mailboxSelected={false}
       unread={false}
       onUnreadChange={vi.fn()}
       q=""

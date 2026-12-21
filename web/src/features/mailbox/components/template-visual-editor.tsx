@@ -173,8 +173,8 @@ export function TemplateVisualEditor({
 
   return (
     <div className="space-y-4">
-      <fieldset className="space-y-2 rounded-md border p-3" disabled={disabled}>
-        <legend className="px-1 text-sm font-medium">{t('templates.visual.style')}</legend>
+      <fieldset className="space-y-2" disabled={disabled}>
+        <legend className="mb-2 text-sm font-medium">{t('templates.visual.style')}</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(Object.keys(settingKey) as (keyof DesignSettings)[]).map(key => (
             <ColorField
@@ -192,7 +192,7 @@ export function TemplateVisualEditor({
       <section aria-label={t('templates.visual.blocks')} className="space-y-2">
         <h3 className="text-sm font-medium">{t('templates.visual.blocks')}</h3>
         {design.blocks.length === 0 ? (
-          <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl bg-well p-4 text-center text-sm text-muted-foreground">
             {t('templates.visual.empty')}
           </p>
         ) : (

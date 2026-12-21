@@ -18,6 +18,7 @@ import (
 // Service defines the organization ownership kernel.
 type Service interface {
 	Create(ctx context.Context, userID uint, req *CreateOrganizationRequest) (*domain.OrganizationMembership, error)
+	EnsurePersonal(ctx context.Context, userID uint) (*domain.OrganizationMembership, bool, error)
 	List(ctx context.Context, userID uint, page, pageSize int) ([]*domain.OrganizationMembership, int64, error)
 	Get(ctx context.Context, userID, organizationID uint) (*domain.OrganizationMembership, error)
 	ResolveContext(ctx context.Context, userID, organizationID uint) (*domain.OrganizationContext, error)
@@ -118,6 +119,7 @@ func (s *service) Create(ctx context.Context, userID uint, req *CreateOrganizati
 	organization := &domain.Organization{
 		Name:      name,
 		Slug:      slug,
+		Kind:      domain.OrganizationKindTeam,
 		CreatedBy: userID,
 	}
 	owner := &domain.OrganizationMembership{

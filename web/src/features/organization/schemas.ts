@@ -28,6 +28,8 @@ import {
 } from 'zod/mini';
 
 export const organizationRoleSchema = enumSchema(['owner', 'admin', 'member']);
+/** `personal` is the one space per account that nobody else can join. */
+export const organizationKindSchema = enumSchema(['team', 'personal']);
 export const organizationInvitationRoleSchema = enumSchema(['admin', 'member']);
 export const organizationInvitationStatusSchema = enumSchema([
   'pending',
@@ -116,6 +118,8 @@ export const organizationSchema = object({
   id: safeIdSchema,
   name: organizationNameSchema,
   slug: organizationSlugSchema,
+  // An API from before personal spaces does not report it; everything there is a team.
+  kind: optional(organizationKindSchema),
   role: organizationRoleSchema,
   features: optional(memberFeaturesSchema),
   developer_scope: optional(nullable(developerScopeSchema)),

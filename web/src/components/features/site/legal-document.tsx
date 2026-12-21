@@ -1,4 +1,5 @@
 import { getFormatter } from 'next-intl/server';
+import { entryLinkClassName } from '@/components/features/site/entry-frame';
 import { getT } from '@/i18n/server';
 
 /** Mailbox that answers privacy and terms questions; shown on both legal pages. */
@@ -40,7 +41,7 @@ function ContactLine({ message }: { message: string }) {
   return (
     <p>
       {before}
-      <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="font-medium text-primary hover:underline">
+      <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className={entryLinkClassName}>
         {LEGAL_CONTACT_EMAIL}
       </a>
       {after}
@@ -61,18 +62,18 @@ export async function LegalDocument({ title, intro, sections }: LegalDocumentPro
   const date = format.dateTime(LEGAL_EFFECTIVE_DATE, { dateStyle: 'long', timeZone: 'UTC' });
 
   return (
-    <article className="container max-w-3xl py-12 md:py-16">
-      <header className="border-b border-border/60 pb-8">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h1>
-        <p className="mt-3 text-sm text-text-muted">{t('updated', { date })}</p>
-        <p className="mt-6 leading-relaxed text-text-subtle">{intro}</p>
+    <article className="mx-auto w-full max-w-[712px] px-4 pt-10">
+      <header>
+        <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.03em]">{title}</h1>
+        <p className="mt-2 text-[14.5px] leading-[22px] text-text-muted">{t('updated', { date })}</p>
+        <p className="mt-5 text-[15px] leading-6 text-text-subtle">{intro}</p>
       </header>
 
-      <div className="divide-y divide-border/40">
+      <div>
         {sections.map((section) => (
-          <section key={section.id} id={section.id} className="scroll-mt-24 py-8">
-            <h2 className="text-xl font-semibold tracking-tight">{section.heading}</h2>
-            <div className="mt-4 space-y-4 leading-relaxed text-text-subtle">
+          <section key={section.id} id={section.id} className="scroll-mt-24 pt-[30px]">
+            <h2 className="text-[17px] leading-6 font-semibold">{section.heading}</h2>
+            <div className="mt-[18px] space-y-3 text-[15px] leading-6 text-text-subtle">
               {parseLegalBody(section.body).map((block, index) =>
                 block.kind === 'list' ? (
                   <ul key={index} className="list-disc space-y-2 pl-5 marker:text-text-muted">
@@ -89,7 +90,7 @@ export async function LegalDocument({ title, intro, sections }: LegalDocumentPro
         ))}
       </div>
 
-      <footer className="border-t border-border/60 pt-8 text-sm text-text-muted">
+      <footer className="pt-10 text-[13.5px] leading-5 text-text-muted">
         <ContactLine message={t('contact', { email: EMAIL_MARKER })} />
       </footer>
     </article>

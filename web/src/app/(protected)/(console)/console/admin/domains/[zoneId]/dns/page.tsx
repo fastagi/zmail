@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 
+import { PageBody } from '@/components/common/page';
 import { isWebFeatureEnabled } from '@/config/features';
 import { MailDnsRecordsPage } from '@/features/mailbox/components/mail-dns-records';
 
@@ -16,8 +17,8 @@ export default async function MailZoneDnsPage({ params }: MailZoneDnsPageProps) 
   if (!zoneIdPattern.test(zoneId) || !Number.isSafeInteger(id)) notFound();
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
+    <PageBody>
       <MailDnsRecordsPage zoneId={id} />
-    </div>
+    </PageBody>
   );
 }

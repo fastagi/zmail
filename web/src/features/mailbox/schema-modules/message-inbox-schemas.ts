@@ -162,7 +162,7 @@ export const mailLogPageEnvelopeSchema = strictObject({
   links: pageLinksSchema,
 });
 
-export const INBOX_VIEWS = ['all', 'today', 'pending', 'snoozed', 'sent'] as const;
+export const INBOX_VIEWS = ['all', 'today', 'pending', 'snoozed', 'sent', 'archive'] as const;
 /** Shared-conversation assignment filters of the unified inbox; see `contracts/MAILBOXES.md`. */
 export const INBOX_ASSIGNMENTS = ['mine', 'unassigned', 'closed'] as const;
 /** The longest `tz` the unified inbox accepts. */

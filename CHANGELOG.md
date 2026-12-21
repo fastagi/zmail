@@ -6,12 +6,53 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ## Unreleased
 
+### Added
+
+- **Personal space.** Every account has one space of its own, separate from its teams:
+  organizations carry `kind` (`personal` or `team`) and `PUT /v1/organizations/personal` opens the
+  caller's, creating it on first use. Nobody can be invited to it, it cannot be transferred, it does
+  not count against the team limit, and it closes with the account (`ORGANIZATION.PERSONAL_SPACE`).
+  The migration marks existing unshared "Personal" organizations.
+- **Archive view.** `GET /v1/inbox-messages` takes `view=archive`: archived inbound mail of every mailbox
+  the caller reads.
+- **Pricing page.** `/pricing` says what Zmail costs today, and the home page compares the hosted
+  service with running it yourself.
+- **Public templates page.** `/templates` shows the built-in templates to everyone, with a page for each
+  one and a link into the console's library that survives signing in.
+- **Saved replies.** The quick reply in the inbox offers built-in replies and the team's templates, and
+  asks before sending one with details still to fill in.
+- **Template library.** The templates page offers ready-made emails in English and Chinese, replacing
+  the three starters. Seven are for mail an app sends, such as codes and receipts, and open on the
+  developer page with their variables declared. A team sets its name, logo, button color, and address once
+  per browser, previews a template on a desktop, on a phone, and in the dark, and starts an unsaved
+  copy in the editor. A saved template opens straight in a new broadcast or copies as an API example,
+  and a test send goes to the signed-in person by default.
+- **Company mail setup.** `/console/admin/setup` takes a team from its domain to the first answered
+  email: it finds where the setup stands from server data, so any owner or admin can carry on, checks
+  DNS while the page is open, reads a pasted list of people, and tests with a real email. The DNS
+  instructions can be passed on as plain text. The team overview and the Domains page lead to it.
+  A domain whose mail arrives elsewhere starts as send-only; a separate step moves incoming mail
+  once it has a mailbox, the old MX records are saved, and the domain name is typed to confirm.
+
 ### Changed
 
-- **Console view names.** The console toggle formerly labelled Personal / Work now reads
-  Simple / Full under "Console view", in English and Chinese, with matching onboarding buttons.
-  It only hides or shows management sections for the same organization and was never a data
-  boundary; the stored `zmail.workspace_mode` values are unchanged.
+- **Console navigation.** One sidebar with a space switcher replaces the header, the Simple/Full
+  toggle, the organization menu, and the admin area's second sidebar. Personal holds the caller's
+  mail and accounts; a team holds its overview, inbox, delivery log, outreach, and, for owners and
+  admins, its management pages; account settings have a menu of their own. Old addresses redirect.
+- **Inbox.** The inbox no longer brings its own sidebar: its title opens the views, and a button
+  beside it picks the mailboxes.
+
+### Fixed
+
+- **Broadcasts for members.** A member with the broadcasts grant can now send, schedule, pause,
+  resume, and cancel in the Web, as the API already allowed, from any mailbox they may send from.
+  Without the templates grant the editor offers a saved template instead of writing in place, which
+  failed on saving.
+- **Own-DNS domains in the Web.** Connecting a domain whose DNS stays at the organization's own host
+  no longer shows an error after it succeeded: the Web now reads the ownership (`verification`)
+  record and `relative_name` the API lists, and the contract documents both. A pending one now
+  refreshes by itself, and its propagation and changed-record states are explained.
 
 ## v0.28.1 — 2026-12-16
 

@@ -130,12 +130,10 @@ def main() -> int:
             "setRevokeTarget",
         ),
     )
-    settings_page = read(
-        "web/src/app/(protected)/(console)/console/settings/page.tsx"
-    )
-    if "<ApiKeyPanel />" not in settings_page or "sk_demo" in settings_page:
+    developer_console = read("web/src/features/developer/components/developer-console.tsx")
+    if "<LazyApiKeyPanel />" not in developer_console or "sk_demo" in developer_console:
         failures.append(
-            "Web settings must render ApiKeyPanel and must not contain a fabricated sk_demo key"
+            "The developer console must render ApiKeyPanel and must not contain a fabricated sk_demo key"
         )
 
     require_all(

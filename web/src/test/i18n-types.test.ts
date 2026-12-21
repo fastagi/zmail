@@ -30,10 +30,10 @@ describe('i18n type contracts', () => {
   it('distinguishes object scopes from translatable leaf keys', () => {
     expectTypeOf<'settings'>().toMatchTypeOf<AllScopePaths>();
     expectTypeOf<'test.level1.level2'>().toMatchTypeOf<AllScopePaths>();
-    expectTypeOf<'settings.title'>().not.toMatchTypeOf<AllScopePaths>();
+    expectTypeOf<'account.spaces.title'>().not.toMatchTypeOf<AllScopePaths>();
     expectTypeOf<'missing.scope'>().not.toMatchTypeOf<AllScopePaths>();
 
-    expectTypeOf<'settings.title'>().toMatchTypeOf<AllTranslationKeys>();
+    expectTypeOf<'account.spaces.title'>().toMatchTypeOf<AllTranslationKeys>();
     expectTypeOf<'test.level1.level2.message'>().toMatchTypeOf<AllTranslationKeys>();
     expectTypeOf<'settings'>().not.toMatchTypeOf<AllTranslationKeys>();
     expectTypeOf<'test.level1.level2'>().not.toMatchTypeOf<AllTranslationKeys>();
@@ -65,7 +65,7 @@ describe('i18n type contracts', () => {
   });
 
   it('derives ICU variables from each message literal', () => {
-    expectTypeOf<TranslationVariables<'console.greeting.hello'>>().toEqualTypeOf<{
+    expectTypeOf<TranslationVariables<'console.home.setup.team.created'>>().toEqualTypeOf<{
       name: TranslationValue;
     }>();
     expectTypeOf<TranslationVariables<'site.footer.copyright'>>().toEqualTypeOf<{
@@ -80,24 +80,24 @@ describe('i18n type contracts', () => {
   it('requires exact variables at global, namespace, and scoped call sites', () => {
     const baseTranslator: BaseTranslator = key => key;
     const globalT = createTranslator(baseTranslator);
-    const scopedT = createTranslator(baseTranslator, 'console.greeting');
+    const scopedT = createTranslator(baseTranslator, 'console.home.setup.team');
     const valuesWithExtraProperty = { name: 'Ada', tenant: 'FastBuild' };
 
-    globalT('console.greeting.hello', { name: 'Ada' });
+    globalT('console.home.setup.team.created', { name: 'Ada' });
     globalT.auth('welcomeBackUser', { name: 'Ada' });
-    scopedT('hello', { name: 'Ada' });
+    scopedT('created', { name: 'Ada' });
 
     if (false) {
       // @ts-expect-error - ICU variables are required.
-      globalT('console.greeting.hello');
+      globalT('console.home.setup.team.created');
       // @ts-expect-error - Variable names come from the message literal.
-      globalT('console.greeting.hello', { user: 'Ada' });
+      globalT('console.home.setup.team.created', { user: 'Ada' });
       // @ts-expect-error - Messages without variables reject a values object.
       globalT('common.save', { name: 'Ada' });
       // @ts-expect-error - Variables stored before the call still reject extras.
-      globalT('console.greeting.hello', valuesWithExtraProperty);
+      globalT('console.home.setup.team.created', valuesWithExtraProperty);
       // @ts-expect-error - Scoped translators enforce the same variable contract.
-      scopedT('hello');
+      scopedT('created');
     }
   });
 

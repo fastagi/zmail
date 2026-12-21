@@ -22,6 +22,7 @@ type Handler struct {
 	service         Service
 	contextResolver *ContextResolver
 	deletionGuard   user.AccountDeletionGuard
+	deletionCleaner user.AccountDeletionCleaner
 	deletionPolicy  *user.AccountDeletionPolicy
 }
 
@@ -42,6 +43,7 @@ func NewHandler(
 		service:         service,
 		contextResolver: contextResolver,
 		deletionGuard:   service,
+		deletionCleaner: service,
 		deletionPolicy:  deletionPolicy,
 	}
 }
@@ -53,7 +55,10 @@ func (h *Handler) Name() string {
 
 // Activate installs ownership protection only when this optional starter is selected.
 func (h *Handler) Activate() error {
-	return h.deletionPolicy.Register(h.deletionGuard)
+	if err := h.deletionPolicy.Register(h.deletionGuard); err != nil {
+		return err
+	}
+	return h.deletionPolicy.RegisterCleaner(h.deletionCleaner)
 }
 
 // Create creates an organization owned by the authenticated user.
@@ -78,6 +83,24 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 	response.Created(c, toResponse(membership))
+}
+
+// EnsurePersonal returns the caller's personal space, creating it on first use.
+func (h *Handler) EnsurePersonal(c *gin.Context) {
+	userID, ok := handler.GetUserID(c)
+	if !ok {
+		return
+	}
+	membership, created, err := h.service.EnsurePersonal(c.Request.Context(), userID)
+	if err != nil {
+		response.HandleError(c, "Failed to open personal space", err)
+		return
+	}
+	if created {
+		response.Created(c, toResponse(membership))
+		return
+	}
+	response.Success(c, toResponse(membership))
 }
 
 // List returns organizations visible through the caller's memberships.

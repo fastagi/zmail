@@ -22,12 +22,12 @@ export function TemplatePreview({
   return (
     <section
       aria-label={t('templates.preview')}
-      className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start"
+      className="min-w-0 space-y-3 rounded-2xl bg-well p-4 sm:p-6 lg:sticky lg:top-4 lg:self-start"
     >
-      <h3 className="text-sm font-medium">{t('templates.preview')}</h3>
+      <h2 className="text-sm font-medium">{t('templates.preview')}</h2>
       {rendered ? (
         <>
-          <p className="rounded-md border px-3 py-2 text-sm font-medium break-words">
+          <p className="rounded-xl bg-bg-surface px-3.5 py-2.5 text-sm font-medium break-words">
             {rendered.subject || '\u00a0'}
           </p>
           {rendered.missing.length > 0 ? (
@@ -44,11 +44,15 @@ export function TemplatePreview({
               <TabsTrigger value="text">{t('templates.previewText')}</TabsTrigger>
             </TabsList>
             <TabsContent value="html" className="pt-2">
-              <MailHtmlFrame html={rendered.html} title={t('templates.previewFrame')} />
+              <MailHtmlFrame
+                html={rendered.html}
+                title={t('templates.previewFrame')}
+                allowRemoteImages
+              />
             </TabsContent>
             <TabsContent value="text" className="pt-2">
               {rendered.text ? (
-                <pre className="max-h-96 overflow-auto rounded-md border p-3 font-sans text-sm break-words whitespace-pre-wrap">
+                <pre className="max-h-96 overflow-auto rounded-xl bg-bg-surface p-3.5 font-sans text-sm break-words whitespace-pre-wrap">
                   {rendered.text}
                 </pre>
               ) : (

@@ -229,7 +229,7 @@ func checkInboxQuery(query domain.InboxQuery) error {
 		query.GroupThreads || query.Query != "") {
 		return fmt.Errorf("%w: inbox triage filter", domain.ErrInvalidInput)
 	}
-	if query.GroupThreads && (inboxDirection(query.View) == "" || query.View == domain.InboxViewToday ||
+	if query.GroupThreads && (inboxDirection(query.View) == "" || query.View == domain.InboxViewToday || query.View == domain.InboxViewArchive ||
 		query.Unread != nil || query.HasAttachments != nil || query.Query != "" || query.Since != nil || query.Until != nil) {
 		return fmt.Errorf("%w: inbox thread grouping", domain.ErrInvalidInput)
 	}
@@ -239,7 +239,7 @@ func checkInboxQuery(query domain.InboxQuery) error {
 // inboxDirection is the direction a view lists; pending lists both and has none.
 func inboxDirection(view domain.InboxView) domain.MailDirection {
 	switch view {
-	case domain.InboxViewAll, domain.InboxViewToday:
+	case domain.InboxViewAll, domain.InboxViewToday, domain.InboxViewArchive:
 		return domain.MailDirectionInbound
 	case domain.InboxViewSent:
 		return domain.MailDirectionOutbound
@@ -334,13 +334,16 @@ func inboxTriageFilter(query domain.InboxQuery, args map[string]any) string {
 // inboxOrder is the inbox order on mail_messages, newest first.
 const inboxOrder = "ORDER BY mail_messages.created_at DESC, mail_messages.id DESC LIMIT @limit"
 
-// inboxMailboxHeads serves all, sent, and today: each mailbox contributes at most query.Limit rows,
+// inboxMailboxHeads serves all, sent, today, and archive: each mailbox contributes at most query.Limit rows,
 // read newest first from idx_mail_messages_inbox_time, and the merge keeps the newest query.Limit.
 func inboxMailboxHeads(db *gorm.DB, query domain.InboxQuery) ([]inboxHead, error) {
 	args := inboxArgs(query)
 	args["direction"] = string(inboxDirection(query.View))
 	view := "AND mail_messages.placement = @placement"
 	args["placement"] = string(domain.MailPlacementDefault)
+	if query.View == domain.InboxViewArchive {
+		args["placement"] = string(domain.MailPlacementArchive)
+	}
 	if query.View == domain.InboxViewToday {
 		view = `AND mail_messages.placement <> @trash
 		    AND mail_messages.created_at >= @day_start AND mail_messages.created_at < @day_end`

@@ -12,13 +12,6 @@ const messages = {
     placeholder: 'Jump to a page…',
     empty: 'No page matches.',
   },
-  greeting: {
-    hello: 'Hello, {name}',
-    late: 'Up late, {name}',
-    morning: 'Good morning, {name}',
-    afternoon: 'Good afternoon, {name}',
-    evening: 'Good evening, {name}',
-  },
   boundary: {
     errorTitle: 'This console page could not be loaded',
     errorDescription:
@@ -29,37 +22,53 @@ const messages = {
     backToConsole: 'Back to console',
   },
   home: {
-    shortcuts: 'Go to',
-    shortcutsHint: 'Press G then a letter',
-    defaultUser: 'there',
-    welcomeDescription:
-      "Send and receive your organization's mail, manage contacts and templates, and broadcast product updates.",
-    open: 'Open',
-    quickLinks: {
-      emails: {
-        title: 'Emails',
-        description: 'Search every sent and received message, delivery events, and 7-day volume.',
+    overview: {
+      title: 'Overview',
+      description: 'What needs you today, and whether the team’s mail is healthy.',
+      invite: 'Invite people',
+      compose: 'Compose',
+      loadFailed: 'This could not be loaded.',
+      attention: {
+        title: 'Needs attention',
+        clear: 'Nothing needs you right now.',
+        incomplete: 'Some checks could not be loaded.',
+        unread: '{count, plural, one {# unread message} other {# unread messages}}',
+        unreadHint: 'In the mailboxes you read',
+        openInbox: 'Open inbox',
+        failed:
+          '{count, plural, one {# message} other {# messages}} failed to send in the last 7 days',
+        failedHint: 'The delivery log shows the reason for each one',
+        viewFailed: 'View failed',
+        records:
+          '{domain} has {count, plural, one {# DNS record} other {# DNS records}} to fix',
+        recordsHint: 'Mail may not arrive, or may be marked as spam',
+        fixRecords: 'Fix records',
+        zone: '{domain} is waiting for its name servers',
+        zoneHint: 'Change them at your registrar; Zmail finishes the rest',
+        unverified: '{domain} is not verified yet',
+        unverifiedHint: 'Open the domain to see what is left',
+        viewDomain: 'View domain',
+        reconnect: '{address} needs you to sign in again',
+        reconnectHint: 'New mail stops arriving until you do',
+        invitation: 'The invitation to {email} expires soon',
+        invitations: '{count} invitations expire soon',
+        invitationHint: 'Within two days, and not accepted yet',
+        manageInvitations: 'See invitations',
       },
-      broadcasts: {
-        title: 'Broadcasts',
-        description:
-          'Send product updates in stages and follow progress, bounces, and unsubscribes.',
+      stats: {
+        title: 'Sent in the last 7 days',
+        log: 'Delivery log',
+        chart: 'Emails per day over the last 7 days',
+        day: '{day}: {sent} sent, {failed} failed, {received} received',
+        summary: '{sent} sent, {failed} failed, {received} received',
       },
-      contacts: {
-        title: 'Contacts',
-        description: 'Import contacts into lists; unsubscribes apply on their own.',
-      },
-      templates: {
-        title: 'Templates',
-        description: 'Keep the mail you send often and pick it for a broadcast.',
-      },
-      mailboxes: {
-        title: 'Mailboxes',
-        description: 'Create team addresses, read the inbox, reply, and send mail.',
-      },
-      apiAccess: {
-        title: 'API access',
-        description: 'Manage user-owned API keys and account settings.',
+      usage: {
+        title: 'Usage',
+        sends: 'Sends, last 24 hours',
+        mailboxes: 'Mailboxes',
+        domains: 'Domains',
+        value: '{used} of {limit}',
+        account: 'Your account’s API and AI usage',
       },
     },
     setup: {
@@ -67,10 +76,10 @@ const messages = {
       titleNoTeam: 'Set up Zmail for your team',
       description:
         'From a new account to every colleague with a team mailbox. Each step ticks as it happens.',
+      hide: 'Hide',
       progress: '{done} of {total} done',
       state: {
         done: 'Done',
-        skipped: 'Skipped',
         waiting: 'In progress',
       },
       team: {
@@ -84,9 +93,6 @@ const messages = {
         hint: 'Mail from @your-company.com earns more trust than a shared address. Zmail sets up the mail records; you change the name servers at your registrar once, which usually takes effect within a few hours.',
         action: 'Connect domain',
         view: 'See progress',
-        skip: 'Just for me — use @{shared}',
-        skipped: 'Using @{shared} for now.',
-        undoSkip: 'Connect a domain instead',
         pendingZone:
           'Waiting for the name servers of {zone} to change at your registrar. Zmail checks every 10 minutes and finishes the rest by itself.',
         settingUp: 'Setting up the mail records for {domain}. This takes about a minute.',

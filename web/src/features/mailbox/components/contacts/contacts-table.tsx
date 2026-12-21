@@ -97,68 +97,66 @@ export function ContactsTable({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('contacts.email')}</TableHead>
-              <TableHead>{t('contacts.name')}</TableHead>
-              <TableHead>{t('contacts.status')}</TableHead>
-              <TableHead>{t('contacts.listsColumn')}</TableHead>
-              <TableHead className="text-right">{t('contacts.added')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map(contact => {
-              const assignedLists = contact.list_ids.filter(id => listNames.has(id));
-              return (
-                <TableRow key={contact.id}>
-                  <TableCell className="max-w-64 truncate">
-                    <button
-                      type="button"
-                      className="max-w-full truncate rounded-xs text-left hover:underline focus-ring"
-                      aria-label={t('contacts.edit', { email: contact.email })}
-                      onClick={() => onEdit(contact)}
-                    >
-                      {contact.email}
-                    </button>
-                  </TableCell>
-                  <TableCell className="max-w-48 truncate text-muted-foreground">
-                    {[contact.first_name, contact.last_name].filter(Boolean).join(' ')}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={contact.status} />
-                  </TableCell>
-                  <TableCell>
-                    {assignedLists.length > 0 ? (
-                      <span className="flex flex-wrap gap-1">
-                        {assignedLists.map(id => (
-                          <Badge
-                            key={id}
-                            variant={selectedListId === id ? 'secondary' : 'outline'}
-                            className="max-w-40 truncate text-xs"
-                          >
-                            {listNames.get(id)}
-                          </Badge>
-                        ))}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground" aria-hidden="true">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap text-muted-foreground">
-                    <time dateTime={contact.created_at}>
-                      {formatter.format(new Date(contact.created_at))}
-                    </time>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('contacts.person')}</TableHead>
+            <TableHead>{t('contacts.listsColumn')}</TableHead>
+            <TableHead>{t('contacts.status')}</TableHead>
+            <TableHead className="text-right">{t('contacts.added')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map(contact => {
+            const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ');
+            const assignedLists = contact.list_ids.filter(id => listNames.has(id));
+            return (
+              <TableRow key={contact.id}>
+                <TableCell className="max-w-72 truncate py-3">
+                  <button
+                    type="button"
+                    className="max-w-full truncate rounded-xs text-left font-medium hover:underline focus-ring"
+                    aria-label={t('contacts.edit', { email: contact.email })}
+                    onClick={() => onEdit(contact)}
+                  >
+                    {name || contact.email}
+                  </button>
+                  {name ? (
+                    <div className="truncate text-xs text-text-muted">{contact.email}</div>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  {assignedLists.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {assignedLists.map(id => (
+                        <Badge
+                          key={id}
+                          variant={selectedListId === id ? 'secondary' : 'outline'}
+                          className="max-w-40 truncate text-xs"
+                        >
+                          {listNames.get(id)}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground" aria-hidden="true">
+                      —
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge status={contact.status} />
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap text-muted-foreground">
+                  <time dateTime={contact.created_at}>
+                    {formatter.format(new Date(contact.created_at))}
+                  </time>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-muted-foreground">
           {t('contacts.range', { from: meta.from, to: meta.to, total: meta.total })}

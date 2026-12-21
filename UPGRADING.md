@@ -11,6 +11,22 @@ has an impact level:
 Newest changes come first. Merge the upstream branch, run `make check`, then work through the
 entries in order.
 
+## Unreleased — Personal and team spaces
+
+### Medium — Console navigation and settings addresses
+
+Run the migrations, then deploy the API before the Web; an older Web keeps working with the new API.
+
+- `organizations.kind` is `team` unless the row is a personal space. Code that creates organizations
+  needs no change; code that invites, transfers, or deletes must expect
+  `409 ORGANIZATION.PERSONAL_SPACE`.
+- Console menu items live in `console/_components/console-nav-items.ts`. Items installed by plugins
+  stay in the `web.console.nav` slot of `console/layout.tsx` and show in a team's main menu.
+- `OrganizationSwitcher`, `WorkspaceModeToggle`, and `useIsPersonalMode()` are gone. Use
+  `SpaceSwitcher`, and `useIsPersonalSpace()` or `useMailOrganization().organization.personal`.
+- `/console/settings`, `/console/organizations`, and `/console/usage` redirect to the account, team,
+  and overview pages.
+
 ## Unreleased — Web console visual language
 
 ### Low — Theme tokens, depth utilities, and primitive variants

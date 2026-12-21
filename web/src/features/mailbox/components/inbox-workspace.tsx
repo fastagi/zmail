@@ -1,7 +1,7 @@
 'use client';
 
 import { lazy, Suspense, useId } from 'react';
-import { Mail, Plus } from 'lucide-react';
+import { Mail, PenLine, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -22,17 +22,16 @@ import {
   type ReadyScope,
 } from '@/features/mailbox/components/inbox/inbox-url';
 import { useInboxWorkspace } from '@/features/mailbox/components/inbox/use-inbox-workspace';
-import { InboxSidebar } from '@/features/mailbox/components/inbox-sidebar';
+import { InboxMailboxPicker } from '@/features/mailbox/components/inbox-mailbox-picker';
+import { InboxViewMenu } from '@/features/mailbox/components/inbox-view-menu';
 import {
   MailOrganizationBoundary,
-  MailOrganizationName,
   MailPageHeader,
   OrganizationLostState,
   mailPageClassName,
 } from '@/features/mailbox/components/mail-organization';
 import { EmptyState, ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
-import { useIsPersonalMode } from '@/features/mailbox/stores/workspace-mode';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -44,7 +43,7 @@ const TeamSetupCard = lazy(async () => {
   const feature = await import('@/features/organization/components/team-setup-card');
   return { default: feature.TeamSetupCard };
 });
-// Only someone in Personal Mode empty state who has not claimed yet loads it on demand.
+// Only someone in the empty personal space who has not claimed yet loads it on demand.
 const ClaimPublicMailboxCard = lazy(async () => ({
   default: (await import('@/features/mailbox/components/claim-public-mailbox-card'))
     .ClaimPublicMailboxCard,
@@ -54,15 +53,14 @@ const AiMailChatPanel = lazy(async () => ({
 }));
 
 /**
- * The default mail page: every mailbox the user reads in one list, as three panes (§11.0: the
- * 248px sidebar, the 470px list grouped by thread, and the reading pane), filling the console's
- * content area. One mailbox's own workspace stays one click away under `?mailbox=`.
+ * The default mail page: every mailbox the user reads in one list beside the open mail, filling
+ * the console's content area. Which space it is, and in the personal one the views and accounts,
+ * belong to the console's sidebar; a team picks its views from the title and its mailboxes beside
+ * it. One mailbox's own workspace stays one click away under `?mailbox=`.
  *
- * Responsive (§11.11): three panes from 1024px (the console navigation folds to icons
- * here); below 1024px the sidebar folds to an icon rail and the list and the open mail take
- * turns, with a way back; below 768px the sidebar opens as a sheet. While the organization and
- * the mailboxes load, the three panes show as skeletons; without an organization, and when
- * there is nothing to list, the page keeps the console's ordinary header and frame.
+ * Below 1024px the list and the open mail take turns, with a way back. While the organization and
+ * the mailboxes load, the panes show as skeletons; without an organization, and when there is
+ * nothing to list, the page keeps the console's ordinary header and frame.
  */
 export function InboxWorkspace() {
   const t = useT('mailbox');
@@ -97,8 +95,8 @@ export function InboxWorkspace() {
 
 function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadyScope }) {
   const t = useT('mailbox');
-  const isPersonalMode = useIsPersonalMode();
-  const state = useInboxWorkspace({ canManage });
+  const { personal } = scope.organization;
+  const state = useInboxWorkspace({ canManage, personal });
   const listId = useId();
 
   const externalDialogs = (
@@ -143,7 +141,7 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
   }
 
   if (state.readable.length === 0) {
-    const isPersonalEmpty = isPersonalMode && state.mailboxes.data.length === 0;
+    const isPersonalEmpty = personal && state.mailboxes.data.length === 0;
     return (
       <InboxFrame scope={scope}>
         {isPersonalEmpty && state.canClaimPublicMailbox && state.publicMailboxOptions ? (
@@ -211,20 +209,8 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
   }
 
   return (
-    <div className="flex h-full min-h-0 bg-bg-canvas text-[13px] leading-normal antialiased">
+    <div className="flex h-full min-h-0 bg-bg-surface text-[13px] leading-normal antialiased">
       <MailShortcuts bindings={state.shortcuts} />
-      <aside className="hidden w-14 flex-none flex-col overflow-y-auto px-2 pt-[18px] pb-3.5 md:flex lg:w-[248px] lg:px-3">
-        <InboxSidebar
-          {...state.sidebarProps}
-          rail
-          organization={<MailOrganizationName scope={scope} compact />}
-          onView={state.onView}
-          onBox={state.onBox}
-          onRole={state.onRole}
-          onCompose={state.compose}
-        />
-      </aside>
-
       <InboxSplitPane
         listId={listId}
         list={
@@ -232,7 +218,6 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
             id={listId}
             organizationId={state.organizationId}
             title={state.title}
-            subtitle={state.subtitle}
             narrowedTo={state.narrowedTo}
             urlState={state.urlState}
             counts={state.counts.data}
@@ -264,10 +249,25 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
             onBox={state.onBox}
             onOpenRow={state.setOpenParam}
             onLoadMore={state.loadMore}
-            onShowSidebar={() => {
-              state.setSidebarSheet(true);
-              state.setSidebarOpen(true);
-            }}
+            heading={<InboxViewMenu {...state.viewMenu} />}
+            headerActions={
+              <>
+                <InboxMailboxPicker {...state.mailboxPicker} />
+                {state.compose ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-compose-trigger=""
+                    // The personal menu has its own Compose; below it, the menu is folded away.
+                    className={cn('shrink-0', personal && 'md:hidden')}
+                    icon={<PenLine className="size-3.5" />}
+                    onClick={state.compose}
+                  >
+                    {t('actions.compose')}
+                  </Button>
+                ) : null}
+              </>
+            }
             onReconnectWithPassword={state.openConnect}
             mailboxHref={state.mailboxHref}
             checkedIds={state.checkedIds}
@@ -323,21 +323,12 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
       {externalDialogs}
 
       <InboxOverlayDialogs
-        scope={scope}
         organizationId={state.organizationId}
         timeZone={state.timeZone}
         canManage={canManage}
         mailboxes={state.mailboxes.data}
         roleList={state.roleList}
         sendable={state.sendable}
-        sidebarSheet={state.sidebarSheet}
-        sidebarOpen={state.sidebarOpen}
-        onSidebarOpenChange={state.setSidebarOpen}
-        sidebarProps={state.sidebarProps}
-        onView={state.onView}
-        onBox={state.onBox}
-        onRole={state.onRole}
-        compose={state.compose}
         helpMounted={state.helpMounted}
         helpOpen={state.helpOpen}
         onHelpOpenChange={state.setHelpOpen}
@@ -362,6 +353,8 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
         draft={state.draft}
         onCloseDraft={() => state.setDraft(null)}
         onReopenDraft={state.reopenDraft}
+        onCompose={state.compose}
+        onBox={state.onBox}
         claimPublicMounted={state.claimPublicMounted}
         claimPublicOpen={state.claimPublicOpen}
         onClaimPublicOpenChange={state.setClaimPublicOpen}
