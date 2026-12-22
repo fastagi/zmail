@@ -744,6 +744,41 @@ const messages = {
       done: 'I’ve added them',
       phoneNote: 'This is easier on a computer. Send yourself the instructions, or pass them on.',
     },
+    provider: {
+      title: 'Add these records at {provider}',
+      label: 'Where the DNS of {domain} is managed',
+      detected: 'Found from its name servers. Change it if that’s wrong.',
+      picked: 'Written for the provider you picked.',
+      unknown: 'We couldn’t tell. Pick one and the steps follow that console.',
+      docs: '{provider} help page',
+      tipsTitle: 'Watch out at {provider}',
+      how1: 'Sign in at {provider} and open the DNS page for {domain}.',
+      blank: '(leave empty)',
+      names: {
+        alibaba_cloud: 'Alibaba Cloud',
+        tencent_dnspod: 'Tencent Cloud DNSPod',
+        huawei_cloud: 'Huawei Cloud',
+        west_cn: 'West.cn',
+        cloudflare: 'Cloudflare',
+        godaddy: 'GoDaddy',
+        namecheap: 'Namecheap',
+        other: 'Another provider',
+      },
+      tips: {
+        defaultLine:
+          'Set the resolution line to “Default”. With any other line, mail servers abroad won’t find the records.',
+        rootBlank: 'For the domain itself, leave the host empty instead of typing @.',
+        priorityInValue:
+          'MX has no priority field here: the value starts with it, as in “10 inbound-smtp…”. The copy button gives it that way.',
+        cnameDnsOnly:
+          'Turn the proxy off on CNAME records so the cloud is gray (DNS only), or the check fails.',
+        subnameOnly: 'Type only the first part of the name, such as _dmarc, without the domain again.',
+        rootMaybeBlank:
+          '@ stands for the domain itself. Some consoles want it empty; if neither works, use the full name under the card.',
+        followConsole: 'Fill the host as the console suggests, and the priority in its own field.',
+      },
+      handoff: 'The DNS of this domain is at {provider}.',
+    },
     nameservers: {
       title: 'Change the name servers of {domain}',
       warning:

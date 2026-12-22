@@ -612,15 +612,16 @@ func (s *service) cleanupSESIdentityIfUnused(ctx context.Context, domainName str
 	}
 }
 
-// enrichExternalDNSPreview fills own-DNS preview metadata (CNAME conflict, detected DNS provider,
-// existing SPF) and recognizes the SES inbound MX host when SESOwnDNSEnabled is true.
+// enrichExternalDNSPreview fills the preview's CNAME conflict, detected DNS provider and existing SPF
+// whenever public DNS can be asked, and recognizes the SES inbound MX host only when
+// SESOwnDNSEnabled is true.
 func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDomainPreview) {
-	if !s.settings.SESOwnDNSEnabled || s.publicDNS == nil {
+	if s.publicDNS == nil {
 		return
 	}
 	// Recompute SuggestedCapability treating our SES inbound MX as Zmail-managed too.
 	sesMX := sesInboundMXHost(s.settings.SESRegion)
-	if len(preview.ExistingMX) > 0 {
+	if s.settings.SESOwnDNSEnabled && len(preview.ExistingMX) > 0 {
 		suggested := domain.MailDomainSendReceive
 		for _, host := range preview.ExistingMX {
 			if !strings.HasSuffix(host, routingMXSuffix) && (sesMX == "" || !strings.EqualFold(host, sesMX)) {

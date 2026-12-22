@@ -17,6 +17,7 @@ import { useT } from '@/i18n';
 
 import type { GoToStep } from './company-mail-setup';
 import { HandoffButton } from './handoff';
+import { ProviderPanel, useDnsProvider } from './provider-panel';
 import { RecordCards } from './record-card';
 import { AsideSection, SetupNote, StepScreen } from './setup-frame';
 import { useHandoff } from './use-handoff-copy';
@@ -35,14 +36,21 @@ export default function RecordsStep({ domain, go }: { domain: MailDomain; go: Go
 
 function OwnDNSScreen({ domain, go }: { domain: MailDomain; go: GoToStep }) {
   const t = useT('mailbox');
-  const handoff = useHandoff(domain);
+  const provider = useDnsProvider(domain);
+  const handoff = useHandoff(domain, [], provider.guide);
   const name = { domain: domain.name };
   // The API lists only the ownership record first, and the others once it is found.
   const firstPart = domain.records.length <= 1;
   const left = domain.records.filter(record => record.status !== 'ok' && record.content !== '');
   return (
     <StepScreen
-      title={t('setup.records.titleUnknown', name)}
+      title={
+        provider.guide.key === 'other'
+          ? t('setup.records.titleUnknown', name)
+          : t('setup.provider.title', {
+              provider: t(`setup.provider.names.${provider.guide.key}`),
+            })
+      }
       description={`${t('setup.records.batch', { current: firstPart ? 1 : 2, total: 2 })} · ${
         firstPart
           ? t('setup.records.batchOneHint')
@@ -67,10 +75,25 @@ function OwnDNSScreen({ domain, go }: { domain: MailDomain; go: GoToStep }) {
         <>
           <AsideSection title={t('setup.records.howTitle')}>
             <ol className="list-decimal space-y-1.5 pl-5 text-[13px] leading-5">
-              <li>{t('setup.records.how1', name)}</li>
-              <li>{t('setup.records.how2')}</li>
-              <li>{t('setup.records.how3')}</li>
-              <li>{t('setup.records.how4')}</li>
+              {provider.guide.key === 'other' ? (
+                <>
+                  <li>{t('setup.records.how1', name)}</li>
+                  <li>{t('setup.records.how2')}</li>
+                  <li>{t('setup.records.how3')}</li>
+                  <li>{t('setup.records.how4')}</li>
+                </>
+              ) : (
+                // The host's own reminders are in the panel; generic advice would contradict them.
+                <>
+                  <li>
+                    {t('setup.provider.how1', {
+                      ...name,
+                      provider: t(`setup.provider.names.${provider.guide.key}`),
+                    })}
+                  </li>
+                  <li>{t('setup.records.how2')}</li>
+                </>
+              )}
             </ol>
           </AsideSection>
           <AsideSection title={t('setup.handoff.title')}>
@@ -99,10 +122,18 @@ function OwnDNSScreen({ domain, go }: { domain: MailDomain; go: GoToStep }) {
       <div className="md:hidden">
         <SetupNote>{t('setup.records.phoneNote')}</SetupNote>
       </div>
+      {left.length === 0 ? null : (
+        <ProviderPanel
+          domain={domain}
+          guide={provider.guide}
+          source={provider.source}
+          onPick={provider.pick}
+        />
+      )}
       {domain.records.length === 0 ? (
         <SetupNote role="status">{t('setup.records.noneYet')}</SetupNote>
       ) : (
-        <RecordCards records={domain.records} />
+        <RecordCards records={domain.records} guide={provider.guide} />
       )}
     </StepScreen>
   );

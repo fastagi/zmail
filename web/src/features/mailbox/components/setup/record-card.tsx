@@ -5,7 +5,14 @@ import { Check } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import type { MailDomainRecord } from '@/features/mailbox/types';
-import { isEditedRecord, plainDnsText, recordHost } from '@/features/mailbox/utils/dns-handoff';
+import { isEditedRecord, plainDnsText } from '@/features/mailbox/utils/dns-handoff';
+import {
+  type DnsProviderGuide,
+  dnsProviderGuide,
+  providerHost,
+  providerValue,
+  showsPriority,
+} from '@/features/mailbox/utils/dns-provider-guides';
 import { useT } from '@/i18n';
 
 import { CopyTextButton } from './copy-text-button';
@@ -38,14 +45,15 @@ const statusKey = {
 const statusVariant = { ok: 'success', missing: 'secondary', conflict: 'warning' } as const;
 
 /** One DNS record as a card, with a copy button on every value a person has to type. */
-function RecordCard({ record }: { record: MailDomainRecord }) {
+function RecordCard({ record, guide }: { record: MailDomainRecord; guide: DnsProviderGuide }) {
   const t = useT('mailbox');
-  const host = recordHost(record);
+  const host = providerHost(record, guide);
+  const value = providerValue(record, guide);
   const found = record.status === 'conflict' && record.found ? plainDnsText(record.found) : null;
   return (
     <li
       data-record-status={record.status}
-      className="space-y-3 rounded-2xl p-4 shadow-hairline sm:px-[18px]"
+      className="@container space-y-3 rounded-2xl p-4 shadow-hairline sm:px-[18px]"
     >
       <div className="flex items-start justify-between gap-3">
         <h3 className="min-w-0 text-sm font-medium">{t(purposeKey(record))}</h3>
@@ -53,12 +61,13 @@ function RecordCard({ record }: { record: MailDomainRecord }) {
           {t(statusKey[record.status])}
         </Badge>
       </div>
-      <dl className="grid gap-3 text-[13px] sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,2fr)] sm:gap-x-5">
+      {/* Three columns only where the card is wide enough for a host name to stay on one line. */}
+      <dl className="grid gap-3 text-[13px] @xl:grid-cols-[4rem_minmax(0,1fr)_minmax(0,2fr)] @xl:gap-x-5">
         <Field label={t('setup.records.type')} value={record.type} />
         <Field
           label={t('setup.records.host')}
-          value={host}
-          copyLabel={t('setup.records.copyHost', { value: host })}
+          value={host === '' ? t('setup.provider.blank') : host}
+          copyLabel={host === '' ? undefined : t('setup.records.copyHost', { value: host })}
           note={host === record.name ? null : t('setup.records.fullName', { name: record.name })}
         />
         <div className="min-w-0 space-y-3">
@@ -66,7 +75,7 @@ function RecordCard({ record }: { record: MailDomainRecord }) {
           {record.content === '' ? null : (
             <Field
               label={t(found ? 'setup.check.should' : 'setup.records.value')}
-              value={record.content}
+              value={value}
               copyLabel={t('setup.records.copyValue', { name: record.name })}
               note={
                 found && isEditedRecord(record)
@@ -77,7 +86,7 @@ function RecordCard({ record }: { record: MailDomainRecord }) {
               }
             />
           )}
-          {record.priority === undefined ? null : (
+          {!showsPriority(record, guide) ? null : (
             <Field label={t('setup.records.priority')} value={String(record.priority)} />
           )}
         </div>
@@ -101,7 +110,7 @@ function Field({
   return (
     <div className="min-w-0">
       <dt className="text-text-muted">{label}</dt>
-      <dd className="mt-0.5 flex items-center gap-2 max-sm:justify-between">
+      <dd className="mt-0.5 flex items-center justify-between gap-2 @xl:justify-start">
         <span className="min-w-0 font-mono text-xs break-all">{value}</span>
         {copyLabel ? (
           <CopyTextButton
@@ -118,7 +127,14 @@ function Field({
 }
 
 /** The records still to do; the ones that are in place fold into one line. */
-export function RecordCards({ records }: { records: readonly MailDomainRecord[] }) {
+export function RecordCards({
+  records,
+  guide = dnsProviderGuide(null),
+}: {
+  records: readonly MailDomainRecord[];
+  /** How the chosen DNS host wants the values; the generic guide shows them as the API gives them. */
+  guide?: DnsProviderGuide;
+}) {
   const t = useT('mailbox');
   const [open, setOpen] = useState(false);
   const left = records.filter(record => record.status !== 'ok');
@@ -128,7 +144,7 @@ export function RecordCards({ records }: { records: readonly MailDomainRecord[] 
       {left.length > 0 ? (
         <ul className="space-y-2.5">
           {left.map(record => (
-            <RecordCard key={recordKey(record)} record={record} />
+            <RecordCard key={recordKey(record)} record={record} guide={guide} />
           ))}
         </ul>
       ) : null}
@@ -153,7 +169,7 @@ export function RecordCards({ records }: { records: readonly MailDomainRecord[] 
           {open ? (
             <ul className="space-y-2.5">
               {found.map(record => (
-                <RecordCard key={recordKey(record)} record={record} />
+                <RecordCard key={recordKey(record)} record={record} guide={guide} />
               ))}
             </ul>
           ) : null}

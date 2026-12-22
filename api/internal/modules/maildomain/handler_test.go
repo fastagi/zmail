@@ -16,7 +16,8 @@ import (
 )
 
 type fakeMailDomainPort struct {
-	err error
+	err     error
+	preview *domain.MailDomainPreviewView
 }
 
 func (f *fakeMailDomainPort) ListMailDomainsPort(_ context.Context, _ uint) ([]*domain.MailDomain, error) {
@@ -53,6 +54,9 @@ func (f *fakeMailDomainPort) SetDefaultMailDomainPort(_ context.Context, _, id u
 func (f *fakeMailDomainPort) DeleteMailDomainPort(_ context.Context, _, _ uint) error { return f.err }
 
 func (f *fakeMailDomainPort) PreviewMailDomainPort(_ context.Context, name string) (domain.MailDomainPreviewView, error) {
+	if f.preview != nil {
+		return *f.preview, f.err
+	}
 	return domain.MailDomainPreviewView{Name: name, Apex: name, ExistingMX: []string{}, SuggestedCapability: domain.MailDomainSendReceive}, f.err
 }
 
@@ -167,5 +171,51 @@ func TestMailDomainErrorMappingsMatchContract(t *testing.T) {
 		if got.StatusCode != tc.wantStatus || got.ErrorCode != tc.wantCode {
 			t.Errorf("Resolve(%v) = (%d, %q), want (%d, %q)", tc.err, got.StatusCode, got.ErrorCode, tc.wantStatus, tc.wantCode)
 		}
+	}
+}
+
+func TestMailDomainPreviewAnswersDNSHostAndExistingSPF(t *testing.T) {
+	port := &fakeMailDomainPort{preview: &domain.MailDomainPreviewView{
+		Name: "acme.dev", Apex: "acme.dev", ExistingMX: []string{"mx.example.net"},
+		SuggestedCapability: domain.MailDomainSendOnly, DetectedDNSProvider: "tencent_dnspod",
+		ExistingSPF: "v=spf1 include:spf.example.net ~all",
+	}}
+	engine := newMailDomainTestRouter(t, port, domain.OrganizationRoleMember)
+	body, _ := json.Marshal(map[string]any{"name": "acme.dev"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/mail-domain-previews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var envelope struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Data["detected_dns_provider"] != "tencent_dnspod" ||
+		envelope.Data["existing_spf"] != "v=spf1 include:spf.example.net ~all" ||
+		envelope.Data["has_cname_conflict"] != false {
+		t.Fatalf("preview = %v", envelope.Data)
+	}
+
+	// An unknown host and no SPF are left out rather than sent empty.
+	port.preview = &domain.MailDomainPreviewView{Name: "acme.dev", Apex: "acme.dev", ExistingMX: []string{},
+		SuggestedCapability: domain.MailDomainSendReceive}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/mail-domain-previews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	envelope.Data = nil
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := envelope.Data["detected_dns_provider"]; ok {
+		t.Fatalf("unknown provider was sent: %v", envelope.Data)
+	}
+	if _, ok := envelope.Data["existing_spf"]; ok {
+		t.Fatalf("empty SPF was sent: %v", envelope.Data)
 	}
 }

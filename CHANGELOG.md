@@ -8,6 +8,16 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **DNS host instructions in the company mail setup.** The records step names where the domain's DNS
+  is managed (Alibaba Cloud, Tencent Cloud DNSPod, Huawei Cloud, West.cn, Cloudflare, GoDaddy, or
+  Namecheap), lets the reader pick another, and writes each record the way that console wants it:
+  Huawei Cloud leaves the host of the domain itself empty and puts the MX priority in the value. It
+  adds that host's reminders, such as the default resolution line or turning off Cloudflare's proxy,
+  a link to its help page, and the same in the text passed on to a colleague.
+- **DNS facts in domain previews.** `POST /v1/mail-domain-previews` answers `detected_dns_provider`,
+  `existing_spf`, and `has_cname_conflict` in every domain mode, and domain records carry
+  `relative_name`. Huawei Cloud's current name servers, DNSPod's `dnsv*.com`, and West.cn are now
+  recognized. Clients with strict response checks must accept the new optional fields.
 - **Demo inbox for local development:** with `MOCK_DEMO_INBOX=true`, the development mock gives an organization's first mailbox six labelled demo messages, some already read, one starred and one with a CSV attachment, so the inbox can be checked against the design without a real API.
 - **Personal space.** Every account has one space of its own, separate from its teams:
   organizations carry `kind` (`personal` or `team`) and `PUT /v1/organizations/personal` opens the

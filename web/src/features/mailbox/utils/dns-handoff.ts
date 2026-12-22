@@ -37,6 +37,12 @@ export interface HandoffCopy {
   editNote: string;
   hostNote: string;
   contact: string;
+  /** Shown for a host that stays empty at the chosen DNS host. */
+  blank?: string;
+  /** How the chosen DNS host wants each record; without them, as the API gives it. */
+  hostFor?: (record: MailDomainRecord) => string;
+  valueFor?: (record: MailDomainRecord) => string;
+  priorityFor?: (record: MailDomainRecord) => boolean;
 }
 
 /**
@@ -48,12 +54,15 @@ export function recordsHandoff(records: readonly MailDomainRecord[], copy: Hando
     .filter(record => record.status !== 'ok' && record.content !== '')
     .map((record, index) => {
       const edited = isEditedRecord(record) && record.found;
+      const host = plainDnsText(copy.hostFor ? copy.hostFor(record) : recordHost(record));
+      const value = copy.valueFor ? copy.valueFor(record) : record.content;
+      const priority = copy.priorityFor ? copy.priorityFor(record) : record.priority !== undefined;
       return [
         `${index + 1}. ${copy.type}: ${plainDnsText(record.type)}`,
-        `   ${copy.host}: ${plainDnsText(recordHost(record))}`,
+        `   ${copy.host}: ${host === '' ? (copy.blank ?? '') : host}`,
         ...(edited ? [`   ${copy.current}: ${plainDnsText(record.found ?? '')}`] : []),
-        `   ${edited ? copy.changeTo : copy.value}: ${plainDnsText(record.content)}`,
-        ...(record.priority === undefined ? [] : [`   ${copy.priority}: ${record.priority}`]),
+        `   ${edited ? copy.changeTo : copy.value}: ${plainDnsText(value)}`,
+        ...(priority ? [`   ${copy.priority}: ${record.priority}`] : []),
         ...(edited ? [`   ${copy.editNote}`] : []),
       ].join('\n');
     });

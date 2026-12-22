@@ -6862,8 +6862,17 @@ export interface components {
         MailDomainPreview: {
             /** @description The registrable domain below the public suffix, which a managed zone would serve. */
             apex: string;
+            /**
+             * @description The DNS host found from the apex name servers, so a client can say where to add the records. Omitted when none is recognized or the lookup failed; clients treat an unknown value as none.
+             * @enum {string}
+             */
+            detected_dns_provider?: "alibaba_cloud" | "tencent_dnspod" | "huawei_cloud" | "west_cn" | "godaddy" | "namecheap" | "cloudflare";
             /** @description The name's public MX hosts, lowercase without the trailing dot; empty when the lookup failed or found none. */
             existing_mx: string[];
+            /** @description The name's current SPF text, omitted when it has none. A new sender is merged into it instead of a second SPF record. */
+            existing_spf?: string;
+            /** @description The name is a CNAME, which cannot also carry MX or TXT records; `false` when the lookup failed. */
+            has_cname_conflict?: boolean;
             name: string;
             suggested_capability: components["schemas"]["MailDomainCapability"];
         };

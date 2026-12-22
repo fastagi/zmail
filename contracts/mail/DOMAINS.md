@@ -92,7 +92,13 @@ clients can show the matching steps.
   the normalized `name`, its `apex`, the name's public MX hosts in `existing_mx` (lowercase, without
   the trailing dot, at most 20), and `suggested_capability`: `send_only` when any of those hosts is
   not Cloudflare Email Routing's (`*.mx.cloudflare.net`), else `send_receive`. A failed lookup,
-  including a name without MX records, answers `existing_mx: []` and `send_receive`. An unusable
+  including a name without MX records, answers `existing_mx: []` and `send_receive`. The answer also
+  carries `has_cname_conflict` (the name is a CNAME, `false` when the lookup failed), the name's
+  current SPF text in `existing_spf`, and in `detected_dns_provider` the DNS host its apex name
+  servers belong to: `alibaba_cloud`, `tencent_dnspod`, `huawei_cloud`, `west_cn`, `godaddy`,
+  `namecheap`, or `cloudflare`. Both are omitted when there is nothing to say, and a client treats
+  an unknown provider as none. These lookups run in every domain mode; only recognizing the Amazon
+  SES inbound MX as Zmail's needs own-DNS domains to be enabled. An unusable
   name is `422 MAILBOX.DOMAIN_INVALID`, and the shared domain `409 MAILBOX.DOMAIN_TAKEN`.
 - Every domain carries `mailbox_count`, the organization's live mailboxes with an address on it,
   and `default`. The default domain is the one an owner or admin chose with

@@ -23,6 +23,12 @@ type MailDomainPreviewResponse struct {
 	Apex                string   `json:"apex"`
 	ExistingMX          []string `json:"existing_mx"`
 	SuggestedCapability string   `json:"suggested_capability"`
+	// DetectedDNSProvider names the DNS host found from the apex name servers; omitted when unknown.
+	DetectedDNSProvider string `json:"detected_dns_provider,omitempty"`
+	// ExistingSPF is the name's current SPF text, which a new sender has to be merged into.
+	ExistingSPF string `json:"existing_spf,omitempty"`
+	// HasCNAMEConflict tells that the name is a CNAME, which cannot carry MX or TXT records.
+	HasCNAMEConflict bool `json:"has_cname_conflict"`
 }
 
 // MailZoneResponse is the public shape of a managed DNS zone.
@@ -39,13 +45,15 @@ type MailZoneResponse struct {
 
 // MailDomainRecordResponse is one DNS record a domain needs.
 type MailDomainRecordResponse struct {
-	Purpose  string `json:"purpose"`
-	Type     string `json:"type"`
-	Name     string `json:"name"`
-	Content  string `json:"content"`
-	Priority int    `json:"priority,omitempty"`
-	Status   string `json:"status"`
-	Found    string `json:"found,omitempty"`
+	Purpose string `json:"purpose"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	// RelativeName is the name below the DNS zone, as DNS hosts ask for it.
+	RelativeName string `json:"relative_name,omitempty"`
+	Content      string `json:"content"`
+	Priority     int    `json:"priority,omitempty"`
+	Status       string `json:"status"`
+	Found        string `json:"found,omitempty"`
 }
 
 // MailDomainResponse is the public shape of a connected domain.
@@ -111,13 +119,14 @@ func toMailDomainResponse(mailDomain *domain.MailDomain) MailDomainResponse {
 	records := make([]MailDomainRecordResponse, 0, len(mailDomain.Records))
 	for _, record := range mailDomain.Records {
 		records = append(records, MailDomainRecordResponse{
-			Purpose:  string(record.Purpose),
-			Type:     record.Type,
-			Name:     record.Name,
-			Content:  record.Content,
-			Priority: record.Priority,
-			Status:   string(record.Status),
-			Found:    record.Found,
+			Purpose:      string(record.Purpose),
+			Type:         record.Type,
+			Name:         record.Name,
+			RelativeName: record.RelativeName,
+			Content:      record.Content,
+			Priority:     record.Priority,
+			Status:       string(record.Status),
+			Found:        record.Found,
 		})
 	}
 	return MailDomainResponse{

@@ -262,12 +262,22 @@ func TestExternalDNSDomainFlagOffPreservesExistingBehavior(t *testing.T) {
 		t.Fatalf("ConnectMailDomainWithMode with flag off err = %v; want ErrMailDomainsDisabled", err)
 	}
 
+	// With the flag off the preview still names the DNS host and the SPF to merge into, but an
+	// Amazon SES inbound MX is somebody else's mail service.
+	dns := newFakePublicDNS()
+	dns.ns["example.com"] = []*net.NS{{Host: "ns1.huaweicloud-dns.com."}}
+	dns.txt["own.example.com"] = []string{"v=spf1 include:spf.example.net ~all"}
+	dns.mx["own.example.com"] = []*net.MX{{Host: "inbound-smtp.us-east-1.amazonaws.com", Pref: 10}}
+	base.service.publicDNS = dns
+	base.service.mxResolver = dns
 	preview, err := base.service.PreviewMailDomain(context.Background(), "own.example.com")
 	if err != nil {
 		t.Fatalf("PreviewMailDomain: %v", err)
 	}
-	if preview.HasCNAMEConflict || preview.DetectedDNSProvider != "" || preview.ExistingSPF != "" {
-		t.Fatalf("PreviewMailDomain with flag off modified own-DNS fields: %+v", preview)
+	if preview.HasCNAMEConflict || preview.DetectedDNSProvider != "huawei_cloud" ||
+		preview.ExistingSPF != "v=spf1 include:spf.example.net ~all" ||
+		preview.SuggestedCapability != domain.MailDomainSendOnly {
+		t.Fatalf("PreviewMailDomain with flag off = %+v", preview)
 	}
 }
 
