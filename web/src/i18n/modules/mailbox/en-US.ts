@@ -1,6 +1,7 @@
 const messages = {
   title: 'Mailboxes',
-  description: 'Addresses of your team on the mail domain: read what arrives and send from them.',
+  description:
+    'Addresses of your team on the mail domain: read what arrives and send from them.',
   mailboxes: {
     title: 'Mailboxes',
     count: '{count} of {max} used',
@@ -576,7 +577,8 @@ const messages = {
   },
   emails: {
     title: 'Delivery log',
-    description: 'Every message sent or received by the team’s mailboxes, and what happened to it.',
+    description:
+      'Every message sent or received by the team’s mailboxes, and what happened to it.',
     send: 'Send email',
     sendUnavailable: 'Create a mailbox before you send email.',
     statsTitle: 'Last 7 days',
@@ -770,8 +772,7 @@ const messages = {
           'MX has no priority field here: the value starts with it, as in “10 inbound-smtp…”. The copy button gives it that way.',
         cnameDnsOnly:
           'Turn the proxy off on CNAME records so the cloud is gray (DNS only), or the check fails.',
-        subnameOnly:
-          'Type only the first part of the name, such as _dmarc, without the domain again.',
+        subnameOnly: 'Type only the first part of the name, such as _dmarc, without the domain again.',
         rootMaybeBlank:
           '@ stands for the domain itself. Some consoles want it empty; if neither works, use the full name under the card.',
         followConsole: 'Fill the host as the console suggests, and the priority in its own field.',
@@ -794,7 +795,8 @@ const messages = {
       dialogHint: 'It holds only public DNS details. We notice the changes by ourselves.',
       textLabel: 'Instructions',
       subject: 'DNS records for {domain}',
-      body: 'Hi, we’re setting up email for {domain}. Please add the DNS records below. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the changes by ourselves.',
+      body:
+        'Hi, we’re setting up email for {domain}. Please add the DNS records below. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the changes by ourselves.',
       nameServersBody:
         'Hi, we’re setting up email for {domain}. At its registrar, please replace the name servers with the two below. Every existing record has been copied and checked. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the change by ourselves.',
       switchBody:
@@ -851,7 +853,8 @@ const messages = {
     },
     mailboxes: {
       title: 'Who needs an email address?',
-      hint: 'Everyone on the list gets a mailbox and an invitation to your team. Include yourself if you need one.',
+      hint:
+        'Everyone on the list gets a mailbox and an invitation to your team. Include yourself if you need one.',
       paste: 'Paste a list, one person per line: name, current email, new address',
       listTitle: 'People on the list',
       name: 'Name',
@@ -902,7 +905,8 @@ const messages = {
     },
     switch: {
       title: 'Switch incoming mail to Zmail',
-      body: 'New mail for @{domain} will arrive in Zmail instead of {service}. Mail you already have stays in {service}.',
+      body:
+        'New mail for @{domain} will arrive in Zmail instead of {service}. Mail you already have stays in {service}.',
       changesTitle: 'What changes in your DNS',
       remove: 'Remove',
       add: 'Add',
@@ -1164,7 +1168,8 @@ const messages = {
       'A team can connect up to {max} domains and create mailboxes on each of them.',
     domainCount: '{count} of {max} domains connected',
     addDomainAction: 'Add domain',
-    domainLimitReached: 'A team can connect up to {max} domains. Remove one to add another.',
+    domainLimitReached:
+      'A team can connect up to {max} domains. Remove one to add another.',
     mailboxCount: '{count, plural, =0 {No mailboxes} one {# mailbox} other {# mailboxes}}',
     showRecords: 'Show DNS records',
     hideRecords: 'Hide DNS records',
@@ -1464,9 +1469,11 @@ const messages = {
     label: 'Team',
     loadFailed: 'Your teams could not be loaded.',
     emptyTitle: 'No team yet',
-    empty: 'Mailboxes belong to a team. Create a team or join one to send and receive mail.',
+    empty:
+      'Mailboxes belong to a team. Create a team or join one to send and receive mail.',
     open: 'Go to teams',
-    unavailable: 'The team in this link is no longer available to you. Showing {name} instead.',
+    unavailable:
+      'The team in this link is no longer available to you. Showing {name} instead.',
     lostTitle: 'No access to this team',
     readOnly: 'Owners and admins of this team create and delete mailboxes.',
   },
@@ -2674,7 +2681,8 @@ const messages = {
     sessionEnded: 'Your session ended. Sign in again to continue.',
     invalidInput: 'Check the fields and try again.',
     invalidResponse: 'The mailbox service returned invalid data.',
-    limitReached: 'This team has reached the mailbox limit. Delete a mailbox to create another.',
+    limitReached:
+      'This team has reached the mailbox limit. Delete a mailbox to create another.',
     mailboxNotFound: 'This mailbox does not exist or was deleted.',
     messageInvalid:
       'Enter 1 to 50 plain email addresses, a one-line subject, and a message of up to 256 KB.',
@@ -3034,7 +3042,8 @@ const messages = {
       cancel: 'Cancel',
       disconnected: 'Disconnected {address}',
       disconnectFailed: 'The mailbox could not be disconnected. Try again.',
-      connectorOff: 'This provider is no longer enabled in your team, so it cannot be reconnected.',
+      connectorOff:
+        'This provider is no longer enabled in your team, so it cannot be reconnected.',
       add: 'Add external mailbox',
     },
     password: {

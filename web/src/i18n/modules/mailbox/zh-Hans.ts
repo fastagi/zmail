@@ -674,8 +674,7 @@ const messages = {
       mxYes: '有',
       mxNo: '没有',
       mxUnsure: '不确定',
-      cname:
-        '{domain} 用 CNAME 指向了别的地址，不能再加邮件记录。请找 IT 同事处理，或改用 mail.{domain} 这样的子域名。',
+      cname: '{domain} 用 CNAME 指向了别的地址，不能再加邮件记录。请找 IT 同事处理，或改用 mail.{domain} 这样的子域名。',
       nextTitle: '接下来',
       nextOwnDNS: '你要在管理 {domain} 的地方添加几条记录，不影响网站。',
       nextManaged: '邮件记录由我们配置。如果 {domain} 第一次接入 Zmail，还需要改一次 DNS 服务器。',
@@ -748,8 +747,7 @@ const messages = {
       tips: {
         defaultLine: '“解析线路”选“默认”。选了别的线路，海外的邮件服务器会查不到。',
         rootBlank: '记录是域名本身时，“主机记录”留空，不要填 @。',
-        priorityInValue:
-          'MX 没有单独的优先级栏，优先级写在记录值前面，例如“10 inbound-smtp…”。复制按钮已经合好了。',
+        priorityInValue: 'MX 没有单独的优先级栏，优先级写在记录值前面，例如“10 inbound-smtp…”。复制按钮已经合好了。',
         cnameDnsOnly: 'CNAME 记录要关掉代理，让云朵变成灰色（仅 DNS），否则验证不过。',
         subnameOnly: '名称只填前面那一段，例如 _dmarc，不要再填一遍域名。',
         rootMaybeBlank: '@ 代表域名本身。有的控制台要求留空；不行的话，用卡片下方的完整名称。',
@@ -847,8 +845,7 @@ const messages = {
       beforeTitle: '继续之前',
       allListed: '我已列出所有还在用的地址。切换后，发到其他地址的邮件会被退回。',
       sharedTitle: '共享邮箱',
-      sharedHint:
-        '给几个人一起处理的邮件用。名单上和团队里的人都能在这里新建的共享邮箱里看信和回信，以后可以再改。',
+      sharedHint: '给几个人一起处理的邮件用。名单上和团队里的人都能在这里新建的共享邮箱里看信和回信，以后可以再改。',
       sharedOther: '其他共享地址',
       sharedOtherHint: '用空格分开，例如 billing jobs。',
       sharedExists: '已经有了',
@@ -911,8 +908,7 @@ const messages = {
       finishTitle: '2. 由 Zmail 完成',
       finishHint: '回到这里点“完成切换”，新的记录由我们添加。',
       openDns: '打开 DNS 记录',
-      deleteOperator:
-        '{domain} 的 DNS 由这台 Zmail 服务器的运营者管理，请联系对方删除旧的 MX 记录。',
+      deleteOperator: '{domain} 的 DNS 由这台 Zmail 服务器的运营者管理，请联系对方删除旧的 MX 记录。',
       deleteByo: '请在你自己的 Cloudflare 账号里删除。',
       finish: '完成切换',
       waiting: '还没查到改动，这很正常，可能要等一会儿才生效。',
