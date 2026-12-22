@@ -2586,6 +2586,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mailboxes/{mailbox_id}/messages/{message_id}/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize a message's thread
+         * @description Needs `view` on the mailbox and the organization's AI triage switch. The model reads only the masked thread up to this message. Quick replies come only when the caller may send from the mailbox, drafts are on, and the message is inbound. Counts against the organization's daily AI quota; nothing is stored and the response is never cached.
+         */
+        post: operations["createMailMessageSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/messages/{message_id}/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Translate a message
+         * @description Needs `view` on the mailbox and the organization's AI triage switch. The model reads only the masked subject and text of this message. Counts against the organization's daily AI quota; nothing is stored and the response is never cached.
+         */
+        post: operations["createMailMessageTranslation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mailboxes/{mailbox_id}/messages/{message_id}/triage": {
         parameters: {
             query?: never;
@@ -2681,6 +2721,26 @@ export interface paths {
          */
         put: operations["updateMailSignature"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mailboxes/{mailbox_id}/text-rewrites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite text being written
+         * @description Needs `send` on the mailbox and the organization's AI triage and draft switches. Secrets in the text are masked before the model sees it. Counts against the organization's daily AI quota; nothing is stored and the response is never cached.
+         */
+        post: operations["createMailTextRewrite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6039,6 +6099,24 @@ export interface components {
             data: components["schemas"]["MailAppPasswordList"];
             message: string;
         };
+        MailAssistLanguageRequest: {
+            /**
+             * @description The language to write the answer in.
+             * @enum {string}
+             */
+            language: "zh-Hans" | "zh-Hant" | "en" | "ja" | "ko" | "fr" | "de" | "es";
+        };
+        MailAssistSummary: {
+            asks: {
+                /** @description An ISO 8601 date as the model read it, or null. */
+                due_at: string | null;
+                text: string;
+            }[];
+            points: string[];
+            quick_replies: string[];
+            /** @description BCP 47 code of the thread's main language; empty when unknown. */
+            source_language: string;
+        };
         MailAttachment: {
             /** @description Media type the sender declared. It is untrusted and never used to serve the file. */
             content_type: string;
@@ -7192,6 +7270,23 @@ export interface components {
             /** @description When the message was moved to the trash; null outside the trash. Moving a message that is already in the trash keeps it. A message is deleted for good 30 days after this instant. */
             trashed_at: string | null;
         };
+        MailMessageSummaryResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailAssistSummary"];
+            message: string;
+        };
+        MailMessageTranslation: {
+            body: string;
+            source_language: string;
+            subject: string;
+        };
+        MailMessageTranslationResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailMessageTranslation"];
+            message: string;
+        };
         MailMessageUpdatesResponse: {
             /** @constant */
             code: 0;
@@ -7494,6 +7589,27 @@ export interface components {
         /** @description Values by variable name; names are a letter followed by letters, digits, or underscores. */
         MailTemplateVariables: {
             [key: string]: string;
+        };
+        MailTextRewrite: {
+            text: string;
+        };
+        MailTextRewriteRequest: {
+            /** @enum {string} */
+            action: "shorter" | "formal" | "friendly" | "fix" | "translate" | "custom";
+            /** @description Required with `custom`. */
+            instructions?: string;
+            /**
+             * @description Required with `translate`.
+             * @enum {string}
+             */
+            language?: "zh-Hans" | "zh-Hant" | "en" | "ja" | "ko" | "fr" | "de" | "es";
+            text: string;
+        };
+        MailTextRewriteResponse: {
+            /** @constant */
+            code: 0;
+            data: components["schemas"]["MailTextRewrite"];
+            message: string;
         };
         MailThreadAssignment: {
             /** @description The mailbox's members with `send` or `manage`, ascending. */
@@ -17420,6 +17536,140 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    createMailMessageSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+                /** @description Positive mail message identifier. */
+                message_id: components["parameters"]["MailMessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAssistLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessageSummaryResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description AI triage is off for the organization, or the instance has no model (`MAILBOX.TRIAGE_UNAVAILABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["RequestTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+            /** @description The organization reached its daily AI quota or the per-minute reading-help rate limit (`COMMON.RATE_LIMITED`); see `Retry-After`. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createMailMessageTranslation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+                /** @description Positive mail message identifier. */
+                message_id: components["parameters"]["MailMessageID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAssistLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description The translation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessageTranslationResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description AI triage is off for the organization, or the instance has no model (`MAILBOX.TRIAGE_UNAVAILABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["RequestTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+            /** @description The organization reached its daily AI quota or the per-minute reading-help rate limit (`COMMON.RATE_LIMITED`); see `Retry-After`. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     updateMailMessageTriage: {
         parameters: {
             query?: never;
@@ -17666,6 +17916,71 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["RequestTooLarge"];
             422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createMailTextRewrite: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Active organization for organization-scoped routes; verified against membership. */
+                "Organization-Id": components["parameters"]["OrganizationContext"];
+            };
+            path: {
+                /** @description Positive mailbox identifier. */
+                mailbox_id: components["parameters"]["MailboxID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTextRewriteRequest"];
+            };
+        };
+        responses: {
+            /** @description The rewritten text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTextRewriteResponse"];
+                };
+            };
+            400: components["responses"]["OrganizationContextInvalid"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description AI triage or drafts is off for the organization, or the instance has no model (`MAILBOX.TRIAGE_UNAVAILABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["RequestTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+            /** @description The organization reached its daily AI quota or the per-minute reading-help rate limit (`COMMON.RATE_LIMITED`); see `Retry-After`. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };

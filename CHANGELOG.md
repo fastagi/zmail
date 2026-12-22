@@ -8,6 +8,13 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **AI reading and writing help.** `POST /v1/mailboxes/:mailbox_id/messages/:message_id/summaries`
+  summarizes a thread up to a message with what it asks of the reader and, for members who may send,
+  up to three quick replies; `.../translations` translates one message; and
+  `POST /v1/mailboxes/:mailbox_id/text-rewrites` makes text being written shorter, more formal,
+  friendlier, corrected, translated, or rewritten by an instruction. They need the organization's AI
+  triage switch (rewrites also its drafts switch), share its daily AI cap, see masked mail only, and
+  store nothing. AI triage reasons are now written in the language of the email.
 - **DNS host instructions in the company mail setup.** The records step names where the domain's DNS
   is managed (Alibaba Cloud, Tencent Cloud DNSPod, Huawei Cloud, West.cn, Cloudflare, GoDaddy, or
   Namecheap), lets the reader pick another, and writes each record the way that console wants it:

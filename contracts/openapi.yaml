@@ -8660,6 +8660,207 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mailboxes/{mailbox_id}/messages/{message_id}/summaries:
+    post:
+      operationId: createMailMessageSummary
+      summary: Summarize a message's thread
+      description: Needs `view` on the mailbox and the organization's AI triage switch. The model reads
+        only the masked thread up to this message. Quick replies come only when the caller may send
+        from the mailbox, drafts are on, and the message is inbound. Counts against the organization's
+        daily AI quota; nothing is stored and the response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+        - $ref: '#/components/parameters/MailboxID'
+        - $ref: '#/components/parameters/MailMessageID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailAssistLanguageRequest'
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailMessageSummaryResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: AI triage is off for the organization, or the instance has no model
+            (`MAILBOX.TRIAGE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The organization reached its daily AI quota or the per-minute reading-help rate
+            limit (`COMMON.RATE_LIMITED`); see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mailboxes/{mailbox_id}/messages/{message_id}/translations:
+    post:
+      operationId: createMailMessageTranslation
+      summary: Translate a message
+      description: Needs `view` on the mailbox and the organization's AI triage switch. The model reads
+        only the masked subject and text of this message. Counts against the organization's daily AI
+        quota; nothing is stored and the response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+        - $ref: '#/components/parameters/MailboxID'
+        - $ref: '#/components/parameters/MailMessageID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailAssistLanguageRequest'
+      responses:
+        '200':
+          description: The translation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailMessageTranslationResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: AI triage is off for the organization, or the instance has no model
+            (`MAILBOX.TRIAGE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The organization reached its daily AI quota or the per-minute reading-help rate
+            limit (`COMMON.RATE_LIMITED`); see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/mailboxes/{mailbox_id}/text-rewrites:
+    post:
+      operationId: createMailTextRewrite
+      summary: Rewrite text being written
+      description: Needs `send` on the mailbox and the organization's AI triage and draft switches.
+        Secrets in the text are masked before the model sees it. Counts against the organization's
+        daily AI quota; nothing is stored and the response is never cached.
+      tags:
+        - Mailboxes
+      security:
+        - bearerSession: []
+      parameters:
+        - $ref: '#/components/parameters/OrganizationContext'
+        - $ref: '#/components/parameters/MailboxID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailTextRewriteRequest'
+      responses:
+        '200':
+          description: The rewritten text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailTextRewriteResponse'
+        '400':
+          $ref: '#/components/responses/OrganizationContextInvalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: AI triage or drafts is off for the organization, or the instance has no model
+            (`MAILBOX.TRIAGE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          description: The organization reached its daily AI quota or the per-minute reading-help rate
+            limit (`COMMON.RATE_LIMITED`); see `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The model failed or returned nothing usable (`MAILBOX.TRIAGE_MODEL_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/mailboxes/{mailbox_id}/messages/{message_id}/attachments/{attachment_id}:
     get:
       operationId: downloadMailAttachment
@@ -23044,6 +23245,149 @@ components:
       properties:
         access_enabled:
           type: boolean
+    MailAssistLanguageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - language
+      properties:
+        language:
+          type: string
+          enum: [zh-Hans, zh-Hant, en, ja, ko, fr, de, es]
+          description: The language to write the answer in.
+    MailTextRewriteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - text
+        - action
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        action:
+          type: string
+          enum: [shorter, formal, friendly, fix, translate, custom]
+        language:
+          type: string
+          enum: [zh-Hans, zh-Hant, en, ja, ko, fr, de, es]
+          description: Required with `translate`.
+        instructions:
+          type: string
+          maxLength: 500
+          description: Required with `custom`.
+    MailAssistSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - points
+        - asks
+        - quick_replies
+        - source_language
+      properties:
+        points:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+            maxLength: 200
+        asks:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - text
+              - due_at
+            properties:
+              text:
+                type: string
+                maxLength: 200
+              due_at:
+                type:
+                  - string
+                  - 'null'
+                description: An ISO 8601 date as the model read it, or null.
+        quick_replies:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            maxLength: 200
+        source_language:
+          type: string
+          description: BCP 47 code of the thread's main language; empty when unknown.
+    MailMessageTranslation:
+      type: object
+      additionalProperties: false
+      required:
+        - source_language
+        - subject
+        - body
+      properties:
+        source_language:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+          minLength: 1
+          maxLength: 12000
+    MailTextRewrite:
+      type: object
+      additionalProperties: false
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 8000
+    MailMessageSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailAssistSummary'
+    MailMessageTranslationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailMessageTranslation'
+    MailTextRewriteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          const: 0
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MailTextRewrite'
     MailReplyDraftResponse:
       type: object
       additionalProperties: false
