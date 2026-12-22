@@ -674,7 +674,8 @@ const messages = {
       mxYes: '有',
       mxNo: '没有',
       mxUnsure: '不确定',
-      cname: '{domain} 用 CNAME 指向了别的地址，不能再加邮件记录。请找 IT 同事处理，或改用 mail.{domain} 这样的子域名。',
+      cname:
+        '{domain} 用 CNAME 指向了别的地址，不能再加邮件记录。请找 IT 同事处理，或改用 mail.{domain} 这样的子域名。',
       nextTitle: '接下来',
       nextOwnDNS: '你要在管理 {domain} 的地方添加几条记录，不影响网站。',
       nextManaged: '邮件记录由我们配置。如果 {domain} 第一次接入 Zmail，还需要改一次 DNS 服务器。',
@@ -747,7 +748,8 @@ const messages = {
       tips: {
         defaultLine: '“解析线路”选“默认”。选了别的线路，海外的邮件服务器会查不到。',
         rootBlank: '记录是域名本身时，“主机记录”留空，不要填 @。',
-        priorityInValue: 'MX 没有单独的优先级栏，优先级写在记录值前面，例如“10 inbound-smtp…”。复制按钮已经合好了。',
+        priorityInValue:
+          'MX 没有单独的优先级栏，优先级写在记录值前面，例如“10 inbound-smtp…”。复制按钮已经合好了。',
         cnameDnsOnly: 'CNAME 记录要关掉代理，让云朵变成灰色（仅 DNS），否则验证不过。',
         subnameOnly: '名称只填前面那一段，例如 _dmarc，不要再填一遍域名。',
         rootMaybeBlank: '@ 代表域名本身。有的控制台要求留空；不行的话，用卡片下方的完整名称。',
@@ -845,7 +847,8 @@ const messages = {
       beforeTitle: '继续之前',
       allListed: '我已列出所有还在用的地址。切换后，发到其他地址的邮件会被退回。',
       sharedTitle: '共享邮箱',
-      sharedHint: '给几个人一起处理的邮件用。名单上和团队里的人都能在这里新建的共享邮箱里看信和回信，以后可以再改。',
+      sharedHint:
+        '给几个人一起处理的邮件用。名单上和团队里的人都能在这里新建的共享邮箱里看信和回信，以后可以再改。',
       sharedOther: '其他共享地址',
       sharedOtherHint: '用空格分开，例如 billing jobs。',
       sharedExists: '已经有了',
@@ -908,7 +911,8 @@ const messages = {
       finishTitle: '2. 由 Zmail 完成',
       finishHint: '回到这里点“完成切换”，新的记录由我们添加。',
       openDns: '打开 DNS 记录',
-      deleteOperator: '{domain} 的 DNS 由这台 Zmail 服务器的运营者管理，请联系对方删除旧的 MX 记录。',
+      deleteOperator:
+        '{domain} 的 DNS 由这台 Zmail 服务器的运营者管理，请联系对方删除旧的 MX 记录。',
       deleteByo: '请在你自己的 Cloudflare 账号里删除。',
       finish: '完成切换',
       waiting: '还没查到改动，这很正常，可能要等一会儿才生效。',
@@ -2676,6 +2680,57 @@ const messages = {
     errors: {
       unavailable: '本团队未开启 AI 分流或 AI 回复草稿。',
       modelFailed: 'AI 暂时无法生成草稿，请稍后再试。',
+    },
+  },
+  assist: {
+    badge: 'AI',
+    summary: {
+      title: 'AI 摘要',
+      loading: '正在总结…',
+      asks: '需要你做',
+      due: '{date} 前',
+      quickReplies: '快捷回复',
+      retry: '重试',
+      feedback: '准确吗？',
+      helpful: '准确',
+      notHelpful: '不准确',
+      thanks: '感谢反馈',
+    },
+    translate: {
+      action: '翻译成{language}',
+      loading: '正在翻译…',
+      title: '译自{language}',
+      showOriginal: '收起译文',
+      languages: {
+        'zh-Hans': '中文',
+        'zh-Hant': '繁体中文',
+        en: '英文',
+        ja: '日文',
+        ko: '韩文',
+        fr: '法文',
+        de: '德文',
+        es: '西班牙文',
+      },
+    },
+    rewrite: {
+      menu: 'AI 改写',
+      working: '正在改写…',
+      done: '已由 AI 改写',
+      actions: {
+        shorter: '更简短',
+        formal: '更正式',
+        friendly: '更亲切',
+        fix: '修正错别字和语法',
+        translateEnglish: '译成英文',
+        translateJapanese: '译成日文',
+        translateChinese: '译成中文',
+      },
+      empty: '先写点内容。',
+    },
+    errors: {
+      unavailable: '这个团队没有开启 AI。',
+      modelFailed: 'AI 暂时无法回答，请稍后再试。',
+      rateLimited: 'AI 正忙，或团队今天的 AI 次数已用完，请稍后再试。',
     },
   },
   accounts: {

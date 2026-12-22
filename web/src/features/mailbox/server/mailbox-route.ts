@@ -133,6 +133,11 @@ export {
   createMailReplyDraftRoute,
 } from './triage-route';
 export {
+  createMailSummaryRoute,
+  createMailTranslationRoute,
+  createMailTextRewriteRoute,
+} from './assist-route';
+export {
   listExternalMailConnectorsRoute,
   listExternalMailConnectionsRoute,
   startExternalMailAuthorizationRoute,

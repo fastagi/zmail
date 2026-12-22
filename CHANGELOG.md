@@ -15,6 +15,9 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   friendlier, corrected, translated, or rewritten by an instruction. They need the organization's AI
   triage switch (rewrites also its drafts switch), share its daily AI cap, see masked mail only, and
   store nothing. AI triage reasons are now written in the language of the email.
+  In the Web inbox, an open message shows an AI summary card (asks with due dates, feedback, and
+  quick replies that open the reply window), offers a translation when the mail is in another
+  language than the reader's, and the inline reply box gains an AI rewrite menu with undo.
 - **DNS host instructions in the company mail setup.** The records step names where the domain's DNS
   is managed (Alibaba Cloud, Tencent Cloud DNSPod, Huawei Cloud, West.cn, Cloudflare, GoDaddy, or
   Namecheap), lets the reader pick another, and writes each record the way that console wants it:

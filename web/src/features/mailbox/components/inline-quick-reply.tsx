@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AuthStoreContext } from '@/features/auth/store/auth-store';
 import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
+import { AiRewriteMenu } from '@/features/mailbox/components/ai-rewrite-menu';
 import {
   replyAllDraft,
   replyAllRecipients,
@@ -374,6 +375,18 @@ export function InlineQuickReply({
                 <Sparkles className="size-[13px]" aria-hidden="true" />
                 <span>{t('quickReply.draftWithAi')}</span>
               </Button>
+            ) : null}
+            {canDraft && body.trim() !== '' ? (
+              <AiRewriteMenu
+                organizationId={organizationId}
+                mailboxId={mailboxId}
+                text={body}
+                disabled={sendMail.isPending}
+                onRewritten={next => {
+                  setBody(next);
+                  textareaRef.current?.focus();
+                }}
+              />
             ) : null}
             {savedReplies ? (
               <savedReplies.SavedRepliesMenu
