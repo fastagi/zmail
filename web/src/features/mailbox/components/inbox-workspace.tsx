@@ -303,6 +303,17 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
             triageMenuOpen={state.triageMenuOpen}
             onTriageMenuOpenChange={state.setTriageMenuOpen}
             onUseTriageDraft={state.useTriageDraft}
+            today={
+              state.triageCounts
+                ? {
+                    organizationId: state.organizationId,
+                    onOpen: state.openAnyItem,
+                    onAsk: () => {
+                      if (!state.copilotOpen) state.toggleCopilot();
+                    },
+                  }
+                : null
+            }
           />
         }
       />

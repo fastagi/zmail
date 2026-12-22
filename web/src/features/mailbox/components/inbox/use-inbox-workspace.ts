@@ -351,6 +351,11 @@ export function useInboxWorkspace({
       if (id === null) next.delete(OPEN_PARAM);
       else next.set(OPEN_PARAM, String(id));
     });
+  /** Opens a row that may not be in the current list, such as one from "Today". */
+  const openAnyItem = (item: InboxItem) => {
+    if (!rows.some(row => row.id === item.id)) setHeld(item);
+    setOpenParam(item.id);
+  };
   const mailboxHref = (mailboxId: number) => {
     const next = new URLSearchParams(searchParams.toString());
     for (const name of [OPEN_PARAM, ...filterParams]) next.delete(name);
@@ -722,6 +727,7 @@ export function useInboxWorkspace({
     rows,
     openItem,
     setOpenParam,
+    openAnyItem,
     mailboxHref,
     readable,
     openMailbox,

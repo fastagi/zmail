@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -141,6 +141,10 @@ vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
   useOverrideMailTriage: () => state.override,
   useMailReplyDraft: () => state.draft,
   useMailTriageSetting: () => state.triageSetting,
+}));
+// "Today" has its own tests; here it only has to appear in place of the empty reader.
+vi.mock('@/features/mailbox/components/inbox/inbox-today-board', () => ({
+  InboxTodayBoard: () => <div data-today-board-stub="" />,
 }));
 vi.mock('@/features/mailbox/hooks/use-mail-assist', () => ({
   useMailSummary: () => state.summary,
@@ -294,6 +298,10 @@ describe('unified inbox AI triage', () => {
     expect(within(tabs).getByRole('tab', { name: 'Just so you know 4' })).toBeInTheDocument();
     // The row shows its category and reason under the subject.
     expect(rowButton('Invoice')).toHaveTextContent('ReplyAsks you a question');
+    // With nothing open, the reader shows "Today".
+    await waitFor(() =>
+      expect(document.querySelector('[data-today-board-stub]')).toBeInTheDocument()
+    );
 
     fireEvent.click(within(tabs).getByRole('tab', { name: 'Needs your reply 3' }));
     expect(new URLSearchParams(window.location.search).get('triage')).toBe('reply');
