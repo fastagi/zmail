@@ -21,6 +21,8 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   With nothing open, the reading pane shows "Today": counts and lists of mail that needs a reply
   (longest waiting first, with the AI's reason), mail with a deadline (nearest first), and a line
   on mail that is only for information with "mark all read", plus a box that opens Ask.
+  Mail in another language is now translated as soon as it opens, and a quick reply picked from
+  the summary goes into the reply box in the sender's language.
 - **DNS host instructions in the company mail setup.** The records step names where the domain's DNS
   is managed (Alibaba Cloud, Tencent Cloud DNSPod, Huawei Cloud, West.cn, Cloudflare, GoDaddy, or
   Namecheap), lets the reader pick another, and writes each record the way that console wants it:

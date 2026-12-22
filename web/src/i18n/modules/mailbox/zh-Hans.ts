@@ -2691,6 +2691,8 @@ const messages = {
       helpful: '准确',
       notHelpful: '不准确',
       thanks: '感谢反馈',
+      replyIn: '点一条回复，会先译成{language}再放进回复框',
+      translatingReply: '正在译成{language}…',
     },
     translate: {
       action: '翻译成{language}',

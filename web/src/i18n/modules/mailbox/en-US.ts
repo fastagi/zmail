@@ -2835,6 +2835,8 @@ const messages = {
       helpful: 'Accurate',
       notHelpful: 'Not accurate',
       thanks: 'Thanks for the feedback',
+      replyIn: 'Pick a reply and it goes into the reply box in {language}',
+      translatingReply: 'Translating into {language}…',
     },
     translate: {
       action: 'Translate to {language}',

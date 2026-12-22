@@ -68,6 +68,22 @@ export interface MailRewriteInput {
   instructions?: string;
 }
 
+/**
+ * The assist language closest to a BCP 47 code the model reported (`en-US`, `zh-TW`), or undefined
+ * when it is none of the ones assist writes in.
+ */
+export function assistLanguageFor(code: string | undefined): MailAssistLanguage | undefined {
+  if (!code) return undefined;
+  const lower = code.toLowerCase();
+  if (lower.startsWith('zh')) {
+    return /hant|tw|hk|mo/.test(lower) ? 'zh-Hant' : 'zh-Hans';
+  }
+  const base = lower.split('-')[0];
+  return (MAIL_ASSIST_LANGUAGES as readonly string[]).includes(base ?? '')
+    ? (base as MailAssistLanguage)
+    : undefined;
+}
+
 /** The assist language for a UI locale: `zh-*` reads Simplified Chinese, everything else English. */
 export function assistLanguageForLocale(locale: string): MailAssistLanguage {
   if (locale.startsWith('zh')) return locale.includes('Hant') ? 'zh-Hant' : 'zh-Hans';

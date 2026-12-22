@@ -8,11 +8,16 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AiMark, assistErrorKey } from '@/features/mailbox/components/ai-assist-shared';
 import {
+  assistLanguageFor,
   assistLanguageForLocale,
   looksForeign,
   type MailAssistLanguage,
 } from '@/features/mailbox/assist-schemas';
-import { useMailSummary, useMailTranslation } from '@/features/mailbox/hooks/use-mail-assist';
+import {
+  useMailRewrite,
+  useMailSummary,
+  useMailTranslation,
+} from '@/features/mailbox/hooks/use-mail-assist';
 import type { MailMessage } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -20,7 +25,8 @@ import { cn } from '@/utils';
 /**
  * The AI summary of the open message's thread in the reader's language: a few lines, what is asked
  * of them with any due date, and quick replies that open the reply box. A message in another
- * language also offers a translation. Nothing here is stored; feedback stays on this screen.
+ * language is translated straight away, and its quick replies are put into the sender's language
+ * before they reach the reply box. Nothing here is stored; feedback stays on this screen.
  */
 export function AiSummaryCard({
   organizationId,
@@ -37,6 +43,8 @@ export function AiSummaryCard({
   const language = assistLanguageForLocale(useLocale());
   const summary = useMailSummary(organizationId, mailboxId, message.id, language, true);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
+  const languageName = (code: string) =>
+    isKnownLanguage(code) ? t(`assist.translate.languages.${code}`) : code;
   const foreign = looksForeign(
     `${message.subject}\n${message.text_body || message.html_body.replace(/<[^>]+>/g, ' ')}`,
     language
@@ -46,6 +54,28 @@ export function AiSummaryCard({
     sourceLanguage !== undefined && sourceLanguage !== ''
       ? !sourceLanguage.startsWith(language.split('-')[0] ?? language)
       : foreign;
+  // Replies go out in the sender's language when assist can write it.
+  const replyLanguage = offerTranslation ? assistLanguageFor(sourceLanguage) : undefined;
+  const rewrite = useMailRewrite(organizationId);
+  const [translating, setTranslating] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<unknown>(null);
+  const pickReply = (reply: string) => {
+    if (!onQuickReply) return;
+    if (!replyLanguage || replyLanguage === language) {
+      onQuickReply(reply);
+      return;
+    }
+    setTranslating(reply);
+    setReplyError(null);
+    rewrite.mutate(
+      { mailboxId, text: reply, action: 'translate', language: replyLanguage },
+      {
+        onSuccess: text => onQuickReply(text),
+        onError: error => setReplyError(error),
+        onSettled: () => setTranslating(null),
+      }
+    );
+  };
 
   return (
     <div
@@ -114,13 +144,30 @@ export function AiSummaryCard({
                 <button
                   key={reply}
                   type="button"
-                  onClick={() => onQuickReply(reply)}
-                  className="inline-flex h-7 items-center rounded-full border border-[#E4DDFF] bg-white px-3 text-xs font-medium text-[#3B2A8F] transition-colors focus-ring hover:border-[#5B3FD1] dark:border-white/10 dark:bg-white/[0.06] dark:text-text-main"
+                  onClick={() => pickReply(reply)}
+                  disabled={translating !== null}
+                  aria-busy={translating === reply}
+                  className="inline-flex h-7 disabled:opacity-60 items-center rounded-full border border-[#E4DDFF] bg-white px-3 text-xs font-medium text-[#3B2A8F] transition-colors focus-ring hover:border-[#5B3FD1] dark:border-white/10 dark:bg-white/[0.06] dark:text-text-main"
                 >
                   {reply}
                 </button>
               ))}
             </div>
+          ) : null}
+          {onQuickReply &&
+          summary.data.quick_replies.length > 0 &&
+          replyLanguage &&
+          replyLanguage !== language ? (
+            <p className="text-[11px] opacity-80" data-ai-reply-language="">
+              {translating !== null
+                ? t('assist.summary.translatingReply', { language: languageName(replyLanguage) })
+                : t('assist.summary.replyIn', { language: languageName(replyLanguage) })}
+            </p>
+          ) : null}
+          {replyError ? (
+            <p role="alert" className="text-xs text-error">
+              {t(assistErrorKey(replyError))}
+            </p>
           ) : null}
           <div className="flex items-center gap-1 text-[11px] opacity-80">
             <span>{feedback ? t('assist.summary.thanks') : t('assist.summary.feedback')}</span>
@@ -177,7 +224,8 @@ function AiTranslation({
   sourceLanguage: string | undefined;
 }) {
   const t = useT('mailbox');
-  const [open, setOpen] = useState(false);
+  // Mail in another language is translated as soon as it opens; the reader can fold it away.
+  const [open, setOpen] = useState(true);
   const translation = useMailTranslation(organizationId, mailboxId, messageId, language, open);
   const languageName = (code: string | undefined) =>
     code && isKnownLanguage(code) ? t(`assist.translate.languages.${code}`) : (code ?? '');
