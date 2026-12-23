@@ -27,8 +27,8 @@ function plainBody(message: MailMessage): string {
 }
 
 export const mockAssistStore = {
-  summary(message: MailMessage, language: MailAssistLanguage, withReplies: boolean): MailSummary {
-    const zh = language.startsWith('zh');
+  /** Canned lines are English whatever the reader's language: source files hold no translations. */
+  summary(message: MailMessage, withReplies: boolean): MailSummary {
     const sender = message.from.name || message.from.address;
     const body = plainBody(message);
     const first = body.split(/(?<=[.!?。！？])\s*/u)[0]?.slice(0, 160) || message.subject;
@@ -36,25 +36,19 @@ export const mockAssistStore = {
     const asks: MailSummary['asks'] = [];
     if (/[?？]/u.test(body) || due) {
       asks.push({
-        text: zh
-          ? `回复 ${sender}：${message.subject}`
-          : `Reply to ${sender} about ${message.subject}`,
+        text: `Reply to ${sender} about ${message.subject}`,
         due_at: due,
       });
     }
     return {
-      points: zh
-        ? [`${sender} 来信：${message.subject}`, first]
-        : [`${sender} wrote about ${message.subject}.`, first],
+      points: [`${sender} wrote about ${message.subject}.`, first],
       asks,
       quick_replies: withReplies
-        ? zh
-          ? ['收到，我来处理。', '能再说明一下细节吗？', '今天之内给你答复。']
-          : [
-              "Got it, I'll take care of this.",
-              'Could you share a few more details?',
-              "I'll get back to you today.",
-            ]
+        ? [
+            "Got it, I'll take care of this.",
+            'Could you share a few more details?',
+            "I'll get back to you today.",
+          ]
         : [],
       source_language: sourceLanguage(`${message.subject} ${body}`),
     };

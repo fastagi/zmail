@@ -1,6 +1,6 @@
 # AI Inbox Assist: Implementation Plan
 
-Design: the "AI 助手" rows of the Zmail design canvas (Today, reading pane summary, draft composer,
+Design: the "AI assistant" rows of the Zmail design canvas (Today, reading pane summary, draft composer,
 translation, Ask, states, phone). Builds on [ai-triage.plan.md](ai-triage.plan.md): the triage
 model, switches, quota, masking, reply drafts, briefing, and mail chat already exist.
 

@@ -29,6 +29,11 @@ import {
   viewerOf,
 } from './route-shared';
 
+type AvailableMailboxTarget = Extract<
+  Awaited<ReturnType<typeof resolveMailboxMutationRoute>>,
+  { available: true }
+>;
+
 /** Bodies of reading and writing help are at most 64 KiB, as the API reads them. */
 const maxAssistBodyBytes = 64 * 1024;
 
@@ -54,13 +59,11 @@ function languageOf(
 
 async function messageAssist(
   request: Request,
+  target: AvailableMailboxTarget,
   rawMailboxId: string,
   rawMessageId: string,
   kind: 'summaries' | 'translations'
 ): Promise<NextResponse> {
-  // A POST that reads: the BFF treats it as a mutation so it carries the CSRF check.
-  const target = await resolveMailboxMutationRoute(request);
-  if (!target.available) return target.response;
   const ids = parseMessageIds(rawMailboxId, rawMessageId);
   if (!ids.ok) return ids.response;
   const body = await jsonObject(request, maxAssistBodyBytes);
@@ -98,25 +101,31 @@ async function messageAssist(
     Boolean(mailbox?.access.send) &&
     mockTriageStore.draftEnabled(target.organizationId) &&
     found.message.direction === 'inbound';
-  return success(mockAssistStore.summary(found.message, language, withReplies));
+  return success(mockAssistStore.summary(found.message, withReplies));
 }
 
+// Both are POSTs that read: the BFF treats them as mutations so they carry the same-origin check.
+
 /** Summarizes a message's thread; needs `view`. Quick replies need `send` and drafts. */
-export function createMailSummaryRoute(
+export async function createMailSummaryRoute(
   request: Request,
   rawMailboxId: string,
   rawMessageId: string
 ): Promise<NextResponse> {
-  return messageAssist(request, rawMailboxId, rawMessageId, 'summaries');
+  const target = await resolveMailboxMutationRoute(request);
+  if (!target.available) return target.response;
+  return messageAssist(request, target, rawMailboxId, rawMessageId, 'summaries');
 }
 
 /** Translates one message; needs `view`. */
-export function createMailTranslationRoute(
+export async function createMailTranslationRoute(
   request: Request,
   rawMailboxId: string,
   rawMessageId: string
 ): Promise<NextResponse> {
-  return messageAssist(request, rawMailboxId, rawMessageId, 'translations');
+  const target = await resolveMailboxMutationRoute(request);
+  if (!target.available) return target.response;
+  return messageAssist(request, target, rawMailboxId, rawMessageId, 'translations');
 }
 
 /** Rewrites text being written from a mailbox; needs `send` and the organization's drafts. */

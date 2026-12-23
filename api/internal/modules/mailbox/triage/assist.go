@@ -200,15 +200,9 @@ func (fakeModel) Summarize(_ context.Context, input SummaryInput) (SummaryOutput
 		return SummaryOutput{}, ErrModelFailed
 	}
 	last := input.Messages[len(input.Messages)-1]
-	zh := strings.HasPrefix(input.Language, "zh")
 	out := SummaryOutput{SourceLanguage: guessLanguage(last.Subject + " " + last.Body)}
-	if zh {
-		out.Points = []string{fmt.Sprintf("共 %d 封邮件，最新一封来自 %s。", len(input.Messages), last.From), "主题：" + last.Subject}
-		out.Asks = []SummaryAsk{{Text: "回复：" + last.Subject}}
-	} else {
-		out.Points = []string{fmt.Sprintf("%d messages; the newest is from %s.", len(input.Messages), last.From), "Subject: " + last.Subject}
-		out.Asks = []SummaryAsk{{Text: "Reply about " + last.Subject}}
-	}
+	out.Points = []string{fmt.Sprintf("%d messages; the newest is from %s.", len(input.Messages), last.From), "Subject: " + last.Subject}
+	out.Asks = []SummaryAsk{{Text: "Reply about " + last.Subject}}
 	if match := fakeDeadline.FindStringSubmatch(last.Subject + "\n" + last.Body); match != nil {
 		due := match[1]
 		if due == "" {
@@ -217,11 +211,7 @@ func (fakeModel) Summarize(_ context.Context, input SummaryInput) (SummaryOutput
 		out.Asks[0].DueAt = due
 	}
 	if input.WithReplies {
-		if zh {
-			out.QuickReplies = []string{"收到，我来处理。", "能再说明一下吗？", "今天之内回复你。"}
-		} else {
-			out.QuickReplies = []string{"Got it, I'll handle this.", "Could you tell me more?", "I'll reply by end of day."}
-		}
+		out.QuickReplies = []string{"Got it, I'll handle this.", "Could you tell me more?", "I'll reply by end of day."}
 	}
 	return out, nil
 }
