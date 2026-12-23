@@ -59,3 +59,39 @@ type MailTriagePort interface {
 	OverrideTriagePort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, input MailTriageOverrideInput) (*MailTriage, error)
 	DraftReplyPort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, input MailReplyDraftInput) (MailReplyDraft, error)
 }
+
+// MailSummaryAsk is one thing a thread asks of its reader; DueAt is an ISO 8601 date or empty.
+type MailSummaryAsk struct {
+	Text  string
+	DueAt string
+}
+
+// MailSummary is a one-shot AI summary of a message's thread; it is never persisted.
+type MailSummary struct {
+	Points         []string
+	Asks           []MailSummaryAsk
+	QuickReplies   []string
+	SourceLanguage string
+}
+
+// MailTranslation is a one-shot AI translation of one message; it is never persisted.
+type MailTranslation struct {
+	SourceLanguage string
+	Subject        string
+	Body           string
+}
+
+// MailRewriteInput is text being written from a mailbox and what to do with it.
+type MailRewriteInput struct {
+	Text         string
+	Action       string
+	Language     string
+	Instructions string
+}
+
+// MailAssistPort offers AI reading and writing help: summaries, translations, and rewrites.
+type MailAssistPort interface {
+	SummarizeMessagePort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, language string) (MailSummary, error)
+	TranslateMessagePort(ctx context.Context, viewer OrganizationContext, mailboxID, messageID uint, language string) (MailTranslation, error)
+	RewriteTextPort(ctx context.Context, viewer OrganizationContext, mailboxID uint, input MailRewriteInput) (string, error)
+}

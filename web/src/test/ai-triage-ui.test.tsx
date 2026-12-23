@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,6 +54,17 @@ const state = vi.hoisted(() => {
     userSettings: vi.fn(async (): Promise<unknown> => []),
     override: mutation(),
     draft: { ...mutation(), data: undefined as unknown, error: null as unknown },
+    summary: {
+      data: {
+        points: ['Payments sent invoice 4421.'],
+        asks: [{ text: 'Pay invoice 4421', due_at: '2026-12-30' }],
+        quick_replies: ['Paying it today.'],
+        source_language: 'en',
+      } as unknown,
+      isPending: false,
+      error: null as unknown,
+      refetch: vi.fn(),
+    },
     /** The organization's AI setting; reply drafts show only while all three are on. */
     triageSetting: { data: { available: true, enabled: true, draft_enabled: true } },
   };
@@ -130,6 +141,15 @@ vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
   useOverrideMailTriage: () => state.override,
   useMailReplyDraft: () => state.draft,
   useMailTriageSetting: () => state.triageSetting,
+}));
+// "Today" has its own tests; here it only has to appear in place of the empty reader.
+vi.mock('@/features/mailbox/components/inbox/inbox-today-board', () => ({
+  InboxTodayBoard: () => <div data-today-board-stub="" />,
+}));
+vi.mock('@/features/mailbox/hooks/use-mail-assist', () => ({
+  useMailSummary: () => state.summary,
+  useMailTranslation: () => ({ data: undefined, isPending: true, error: null }),
+  useMailRewrite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/features/mailbox/hooks/use-inbox', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/mailbox/hooks/use-inbox')>()),
@@ -278,6 +298,10 @@ describe('unified inbox AI triage', () => {
     expect(within(tabs).getByRole('tab', { name: 'Just so you know 4' })).toBeInTheDocument();
     // The row shows its category and reason under the subject.
     expect(rowButton('Invoice')).toHaveTextContent('ReplyAsks you a question');
+    // With nothing open, the reader shows "Today".
+    await waitFor(() =>
+      expect(document.querySelector('[data-today-board-stub]')).toBeInTheDocument()
+    );
 
     fireEvent.click(within(tabs).getByRole('tab', { name: 'Needs your reply 3' }));
     expect(new URLSearchParams(window.location.search).get('triage')).toBe('reply');
@@ -332,6 +356,22 @@ describe('unified inbox AI triage', () => {
     expect(body.value.startsWith('Thanks, paying it today.')).toBe(true);
   });
 
+  it('summarizes the open mail and turns a quick reply into a reply', async () => {
+    state.counts.data = { ...counts(), triage: { reply: 1, deadline: 0, fyi: 0, review: 0 } };
+    state.inbox.data = listing([[threadRow(), { ...singleRow(), triage: replyTriage() }]]);
+    state.detail.data = message({ id: 12, mailbox_id: 1, subject: 'Invoice' });
+    window.history.replaceState(null, '', '/console/mailboxes?open=12');
+    renderRoute();
+    await readingPaneLoaded();
+
+    expect(await screen.findByText('Payments sent invoice 4421.')).toBeInTheDocument();
+    expect(screen.getByText('by 2026-12-30')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Paying it today.' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reply' });
+    const body = within(dialog).getAllByRole('textbox').at(-1) as HTMLTextAreaElement;
+    expect(body.value.startsWith('Paying it today.')).toBe(true);
+  });
+
   it('offers no draft without send on the mailbox', async () => {
     state.mailboxes.data = [mailbox(1, 'hello', { send: false }), mailbox(2, 'sales')];
     state.counts.data = { ...counts(), triage: { reply: 1, deadline: 0, fyi: 0, review: 0 } };
@@ -343,6 +383,7 @@ describe('unified inbox AI triage', () => {
 
     expect(await screen.findByRole('region', { name: 'AI triage' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Draft a reply' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Quick replies' })).not.toBeInTheDocument();
   });
 });
 

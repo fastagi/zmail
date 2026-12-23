@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
 import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
+import { AiSummaryCard } from '@/features/mailbox/components/ai-summary-card';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useMailReplyDraft, useOverrideMailTriage } from '@/features/mailbox/hooks/use-mail-triage';
@@ -133,6 +134,16 @@ export function InboxTriagePanel({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {replyTarget ? (
+        <AiSummaryCard
+          key={replyTarget.id}
+          organizationId={organizationId}
+          mailboxId={item.mailbox_id}
+          message={replyTarget}
+          {...(canSend ? { onQuickReply: (text: string) => onUseDraft(replyTarget, text) } : {})}
+        />
+      ) : null}
 
       {canSend && replyTarget ? (
         draft.data ? (

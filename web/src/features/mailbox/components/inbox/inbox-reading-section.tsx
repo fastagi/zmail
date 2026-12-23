@@ -12,6 +12,18 @@ import type { InboxItem, MailMessage, Mailbox } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
+// "Today" shows only while AI triage is on and nothing is open, so it loads on demand.
+const InboxTodayBoard = lazy(async () => ({
+  default: (await import('@/features/mailbox/components/inbox/inbox-today-board')).InboxTodayBoard,
+}));
+
+/** What the empty pane needs to show "Today" instead of the placeholder. */
+export interface InboxTodayProps {
+  organizationId: number;
+  onOpen: (item: InboxItem) => void;
+  onAsk: () => void;
+}
+
 // The reading pane, with the thread and message readers, loads when a row first opens.
 const InboxReadingPane = lazy(async () => ({
   default: (await import('@/features/mailbox/components/inbox-reading-pane')).InboxReadingPane,
@@ -30,6 +42,7 @@ export function InboxReadingSection({
   triageMenuOpen,
   onTriageMenuOpenChange,
   onUseTriageDraft,
+  today = null,
 }: {
   openItem: InboxItem | null;
   openMailbox: Mailbox | null;
@@ -43,6 +56,7 @@ export function InboxReadingSection({
   triageMenuOpen: boolean;
   onTriageMenuOpenChange: (open: boolean) => void;
   onUseTriageDraft: (message: MailMessage, body: string) => void;
+  today?: InboxTodayProps | null;
 }) {
   const t = useT('mailbox');
   return (
@@ -80,6 +94,15 @@ export function InboxReadingSection({
               }
             />
           </MailTimeZoneContext>
+        </Suspense>
+      ) : today ? (
+        <Suspense fallback={<ReaderSkeleton />}>
+          <InboxTodayBoard
+            organizationId={today.organizationId}
+            timeZone={timeZone}
+            onOpen={today.onOpen}
+            onAsk={today.onAsk}
+          />
         </Suspense>
       ) : (
         <div className="flex h-full min-h-48 flex-col items-center justify-center gap-5 px-6 text-center">

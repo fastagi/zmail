@@ -132,6 +132,9 @@ recorded but has no special rights to it. A removed member loses access on their
 | Delete a draft | `DELETE /api/mail-drafts/:id` | `DELETE /v1/mail-drafts/:draft_id` | `204` |
 | Set a message's triage | `PUT /api/mailboxes/:id/messages/:messageId/triage` | `PUT /v1/mailboxes/:mailbox_id/messages/:message_id/triage` | `200` envelope |
 | Draft a reply | `POST /api/mailboxes/:id/messages/:messageId/reply-drafts` | `POST /v1/mailboxes/:mailbox_id/messages/:message_id/reply-drafts` | `200` envelope |
+| Summarize a message's thread | `POST /api/mailboxes/:id/messages/:messageId/summaries` | `POST /v1/mailboxes/:mailbox_id/messages/:message_id/summaries` | `200` envelope |
+| Translate a message | `POST /api/mailboxes/:id/messages/:messageId/translations` | `POST /v1/mailboxes/:mailbox_id/messages/:message_id/translations` | `200` envelope |
+| Rewrite text being written | `POST /api/mailboxes/:id/text-rewrites` | `POST /v1/mailboxes/:mailbox_id/text-rewrites` | `200` envelope |
 | List platform accounts | `GET /api/platform-accounts` | `GET /v1/platform-accounts` | Paginated envelope |
 | Add a platform account | `POST /api/platform-accounts` | `POST /v1/platform-accounts` | `201` envelope |
 | Replace a platform account | `PUT /api/platform-accounts/:accountId` | `PUT /v1/platform-accounts/:account_id` | `200` envelope |

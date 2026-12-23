@@ -64,3 +64,32 @@ func (s *service) DraftReplyPort(ctx context.Context, viewer domain.Organization
 		Basis: basis,
 	}, nil
 }
+
+var _ domain.MailAssistPort = (*service)(nil)
+
+func (s *service) SummarizeMessagePort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (domain.MailSummary, error) {
+	summary, err := s.SummarizeMessage(ctx, viewer, mailboxID, messageID, language)
+	if err != nil {
+		return domain.MailSummary{}, err
+	}
+	asks := make([]domain.MailSummaryAsk, 0, len(summary.Asks))
+	for _, ask := range summary.Asks {
+		asks = append(asks, domain.MailSummaryAsk{Text: ask.Text, DueAt: ask.DueAt})
+	}
+	return domain.MailSummary{Points: summary.Points, Asks: asks, QuickReplies: summary.QuickReplies, SourceLanguage: summary.SourceLanguage}, nil
+}
+
+func (s *service) TranslateMessagePort(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (domain.MailTranslation, error) {
+	translation, err := s.TranslateMessage(ctx, viewer, mailboxID, messageID, language)
+	if err != nil {
+		return domain.MailTranslation{}, err
+	}
+	return domain.MailTranslation{SourceLanguage: translation.SourceLanguage, Subject: translation.Subject, Body: translation.Body}, nil
+}
+
+func (s *service) RewriteTextPort(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, input domain.MailRewriteInput) (string, error) {
+	rewrite, err := s.RewriteText(ctx, viewer, mailboxID, RewriteTextInput{
+		Text: input.Text, Action: input.Action, Language: input.Language, Instructions: input.Instructions,
+	})
+	return rewrite.Text, err
+}

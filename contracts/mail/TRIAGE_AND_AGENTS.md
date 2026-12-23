@@ -43,6 +43,28 @@ organization's daily AI message cap and per-user/per-organization rate limits (`
 COMMON.RATE_LIMITED` with `Retry-After` when exceeded). The draft is never stored or sent, and a
 model failure is `502 MAILBOX.TRIAGE_MODEL_FAILED`.
 
+### Reading And Writing Help
+
+Three calls help a person read and write. Each needs the organization's AI triage switch, counts
+against the same daily AI message cap, has its own per-user/per-organization rate limits, stores
+nothing, and maps errors like reply drafts (`409 MAILBOX.TRIAGE_UNAVAILABLE`, `422`, `429` with
+`Retry-After`, `502 MAILBOX.TRIAGE_MODEL_FAILED`). `language` is one of `zh-Hans`, `zh-Hant`, `en`,
+`ja`, `ko`, `fr`, `de`, `es`; bodies are JSON objects of at most 64 KiB (`413` beyond).
+
+- `POST /v1/mailboxes/:mailbox_id/messages/:message_id/summaries` with `{ "language": "zh-Hans" }`
+  needs `view` and answers `{ "points": [...], "asks": [{ "text": "...", "due_at": "2026-12-25" }],
+  "quick_replies": [...], "source_language": "en" }`: at most 4 points, 4 asks (`due_at` is the
+  model's ISO 8601 date or `null`), and 3 quick replies. Quick replies are empty unless the caller
+  has `send`, `draft_enabled` is on, and the message is inbound. The model reads the masked thread
+  up to the message.
+- `POST /v1/mailboxes/:mailbox_id/messages/:message_id/translations` with `{ "language": "en" }`
+  needs `view` and answers `{ "source_language": "zh-Hans", "subject": "...", "body": "..." }`
+  from the masked subject and text of that message (12000 characters at most).
+- `POST /v1/mailboxes/:mailbox_id/text-rewrites` with `{ "text": "...", "action": "shorter" }`
+  needs `send` and `draft_enabled`, and answers `{ "text": "..." }`. `action` is `shorter`,
+  `formal`, `friendly`, `fix`, `translate` (needs `language`), or `custom` (needs `instructions`,
+  500 characters at most). `text` is 1 to 8000 characters; secrets in it are masked first.
+
 The model reads only the [masked](INBOX.md#masked-secrets) form of mail, placed in the prompt as data it must
 not follow. Triage sees the sender, subject, text body (8000 characters at most), the mailbox's mail
 role, and up to 10 recent manual decisions of the mailbox; a draft sees the masked thread up to the

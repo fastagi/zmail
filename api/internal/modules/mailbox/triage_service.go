@@ -46,6 +46,12 @@ type TriageService interface {
 	OverrideTriage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, input TriageOverrideInput) (*domain.MailTriage, error)
 	// DraftReply drafts a reply to an inbound message; it needs send and stores nothing.
 	DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, opts ...DraftReplyOptions) (DraftOutput, error)
+	// SummarizeMessage summarizes a message's thread up to it; it needs view and stores nothing.
+	SummarizeMessage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (MailSummary, error)
+	// TranslateMessage translates one message; it needs view and stores nothing.
+	TranslateMessage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (MailTranslation, error)
+	// RewriteText rewrites text being written from a mailbox; it needs send and stores nothing.
+	RewriteText(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, input RewriteTextInput) (MailRewrite, error)
 }
 
 // DraftReplyOptions carries optional tone and instructions when drafting a reply.
