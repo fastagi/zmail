@@ -334,6 +334,24 @@ nothing and can only read and write rows.
 
 ```bash
 git pull
-docker compose build
-docker compose up -d --wait
+sudo ./upgrade.sh
 ```
+
+`upgrade.sh` checks `.env` (`check-env.sh`), takes a backup (`backup.sh`), keeps the running
+images as `:previous`, builds, starts (the `migrate` job runs first), and then runs `smoke.sh`
+and, while the mail gateway runs, the mail app port check. It stops at the first step that fails
+and says whether the running instance was touched. Nothing is changed before the backup has
+succeeded.
+
+If the new version misbehaves:
+
+```bash
+sudo ./upgrade.sh --rollback
+```
+
+That restarts on the `:previous` images without building. It does not undo database migrations:
+the previous version then runs on the newer schema, which works when a migration only added
+things. When it does not, restore the backup taken at the start of the upgrade (see
+[Backups](#backups)). Each upgrade replaces `:previous` with whatever was running, so roll back
+before trying a failed upgrade again. Afterwards run `./mail-check.sh <account email>` to prove that mail still
+goes out and comes back.
