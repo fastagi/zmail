@@ -14,9 +14,13 @@ console. A reverse proxy on the host terminates TLS.
    ```
 
    It writes `.env` (mode 0600) with random secrets and `postgres-tls/` with the database
-   certificate. Set `MAILBOX_DOMAIN` in `.env`. For the default Cloudflare sender, also set
-   `MAILBOX_CLOUDFLARE_ACCOUNT_ID` and `MAILBOX_CLOUDFLARE_API_TOKEN` with Email Sending permission.
-   For an Amazon SES sender, see [Amazon SES outbound](#amazon-ses-outbound). Then check it:
+   certificate. On a terminal it also asks for the mail domain, the outbound provider
+   (`cloudflare` or `ses`), and that provider's credentials (a Cloudflare account ID and an API
+   token with Email Sending permission, or an AWS Region and access key), and writes them to
+   `.env`; secrets are typed without echo. `--mail-domain <domain>` and `--provider <name>` answer
+   the first two up front, `--no-prompt` asks nothing, and an empty answer leaves the value to
+   set in `.env` later. For an Amazon SES sender, see
+   [Amazon SES outbound](#amazon-ses-outbound). Then check it:
 
    ```bash
    ./check-env.sh
