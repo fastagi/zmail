@@ -50,6 +50,9 @@ postgres_app_password="$(random_hex 24)"
 session_secret="$(random_hex 32)"
 webhook_key="$(random_hex 32)"
 inbound_secret="$(random_hex 32)"
+app_password_pepper="$(random_hex 32)"
+# Mail apps reach the gateway at the console's host name unless .env names another one.
+mail_host="$(printf '%s' "$origin" | sed 's|^https://||; s|:[0-9]*$||')"
 
 # A self-signed pair for the database listener. The API connects with sslmode=require inside the
 # private Compose network: the link is encrypted, the certificate is not verified.
@@ -109,6 +112,14 @@ MAIL_PROVIDER=cloudflare
 MAIL_FROM=Zmail <noreply@mail.example.com>
 MAILBOX_CLOUDFLARE_EMAIL_WORKER=
 
+# Mail apps (Outlook, Apple Mail, Thunderbird, phones) over IMAP and SMTP. Off by default. To turn
+# it on: uncomment MAIL_APP_PASSWORD_PEPPER, install a certificate for ZMAIL_MAIL_HOST with
+# ./install-mail-cert.sh, open ports 993, 465, and 587, and add mail-gateway to COMPOSE_PROFILES
+# (for example COMPOSE_PROFILES=mail-gateway). See "Mail Apps" in README.md. The pepper keys the
+# hash of every mail client password: changing it later makes all of them stop working.
+ZMAIL_MAIL_HOST=$mail_host
+#MAIL_APP_PASSWORD_PEPPER=$app_password_pepper
+
 # Encrypted offsite backups to S3-compatible object storage (Cloudflare R2, AWS S3, MinIO, etc.).
 # Off by default. To enable scheduled backups, set BACKUP_ENABLED=true, uncomment and fill in the
 # values below, and add 'backup' to COMPOSE_PROFILES (for example COMPOSE_PROFILES=backup, or
@@ -139,3 +150,4 @@ echo "wrote $env_file (mode 0600) and $tls_dir/"
 echo "public origin: $origin"
 echo "next: set MAILBOX_DOMAIN and your outbound provider credentials in $env_file,"
 echo "      then: docker compose build && docker compose up -d --wait   (run in $dir)"
+echo "      then: ./create-user.sh, ./smoke.sh, and ./mail-check.sh to prove mail goes out and comes back"

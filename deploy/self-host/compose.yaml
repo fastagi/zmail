@@ -92,6 +92,15 @@ x-api-environment: &api-environment
   EXTERNAL_MAIL_MAX_SHARED_CONNECTIONS: ${EXTERNAL_MAIL_MAX_SHARED_CONNECTIONS:-20}
   # Seals the connectors' grants; at least 32 characters when EXTERNAL_MAIL_PROVIDERS is set.
   MAILBOX_SECRET_ENCRYPTION_KEY: ${MAILBOX_SECRET_ENCRYPTION_KEY:-}
+  # Mail apps (IMAP and SMTP submission through mail-gateway). Mail client passwords stay off
+  # while the pepper is empty; the host and ports are what the console tells members to
+  # configure. See "Mail Apps" in README.md.
+  MAIL_APP_PASSWORD_PEPPER: ${MAIL_APP_PASSWORD_PEPPER:-}
+  MAIL_GATEWAY_PUBLIC_IMAP_HOST: ${ZMAIL_MAIL_HOST:-localhost}
+  MAIL_GATEWAY_PUBLIC_IMAP_PORT: ${ZMAIL_IMAP_PORT:-993}
+  MAIL_GATEWAY_PUBLIC_SMTP_HOST: ${ZMAIL_MAIL_HOST:-localhost}
+  MAIL_GATEWAY_PUBLIC_SMTP_PORT: ${ZMAIL_SMTPS_PORT:-465}
+  MAIL_GATEWAY_PUBLIC_SUBMISSION_PORT: ${ZMAIL_SUBMISSION_PORT:-587}
   # Encrypted offsite backups to S3-compatible object storage. Off by default; see "Backups" in
   # README.md and docs/runbooks/offsite-backup-and-restore.md.
   BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
@@ -276,6 +285,34 @@ services:
     entrypoint: ["/app/fastbuild", "mail:zone:work", "--batch=100", "--poll=10m"]
     environment:
       <<: [*api-environment, *app-database]
+
+  # Serves members' mailboxes to mail apps: IMAP over implicit TLS, and SMTP submission over
+  # implicit TLS and STARTTLS, signed in to with mail client passwords. It terminates TLS itself
+  # (mail apps do not go through the reverse proxy) and is the only service published on every
+  # interface. Runs only in the `mail-gateway` profile, which needs MAIL_APP_PASSWORD_PEPPER and
+  # the certificate in mail-tls/ (./install-mail-cert.sh); see "Mail Apps" in README.md.
+  mail-gateway:
+    <<: *worker
+    profiles: [mail-gateway]
+    entrypoint: ["/app/fastbuild", "mail:gateway"]
+    environment:
+      <<: [*api-environment, *app-database]
+      # Unprivileged ports inside the container; `ports` below publishes the standard ones.
+      MAIL_GATEWAY_IMAP_ADDR: ":1993"
+      MAIL_GATEWAY_SMTPS_ADDR: ":1465"
+      MAIL_GATEWAY_SUBMISSION_ADDR: ":1587"
+      # Re-read when the files change, so a renewed certificate needs no restart.
+      MAIL_GATEWAY_TLS_CERT_FILE: /mail-tls/fullchain.pem
+      MAIL_GATEWAY_TLS_KEY_FILE: /mail-tls/privkey.pem
+      MAIL_GATEWAY_MAX_CONNECTIONS: ${ZMAIL_GATEWAY_MAX_CONNECTIONS:-1000}
+    volumes:
+      - ./mail-tls:/mail-tls:ro
+    ports:
+      - "${ZMAIL_IMAP_PORT:-993}:1993"
+      - "${ZMAIL_SMTPS_PORT:-465}:1465"
+      - "${ZMAIL_SUBMISSION_PORT:-587}:1587"
+    mem_limit: ${ZMAIL_GATEWAY_MEMORY:-512m}
+    pids_limit: 256
 
   # Runs scheduled encrypted offsite backups (pg_dump + optional attachments, AES-256-GCM encrypted
   # client-side before upload to S3-compatible storage) and prunes expired backups. Runs only in
