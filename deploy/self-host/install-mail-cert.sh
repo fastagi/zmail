@@ -21,6 +21,21 @@ die() {
 	exit 1
 }
 
+# cert_covers <certificate file> <host>: whether the certificate names the host. Uses
+# `x509 -checkhost` where the local openssl has it (OpenSSL 1.1+); older LibreSSL does not, so it
+# falls back to the certificate's DNS names, with a wildcard covering one label.
+cert_covers() {
+	if answer="$(openssl x509 -in "$1" -noout -checkhost "$2" 2>/dev/null)"; then
+		case "$answer" in
+		*"does match"*) return 0 ;;
+		*"does NOT match"*) return 1 ;;
+		esac
+	fi
+	wanted="$(printf '%s' "$2" | tr 'A-Z' 'a-z')"
+	openssl x509 -in "$1" -noout -text 2>/dev/null | tr ',' '\n' | sed -n 's/^[[:space:]]*DNS://p' |
+		tr 'A-Z' 'a-z' | grep -q -x -F -e "$wanted" -e "*.${wanted#*.}"
+}
+
 [ "$#" -eq 2 ] || die "usage: $PROGRAM <certificate chain .pem> <private key .pem>"
 cert="$1"
 key="$2"
@@ -44,7 +59,7 @@ if [ -f "$dir/.env" ]; then
 	host="$(sed -n 's/^[[:space:]]*ZMAIL_MAIL_HOST=//p' "$dir/.env" | tail -n 1 | sed 's/[[:space:]]*$//; s/^"\(.*\)"$/\1/')"
 fi
 if [ -n "$host" ]; then
-	openssl x509 -in "$cert" -noout -checkhost "$host" 2>/dev/null | grep -q "does match" ||
+	cert_covers "$cert" "$host" ||
 		die "the certificate does not cover ZMAIL_MAIL_HOST ($host): mail apps would refuse it"
 else
 	echo "$PROGRAM: ZMAIL_MAIL_HOST is not set in $dir/.env; the host name was not checked" >&2

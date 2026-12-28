@@ -16,7 +16,17 @@ console. A reverse proxy on the host terminates TLS.
    It writes `.env` (mode 0600) with random secrets and `postgres-tls/` with the database
    certificate. Set `MAILBOX_DOMAIN` in `.env`. For the default Cloudflare sender, also set
    `MAILBOX_CLOUDFLARE_ACCOUNT_ID` and `MAILBOX_CLOUDFLARE_API_TOKEN` with Email Sending permission.
-   For an Amazon SES sender, see [Amazon SES outbound](#amazon-ses-outbound).
+   For an Amazon SES sender, see [Amazon SES outbound](#amazon-ses-outbound). Then check it:
+
+   ```bash
+   ./check-env.sh
+   ```
+
+   It reads `.env` without contacting anything and lists what would stop the stack from starting
+   or leave a feature half on: placeholders left in, a provider without its credentials, a
+   Compose profile without what it needs, secrets that are too short. `FAIL` lines must be fixed;
+   `warn` lines start but probably do not do what was meant. Run it again after every change to
+   `.env`.
 3. Build and start:
 
    ```bash
@@ -76,7 +86,14 @@ A failure names the half that broke and what to look at. `--mailbox <address>` p
 `--organization <id, slug, or name>` the organization, and `--timeout <seconds>` the wait. The
 sent and received copies stay in the mailbox, and the send counts against the organization's
 daily limit. Run it after the install, after every upgrade, and after changing the provider, the
-Worker, or DNS. With the `mail-gateway` profile on it also checks the mail app ports (below).
+Worker, or DNS. While a `mail-gateway` service is running it also checks the mail app ports
+(below). `--gateway-only` checks just those ports and needs no account or password, and
+`--mail-host <host>` (or `--imap-host` and `--smtp-host`) names the host when it is not
+`ZMAIL_MAIL_HOST`:
+
+```bash
+./mail-check.sh --gateway-only --imap-host imap.example.com --smtp-host smtp.example.com
+```
 
 ## Mail Apps
 

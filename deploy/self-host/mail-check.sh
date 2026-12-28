@@ -11,8 +11,12 @@
 # received) stay in the mailbox as the record of the check, and the send counts against the
 # organization's daily send limit.
 #
-# When the mail-gateway profile is on (COMPOSE_PROFILES in .env) it also checks, from this
-# server, that the IMAP and SMTP ports answer with a certificate valid for ZMAIL_MAIL_HOST.
+# When a mail-gateway service is running, or a mail host is named, it also checks from this
+# server that the IMAP and SMTP ports answer with a certificate valid for the host mail apps use
+# (ZMAIL_MAIL_HOST in .env; --mail-host, or --imap-host and --smtp-host, name others).
+# --gateway-only runs just that part: it signs in to nothing and needs no password.
+#
+#   ./mail-check.sh --gateway-only --imap-host imap.example.com --smtp-host smtp.example.com
 #
 # The password is asked for on the terminal (not echoed), or read from the first line of
 # --password-file. It is never a command-line argument and never printed. The calls go to the
@@ -41,7 +45,9 @@ die() {
 }
 
 usage() {
-	echo "usage: $PROGRAM <email> [--mailbox <address>] [--organization <id, slug, or name>] [--timeout <seconds>] [--password-file <file>] [--skip-gateway]" >&2
+	echo "usage: $PROGRAM <email> [--mailbox <address>] [--organization <id, slug, or name>] [--timeout <seconds>] [--password-file <file>]" >&2
+	echo "       [--mail-host <host> | --imap-host <host> --smtp-host <host>] [--skip-gateway]" >&2
+	echo "       $PROGRAM --gateway-only [--mail-host <host> | --imap-host <host> --smtp-host <host>]" >&2
 	exit 2
 }
 
@@ -55,6 +61,9 @@ organization=""
 timeout="180"
 password_file=""
 skip_gateway=0
+gateway_only=0
+imap_host=""
+smtp_host=""
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	--mailbox)
@@ -81,6 +90,26 @@ while [ "$#" -gt 0 ]; do
 		skip_gateway=1
 		shift
 		;;
+	--gateway-only)
+		gateway_only=1
+		shift
+		;;
+	--mail-host)
+		[ "$#" -ge 2 ] || usage
+		imap_host="$2"
+		smtp_host="$2"
+		shift 2
+		;;
+	--imap-host)
+		[ "$#" -ge 2 ] || usage
+		imap_host="$2"
+		shift 2
+		;;
+	--smtp-host)
+		[ "$#" -ge 2 ] || usage
+		smtp_host="$2"
+		shift 2
+		;;
 	-h | --help) usage ;;
 	-*) usage ;;
 	*)
@@ -90,7 +119,11 @@ while [ "$#" -gt 0 ]; do
 		;;
 	esac
 done
-[ -n "$email" ] || usage
+if [ "$gateway_only" -eq 1 ]; then
+	[ -z "$email" ] && [ "$skip_gateway" -eq 0 ] || usage
+else
+	[ -n "$email" ] || usage
+fi
 
 one_line() {
 	case "$2" in
@@ -105,7 +138,16 @@ case "$timeout" in
 '' | *[!0-9]*) die "--timeout must be a number of seconds" ;;
 esac
 [ "$timeout" -ge 10 ] && [ "$timeout" -le 3600 ] || die "--timeout must be between 10 and 3600 seconds"
+for host in "$imap_host" "$smtp_host"; do
+	case "$host" in
+	*[!A-Za-z0-9.-]*) die "not a host name: $host" ;;
+	esac
+done
 
+failures=0
+
+# Signs in, sends one message to the mailbox's own address, and waits for it to come back.
+mail_loop() {
 command -v docker >/dev/null 2>&1 || die "docker is required"
 [ -f "$dir/.env" ] || die "$dir/.env is missing: run ./init-env.sh first"
 [ -n "$(compose ps --quiet --status running web 2>/dev/null)" ] || die "the stack is not running: docker compose up -d"
@@ -125,8 +167,6 @@ else
 	die "no terminal to ask for the password: pass --password-file <file>"
 fi
 [ -n "$password" ] || die "the password is empty"
-
-failures=0
 
 # Runs inside the console container. Input arrives on stdin, one value per line, so the password
 # is in no argument list and no environment.
@@ -239,46 +279,84 @@ const rows = (payload) => (Array.isArray(payload?.data) ? payload.data : payload
 printf '%s\n%s\n%s\n%s\n%s' "$email" "$mailbox" "$organization" "$timeout" "$password" |
 	compose exec -T web node -e "$script" || failures=$((failures + 1))
 unset password
+}
+[ "$gateway_only" -eq 1 ] || mail_loop
 
-# Reads one plain KEY=value from .env without sourcing it.
+# Reads one plain KEY=value from .env without sourcing it; empty when there is no .env.
 env_value() {
+	[ -r "$dir/.env" ] || return 0
 	sed -n "s/^[[:space:]]*$1=//p" "$dir/.env" | tail -n 1 | sed 's/[[:space:]]*$//; s/^"\(.*\)"$/\1/'
 }
 
+# cert_covers <certificate file> <host>: whether the certificate names the host. Uses
+# `x509 -checkhost` where the local openssl has it (OpenSSL 1.1+); older LibreSSL does not, so it
+# falls back to the certificate's DNS names, with a wildcard covering one label.
+cert_covers() {
+	if answer="$(openssl x509 -in "$1" -noout -checkhost "$2" 2>/dev/null)"; then
+		case "$answer" in
+		*"does match"*) return 0 ;;
+		*"does NOT match"*) return 1 ;;
+		esac
+	fi
+	wanted="$(printf '%s' "$2" | tr 'A-Z' 'a-z')"
+	openssl x509 -in "$1" -noout -text 2>/dev/null | tr ',' '\n' | sed -n 's/^[[:space:]]*DNS://p' |
+		tr 'A-Z' 'a-z' | grep -q -x -F -e "$wanted" -e "*.${wanted#*.}"
+}
+
+# gateway_port <label> <host> <port> [s_client options]: the chain must verify and the
+# certificate must cover the host. The verdict is read from s_client's own "Verify return code"
+# line, since its exit status differs between OpenSSL and LibreSSL (LibreSSL fails on the closed
+# stdin of a good session). The host is checked with `x509 -checkhost` on the certificate the
+# server presented (`s_client -verify_hostname` is OpenSSL only).
 gateway_port() {
 	label="$1"
-	port="$2"
-	shift 2
-	if openssl s_client -connect "$mail_host:$port" -servername "$mail_host" \
-		-verify_return_error -verify_hostname "$mail_host" "$@" </dev/null >/dev/null 2>"$work/tls.err"; then
-		echo "ok    mail apps: $label answers on $mail_host:$port with a valid certificate"
-	else
-		echo "FAIL  mail apps: $label on $mail_host:$port: $(grep -i -m 1 -E 'verif|error|refused|timed out|errno' "$work/tls.err" || echo 'no TLS session')"
+	host="$2"
+	port="$3"
+	shift 3
+	openssl s_client -connect "$host:$port" -servername "$host" -verify_return_error "$@" \
+		</dev/null >"$work/tls.out" 2>"$work/tls.err" || true
+	if ! grep -q 'Verify return code: 0 (ok)' "$work/tls.out"; then
+		reason="$(grep -h -m 1 'Verify return code' "$work/tls.out" | sed 's/^[[:space:]]*//')"
+		[ -n "$reason" ] || reason="$(grep -h -i -m 1 -E 'verify error|refused|timed out|errno|unable|not known|no route' "$work/tls.err" "$work/tls.out" | head -n 1)"
+		echo "FAIL  mail apps: $label on $host:$port: ${reason:-no TLS session}"
 		failures=$((failures + 1))
+	elif ! cert_covers "$work/tls.out" "$host"; then
+		echo "FAIL  mail apps: $label on $host:$port: the certificate does not cover $host"
+		failures=$((failures + 1))
+	else
+		echo "ok    mail apps: $label answers on $host:$port with a valid certificate"
 	fi
 }
 
-case ",$(env_value COMPOSE_PROFILES)," in
-*,mail-gateway,*)
-	if [ "$skip_gateway" -eq 0 ]; then
-		command -v openssl >/dev/null 2>&1 || die "openssl is required to check the mail-gateway ports (or pass --skip-gateway)"
-		mail_host="$(env_value ZMAIL_MAIL_HOST)"
-		if [ -z "$mail_host" ]; then
-			echo "FAIL  mail apps: ZMAIL_MAIL_HOST is not set in .env"
-			failures=$((failures + 1))
-		else
-			work="$(mktemp -d)"
-			trap 'cleanup; rm -rf "$work"' EXIT
-			imap_port="$(env_value ZMAIL_IMAP_PORT)"
-			smtps_port="$(env_value ZMAIL_SMTPS_PORT)"
-			submission_port="$(env_value ZMAIL_SUBMISSION_PORT)"
-			gateway_port "IMAP" "${imap_port:-993}"
-			gateway_port "SMTP" "${smtps_port:-465}"
-			gateway_port "SMTP submission (STARTTLS)" "${submission_port:-587}" -starttls smtp
-		fi
+# The ports are checked when asked for by name, or when this bundle runs a mail-gateway service
+# (whatever Compose profile turns it on).
+check_gateway=0
+if [ "$skip_gateway" -eq 0 ]; then
+	if [ "$gateway_only" -eq 1 ] || [ -n "$imap_host$smtp_host" ]; then
+		check_gateway=1
+	elif [ -n "$(compose ps --quiet --status running mail-gateway 2>/dev/null)" ]; then
+		check_gateway=1
 	fi
-	;;
-esac
+fi
+if [ "$check_gateway" -eq 1 ]; then
+	command -v openssl >/dev/null 2>&1 || die "openssl is required to check the mail app ports (or pass --skip-gateway)"
+	default_host="$(env_value ZMAIL_MAIL_HOST)"
+	imap_host="${imap_host:-$default_host}"
+	smtp_host="${smtp_host:-$default_host}"
+	if [ -z "$imap_host" ] || [ -z "$smtp_host" ]; then
+		echo "FAIL  mail apps: no host to check: set ZMAIL_MAIL_HOST in .env, or pass --mail-host (or --imap-host and --smtp-host)"
+		failures=$((failures + 1))
+	else
+		work="$(mktemp -d)"
+		trap 'cleanup; rm -rf "$work"' EXIT
+		imap_port="$(env_value ZMAIL_IMAP_PORT)"
+		smtps_port="$(env_value ZMAIL_SMTPS_PORT)"
+		submission_port="$(env_value ZMAIL_SUBMISSION_PORT)"
+		gateway_port "IMAP" "$imap_host" "${imap_port:-993}"
+		gateway_port "SMTP" "$smtp_host" "${smtps_port:-465}"
+		gateway_port "SMTP submission (STARTTLS)" "$smtp_host" "${submission_port:-587}" -starttls smtp
+	fi
+fi
 
 if [ "$failures" -eq 0 ]; then
 	echo "all checks passed"
