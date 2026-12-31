@@ -195,8 +195,8 @@ describe('parseSearchOperators', () => {
       cleanQuery: '',
       unread: true,
     });
-    expect(parseSearchOperators('from:alice@example.com emailis:unread after:90d')).toEqual({
-      cleanQuery: 'from:alice@example.com emailis:unread after:90d',
+    expect(parseSearchOperators('larger:5m emailis:unread after:90d')).toEqual({
+      cleanQuery: 'larger:5m emailis:unread after:90d',
     });
   });
 });

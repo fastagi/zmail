@@ -117,9 +117,11 @@ func toMailboxAccessEventResponses(events []*domain.MailboxAccessEvent) []Mailbo
 
 // SendMailMessageRequest asks to send one message from a mailbox.
 type SendMailMessageRequest struct {
-	// To and Cc are checked by the service, so every recipient rule answers MESSAGE_INVALID.
+	// To, Cc, and Bcc are checked by the service, so every recipient rule answers MESSAGE_INVALID.
 	To []string `json:"to"`
 	Cc []string `json:"cc"`
+	// Bcc are blind copies: delivered, but named in no header the recipients see.
+	Bcc []string `json:"bcc"`
 	// Subject, Text, and HTML are required unless Template is given; the service decides.
 	Subject   string `json:"subject"`
 	Text      string `json:"text" binding:"max=262144"`
@@ -165,6 +167,7 @@ func (r SendMailMessageRequest) input(idempotencyKey string) SendInput {
 		Attachments:    attachments,
 		To:             r.To,
 		Cc:             r.Cc,
+		Bcc:            r.Bcc,
 		Subject:        r.Subject,
 		Text:           r.Text,
 		HTML:           r.HTML,

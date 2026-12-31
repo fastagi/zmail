@@ -5,6 +5,7 @@ export type ComposeMode = 'compose' | 'reply' | 'forward';
 export interface ComposeDraft {
   to: string;
   cc?: string;
+  bcc?: string;
   subject: string;
   body?: string;
   inReplyTo: string;

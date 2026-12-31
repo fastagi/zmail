@@ -64,6 +64,19 @@ describe('parseSearchOperators natural language', () => {
     });
   });
 
+  it('reads the field and age operators of Gmail', () => {
+    expect(parseSearchOperators('from:stripe')).toEqual({ cleanQuery: 'stripe' });
+    expect(parseSearchOperators('subject:"May invoice" newer_than:3d')).toEqual({
+      cleanQuery: 'May invoice',
+      dateRange: 'week',
+    });
+    expect(parseSearchOperators('newer_than:2m to:ann@example.com')).toEqual({
+      cleanQuery: 'ann@example.com',
+      dateRange: 'year',
+    });
+    expect(parseSearchOperators('newer_than:3y')).toEqual({ cleanQuery: 'newer_than:3y' });
+  });
+
   it('leaves quoted text and words inside other tokens alone', () => {
     expect(parseSearchOperators('"last week in review"')).toEqual({
       cleanQuery: 'last week in review',

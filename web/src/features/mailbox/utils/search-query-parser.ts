@@ -80,6 +80,16 @@ function widen(current: SearchDateRange | undefined, next: DetectedRange): Searc
   return RANGE_WIDTH[next] > RANGE_WIDTH[current] ? next : current;
 }
 
+/** The narrowest range that holds all of `newer_than:3d`; null past a year. */
+function newerThan(operator: string): DetectedRange | null {
+  const count = Number.parseInt(operator.slice('newer_than:'.length), 10);
+  const unit = operator.at(-1);
+  const days = count * (unit === 'd' ? 1 : unit === 'm' ? 30 : 365);
+  if (days <= 7) return 'week';
+  if (days <= 30) return 'month';
+  return days <= 365 ? 'year' : null;
+}
+
 /** Reads filter phrases and Gmail-style operators out of unquoted text. */
 function readFilters(text: string, flags: Flags): string[] {
   let rest = text;
@@ -110,6 +120,14 @@ function readFilters(text: string, flags: Flags): string[] {
       flags.dateRange = widen(flags.dateRange, 'week');
     } else if (normalized === 'after:30d') {
       flags.dateRange = widen(flags.dateRange, 'month');
+    } else if (/^newer_than:\d{1,4}[dmy]$/u.test(normalized) && newerThan(normalized)) {
+      flags.dateRange = widen(flags.dateRange, newerThan(normalized) as DetectedRange);
+    } else if (/^(?:from|to|cc|subject):/u.test(normalized)) {
+      // The API matches one keyword against all of these, so the name of the field goes; a quoted
+      // value follows as its own piece.
+      flags.detected = true;
+      const value = token.slice(token.indexOf(':') + 1);
+      if (value !== '') remaining.push(value);
     } else {
       remaining.push(token);
     }
@@ -120,7 +138,8 @@ function readFilters(text: string, flags: Flags): string[] {
 /**
  * Turns a search box entry into the remaining keyword plus filter flags. The API matches the
  * keyword as one substring, so filter words must not stay in it. It reads Gmail-style operators
- * (`is:unread`, `has:attachment`, `after:7d`, `after:30d`) and plain phrases in English or Chinese
+ * (`is:unread`, `has:attachment`, `after:7d`, `after:30d`, `newer_than:3d`; `from:`, `to:`, `cc:`,
+ * and `subject:` leave their value as the keyword) and plain phrases in English or Chinese
  * ("unread from stripe this week", "with attachments past month"). Text in double quotes is kept
  * as typed.
  */

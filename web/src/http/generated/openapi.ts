@@ -6999,6 +6999,8 @@ export interface components {
             message: string;
         };
         MailDraft: {
+            /** @description Absent when the draft has no blind copies. */
+            bcc?: string;
             body: string;
             cc: string;
             /** Format: date-time */
@@ -7024,6 +7026,8 @@ export interface components {
             message: string;
         };
         MailDraftSummary: {
+            /** @description Absent when the draft has no blind copies. */
+            bcc?: string;
             cc: string;
             /** Format: date-time */
             created_at: string;
@@ -9055,6 +9059,7 @@ export interface components {
             mailbox_id: number;
         };
         SaveMailDraftRequest: {
+            bcc?: string;
             body?: string;
             cc?: string;
             in_reply_to?: string;
@@ -9077,6 +9082,8 @@ export interface components {
         SendMailMessageRequest: {
             /** @description Optional files to send with the message. */
             attachments?: components["schemas"]["MailAttachmentInput"][];
+            /** @description Blind copies; no recipient sees them. */
+            bcc?: string[];
             cc?: string[];
             html?: string;
             /** @description Message-ID of the message this one answers, with or without angle brackets. */
@@ -9090,6 +9097,8 @@ export interface components {
         SendOutboundMailMessageRequest: {
             /** @description Optional files to send with the message. */
             attachments?: components["schemas"]["MailAttachmentInput"][];
+            /** @description Blind copies; no recipient sees them. */
+            bcc?: string[];
             cc?: string[];
             /** @description The address of a mailbox of the organization. */
             from: string;

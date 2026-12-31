@@ -22530,6 +22530,9 @@ components:
         cc:
           type: string
           maxLength: 4000
+        bcc:
+          type: string
+          maxLength: 4000
         subject:
           type: string
           maxLength: 998
@@ -22563,6 +22566,9 @@ components:
           type: string
         cc:
           type: string
+        bcc:
+          type: string
+          description: Absent when the draft has no blind copies.
         subject:
           type: string
         body:
@@ -22738,6 +22744,9 @@ components:
           type: string
         cc:
           type: string
+        bcc:
+          type: string
+          description: Absent when the draft has no blind copies.
         subject:
           type: string
         preview:
@@ -25593,6 +25602,14 @@ components:
             type: string
             minLength: 3
             maxLength: 320
+        bcc:
+          type: array
+          description: Blind copies; no recipient sees them.
+          maxItems: 50
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
         subject:
           type: string
           minLength: 1
@@ -25833,6 +25850,14 @@ components:
             maxLength: 320
         cc:
           type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
+        bcc:
+          type: array
+          description: Blind copies; no recipient sees them.
           maxItems: 50
           items:
             type: string

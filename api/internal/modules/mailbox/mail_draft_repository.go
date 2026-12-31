@@ -19,6 +19,7 @@ type MailDraftPO struct {
 	MailboxID      uint   `gorm:"not null;index"`
 	ToRecipients   string `gorm:"type:text;not null"`
 	CcRecipients   string `gorm:"type:text;not null"`
+	BccRecipients  string `gorm:"type:text;not null;default:''"`
 	Subject        string `gorm:"type:text;not null"`
 	Body           string `gorm:"type:text;not null"`
 	InReplyTo      string `gorm:"type:text;not null"`
@@ -31,7 +32,7 @@ func (MailDraftPO) TableName() string { return "mail_drafts" }
 func (po MailDraftPO) toDomain() domain.MailDraft {
 	return domain.MailDraft{
 		ID: po.ID, OrganizationID: po.OrganizationID, UserID: po.UserID, MailboxID: po.MailboxID,
-		To: po.ToRecipients, Cc: po.CcRecipients, Subject: po.Subject, Body: po.Body, InReplyTo: po.InReplyTo,
+		To: po.ToRecipients, Cc: po.CcRecipients, Bcc: po.BccRecipients, Subject: po.Subject, Body: po.Body, InReplyTo: po.InReplyTo,
 		CreatedAt: po.CreatedAt.UTC(), UpdatedAt: po.UpdatedAt.UTC(),
 	}
 }
@@ -39,7 +40,7 @@ func (po MailDraftPO) toDomain() domain.MailDraft {
 func mailDraftPO(draft domain.MailDraft) MailDraftPO {
 	return MailDraftPO{
 		ID: draft.ID, OrganizationID: draft.OrganizationID, UserID: draft.UserID, MailboxID: draft.MailboxID,
-		ToRecipients: draft.To, CcRecipients: draft.Cc, Subject: draft.Subject, Body: draft.Body, InReplyTo: draft.InReplyTo,
+		ToRecipients: draft.To, CcRecipients: draft.Cc, BccRecipients: draft.Bcc, Subject: draft.Subject, Body: draft.Body, InReplyTo: draft.InReplyTo,
 		CreatedAt: draft.CreatedAt, UpdatedAt: draft.UpdatedAt,
 	}
 }
@@ -119,7 +120,7 @@ func (r *repository) UpdateMailDraft(ctx context.Context, draft domain.MailDraft
 		return domain.MailDraft{}, domain.ErrServiceUnavailable
 	}
 	result := r.ownDrafts(ctx, draft.OrganizationID, draft.UserID).Where("id = ?", draft.ID).Updates(map[string]any{
-		"mailbox_id": draft.MailboxID, "to_recipients": draft.To, "cc_recipients": draft.Cc,
+		"mailbox_id": draft.MailboxID, "to_recipients": draft.To, "cc_recipients": draft.Cc, "bcc_recipients": draft.Bcc,
 		"subject": draft.Subject, "body": draft.Body, "in_reply_to": draft.InReplyTo, "updated_at": draft.UpdatedAt,
 	})
 	if result.Error != nil {

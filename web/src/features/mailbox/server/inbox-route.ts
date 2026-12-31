@@ -296,6 +296,7 @@ export async function sendMailMessageRoute(
       fieldMap: {
         to: 'to',
         cc: 'cc',
+        bcc: 'bcc',
         subject: 'subject',
         text: 'text',
         html: 'html',
@@ -317,6 +318,7 @@ async function sendBody(request: Request): Promise<Parsed<SendMailMessageInput>>
   const {
     to,
     cc,
+    bcc,
     subject,
     text,
     html,
@@ -328,6 +330,7 @@ async function sendBody(request: Request): Promise<Parsed<SendMailMessageInput>>
   const errors: Record<string, string[]> = {};
   if (!addressList(to) || to.length === 0) errors.to = ['The to field is invalid'];
   if (cc !== undefined && !addressList(cc)) errors.cc = ['The cc field is invalid'];
+  if (bcc !== undefined && !addressList(bcc)) errors.bcc = ['The bcc field is invalid'];
   // A template supplies the subject; without one the subject is required.
   if (
     template === undefined
@@ -363,6 +366,7 @@ async function sendBody(request: Request): Promise<Parsed<SendMailMessageInput>>
     value: {
       to: to as string[],
       ...(cc === undefined ? {} : { cc: cc as string[] }),
+      ...(bcc === undefined ? {} : { bcc: bcc as string[] }),
       ...(typeof subject === 'string' ? { subject } : {}),
       ...(typeof text === 'string' ? { text } : {}),
       ...(typeof html === 'string' ? { html } : {}),

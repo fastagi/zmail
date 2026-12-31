@@ -713,6 +713,11 @@ function RecipientLines({ message }: { message: MailMessage }) {
           {t('thread.recipientsCc', { addresses: message.cc.join(', ') })}
         </p>
       ) : null}
+      {message.bcc && message.bcc.length > 0 ? (
+        <p className="truncate text-xs text-text-muted">
+          {t('thread.recipientsBcc', { addresses: message.bcc.join(', ') })}
+        </p>
+      ) : null}
     </>
   );
 }

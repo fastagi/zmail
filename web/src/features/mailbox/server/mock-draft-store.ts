@@ -62,8 +62,8 @@ function key(organizationId: number, userId: number): string {
 }
 
 function strip(draft: MailDraft & { owner: string }): MailDraft {
-  const { id, mailbox_id, to, cc, subject, body, in_reply_to, created_at, updated_at } = draft;
-  return { id, mailbox_id, to, cc, subject, body, in_reply_to, created_at, updated_at };
+  const { owner: _owner, bcc, ...rest } = draft;
+  return { ...rest, ...(bcc ? { bcc } : {}) };
 }
 
 export const mockDraftStore = new MockDraftStore();

@@ -1,4 +1,4 @@
-import { array, refine, strictObject, string, type infer as Infer } from 'zod/mini';
+import { array, optional, refine, strictObject, string, type infer as Infer } from 'zod/mini';
 
 import { safeIdSchema, timestampSchema } from '@/features/mailbox/schemas';
 
@@ -6,6 +6,7 @@ import { safeIdSchema, timestampSchema } from '@/features/mailbox/schemas';
 export const MAIL_DRAFT_LIMITS = {
   to: 4000,
   cc: 4000,
+  bcc: 4000,
   subject: 998,
   body: 100_000,
   in_reply_to: 998,
@@ -40,6 +41,8 @@ export const mailDraftSchema = strictObject({
   mailbox_id: safeIdSchema,
   to: bounded(MAIL_DRAFT_LIMITS.to),
   cc: bounded(MAIL_DRAFT_LIMITS.cc),
+  /** Absent when the draft has no blind copies. */
+  bcc: optional(bounded(MAIL_DRAFT_LIMITS.bcc)),
   subject: bounded(MAIL_DRAFT_LIMITS.subject),
   body: bounded(MAIL_DRAFT_LIMITS.body),
   in_reply_to: bounded(MAIL_DRAFT_LIMITS.in_reply_to),
@@ -53,6 +56,8 @@ export const mailDraftSummarySchema = strictObject({
   mailbox_id: safeIdSchema,
   to: bounded(MAIL_DRAFT_LIMITS.to),
   cc: bounded(MAIL_DRAFT_LIMITS.cc),
+  /** Absent when the draft has no blind copies. */
+  bcc: optional(bounded(MAIL_DRAFT_LIMITS.bcc)),
   subject: bounded(MAIL_DRAFT_LIMITS.subject),
   preview: bounded(MAIL_DRAFT_PREVIEW_LENGTH),
   in_reply_to: bounded(MAIL_DRAFT_LIMITS.in_reply_to),
@@ -72,6 +77,8 @@ export interface MailDraftInput {
   mailbox_id: number;
   to: string;
   cc: string;
+  /** Absent for none; saving without it clears the blind copies. */
+  bcc?: string;
   subject: string;
   body: string;
   in_reply_to: string;

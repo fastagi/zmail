@@ -516,6 +516,7 @@ describe('mailbox service boundary', () => {
     ).toEqual({
       to: ['bob@example.com'],
       cc: ['carol@example.com'],
+      bcc: [],
       subject: 'Hello',
       text: 'Body',
       html: '',

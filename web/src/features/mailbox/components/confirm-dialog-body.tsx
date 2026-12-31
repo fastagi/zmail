@@ -11,12 +11,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useDialogReturnFocus } from '@/features/mailbox/hooks/use-dialog-return-focus';
 
 export type ConfirmDialogProps = {
   open: boolean;
   title: string;
   description: string;
   confirmLabel: string;
+  /** `destructive` unless confirming loses nothing. */
+  confirmVariant?: 'destructive' | 'default';
   cancelLabel: string;
   pending: boolean;
   icon?: ReactNode;
@@ -30,15 +33,17 @@ export default function ConfirmDialogBody({
   title,
   description,
   confirmLabel,
+  confirmVariant = 'destructive',
   cancelLabel,
   pending,
   icon,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const returnFocus = useDialogReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={next => !next && !pending && onCancel()}>
-      <DialogContent size="sm" role="alertdialog">
+      <DialogContent size="sm" role="alertdialog" onCloseAutoFocus={returnFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -49,7 +54,7 @@ export default function ConfirmDialogBody({
           </Button>
           <Button
             type="button"
-            variant="destructive"
+            variant={confirmVariant}
             loading={pending}
             icon={icon}
             onClick={onConfirm}
