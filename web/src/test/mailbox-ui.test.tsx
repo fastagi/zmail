@@ -115,6 +115,12 @@ function chooseOption(trigger: HTMLElement, optionName: string) {
   fireEvent.click(screen.getByRole('option', { name: optionName }));
 }
 
+function chooseTemplate(dialog: HTMLElement, name: string) {
+  const trigger = within(dialog).getByRole('button', { name: 'Template' });
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('menuitemradio', { name }));
+}
+
 const twoPeople = [
   { id: 101, user_id: 1, username: 'admin', nickname: 'Admin User', role: 'owner' },
   { id: 105, user_id: 5, username: 'riley', nickname: 'Riley Chen', role: 'member' },
@@ -1055,7 +1061,8 @@ describe('mailbox workspace', () => {
     fireEvent.change(within(dialog).getByLabelText('To'), {
       target: { value: 'Bob@Example.com, carol@example.com\nbob@example.com' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Cc (optional)'), {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Cc' }));
+    fireEvent.change(within(dialog).getByLabelText('Cc'), {
       target: { value: 'dave@example.com' },
     });
     fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: ' Hello ' } });
@@ -1214,7 +1221,7 @@ describe('mailbox workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compose' }));
     const dialog = screen.getByRole('region', { name: 'New message' });
 
-    chooseOption(within(dialog).getByLabelText('Template'), 'Welcome');
+    chooseTemplate(dialog, 'Welcome');
     expect(within(dialog).queryByLabelText('Subject')).toBeNull();
     expect(within(dialog).queryByLabelText('Message')).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'bob@example.com' } });
@@ -1247,7 +1254,7 @@ describe('mailbox workspace', () => {
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'Compose' }));
     const dialog = screen.getByRole('region', { name: 'New message' });
-    chooseOption(within(dialog).getByLabelText('Template'), 'Welcome');
+    chooseTemplate(dialog, 'Welcome');
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'bob@example.com' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
 

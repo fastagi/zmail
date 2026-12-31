@@ -43,6 +43,9 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useChosenMemberFeatures: () => ({ templates: false }),
 }));
+vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
+  useMailTriageSetting: () => ({ data: undefined }),
+}));
 vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
   useMailTemplates: () => ({ data: [] }),
 }));
@@ -245,8 +248,7 @@ describe('Gmail docked floating composer & recipient chips UX', () => {
     fireEvent.keyDown(input, { key: ';' });
     const badChip = screen.getByText('not-an-email').closest('[data-recipient-chip="true"]');
     expect(badChip).toHaveAttribute('data-invalid', 'true');
-    expect(badChip?.className).toContain('border-destructive/50');
-    expect(badChip?.className).toContain('bg-destructive/10');
+    expect(badChip?.className).toContain('border-destructive');
     expect(badChip?.className).toContain('text-error');
 
     // Backspace on empty input removes the last chip (not-an-email).

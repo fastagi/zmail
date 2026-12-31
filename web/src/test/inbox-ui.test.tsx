@@ -2282,7 +2282,7 @@ describe('inbox keyboard shortcuts', () => {
       press('c');
       expect(await screen.findByLabelText('Message')).toHaveValue('\n\n-- \nBest,\nAda');
       toast.success.mockReset();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
       expect(toast.success).not.toHaveBeenCalled();
     } finally {
@@ -2326,7 +2326,7 @@ describe('inbox keyboard shortcuts', () => {
     const subject = await screen.findByLabelText('Subject');
     fireEvent.change(subject, { target: { value: 'Quarterly numbers' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -2341,7 +2341,7 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: '' } });
     toast.success.mockReset();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(toast.success).not.toHaveBeenCalled();
     press('c');
@@ -2359,7 +2359,7 @@ describe('inbox keyboard shortcuts', () => {
       target: { files: [file] },
     });
     expect(await screen.findByText('must-stay.txt')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(toast.success).toHaveBeenCalledWith(
@@ -2372,7 +2372,7 @@ describe('inbox keyboard shortcuts', () => {
 
     // Removing the file and closing forgets it.
     fireEvent.click(screen.getByRole('button', { name: 'Remove must-stay.txt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     press('c');
     expect(await screen.findByLabelText('Subject')).toHaveValue('With file');
@@ -2403,7 +2403,7 @@ describe('inbox keyboard shortcuts', () => {
         target: { files: [file] },
       });
       expect(await screen.findByText('must-stay.txt')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
       await waitFor(() =>
         expect(toast.success).toHaveBeenCalledWith(
@@ -2435,7 +2435,7 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.change(document.getElementById('mail-compose-files') as HTMLInputElement, {
       target: { files: [new File(['x'], 'lost.pdf')] },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
 
     // A reload keeps the stored draft but not the files this page held.
@@ -2448,7 +2448,7 @@ describe('inbox keyboard shortcuts', () => {
     for (let round = 0; round < 2; round += 1) {
       press('c');
       expect(await screen.findByText(reminder)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     }
 
@@ -2460,7 +2460,7 @@ describe('inbox keyboard shortcuts', () => {
     expect(screen.queryByText(reminder)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove lost.pdf' }));
     expect(screen.queryByText(reminder)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     press('c');
     await screen.findByLabelText('Subject');
@@ -2474,14 +2474,14 @@ describe('inbox keyboard shortcuts', () => {
     press('c');
     const to = await screen.findByLabelText('To');
     await waitFor(() => expect(to).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
 
     const trigger = screen.getAllByRole('button', { name: /Compose/u })[0];
     act(() => trigger.focus());
     fireEvent.click(trigger);
     await waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /Compose/u })[0])
@@ -2550,7 +2550,7 @@ describe('inbox keyboard shortcuts', () => {
     });
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Plan' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(drafts.save).toHaveBeenCalledOnce());
     expect(drafts.save.mock.calls[0]?.[0]).toMatchObject({
       id: null,
@@ -2612,7 +2612,7 @@ describe('inbox keyboard shortcuts', () => {
     drafts.save.mockRejectedValueOnce(new Error('offline'));
     toast.success.mockClear();
     toast.error.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     expect(toast.success).not.toHaveBeenCalled();
 
@@ -2627,7 +2627,7 @@ describe('inbox keyboard shortcuts', () => {
     expect(await screen.findByLabelText('Message')).toHaveValue('Offline edit');
 
     // Once the API takes the close, its text leads again, as another device may change it.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     drafts.body = 'Edited on another device';
     fireEvent.click(viewButton(/^Drafts: 1$/u));

@@ -3,12 +3,18 @@
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
+import { cn } from '@/utils';
 
-/** The Zmail AI mark: a four-point sparkle in the AI violet, used wherever AI wrote something. */
+/** The Zmail AI mark: a four-point sparkle in the accent colour, used wherever AI wrote something. */
 export function AiMark({ className = 'size-3.5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} data-ai-mark="">
-      <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#5B3FD1" />
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={cn('fill-brand', className)}
+      data-ai-mark=""
+    >
+      <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
     </svg>
   );
 }

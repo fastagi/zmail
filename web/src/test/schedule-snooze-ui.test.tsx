@@ -263,10 +263,10 @@ describe('Schedule Send split-button in ComposeDialog', () => {
     });
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'More send options' }));
-    expect(screen.getByText('Tomorrow afternoon (13:00)')).toBeInTheDocument();
-    expect(screen.getByText('Monday morning (09:00)')).toBeInTheDocument();
+    expect(screen.getByText('Tomorrow afternoon')).toBeInTheDocument();
+    expect(screen.getByText('Monday morning')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Tomorrow morning \(09:00\)/u }));
+    fireEvent.click(screen.getByRole('button', { name: /Tomorrow morning/u }));
 
     await waitFor(() => {
       expect(sendSpy).toHaveBeenCalledWith(10, 1, {

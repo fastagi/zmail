@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale } from 'next-intl';
-import { CalendarClock, ChevronDown, Clock } from 'lucide-react';
+import { CalendarClock, ChevronDown } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -97,36 +97,36 @@ export function ScheduleSendMenu({
           disabled={disabled}
           aria-label={t('compose.scheduleSend.trigger')}
           title={t('compose.scheduleSend.title')}
-          className="rounded-l-none border-l border-primary-foreground/25 px-2"
+          className="border-l-block-ink/25 px-2"
         >
           <ChevronDown className="size-4" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align="start"
         side="top"
-        className="w-72 rounded-xl bg-popover p-1.5"
+        collisionPadding={8}
+        className="w-72 max-w-[calc(100vw-1rem)] p-1.5"
       >
-        <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
-          <Clock className="size-3.5" aria-hidden="true" />
-          <span>{t('compose.scheduleSend.title')}</span>
-        </div>
+        <p className="px-2.5 py-1.5 label-mono text-text-muted">
+          {t('compose.scheduleSend.title')}
+        </p>
         <div className="flex flex-col gap-0.5">
           {presets.map(preset => (
             <button
               key={preset.key}
               type="button"
               onClick={() => pickPreset(preset.date)}
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-ring"
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-text-main hover:bg-row-hover focus-ring max-sm:min-h-11"
             >
-              <span className="font-medium text-foreground">{preset.label}</span>
-              <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+              <span>{preset.label}</span>
+              <span className="shrink-0 label-mono text-text-muted">
                 {formatPresetPreview(preset.date, locale)}
               </span>
             </button>
           ))}
         </div>
-        <div className="my-1 border-t border-border/60" />
+        <div className="my-1 border-t border-border-main" />
         {showCustom ? (
           <div className="space-y-2 px-2 py-1.5">
             <input
@@ -138,10 +138,10 @@ export function ScheduleSendMenu({
                 setCustomValue(event.target.value);
                 setCustomError(false);
               }}
-              className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-ring"
+              className="h-8 w-full rounded-md border border-border-main bg-bg-surface px-2 text-[13px] text-text-main focus-ring"
             />
             {customError ? (
-              <p role="alert" className="text-[11px] text-error">
+              <p role="alert" className="text-xs text-error">
                 {t('compose.scheduleSend.customInvalid')}
               </p>
             ) : null}
@@ -166,9 +166,9 @@ export function ScheduleSendMenu({
           <button
             type="button"
             onClick={openCustomPicker}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-text-main hover:bg-row-hover focus-ring max-sm:min-h-11"
           >
-            <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <CalendarClock className="size-3.5 text-text-muted" aria-hidden="true" />
             <span>{t('compose.scheduleSend.customToggle')}</span>
           </button>
         )}
