@@ -43,6 +43,7 @@ export type MailboxErrorKey =
   | 'errors.mailboxNotFound'
   | 'errors.messageInvalid'
   | 'errors.messageNotFound'
+  | 'errors.messageTooLarge'
   | 'errors.organizationNotFound'
   | 'errors.organizationSuspended'
   | 'errors.createDenied'
@@ -115,6 +116,7 @@ const errorKeys: Partial<Record<string, MailboxErrorKey>> = {
   [ApiErrorCode.MAILBOX_SEND_LIMIT_REACHED]: 'errors.sendLimitReached',
   [ApiErrorCode.MAILBOX_SENDING_PAUSED]: 'errors.sendingPaused',
   [ApiErrorCode.MAILBOX_DELIVERY_FAILED]: 'errors.deliveryFailed',
+  [ApiErrorCode.MAILBOX_MESSAGE_TOO_LARGE]: 'errors.messageTooLarge',
   [ApiErrorCode.MAILBOX_SENDER_NOT_CONFIGURED]: 'errors.senderNotConfigured',
   [ApiErrorCode.MAILBOX_BROADCAST_NOT_FOUND]: 'errors.broadcastNotFound',
   [ApiErrorCode.MAILBOX_BROADCAST_INVALID]: 'errors.broadcastInvalid',
@@ -233,6 +235,7 @@ export function isStoredSendFailure(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.errorCode === ApiErrorCode.MAILBOX_DELIVERY_FAILED ||
+      error.errorCode === ApiErrorCode.MAILBOX_MESSAGE_TOO_LARGE ||
       error.errorCode === ApiErrorCode.MAILBOX_SENDER_NOT_CONFIGURED)
   );
 }

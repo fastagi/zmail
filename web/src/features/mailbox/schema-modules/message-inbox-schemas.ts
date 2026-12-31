@@ -35,8 +35,13 @@ export const MAIL_TRASH_RETENTION_DAYS = 30;
 export const MAIL_STATS_DEFAULT_DAYS = 7;
 export const MAIL_STATS_MAX_DAYS = 90;
 export const MAIL_MAX_ATTACHMENTS = 10;
-/** Decoded size of all attachments of one message. */
-export const MAIL_ATTACHMENTS_MAX_BYTES = 4 * 1_024 * 1_024;
+/** Decoded size of all attachments a sender puts on one message. */
+export const MAIL_ATTACHMENTS_MAX_BYTES = 25 * 1_024 * 1_024;
+/**
+ * The largest single file a message can hold: inbound mail is bounded by its raw size (40 MiB),
+ * not by the sender-side total, so a received file may be larger than what can be sent.
+ */
+export const MAIL_ATTACHMENT_DOWNLOAD_MAX_BYTES = 40 * 1_024 * 1_024;
 export const MAIL_ATTACHMENT_NAME_MAX_LENGTH = 255;
 export const MAIL_ATTACHMENT_TYPE_MAX_LENGTH = 127;
 
@@ -322,7 +327,7 @@ export function base64DecodedLength(content: string): number | null {
 
 /**
  * The contract's limits for files to send: at most 10, each with a usable name and base64 content,
- * all together at most 4 MiB decoded. Returns false for files the API would answer with
+ * all together at most 25 MiB decoded. Returns false for files the API would answer with
  * `MAILBOX.MESSAGE_INVALID`.
  */
 export function attachmentsWithinLimits(

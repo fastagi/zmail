@@ -132,6 +132,7 @@ const (
 	CodeMailSendLimitReached            = "MAILBOX.SEND_LIMIT_REACHED"
 	CodeMailSendingPaused               = "MAILBOX.SENDING_PAUSED"
 	CodeMailDeliveryFailed              = "MAILBOX.DELIVERY_FAILED"
+	CodeMailMessageTooLarge             = "MAILBOX.MESSAGE_TOO_LARGE"
 	CodeMailIdempotencyConflict         = "MAILBOX.IDEMPOTENCY_CONFLICT"
 	CodeMailIdempotencyKeyInvalid       = "MAILBOX.IDEMPOTENCY_KEY_INVALID"
 	CodeMailSendInProgress              = "MAILBOX.SEND_IN_PROGRESS"

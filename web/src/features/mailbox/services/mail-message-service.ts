@@ -78,6 +78,12 @@ interface ListLogOptions extends MailLogFilters {
   perPage?: number;
 }
 
+/**
+ * A send with files, and a file download, last as long as the connection needs; other requests
+ * keep the client's 30 s.
+ */
+const LARGE_MAIL_TIMEOUT_MS = 600_000;
+
 /** Messages, unified inbox, log, stats, attachments, threads, folders, and labels. */
 export const mailMessageService = {
   /**
@@ -289,6 +295,7 @@ export const mailMessageService = {
       {
         headers: organizationHeaders(organizationId),
         responseType: 'blob',
+        timeout: LARGE_MAIL_TIMEOUT_MS,
       }
     );
     if (!(value instanceof Blob) || value.size !== attachment.size) throw invalidResponse();
@@ -329,13 +336,26 @@ export const mailMessageService = {
   async send(
     organizationId: number,
     mailboxId: number,
-    input: SendMailMessageInput
+    input: SendMailMessageInput,
+    options: { onUploadProgress?: (fraction: number) => void } = {}
   ): Promise<MailMessage> {
     validId(mailboxId);
+    const { onUploadProgress } = options;
     const value = await request.post<unknown, SendMailMessageInput>(
       `/mailboxes/${mailboxId}/messages`,
       input,
-      { headers: organizationHeaders(organizationId) }
+      {
+        headers: organizationHeaders(organizationId),
+        // Up to 36 MiB travels in this one request, and the API then hands it to the provider.
+        timeout: LARGE_MAIL_TIMEOUT_MS,
+        ...(onUploadProgress
+          ? {
+              onUploadProgress: event => {
+                if (event.total) onUploadProgress(Math.min(1, event.loaded / event.total));
+              },
+            }
+          : {}),
+      }
     );
     return parseMailMessage(value);
   },

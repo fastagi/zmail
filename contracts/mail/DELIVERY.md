@@ -954,7 +954,7 @@ status (`last_event`). Every recipient event is idempotent by SNS message ID and
 ## Inbound Delivery
 
 `POST /v1/inbound-mail-messages` carries one raw RFC 5322 message (`Content-Type: message/rfc822`,
-at most 5 MiB) and two headers:
+at most 40 MiB) and two headers:
 
 | Header | Value |
 |---|---|
@@ -972,7 +972,8 @@ so an unsigned caller cannot learn which addresses exist.
 | Same message already stored for this mailbox | `200` `{ "id", "duplicate": true }` | Accept |
 | Missing, stale, or wrong signature | `401 MAILBOX.INBOUND_SIGNATURE_INVALID` | Temporary failure |
 | No mailbox has the recipient address | `404 MAILBOX.RECIPIENT_NOT_FOUND` | Reject (bounce) |
-| Larger than 5 MiB | `413 MAILBOX.INBOUND_TOO_LARGE` | Reject (bounce) |
+| Larger than 40 MiB | `413 MAILBOX.INBOUND_TOO_LARGE` | Reject (bounce) |
+| The API has no room for another large body within 10 seconds | `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After` | Temporary failure |
 | Not a parseable message with a sender | `422 MAILBOX.INBOUND_UNPARSEABLE` | Reject (bounce) |
 | No inbound secret configured | `503 MAILBOX.INBOUND_DISABLED` | Temporary failure |
 

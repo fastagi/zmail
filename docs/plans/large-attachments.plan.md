@@ -56,11 +56,11 @@ delivery with `MAILBOX.INBOUND_TOO_LARGE`.
 | R3 | `mailbox.MaxInboundBytes` = 40 MiB (41 943 040) raw. Inbound files are never cut by size: the inbound parser bounds attachments by `MaxInboundBytes`, because raw mail of that size can carry slightly more than 25 MiB decoded. A sender-side request that reuses such files (forward) is still held to R2. |
 | R4 | `domain.MailClientMaxSourceBytes` = 40 MiB and `domain.MailClientMaxSubmissionBytes` = 40 MiB. A submission is still parsed strictly: more than 25 MiB of attachments answers `552 5.3.4`. |
 | R5 | External mail sync keeps a 5 MiB bound through its own constant `externalMailMaxMessageBytes`; it no longer follows `MaxInboundBytes`. |
-| R6 | The global API body limit stays 10 MiB (`MIDDLEWARE_BODY_LIMIT_MB`). Only the two send routes (36 MiB) and the two inbound routes (40 MiB) raise it, with a new route middleware `middleware.RaiseBodyLimit(n)`. The global middleware refuses a declared length above `middleware.MaxRaisedBodyLimit` (64 MiB) at once; a declared length between the global limit and that ceiling on a route that does not raise it is cut at the global limit when read and answers `413 COMMON.REQUEST_TOO_LARGE` as before. |
-| R7 | The same four routes share one process-wide byte budget, `MAILBOX_LARGE_BODY_BUDGET_MB` (default 128, range 40 to 4096). A request whose body is larger than 1 MiB takes its declared length from the budget before the body is read and returns it when the handler ends. A request that cannot get its share within 10 s answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`. This bounds memory whatever the number of concurrent large sends or deliveries. |
+| R6 | The global API body limit stays 10 MiB (`MIDDLEWARE_BODY_LIMIT_MB`). Only the two send routes (36 MiB) and the two inbound routes raise it. They are registered by method and path pattern in `middleware.DefaultLargeBodyRoutes` (`LargeBodyRoutes.Allow`), which the global body limit middleware consults for the matched route; no route can be raised past `middleware.MaxRaisedBodyLimit` (64 MiB). The inbound routes are registered at that ceiling so the handler, not the middleware, refuses a message over 40 MiB with its own code. Every other route refuses a declared length above the global limit at once with `413 COMMON.REQUEST_TOO_LARGE`, as before. A first draft used a route middleware (`RaiseBodyLimit`); the end-to-end run showed it cannot work, because this router runs route middleware inside the route's handler. |
+| R7 | The same four routes share one process-wide byte budget, `MAILBOX_LARGE_BODY_BUDGET_MB` (default 64, range 40 to 4096; lowered from the first draft's 128 after measurement: ten concurrent sends and deliveries at the limits peaked near 1 GiB of API memory with 128 and near 500 MiB with 64). The four routes are registered in `middleware.DefaultLargeBodyRoutes`, and the global body limit middleware applies both their limit and the budget, because route middleware in this router runs inside the route's handler and cannot hold anything for the length of the request. A request whose body is larger than 1 MiB takes its declared length from the budget before the body is read and returns it when the request is done. A request that cannot get its share within 10 s answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`. This bounds memory whatever the number of concurrent large sends or deliveries. |
 | R8 | Providers have their own caps: Cloudflare Email Sending 25 MiB per encoded message, Amazon SES 40 MB (40 000 000 bytes) per encoded message. Each transport measures the encoded message before any network call and refuses a larger one with `transport.message_too_large` (permanent, never uploaded). Under the `cloudflare_then_ses` and `round_robin` policies the other provider is tried, as for a quota refusal. When no provider can carry it the message is stored `failed` with that failure code and the request answers `413 MAILBOX.MESSAGE_TOO_LARGE`. With Cloudflare alone the practical ceiling is about 18 MiB of files; the contract says so. |
 | R9 | One provider call gets the configured `MAILBOX_REQUEST_TIMEOUT` plus one second per MiB of request payload, still inside the request deadline (180 s by default). |
-| R10 | IMAP gateway: the count of concurrently held sources (`MaxSourceFetches`, 32) is joined by a byte budget (`SourceBudgetBytes`, default 256 MiB) taken by the message's recorded size; the source cache stays 64 MiB. SMTP gateway: concurrent `DATA` bodies share a byte budget of 256 MiB. |
+| R10 | IMAP gateway: the count of concurrently held sources (`DefaultMaxSourceFetches`) drops from 32 to 8, which bounds held sources at 320 MiB at the 40 MiB limit without a second mechanism; the source cache stays 64 MiB. SMTP gateway: concurrent `DATA` bodies share a byte budget of 256 MiB, taken by the declared `SIZE` (the whole limit when none is declared). |
 | R11 | Migration `2026_12_31_090000_raise_mail_size_limits`: the `mail_message_sources` size CHECK goes from 5 242 880 to 41 943 040, and `mail_attachments.content` and `mail_message_sources.raw` are set to `STORAGE EXTERNAL`. No row is rewritten and no backfill is needed. |
 | R12 | Web: `MAIL_ATTACHMENTS_MAX_BYTES` = 25 MiB, send body limit 36 MiB, attachment download limit 40 MiB (R3), the send and download routes use the 120 s upstream timeout, the browser send request has a 10 minute timeout and reports upload progress, shown as a percentage on the send control. Copy: `compose.attachHint` says 25 MB in both locales; `MAILBOX.MESSAGE_TOO_LARGE` gets its own message. |
 | R13 | Edge worker `MAX_RAW_BYTES` = 25 MiB: Cloudflare Email Routing itself refuses larger mail, and a Worker has 128 MB of memory. Edges without that cap (the signed inbound route called directly, SES inbound) may deliver up to 40 MiB. |
@@ -76,7 +76,7 @@ Each consideration:
 |---|---|---|
 | Memory per request | A send holds the JSON body (34 MiB at the limit), the decoded files (25), the provider payload (34 to 46) and the driver's write buffer (25). A download holds the file once. None of this depends on where the bytes rest: the provider APIs take one in-memory payload and sending is synchronous. R7 and R10 bound the total. | The same buffers, minus the driver's write buffer. Streaming a download would save one copy of at most 40 MiB. |
 | Backup size | `pg_dump` carries every byte, as today; a deployment with much large mail has a larger dump and more WAL. The backup tool already verifies attachment digests in SQL. | Smaller dump, but the backup then needs a second, non-transactional artifact (the object root or bucket) and a consistency rule between the two. |
-| IMAP gateway cache | Unchanged design; the bound moves from a count to a count plus bytes (R10). A source read from `bytea` with `STORAGE EXTERNAL` can later be sliced in SQL for partial fetches. | Same cache; partial fetch would use ranged reads. |
+| IMAP gateway cache | Unchanged design; the count of concurrently held sources is lowered (R10). A source read from `bytea` with `STORAGE EXTERNAL` can later be sliced in SQL for partial fetches. | Same cache; partial fetch would use ranged reads. |
 | Migration of existing rows | None. The CHECK is widened; rows are untouched. | Every existing row must be copied out and verified, with a dual-read period. |
 | Deletion and consistency | One transaction; foreign keys cascade. | Message deletion cascades in SQL in six places and through foreign keys; object deletion would need a tombstone table, a worker, and a reconciliation job (`ObjectStore` has no listing). |
 | Deployment | No new dependency. Self-host Compose and the current production have `OBJECT_STORAGE_DRIVER=disabled`. | Every mailbox deployment must configure and back up an object store first; a release that requires it cannot roll out without operator action. |
@@ -112,7 +112,7 @@ Browser            Web BFF                 API                         Provider
   | encode files      |                       |                            |
   | JSON <= 36 MiB -->| length check (36 MiB) |                            |
   |  (progress)       | shape check           |                            |
-  |                   | forward, 120 s ------>| RaiseBodyLimit(36 MiB)     |
+  |                   | forward, 120 s ------>| large route, 36 MiB        |
   |                   |                       | take byte budget (R7)      |
   |                   |                       | bind, decode, validate R2  |
   |                   |                       | tx: lane lock, quota,      |
@@ -138,7 +138,7 @@ Browser            Web BFF                 API                         Provider
 
 ### 4.2 Receive large inbound mail
 
-1. The edge posts the raw message with its signature headers. `RaiseBodyLimit(40 MiB)` and the
+1. The edge posts the raw message with its signature headers. The route's registered limit and the
    byte budget run first.
 2. The handler reads at most 40 MiB + 1 byte; more is `413 MAILBOX.INBOUND_TOO_LARGE`.
 3. The service verifies the signature, parses the message, and stores the message, its files, and
@@ -356,8 +356,8 @@ Not applicable: new schedules, leases, or retries.
 ## 12. Security, Privacy, and Audit
 
 - Abuse: the larger unauthenticated read on the inbound routes is bounded by R6 (40 MiB per
-  request) and R7 (128 MiB per process by default). The send routes raise the limit only after
-  authentication.
+  request) and R7 (64 MiB per process by default). The larger limit of the send routes applies before
+  authentication, but nothing of the body is read until the handler binds it, after authentication.
 - No new personal data, secret, storage key, or public DTO field. File content never appears in
   logs: GORM runs with parameterized-query logging and the transports log codes only.
 - Downloads stay opaque (`application/octet-stream`, `nosniff`, sandbox CSP).
@@ -383,7 +383,7 @@ Not applicable: new schedules, leases, or retries.
 | Attachment total at, and one byte over, 25 MiB | `attachment_test.go` unit test |
 | Inbound parse keeps a 25 MiB file; strict parse refuses over 25 MiB | `mime` unit tests |
 | Inbound raw at and over 40 MiB | Service and handler tests |
-| `RaiseBodyLimit`, ceiling, budget wait and `503` | Middleware unit tests |
+| `LargeBodyRoutes`, ceiling, budget wait and `503` | Middleware unit tests |
 | Provider caps, failover on too-large, payload-scaled timeout | `mailtransport` unit tests |
 | `transport.message_too_large` maps to `413 MAILBOX.MESSAGE_TOO_LARGE` | Service and error-mapping tests |
 | Migration Up/Down, CHECK accepts 40 MiB and refuses more, golden schema | Disposable PostgreSQL |
@@ -400,7 +400,7 @@ Commands: `go test ./internal/modules/mailbox/... ./internal/infra/mailtransport
 
 ## 15. Delivery Plan
 
-1. **API limits and safety** (critical path): constants, `RaiseBodyLimit` and budget, routes,
+1. **API limits and safety** (critical path): constants, `LargeBodyRoutes` and budget, routes,
    transports (caps, failover, timeout), error code, gateways, migration and golden schema, tests.
 2. **Contracts**: the four mail contracts, `openapi.yaml`, generated types, `contract-check`.
 3. **Web**: constants, BFF limits and timeouts, progress, copy, tests.

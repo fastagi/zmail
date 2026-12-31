@@ -98,7 +98,8 @@ func newCloudflare(cfg config.MailboxConfig, client httpDoer, baseURL string) *C
 		timeout = config.DefaultMailboxRequestTimeout
 	}
 	if client == nil {
-		client = &http.Client{Timeout: timeout}
+		// Every request carries its own deadline, which grows with the payload.
+		client = &http.Client{}
 	}
 	endpoint := strings.TrimRight(baseURL, "/") + "/accounts/" +
 		url.PathEscape(strings.TrimSpace(cfg.CloudflareAccountID)) + "/email/sending/send"
@@ -115,6 +116,9 @@ func newCloudflare(cfg config.MailboxConfig, client httpDoer, baseURL string) *C
 func (c *Cloudflare) Send(ctx context.Context, mail Message) (Result, error) {
 	if c == nil || c.token == "" || c.client == nil {
 		return Result{}, ErrNotConfigured
+	}
+	if cloudflareMessageSize(mail) > CloudflareMaxMessageBytes {
+		return Result{}, tooLarge()
 	}
 	body := cloudflareSendRequest{
 		From:    cloudflareAddress{Address: mail.FromAddress, Name: mail.FromName},
@@ -143,7 +147,7 @@ func (c *Cloudflare) Send(ctx context.Context, mail Message) (Result, error) {
 		return Result{}, fmt.Errorf("encode mail request: %w", err)
 	}
 
-	requestContext, cancel := context.WithTimeout(ctx, c.timeout)
+	requestContext, cancel := context.WithTimeout(ctx, payloadTimeout(c.timeout, len(payload)))
 	defer cancel()
 	request, err := http.NewRequestWithContext(requestContext, http.MethodPost, c.endpoint, bytes.NewReader(payload))
 	if err != nil {
@@ -300,4 +304,18 @@ func isCloudflareQuotaError(errs []cloudflareAPIError) bool {
 		}
 	}
 	return false
+}
+
+// cloudflareMessageOverhead allows for the headers and part boundaries of the message Cloudflare
+// builds from a send request.
+const cloudflareMessageOverhead = 8 << 10
+
+// cloudflareMessageSize estimates the encoded message Cloudflare builds from a send request: the
+// files as base64 parts, the bodies as base64 at worst, and the headers.
+func cloudflareMessageSize(mail Message) int {
+	size := cloudflareMessageOverhead + encodedBase64Size(len(mail.TextBody)) + encodedBase64Size(len(mail.HTMLBody))
+	for _, attachment := range mail.Attachments {
+		size += encodedBase64Size(len(attachment.Content)) + len(attachment.Filename) + 512
+	}
+	return size
 }

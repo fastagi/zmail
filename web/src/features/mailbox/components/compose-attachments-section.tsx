@@ -257,6 +257,40 @@ export function ComposeDropOverlay() {
   );
 }
 
+/** Below this many encoded bytes a send finishes too quickly for progress to help. */
+const UPLOAD_PROGRESS_MIN_BYTES = 1_024 * 1_024;
+
+/** True when the files of a send are large enough to report upload progress for. */
+export function sendNeedsUploadProgress(
+  attachments: readonly { content: string }[] | undefined
+): boolean {
+  const encoded = (attachments ?? []).reduce((total, file) => total + file.content.length, 0);
+  return encoded >= UPLOAD_PROGRESS_MIN_BYTES;
+}
+
+/**
+ * Shows the upload of a large send as one toast that counts up. `report` takes the uploaded
+ * fraction (0 to 1); `done` removes the toast once the send has settled.
+ */
+export function createUploadProgressToast(label: (percent: number) => string): {
+  report: (fraction: number) => void;
+  done: () => void;
+} {
+  let toastId: string | number | undefined;
+  let shown = -1;
+  return {
+    report: fraction => {
+      const percent = Math.max(0, Math.min(100, Math.floor(fraction * 100)));
+      if (percent === shown) return;
+      shown = percent;
+      toastId = toast.loading(label(percent), toastId === undefined ? undefined : { id: toastId });
+    },
+    done: () => {
+      if (toastId !== undefined) toast.dismiss(toastId);
+    },
+  };
+}
+
 /** Encodes forwarded and newly chosen attachments into base64 send payloads. */
 export async function encodeComposeAttachments({
   organizationId,

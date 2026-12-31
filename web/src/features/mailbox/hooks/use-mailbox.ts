@@ -192,8 +192,14 @@ export function useMailMessage(
 export function useSendMailMessage(organizationId: number, mailboxId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: SendMailMessageInput) =>
-      mailboxService.send(organizationId, mailboxId, input),
+    // `onUploadProgress` is told the uploaded fraction (0 to 1); it is not part of the message.
+    mutationFn: ({
+      onUploadProgress,
+      ...input
+    }: SendMailMessageInput & { onUploadProgress?: (fraction: number) => void }) =>
+      onUploadProgress
+        ? mailboxService.send(organizationId, mailboxId, input, { onUploadProgress })
+        : mailboxService.send(organizationId, mailboxId, input),
     meta: LOCAL_ERROR_HANDLING_META,
     // A reply joins the thread it answers.
     onSettled: () => invalidateMail(queryClient, organizationId, mailboxId, true),

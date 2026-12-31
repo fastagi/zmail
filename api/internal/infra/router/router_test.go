@@ -35,3 +35,23 @@ func TestRouteConstraintFailureUsesUnifiedErrorResponse(t *testing.T) {
 	assert.Equal(t, response.ErrorCodeNotFound, body.ErrorCode)
 	assert.Equal(t, "Invalid parameter: id", body.Message)
 }
+
+// TestRoutePathIsThePatternGinMatches: modules name a route to other infrastructure (the large
+// body registry) by Method and Path, which must equal what gin reports for a matched request.
+func TestRoutePathIsThePatternGinMatches(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	var matched string
+	var route *Route
+	New(engine).Group("/v1", func(v1 *Router) {
+		v1.Group("", func(auth *Router) {
+			route = auth.POST("/mailboxes/:mailbox_id/messages", func(c *gin.Context) {
+				matched = c.Request.Method + " " + c.FullPath()
+			}).Name("messages.store").WhereNumber("mailbox_id")
+		})
+	})
+	engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/mailboxes/7/messages", nil))
+	if got := route.Method() + " " + route.Path(); got != matched || matched != "POST /v1/mailboxes/:mailbox_id/messages" {
+		t.Fatalf("route = %q, gin matched %q", got, matched)
+	}
+}

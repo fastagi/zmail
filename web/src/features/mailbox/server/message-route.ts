@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { apiNoContentResponse } from '@/app/api/_shared/success-response';
-import { MAIL_ATTACHMENTS_MAX_BYTES } from '@/features/mailbox/schemas';
+import { MAIL_ATTACHMENT_DOWNLOAD_MAX_BYTES } from '@/features/mailbox/schemas';
 import {
   mockMailboxStore,
   type MockMessageChange,
@@ -15,6 +15,7 @@ import {
   resolveMailboxMutationRoute,
   viewerOf,
   jsonObject,
+  LARGE_MAIL_UPSTREAM_TIMEOUT_MS,
   routeIdOrZero,
   idList,
   boundedString,
@@ -31,7 +32,7 @@ import {
 const maxMessageChangeBodyBytes = 16 * 1_024;
 
 // The largest download the API can answer, with room for nothing else.
-const maxAttachmentDownloadBytes = MAIL_ATTACHMENTS_MAX_BYTES;
+const maxAttachmentDownloadBytes = MAIL_ATTACHMENT_DOWNLOAD_MAX_BYTES;
 
 export async function getMailMessageRoute(
   request: Request,
@@ -81,6 +82,7 @@ export async function downloadMailAttachmentRoute(
       organizationId: String(target.organizationId),
       responseType: 'binary',
       maxResponseBytes: maxAttachmentDownloadBytes,
+      timeoutMs: LARGE_MAIL_UPSTREAM_TIMEOUT_MS,
     });
   }
   const result = mockMailboxStore.attachment(

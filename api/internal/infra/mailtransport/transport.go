@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/fastagi/zmail/api/internal/infra/config"
 )
@@ -60,6 +61,43 @@ type Error struct {
 	StatusCode int
 	// RateLimited tells that the provider rejected the send due to rate limiting or quota limits.
 	RateLimited bool
+	// TooLarge tells that the message is larger than this provider carries. It was measured before
+	// any upload, so nothing was sent and a provider with a higher limit may still take it.
+	TooLarge bool
+}
+
+// FailureMessageTooLarge is the failure code of a message no allowed provider can carry.
+const FailureMessageTooLarge = "transport.message_too_large"
+
+// Encoded message sizes the providers accept, attachments and MIME encoding included.
+const (
+	// CloudflareMaxMessageBytes is Cloudflare Email Sending's total message size limit.
+	CloudflareMaxMessageBytes = 25 << 20
+	// SESMaxMessageBytes is Amazon SES v2's limit, read as decimal megabytes to stay inside it.
+	SESMaxMessageBytes = 40_000_000
+)
+
+// tooLarge is the refusal of a message measured to exceed a provider's limit.
+func tooLarge() *Error {
+	return &Error{Code: FailureMessageTooLarge, Permanent: true, TooLarge: true}
+}
+
+// IsTooLarge reports whether err says the message exceeds what the provider carries.
+func IsTooLarge(err error) bool {
+	var transportErr *Error
+	return errors.As(err, &transportErr) && transportErr != nil && transportErr.TooLarge
+}
+
+// payloadTimeout extends a provider call's base timeout by one second per MiB of request
+// payload, so a large message is not cut off mid-upload on a slow link.
+func payloadTimeout(base time.Duration, payloadBytes int) time.Duration {
+	return base + time.Duration(payloadBytes>>20)*time.Second
+}
+
+// encodedBase64Size is the size of content as a base64 MIME part body with CRLF line breaks.
+func encodedBase64Size(contentBytes int) int {
+	encoded := (contentBytes + 2) / 3 * 4
+	return encoded + (encoded/mimeBase64LineLength+1)*2
 }
 
 func (e *Error) Error() string {
@@ -71,8 +109,12 @@ func (e *Error) Error() string {
 
 // FailoverEligible reports whether this error is safe and appropriate to fail over to a secondary
 // transport: the primary provider definitively rejected the send with a rate-limit/quota error or
-// a 5xx server failure, so it did not accept the message.
+// a 5xx server failure, so it did not accept the message. A message measured too large for the
+// primary was never uploaded, so the alternate may take it too.
 func (e *Error) FailoverEligible() bool {
+	if e != nil && e.TooLarge {
+		return true
+	}
 	return e != nil && e.Responded &&
 		(e.RateLimited || e.StatusCode == http.StatusTooManyRequests || (e.StatusCode >= 500 && e.StatusCode < 600))
 }

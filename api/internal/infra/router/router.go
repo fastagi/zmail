@@ -37,6 +37,12 @@ func (r *Route) Name(name string) *Route {
 	return r
 }
 
+// Method is the HTTP method the route was registered with.
+func (r *Route) Method() string { return r.method }
+
+// Path is the route's full path pattern, with the prefixes of its groups.
+func (r *Route) Path() string { return r.path }
+
 // Middleware adds middleware to this specific route
 func (r *Route) Middleware(middleware ...Middleware) *Route {
 	r.middleware = append(r.middleware, middleware...)

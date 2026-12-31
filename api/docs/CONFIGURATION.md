@@ -272,7 +272,7 @@ warning at boot that names the problem, never the values. See
 
 The optional `mailbox` starter requires the `organization` starter and reads `MAILBOX_DOMAIN`, `MAILBOX_PROVIDER`,
 `MAILBOX_CLOUDFLARE_ACCOUNT_ID`, `MAILBOX_CLOUDFLARE_API_TOKEN`, `MAILBOX_REQUEST_TIMEOUT`,
-`MAILBOX_INBOUND_SECRET`, `MAILBOX_DAILY_SEND_LIMIT`, `MAILBOX_DAILY_BROADCAST_LIMIT`,
+`MAILBOX_INBOUND_SECRET`, `MAILBOX_LARGE_BODY_BUDGET_MB`, `MAILBOX_DAILY_SEND_LIMIT`, `MAILBOX_DAILY_BROADCAST_LIMIT`,
 `MAILBOX_DAILY_TRANSACTIONAL_LIMIT`, `MAILBOX_MAX_PER_ORGANIZATION`, `MAILBOX_PUBLIC_URL`,
 `MAILBOX_CUSTOM_DOMAINS_ENABLED`, `MAILBOX_CLOUDFLARE_EMAIL_WORKER`,
 `MAILBOX_MAX_ZONES_PER_ORGANIZATION`, `MAILBOX_TRANSACTIONAL_ENABLED`,
@@ -292,6 +292,7 @@ validated only when the starter is selected.
 | `MAILBOX_SES_ENDPOINT` | regional AWS endpoint | Optional endpoint override. Production requires HTTPS. |
 | `MAILBOX_SES_SNS_TOPIC_ARN` | empty | Exact SNS topic ARN accepted by `POST /v1/mail-delivery-events/ses`. Empty disables the callback. |
 | `MAILBOX_REQUEST_TIMEOUT` | `15s` | Bounds one provider call; greater than 0 and at most `60s`. |
+| `MAILBOX_LARGE_BODY_BUDGET_MB` | `64` | Megabytes of large request bodies (over 1 MiB: sends with attachments, inbound deliveries) the API holds in memory at once; 40 to 4096. A request that finds no room within 10 seconds answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`. Handling a body takes about five times its size in memory for a moment (measured: ten concurrent sends and deliveries at the limits peak near 500 MiB of API memory with `64`, and near 1 GiB with `128`). Keep it at about one sixteenth of the API's memory: `64` for 1 GiB, which admits one message at the limit at a time, `128` for 2 GiB. |
 | `MAILBOX_INBOUND_SECRET` | empty | Shared secret of at least 32 characters that signs deliveries from the mail edge. Empty keeps inbound mail disabled. |
 | `MAIL_APP_PASSWORD_PEPPER` | empty | Secret of at least 32 characters that keys the HMAC-SHA256 of every mail client password (see `contracts/MAILBOXES.md`, Mail Client Access). No default, also outside production: empty keeps creating mail client passwords off. Changing it makes every existing password stop working. |
 | `MAIL_GATEWAY_PUBLIC_IMAP_HOST`, `MAIL_GATEWAY_PUBLIC_IMAP_PORT` | `imap.zmail.im`, `993` | The IMAP server the console shows members for their mail apps; a host name and a port from 1 to 65535. |

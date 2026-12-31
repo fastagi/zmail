@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseOptionalWebFeatures } from '@/config/optional-features';
+import { MAIL_ATTACHMENTS_MAX_BYTES } from '@/features/mailbox/schemas';
 
 const cookieStore = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 const getSessionUser = vi.hoisted(() => vi.fn());
@@ -872,7 +873,8 @@ describe('mailbox browser route boundary', () => {
     const route = await loadRoute();
     const mailbox = (await (await create(route, { local_part: 'hello' })).json()).data;
     const valid = { to: ['bob@example.com'], subject: 'Hi', text: 'Body' };
-    const half = base64('x'.repeat(2 * 1_024 * 1_024 + 1));
+    // Two files of half the limit plus one byte each: 25 MiB + 2 bytes in total.
+    const half = base64('x'.repeat(MAIL_ATTACHMENTS_MAX_BYTES / 2 + 1));
 
     for (const attachments of [
       Array.from({ length: 11 }, () => ({ filename: 'a.txt', content: base64('a') })),

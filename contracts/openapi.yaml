@@ -4949,7 +4949,7 @@ paths:
             schema:
               type: string
               format: binary
-              maxLength: 5242880
+              maxLength: 41943040
       responses:
         '200':
           description: The message was already stored by an earlier delivery.
@@ -4976,7 +4976,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: The raw message exceeds 5 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
+          description: The raw message exceeds 40 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
           content:
             application/json:
               schema:
@@ -7943,7 +7943,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          $ref: '#/components/responses/RequestTooLarge'
+          description: The request body exceeds 36 MiB (`COMMON.REQUEST_TOO_LARGE`), or the message is larger than
+            any configured mail provider carries (`MAILBOX.MESSAGE_TOO_LARGE`); that message is kept with
+            status `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: A field failed validation, the recipients, subject, body, or reply reference are
             unusable (`MAILBOX.MESSAGE_INVALID`), the `Idempotency-Key` is not 1 to 255 printable
@@ -8919,7 +8925,7 @@ paths:
             schema:
               type: string
               format: binary
-              maxLength: 5242880
+              maxLength: 41943040
       responses:
         '200':
           description: The message was already stored by an earlier delivery.
@@ -8946,7 +8952,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: The raw message exceeds 5 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
+          description: The raw message exceeds 40 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
           content:
             application/json:
               schema:
@@ -9033,7 +9039,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          $ref: '#/components/responses/RequestTooLarge'
+          description: The request body exceeds 36 MiB (`COMMON.REQUEST_TOO_LARGE`), or the message is larger than
+            any configured mail provider carries (`MAILBOX.MESSAGE_TOO_LARGE`); that message is kept with
+            status `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: A field failed validation, the message is unusable (`MAILBOX.MESSAGE_INVALID`), the
             `Idempotency-Key` is malformed (`MAILBOX.IDEMPOTENCY_KEY_INVALID`), or the template is
@@ -12694,6 +12706,7 @@ components:
         - MAILBOX.SEND_LIMIT_REACHED
         - MAILBOX.SENDING_PAUSED
         - MAILBOX.DELIVERY_FAILED
+        - MAILBOX.MESSAGE_TOO_LARGE
         - MAILBOX.SENDER_NOT_CONFIGURED
         - MAILBOX.INBOUND_DISABLED
         - MAILBOX.INBOUND_SIGNATURE_INVALID
@@ -21018,7 +21031,7 @@ components:
           type: integer
           description: Size in bytes.
           minimum: 0
-          maximum: 4194304
+          maximum: 41943040
     MailAttachmentInput:
       type: object
       additionalProperties: false
@@ -21036,7 +21049,7 @@ components:
           maxLength: 127
         content:
           type: string
-          description: The file as standard base64. All files of a message decode to at most 4 MiB.
+          description: The file as standard base64. All files of a message decode to at most 25 MiB.
           minLength: 1
 
     MailBroadcastStatus:

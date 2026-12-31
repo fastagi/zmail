@@ -20,10 +20,9 @@ const (
 	MaxMailBodyBytes = 256 * 1024
 	// MaxMailAttachments bounds the attachments of one message.
 	MaxMailAttachments = 10
-	// MaxMailAttachmentBytes bounds the decoded size of all attachments of one message. It is
-	// larger than what a maximum-size inbound message can carry, so inbound attachments are
-	// never cut by size.
-	MaxMailAttachmentBytes = 4 * 1024 * 1024
+	// MaxMailAttachmentBytes bounds the decoded size of all attachments a sender puts on one
+	// message. Inbound mail is bounded by its raw size instead, so its attachments are never cut.
+	MaxMailAttachmentBytes = 25 * 1024 * 1024
 	// MaxMailAttachmentNameLength bounds a stored file name.
 	MaxMailAttachmentNameLength = 255
 	// MaxMailTemplatesPerOrganization bounds how many templates one organization keeps.

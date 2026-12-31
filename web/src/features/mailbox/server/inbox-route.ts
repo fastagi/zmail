@@ -41,6 +41,7 @@ import {
   type Parsed,
   defaultPerPage,
   maxSendBodyBytes,
+  LARGE_MAIL_UPSTREAM_TIMEOUT_MS,
   resolveMailboxReadRoute,
   resolveMailboxMutationRoute,
   viewerOf,
@@ -293,6 +294,7 @@ export async function sendMailMessageRoute(
       accessToken: target.accessToken,
       organizationId: String(target.organizationId),
       body: input.value,
+      timeoutMs: LARGE_MAIL_UPSTREAM_TIMEOUT_MS,
       fieldMap: {
         to: 'to',
         cc: 'cc',

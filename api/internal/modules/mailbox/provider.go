@@ -182,6 +182,7 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 			"2026_12_27_140000_add_member_welcome_resends",
 			"2026_12_30_090000_widen_external_mail_backfill_days",
 			"2026_12_31_090000_add_mailbox_pending_members",
+			"2026_12_31_100000_raise_mail_size_limits",
 			"2027_01_01_090000_add_message_schedule_and_snooze",
 			"2027_01_02_090000_add_mail_bot_settings",
 			"2027_01_03_090000_add_mail_domain_own_dns",

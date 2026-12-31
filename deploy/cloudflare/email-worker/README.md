@@ -74,7 +74,7 @@ retried by the queue.
 |---|---|---|
 | `200` or `201` | Accept | Delivered |
 | `404` | Reject with "Mailbox does not exist" | Bounce |
-| `413`, or the raw message exceeds 5 MiB | Reject with "Message too large" | Bounce |
+| `413`, or the raw message exceeds 25 MiB | Reject with "Message too large" | Bounce |
 | `422` | Reject with "Message could not be processed" | Bounce |
 | Anything else, or a network error | Throw | Temporary failure; the sending server retries |
 

@@ -196,7 +196,9 @@ The API kernel enables these core protections by default:
 - `HeaderLimit`: reads at most 64 KiB of request headers.
 - `RequestID`: returns `X-Request-ID` and the canonical `request_id` envelope field.
 - `Helmet`: emits baseline security response headers.
-- `BodyLimit`: defaults to 10 MB and returns `413 COMMON.REQUEST_TOO_LARGE` when exceeded.
+- `BodyLimit`: defaults to 10 MB and returns `413 COMMON.REQUEST_TOO_LARGE` when exceeded. A route
+  can be registered with a larger limit in `middleware.DefaultLargeBodyRoutes`; the mail send and
+  inbound routes are.
 - `Timeout`: uses a 180-second cooperative request deadline and returns `503 COMMON.TIMEOUT` when
   the handler respects its context and has not started a response.
 - `RateLimit`: enabled by default in production at `600/min` per client IP and returns

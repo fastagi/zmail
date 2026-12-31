@@ -766,6 +766,7 @@ answers:
 |---|---|---|
 | Provider accepted | `201` with the message | `sent` |
 | Provider rejected or was unreachable | `502 MAILBOX.DELIVERY_FAILED` | `failed`, with `failure_code` |
+| Message is larger than any configured provider carries | `413 MAILBOX.MESSAGE_TOO_LARGE` | `failed`, `failure_code` `transport.message_too_large` |
 | No provider configured | `503 MAILBOX.SENDER_NOT_CONFIGURED` | `failed` |
 | Organization's rolling 24-hour personal lane limit reached | `202` with the message | `queued`, `queued_reason` `send_limit` |
 | Limit reached and as many messages already waiting as the limit | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
@@ -811,7 +812,7 @@ was lost (`failure_code` `transport.unreachable`); see [Idempotency](#idempotenc
 
 ### Attachments
 
-A message has at most 10 attachments, and together they are at most 4 MiB after decoding.
+A message has at most 10 attachments, and together they are at most 25 MiB after decoding.
 
 To send files, each entry of `attachments` has:
 
@@ -821,14 +822,27 @@ To send files, each entry of `attachments` has:
 | `content_type` | Optional media type. Anything that is not a plain `type/subtype` becomes `application/octet-stream`. |
 | `content` | Required, standard base64, not empty. |
 
-More than 10 files, more than 4 MiB in total, or an unusable entry is `422 MAILBOX.MESSAGE_INVALID`
-and nothing is stored or sent. The request body is also subject to the API's general body limit
-(10 MiB by default). Attachments are part of the [idempotency](#idempotency) fingerprint.
+More than 10 files, more than 25 MiB in total, or an unusable entry is `422 MAILBOX.MESSAGE_INVALID`
+and nothing is stored or sent. The send routes accept a request body of at most 36 MiB, whatever
+the API's general body limit is; a larger body is `413 COMMON.REQUEST_TOO_LARGE`. Attachments are
+part of the [idempotency](#idempotency) fingerprint.
 
-Inbound mail keeps its attached files under the same limits. Every leaf part that is not used as
-the text or HTML body is a file, including inline images. A part without a file name is named
-`attachment-N`. Because inbound mail is at most 5 MiB raw, its files always fit the size limit;
-parts after the tenth are not stored.
+The mail provider has its own limit on the whole encoded message, and base64 makes a file about
+37% larger on the wire: Amazon SES carries 40 MB, so the full 25 MiB of files; Cloudflare Email
+Sending carries 25 MiB, so about 18 MiB of files. A message that fits the limits above but that no
+configured provider can carry is stored as `failed` with `failure_code`
+`transport.message_too_large` and answers `413 MAILBOX.MESSAGE_TOO_LARGE`; it is not retried. With
+both providers configured the message goes to the one that can carry it.
+
+The API holds large request bodies in memory while it handles them, so it admits only as many at
+once as `MAILBOX_LARGE_BODY_BUDGET_MB` allows. A large send or inbound delivery that waits 10
+seconds for room answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`; nothing was
+stored, and the same request can be sent again.
+
+Inbound mail keeps every attached file whole, up to its own limit of 40 MiB for the raw message,
+so a file from a sender whose provider allows more than 25 MiB is not cut. Every leaf part that is
+not used as the text or HTML body is a file, including inline images. A part without a file name
+is named `attachment-N`. Parts after the tenth are not stored.
 
 The message detail lists files as `{ "id", "filename", "content_type", "size" }` without content.
 Listings carry only `attachment_count`.

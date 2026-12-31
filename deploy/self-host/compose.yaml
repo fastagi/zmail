@@ -224,6 +224,10 @@ services:
     restart: unless-stopped
     environment:
       <<: [*api-environment, *app-database]
+      # The Go runtime collects harder as the heap nears this, so a burst of large mail (25 MiB of
+      # attachments a message) stays under the container limit below. Keep it at about 80% of
+      # ZMAIL_API_MEMORY.
+      GOMEMLIMIT: ${ZMAIL_API_GOMEMLIMIT:-800MiB}
     <<: *hardening
     tmpfs:
       - /tmp
@@ -240,7 +244,7 @@ services:
       timeout: 3s
       retries: 4
       start_period: 20s
-    mem_limit: ${ZMAIL_API_MEMORY:-512m}
+    mem_limit: ${ZMAIL_API_MEMORY:-1g}
     pids_limit: 256
     stop_grace_period: 30s
     logging: *logging
@@ -327,7 +331,8 @@ services:
       API_UPSTREAM_URL: http://api:8025/v1
       # The header the reverse proxy overwrites with the one real client address.
       API_CLIENT_IP_HEADER: ${ZMAIL_CLIENT_IP_HEADER:-X-Real-IP}
-      # Large enough for an attachment download (4 MiB) passing through the console.
+      # The general cap on an API answer passing through the console. Attachment downloads (up to
+      # 40 MiB) carry their own cap in the console and do not depend on this value.
       API_UPSTREAM_MAX_RESPONSE_BYTES: "6291456"
       MOCK_BFF_ENABLED: "false"
       # Same switch as the API: the login page hides sign-up while registration is closed.

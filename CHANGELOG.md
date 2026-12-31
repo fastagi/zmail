@@ -65,6 +65,13 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Changed
 
+- **25 MiB attachments.** A message carries up to 25 MiB of attachments (was 4 MiB), inbound raw
+  mail and mail app submissions up to 40 MiB (were 5 MiB and 8 MiB). The composer shows upload
+  progress for large sends. A message no configured provider can carry (Cloudflare Email Sending
+  25 MiB, Amazon SES 40 MB encoded) is kept as `failed` and answers the new
+  `413 MAILBOX.MESSAGE_TOO_LARGE`. Large bodies are admitted against
+  `MAILBOX_LARGE_BODY_BUDGET_MB` (default 64). Migration
+  `2026_12_31_100000_raise_mail_size_limits`; see `UPGRADING.md` for memory and proxy settings.
 - **Deleting a message moves it to the trash.** `DELETE /v1/mailboxes/{mailbox_id}/messages/{message_id}`
   trashes a message (needs `send`); only a message already in the trash is deleted for good (needs
   `organize`), as is everything in the trash on `POST .../trash-purges`.

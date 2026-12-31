@@ -16,11 +16,13 @@ import (
 // defaultAttachmentType is used when a sender declares no usable media type.
 const defaultAttachmentType = "application/octet-stream"
 
-// AttachmentInput is one file a sender attaches. Content is standard base64.
+// AttachmentInput is one file a sender attaches. Content is standard base64; a caller that
+// already holds the bytes sets Decoded instead, which saves encoding them only to decode them.
 type AttachmentInput struct {
 	Filename    string
 	ContentType string
 	Content     string
+	Decoded     []byte
 	// ContentID and Inline keep an image an HTML body shows by cid:; only mail app submissions set
 	// them. ContentID carries no angle brackets.
 	ContentID string
@@ -40,12 +42,19 @@ func buildAttachments(inputs []AttachmentInput) ([]domain.MailAttachment, error)
 		if !ok {
 			return nil, invalid
 		}
-		// Refuse before decoding what could not fit anyway.
-		if base64.StdEncoding.DecodedLen(len(input.Content)) > domain.MaxMailAttachmentBytes+3 {
-			return nil, invalid
+		content := input.Decoded
+		if content == nil {
+			// Refuse before decoding what could not fit anyway.
+			if base64.StdEncoding.DecodedLen(len(input.Content)) > domain.MaxMailAttachmentBytes-total+3 {
+				return nil, invalid
+			}
+			decoded, err := base64.StdEncoding.DecodeString(input.Content)
+			if err != nil {
+				return nil, invalid
+			}
+			content = decoded
 		}
-		content, err := base64.StdEncoding.DecodeString(input.Content)
-		if err != nil || len(content) == 0 {
+		if len(content) == 0 {
 			return nil, invalid
 		}
 		total += len(content)
