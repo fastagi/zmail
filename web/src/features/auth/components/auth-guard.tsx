@@ -69,9 +69,9 @@ export function AuthGuard({
           <div className="flex flex-col items-center space-y-4">
             <div
               aria-hidden="true"
-              className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"
+              className="size-6 animate-spin rounded-full border-2 border-border-main border-t-text-main"
             />
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <p className="text-sm text-text-muted">{t('common.loading')}</p>
           </div>
         </main>
       );
@@ -85,13 +85,13 @@ export function AuthGuard({
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
         <div role="alert" className="flex max-w-md flex-col items-center text-center">
-          <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-destructive/10 text-error">
+          <div className="mb-5 text-error">
             <AlertTriangle aria-hidden="true" className="size-5" />
           </div>
-          <h1 className="text-lg font-semibold text-foreground">
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.03em] text-balance">
             {t(unavailable ? 'errors.authUnavailable' : 'errors.forbidden')}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-text-muted">
             {t(
               unavailable ? 'errors.authUnavailableDescription' : 'errors.authForbiddenDescription'
             )}
@@ -117,9 +117,9 @@ export function AuthGuard({
           <div className="flex flex-col items-center space-y-4">
             <div
               aria-hidden="true"
-              className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"
+              className="size-6 animate-spin rounded-full border-2 border-border-main border-t-text-main"
             />
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <p className="text-sm text-text-muted">{t('common.loading')}</p>
           </div>
         </main>
       );

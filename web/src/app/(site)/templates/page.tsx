@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getLocale } from 'next-intl/server';
 
-import { Button } from '@/components/ui/button';
+import { PageIntro, siteGutter } from '@/components/features/site/site-section';
 import { ROUTES } from '@/constants/routes';
 import { ISSUES_URL } from '@/constants/site';
 import {
@@ -19,6 +19,7 @@ import { defaultBrand } from '@/features/mailbox/utils/template-gallery/template
 import { templateCategories } from '@/features/mailbox/utils/template-gallery/types';
 import { locales } from '@/i18n/locales';
 import { getT } from '@/i18n/server';
+import { cn } from '@/utils';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT('site');
@@ -48,47 +49,41 @@ export default async function TemplatesPage({
   const shown = templateCatalog.filter(entry => selected === null || entry.category === selected);
 
   return (
-    <div className="container pt-10 pb-6 md:pt-14">
-      <h1 className="text-[40px] leading-[1.05] font-semibold tracking-[-0.045em] sm:text-5xl lg:text-[56px]">
-        {t('templates.title')}
-      </h1>
-      <p className="mt-5 max-w-[620px] text-base leading-7 text-pretty text-text-muted sm:text-lg">
-        {t('templates.description')}
-      </p>
+    <>
+      <PageIntro title={t('templates.title')} description={t('templates.line')} />
 
       <nav
         aria-label={tm('templates.gallery.category')}
-        className="mt-10 -ml-3 flex flex-wrap gap-1"
+        className="flex overflow-x-auto border-y border-border-main"
       >
         {[null, ...templateCategories].map(category => (
-          <Button
+          <Link
             key={category ?? 'all'}
-            asChild
-            size="sm"
-            variant={selected === category ? 'secondary' : 'ghost'}
-            className="max-sm:h-11"
+            href={
+              category === null
+                ? ROUTES.SITE.TEMPLATES
+                : `${ROUTES.SITE.TEMPLATES}?${CATEGORY_PARAM}=${category}`
+            }
+            aria-current={selected === category ? 'true' : undefined}
+            scroll={false}
+            className={cn(
+              'label-mono focus-ring flex h-12 shrink-0 items-center border-r border-border-main px-4 focus-visible:-outline-offset-4! sm:px-6',
+              selected === category
+                ? 'bg-block text-block-ink focus-visible:outline-current!'
+                : 'text-text-subtle hover:bg-row-hover hover:text-text-main'
+            )}
           >
-            <Link
-              href={
-                category === null
-                  ? ROUTES.SITE.TEMPLATES
-                  : `${ROUTES.SITE.TEMPLATES}?${CATEGORY_PARAM}=${category}`
-              }
-              aria-current={selected === category ? 'true' : undefined}
-              scroll={false}
-            >
-              {tm(category === null ? 'templates.gallery.categoryAll' : categoryKey[category])}
-            </Link>
-          </Button>
+            {tm(category === null ? 'templates.gallery.categoryAll' : categoryKey[category])}
+          </Link>
         ))}
       </nav>
 
-      <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid overflow-hidden sm:-mr-px sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((entry, index) => (
-          <li key={entry.slug} className="min-w-0">
+          <li key={entry.slug} className="min-w-0 border-b border-border-main sm:border-r">
             <Link
               href={`${ROUTES.SITE.TEMPLATES}/${entry.slug}`}
-              className="flex h-full flex-col overflow-hidden rounded-2xl border border-divider transition-colors hover:bg-row-hover focus-ring"
+              className="focus-ring flex h-full flex-col hover:bg-row-hover focus-visible:-outline-offset-2!"
             >
               <TemplateSketch
                 entry={entry}
@@ -96,12 +91,12 @@ export default async function TemplatesPage({
                 brand={brand}
                 index={index}
               />
-              <span className="block space-y-1 px-4 py-3">
+              <span className="block space-y-1.5 border-t border-border-main px-5 py-5 sm:px-6">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="min-w-0 text-[15px] font-medium break-words">
+                  <span className="min-w-0 text-lg leading-6 font-medium tracking-[-0.02em] break-words">
                     {content[entry.slug].name}
                   </span>
-                  <span className="text-xs text-text-muted">
+                  <span className="label-mono text-text-muted">
                     {entry.uses.map(use => tm(usageKey[use])).join(' \u00b7 ')}
                   </span>
                 </span>
@@ -114,17 +109,29 @@ export default async function TemplatesPage({
         ))}
       </ul>
 
-      <section className="mt-14 border-t border-divider pt-8">
-        <h2 className="text-base font-semibold">{t('templates.questions')}</h2>
-        <p className="mt-1.5 text-[15px] leading-6 text-text-muted">
-          {t('templates.questionsDescription')}
-        </p>
-        <Button asChild variant="link" className="mt-1 px-0">
-          <a href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
-            {t('templates.issues')}
-          </a>
-        </Button>
+      <section
+        className={cn(
+          siteGutter,
+          'flex flex-col items-start gap-x-8 gap-y-3 py-10 sm:flex-row sm:items-end sm:justify-between'
+        )}
+      >
+        <div>
+          <h2 className="text-lg leading-6 font-medium tracking-[-0.02em]">
+            {t('templates.questions')}
+          </h2>
+          <p className="mt-1.5 text-[15px] leading-6 text-text-muted">
+            {t('templates.questionsDescription')}
+          </p>
+        </div>
+        <a
+          href={ISSUES_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="focus-ring rounded-sm py-1 text-[15px] text-brand underline-offset-4 hover:underline"
+        >
+          {t('templates.issues')}
+        </a>
       </section>
-    </div>
+    </>
   );
 }

@@ -12,18 +12,36 @@ const messages = {
   },
   hero: {
     title: 'When customers reply, your team takes it from there.',
+    // The search and link-preview text; the page itself shows the shorter `line`.
     description:
       'Send updates from your own domain and answer the replies together. Everyone with access can see who has it and what was said.',
+    line: 'Send from your own domain. Answer the replies together.',
     primary: 'Create an account',
     secondary: 'Self-host it',
-    license: 'Open source under the MIT License',
+    license: 'Open source, MIT License',
+  },
+  preview: {
+    label: 'A shared inbox in Zmail: a customer’s reply to support@, assigned to Sam',
+    shared: 'Shared mailbox',
+    addresses: 'Addresses',
+    assigned: 'Assigned to Sam',
+    sent: 'Your export is ready to download.',
+    reply: 'Can I get a CSV?',
+    draft: 'Of course. Here it is.',
+    send: 'Send',
+    rows: {
+      maya: { from: 'Maya Chen', subject: 'Re: Your export is ready', state: 'Sam' },
+      receipt: { from: 'lee@example.com', subject: 'Address on my receipt', state: 'Unassigned' },
+      domain: { from: 'pat@example.org', subject: 'Adding a second domain', state: 'You' },
+      thanks: { from: 'jo@example.net', subject: 'Thanks, that worked', state: 'Done' },
+    },
   },
   spaces: {
     heading: 'Your mail and your team’s mail, kept apart.',
     description: 'Only you can open the personal accounts you connect. Team admins can’t.',
     personal: {
       title: 'Personal',
-      description: 'All your accounts in one inbox. Nobody else can open it.',
+      description: 'All your accounts in one inbox.',
       items: {
         gmail: { name: 'Gmail', note: 'Read and reply' },
         outlook: { name: 'Outlook', note: 'Read and reply' },
@@ -32,7 +50,7 @@ const messages = {
     },
     team: {
       title: 'Team',
-      description: 'Shared addresses on your domain, with clear access for each person.',
+      description: 'Shared addresses on your domain. You choose who opens each one.',
       items: {
         help: 'Answer customers together',
         billing: 'Send receipts from your app',
@@ -41,26 +59,25 @@ const messages = {
     },
   },
   sample: {
-    title: 'An order receipt over HTTP',
+    title: 'Send a receipt over HTTP',
     description:
-      'Use your own sender address and a key with the mail:send scope. Give each order a unique idempotency key.',
+      'Use your own sender address, a key with the mail:send scope, and a new idempotency key for each order.',
     action: 'Open Developers',
   },
   steps: {
     heading: 'One email, from sent to answered',
-    label: 'Step {number}',
     send: {
-      title: 'Your app or a teammate sends from support@',
+      title: 'Your app or a teammate sends',
       from: 'support@',
       note: 'Your export is ready',
     },
     reply: {
-      title: 'The customer just replies',
+      title: 'The customer replies',
       from: 'Maya Chen',
       note: 'Can I get a CSV?',
     },
     assign: {
-      title: 'One person takes it, and the others can see',
+      title: 'One person takes it',
       from: 'Sam Ortiz',
       note: 'Assigned to Sam',
     },
@@ -123,12 +140,14 @@ const messages = {
   },
   templates: {
     title: 'Email templates',
+    // The search text; the page itself shows the shorter `line`.
     description:
       'Ready-made emails for sign-up codes, receipts, product news, and replies. Pick one, add your brand, and send it from your own domain.',
+    line: 'Pick one, add your brand, and send it from your own domain.',
     brand: 'Acme',
     all: 'All templates',
     preview: 'Email preview',
-    start: 'Opens in Zmail, where you can edit it. You need an account and a team.',
+    start: 'Opens in Zmail for editing. You need an account and a team.',
     questions: 'Questions and ideas',
     questionsDescription: 'Found a mistake, or missing an email you send often?',
     issues: 'Open an issue on GitHub',

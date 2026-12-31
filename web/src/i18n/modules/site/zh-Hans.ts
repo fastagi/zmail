@@ -16,16 +16,33 @@ const messages = {
   hero: {
     title: '客户回了信，团队接着办。',
     description: '用自己的域名发通知、收回信。谁在处理、说过什么，有权限的同事都看得到。',
+    line: '用自己的域名发信，和同事一起回信。',
     primary: '创建账号',
     secondary: '自己部署',
     license: '开源，MIT 许可证',
   },
+  preview: {
+    label: 'Zmail 里的共享邮箱：客户回复了 support@，由欧阳山接手',
+    shared: '共享邮箱',
+    addresses: '地址',
+    assigned: '已由欧阳山接手',
+    sent: '你的导出文件准备好了，可以下载。',
+    reply: '能给我一份 CSV 吗？',
+    draft: '可以，文件在附件里。',
+    send: '发送',
+    rows: {
+      maya: { from: '陈玛雅', subject: '回复：导出文件准备好了', state: '欧阳山' },
+      receipt: { from: 'lee@example.com', subject: '收据上的地址', state: '未分配' },
+      domain: { from: 'pat@example.org', subject: '再加一个域名', state: '你' },
+      thanks: { from: 'jo@example.net', subject: '谢谢，已经好了', state: '已完成' },
+    },
+  },
   spaces: {
-    heading: '自己的邮件和团队的邮件，各归各处。',
+    heading: '个人归个人，团队归团队。',
     description: '你接入的个人邮箱只有你能打开，团队管理员也不行。',
     personal: {
       title: '个人空间',
-      description: '所有邮箱账号集中到一个收件箱，别人都打不开。',
+      description: '所有邮箱账号，一个收件箱。',
       items: {
         gmail: { name: 'Gmail', note: '收信和回复' },
         outlook: { name: 'Outlook', note: '收信和回复' },
@@ -34,7 +51,7 @@ const messages = {
     },
     team: {
       title: '团队',
-      description: '在自己的域名上共用地址，每个人能看什么一清二楚。',
+      description: '在自己的域名上共用地址，谁能打开由你定。',
       items: {
         help: '一起回复客户',
         billing: '从应用发送收据',
@@ -43,26 +60,24 @@ const messages = {
     },
   },
   sample: {
-    title: '用 HTTP 发一封订单收据',
-    description:
-      '将示例发件地址换成你的邮箱，使用具备 mail:send 权限的密钥，并为每笔订单指定独立的幂等键。',
+    title: '用 HTTP 发一封收据',
+    description: '换成你的发件地址，使用有 mail:send 权限的密钥，每笔订单用一个新的幂等键。',
     action: '打开开发者页面',
   },
   steps: {
     heading: '一封信，从发出到回复',
-    label: '第 {number} 步',
     send: {
-      title: '应用或同事从 support@ 发出',
+      title: '应用或同事发出',
       from: 'support@',
       note: '导出文件准备好了',
     },
     reply: {
-      title: '客户直接回复',
+      title: '客户回信',
       from: '陈玛雅',
       note: '能给我一份 CSV 吗？',
     },
     assign: {
-      title: '一个人接手，其他人看得到',
+      title: '一个人接手',
       from: '欧阳山',
       note: '已由欧阳山接手',
     },
@@ -125,10 +140,11 @@ const messages = {
     title: '邮件模板',
     description:
       '验证码、收据、产品动态和客户回复，都有现成的邮件。选一封，换上你的品牌，用自己的域名发出去。',
+    line: '选一封，换上你的品牌，用自己的域名发出去。',
     brand: 'Acme',
     all: '全部模板',
     preview: '邮件预览',
-    start: '在 Zmail 里打开后可以修改。需要一个账号和一个团队。',
+    start: '在 Zmail 里打开后可以修改。需要账号和团队。',
     questions: '问题和建议',
     questionsDescription: '发现错误，或者缺少你常发的邮件？',
     issues: '在 GitHub 上提 issue',
