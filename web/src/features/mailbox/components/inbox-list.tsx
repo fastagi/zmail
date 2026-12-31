@@ -462,7 +462,7 @@ export function InboxList({
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
-                  'relative flex cursor-pointer items-start gap-3 overflow-hidden py-2.5 pr-4 pl-4 focus-ring focus-visible:-outline-offset-2! motion-reduce:transition-none sm:pr-5 sm:pl-5',
+                  'tint relative flex cursor-pointer items-start gap-3 overflow-hidden py-2.5 pr-4 pl-4 focus-ring focus-visible:-outline-offset-2! motion-reduce:transition-none sm:pr-5 sm:pl-5',
                   showMailbox && 'pb-7',
                   // The open row keeps a mark at its edge, so it is told from a hovered one.
                   selected &&

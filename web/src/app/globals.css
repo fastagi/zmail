@@ -424,6 +424,17 @@
     backface-visibility: hidden;
   }
 
+  /* A press answers at once and settles on a spring (see themes/motion.css). */
+  .interactive:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: var(--dur-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .interactive:active:not(:disabled) {
+      transform: none;
+    }
+  }
+
   .interactive-subtle {
     @apply cursor-pointer select-none disabled:pointer-events-none disabled:opacity-40;
     transition-property: color, background-color, border-color, box-shadow, transform, opacity;

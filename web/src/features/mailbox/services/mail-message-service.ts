@@ -297,8 +297,8 @@ export const mailMessageService = {
 
   /**
    * Downloads one attached file and hands it to the browser as a file to save. The request
-   * carries the organization header, so a plain link cannot be used. The bytes are never shown
-   * in the page: the browser only saves them.
+   * carries the organization header, so a plain link cannot be used. The bytes are saved, not
+   * shown: only a raster image is ever shown in the page, by the reader's own preview.
    */
   async downloadAttachment(
     organizationId: number,

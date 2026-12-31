@@ -135,7 +135,8 @@ function ReaderSubject({
   );
 }
 
-const articleClassName = 'w-full max-w-[760px] space-y-4 px-5 sm:px-7';
+// Fades in when a message replaces the one before it or its skeleton.
+const articleClassName = 'enter-fade w-full max-w-[760px] space-y-4 px-5 sm:px-7';
 
 /** The originals of the messages revealed in this reader, by message id. */
 type RevealedMessages = ReadonlyMap<number, MailMessage>;

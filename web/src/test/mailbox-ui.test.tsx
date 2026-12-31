@@ -80,6 +80,7 @@ const navigation = vi.hoisted(() => {
 });
 
 const downloadAttachment = vi.hoisted(() => vi.fn());
+const fetchAttachment = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/mailbox/hooks/use-thread-assignment', () => ({
   useThreadAssignment: () => ({ data: undefined, isSuccess: false }),
@@ -94,7 +95,7 @@ vi.mock('sonner', () => ({ toast }));
 vi.mock('@/features/mailbox/services/mailbox-service', async importOriginal => {
   const original =
     await importOriginal<typeof import('@/features/mailbox/services/mailbox-service')>();
-  return { ...original, mailboxService: { ...original.mailboxService, downloadAttachment } };
+  return { ...original, mailboxService: { ...original.mailboxService, downloadAttachment, fetchAttachment } };
 });
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
@@ -1203,6 +1204,44 @@ describe('mailbox workspace', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('The file could not be downloaded. Try again.')
     );
+  });
+
+  it('previews an image in the page and downloads every file in one go', async () => {
+    const files = [
+      { id: 5, filename: 'photo.png', content_type: 'image/png', size: 2_048 },
+      { id: 6, filename: 'chart.JPG', content_type: 'image/jpeg', size: 1_024 },
+      // A vector image can carry script, and a type that disagrees with the name is not trusted.
+      { id: 7, filename: 'logo.svg', content_type: 'image/svg+xml', size: 512 },
+      { id: 8, filename: 'fake.png', content_type: 'text/html', size: 512 },
+    ];
+    state.inbox.data = page([summary({ id: 11, subject: 'Unread question', attachment_count: 4 })]);
+    state.detail.data = message({ attachment_count: 4, attachments: files });
+    fetchAttachment.mockResolvedValue(new Blob(['x'], { type: 'text/html' }));
+    downloadAttachment.mockReset().mockResolvedValue(undefined);
+    const createObjectURL = vi.fn((blob: Blob) => `blob:${blob.type}`);
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    renderWorkspace();
+
+    fireEvent.click(rowButton('Unread question'));
+    const section = await screen.findByRole('region', { name: 'Attachments' });
+    expect(within(section).queryByRole('button', { name: 'Preview logo.svg' })).toBeNull();
+    expect(within(section).queryByRole('button', { name: 'Preview fake.png' })).toBeNull();
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Preview photo.png' }));
+    const dialog = await screen.findByRole('dialog', { name: 'photo.png' });
+    const image = await within(dialog).findByRole('img', { name: 'photo.png' });
+    // The page labels the bytes itself, whatever type they arrived with.
+    expect(image).toHaveAttribute('src', 'blob:image/png');
+    expect(dialog).toHaveTextContent('1 of 2');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next image' }));
+    expect(await screen.findByRole('dialog', { name: 'chart.JPG' })).toHaveTextContent('2 of 2');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Download all' }));
+    await waitFor(() => expect(downloadAttachment).toHaveBeenCalledTimes(4));
+    expect(downloadAttachment.mock.calls.map(call => call[3].id)).toEqual([5, 6, 7, 8]);
   });
 
   it('sends a template with the variable values that were filled in', async () => {
