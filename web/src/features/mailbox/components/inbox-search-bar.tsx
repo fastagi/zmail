@@ -1,24 +1,15 @@
 'use client';
 
-import {
-  useRef,
-  useState,
-  type FocusEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import { Calendar, Mail, Paperclip, Search, SlidersHorizontal } from 'lucide-react';
+import { useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from 'react';
+import { CalendarDays, Search } from 'lucide-react';
 
-import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { INBOX_DATE_RANGES, MAIL_SEARCH_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { SearchDateRange } from '@/features/mailbox/utils/search-query-parser';
 import { useT } from '@/i18n';
@@ -30,17 +21,15 @@ const ANY_DATE_RANGE = '__all__';
 const loadParser = () => import('@/features/mailbox/utils/search-query-parser');
 
 /**
- * Search form for the unified inbox header: turns Gmail-style operators (`is:unread`,
- * `has:attachment`, `after:7d`, `after:30d`) and plain phrases ("unread from stripe this week")
- * into filters on submit, and reveals a compact strip of clickable
- * quick-filter chips while focused or toggled open.
+ * The search line of the unified inbox: the field, joined to the date menu. Gmail-style operators
+ * (`is:unread`, `has:attachment`, `after:7d`) and plain phrases ("unread from stripe this week")
+ * turn into filters on submit. Unread and attachments have their own tabs below, so the menu holds
+ * only the date, and its button names the range in use.
  */
 export function InboxSearchBar({
   q,
   onSearch,
-  unread,
   onUnreadChange,
-  attachments = false,
   onAttachmentsChange,
   dateRange = null,
   onDateRangeChange,
@@ -48,9 +37,7 @@ export function InboxSearchBar({
 }: {
   q: string;
   onSearch: (q: string) => void;
-  unread: boolean;
   onUnreadChange: (unread: boolean) => void;
-  attachments?: boolean;
   onAttachmentsChange?: (attachments: boolean) => void;
   dateRange?: SearchDateRange | null;
   onDateRangeChange?: (range: SearchDateRange | null) => void;
@@ -59,17 +46,12 @@ export function InboxSearchBar({
   const t = useT('mailbox');
   const [search, setSearch] = useState(q);
   const [committed, setCommitted] = useState(q);
-  const [focused, setFocused] = useState(false);
-  const [chipsPinned, setChipsPinned] = useState(false);
 
   // A search changed from outside (a reset URL, another view) shows in the field.
   if (committed !== q) {
     setCommitted(q);
     setSearch(q);
   }
-
-  const showChips = focused || chipsPinned;
-  const hasActiveChip = unread || attachments || dateRange === 'week' || dateRange === 'month';
 
   const submits = useRef(0);
   const submit = async (event: FormEvent) => {
@@ -98,160 +80,71 @@ export function InboxSearchBar({
 
   /** `Esc` clears the field; an empty field leaves `Esc` to the page. */
   const escape = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Escape') return;
-    if (search !== '') {
-      event.preventDefault();
-      change('');
-      return;
-    }
-    if (chipsPinned) setChipsPinned(false);
+    if (event.key !== 'Escape' || search === '') return;
+    event.preventDefault();
+    change('');
   };
 
-  const handleContainerBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setFocused(false);
-    }
-  };
-
+  const dateLabel = t('inbox.date.label');
+  const dateValue = dateRange ? t(`inbox.date.${dateRange}`) : null;
   return (
-    <div
-      onFocus={() => {
-        setFocused(true);
-        void loadParser();
-      }}
-      onBlur={handleContainerBlur}
+    <form
+      role="search"
+      aria-label={t('inbox.search.label')}
+      onSubmit={event => void submit(event)}
+      className="flex h-10 border-t border-border-main"
     >
-      <form
-        role="search"
-        aria-label={t('inbox.search.label')}
-        onSubmit={event => void submit(event)}
-        className="flex gap-2"
-      >
-        <div className="relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-text-muted"
-            aria-hidden="true"
-          />
-          <Input
-            ref={searchRef}
-            type="search"
-            value={search}
-            maxLength={MAIL_SEARCH_MAX_LENGTH}
-            aria-label={t('inbox.search.label')}
-            placeholder={t('inbox.search.placeholder')}
-            className="h-8 pr-8 pl-8 text-[13px] [&::-webkit-search-cancel-button]:appearance-none"
-            onChange={event => change(event.target.value)}
-            onKeyDown={escape}
-          />
-          <button
-            type="button"
-            aria-label={t('searchChips.toggle')}
-            aria-expanded={showChips}
-            title={t('searchChips.toggle')}
-            className={cn(
-              'absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors focus-ring hover:bg-row-hover hover:text-text-main motion-reduce:transition-none',
-              (showChips || hasActiveChip) && 'text-brand'
-            )}
-            onClick={() => setChipsPinned(open => !open)}
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-          </button>
-        </div>
-        {onDateRangeChange ? (
-          <Select
-            value={dateRange ?? ANY_DATE_RANGE}
-            onValueChange={value =>
-              onDateRangeChange(value === ANY_DATE_RANGE ? null : (value as SearchDateRange))
-            }
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label={t('inbox.date.label')}
+      <label className="flex min-w-0 flex-1 cursor-text items-center gap-2.5 pl-4 text-text-muted transition-colors focus-within:bg-row-hover focus-within:text-text-main sm:pl-5">
+        <Search className="size-4 shrink-0" aria-hidden="true" />
+        <input
+          ref={searchRef}
+          type="search"
+          value={search}
+          maxLength={MAIL_SEARCH_MAX_LENGTH}
+          aria-label={t('inbox.search.label')}
+          placeholder={t('inbox.search.placeholder')}
+          // 16px on a phone, where a smaller field makes the browser zoom in.
+          className="h-full min-w-0 flex-1 bg-transparent pr-3 text-base text-ellipsis text-text-main focus-ring placeholder:text-text-muted focus-visible:-outline-offset-2! md:text-[13px] [&::-webkit-search-cancel-button]:appearance-none"
+          onFocus={() => void loadParser()}
+          onChange={event => change(event.target.value)}
+          onKeyDown={escape}
+        />
+      </label>
+      {onDateRangeChange ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={dateValue ? `${dateLabel}: ${dateValue}` : dateLabel}
+              title={dateLabel}
               className={cn(
-                'shrink-0 border-border-main bg-bg-surface px-2 text-[13px]',
-                dateRange ? 'font-medium text-text-main' : 'text-text-muted'
+                'inline-flex min-w-10 shrink-0 items-center justify-center gap-1.5 border-l border-border-main px-2.5 text-xs focus-ring hover:bg-row-hover focus-visible:-outline-offset-2! data-[state=open]:bg-row-hover',
+                dateValue ? 'font-medium text-brand' : 'text-text-muted hover:text-text-main'
               )}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value={ANY_DATE_RANGE}>{t('inbox.date.any')}</SelectItem>
+              <CalendarDays className="size-4" aria-hidden="true" />
+              {dateValue}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={dateRange ?? ANY_DATE_RANGE}
+              onValueChange={value =>
+                onDateRangeChange(value === ANY_DATE_RANGE ? null : (value as SearchDateRange))
+              }
+            >
+              <DropdownMenuRadioItem value={ANY_DATE_RANGE}>
+                {t('inbox.date.any')}
+              </DropdownMenuRadioItem>
               {INBOX_DATE_RANGES.map(range => (
-                <SelectItem key={range} value={range}>
+                <DropdownMenuRadioItem key={range} value={range}>
                   {t(`inbox.date.${range}`)}
-                </SelectItem>
+                </DropdownMenuRadioItem>
               ))}
-            </SelectContent>
-          </Select>
-        ) : null}
-      </form>
-      {showChips ? (
-        <div
-          role="group"
-          aria-label={t('searchChips.label')}
-          className="mt-2 flex flex-wrap items-center gap-1.5"
-        >
-          <QuickFilterChip
-            active={unread}
-            icon={<Mail className="size-3" aria-hidden="true" />}
-            label={t('searchChips.unread')}
-            onClick={() => onUnreadChange(!unread)}
-          />
-          {onAttachmentsChange ? (
-            <QuickFilterChip
-              active={attachments}
-              icon={<Paperclip className="size-3" aria-hidden="true" />}
-              label={t('searchChips.hasAttachment')}
-              onClick={() => onAttachmentsChange(!attachments)}
-            />
-          ) : null}
-          {onDateRangeChange ? (
-            <>
-              <QuickFilterChip
-                active={dateRange === 'week'}
-                icon={<Calendar className="size-3" aria-hidden="true" />}
-                label={t('searchChips.last7Days')}
-                onClick={() => onDateRangeChange(dateRange === 'week' ? null : 'week')}
-              />
-              <QuickFilterChip
-                active={dateRange === 'month'}
-                icon={<Calendar className="size-3" aria-hidden="true" />}
-                label={t('searchChips.last30Days')}
-                onClick={() => onDateRangeChange(dateRange === 'month' ? null : 'month')}
-              />
-            </>
-          ) : null}
-        </div>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
-    </div>
-  );
-}
-
-function QuickFilterChip({
-  active,
-  icon,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-5 whitespace-nowrap transition-colors focus-ring motion-reduce:transition-none',
-        active
-          ? 'border-blue-200 bg-blue-50 font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/70 dark:text-blue-200'
-          : 'border-border-main bg-bg-surface text-text-muted hover:border-border-strong hover:bg-row-hover hover:text-text-main'
-      )}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
+    </form>
   );
 }

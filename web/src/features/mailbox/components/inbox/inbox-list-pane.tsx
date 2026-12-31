@@ -99,6 +99,7 @@ export function InboxListPane({
   onOpenRow,
   onLoadMore,
   heading,
+  scope,
   headerActions,
   onReconnectWithPassword,
   mailboxHref,
@@ -146,8 +147,9 @@ export function InboxListPane({
   onBox: (mailboxId: number) => void;
   onOpenRow: (rowId: number) => void;
   onLoadMore: () => void;
-  /** The title as the menu of views, and the mailboxes listed with Compose. */
+  /** The title as the menu of views, the mailboxes listed, and Compose. */
   heading: ReactNode;
+  scope: ReactNode;
   headerActions: ReactNode;
   onReconnectWithPassword: (preset: ExternalConnectPreset) => void;
   mailboxHref: (mailboxId: number) => string;
@@ -198,14 +200,14 @@ export function InboxListPane({
     list = <InboxListSkeleton />;
   } else if (!inboxHasData && isSearchTooBroad(inboxError)) {
     list = (
-      <Alert className="mx-3 w-auto">
+      <Alert className="m-4 w-auto sm:mx-5">
         <AlertCircle className="size-4" aria-hidden="true" />
         <AlertDescription>{t(resolveMailboxErrorKey(inboxError))}</AlertDescription>
       </Alert>
     );
   } else if (!inboxHasData) {
     list = (
-      <div className="space-y-3 px-3">
+      <div className="space-y-3 p-4 sm:px-5">
         <ErrorAlert
           message={t(resolveMailboxErrorKey(inboxError))}
           retryLabel={t('actions.retry')}
@@ -218,7 +220,7 @@ export function InboxListPane({
     );
   } else if (rows.length === 0) {
     list = (
-      <div className="px-3">
+      <div className="px-4 pt-6 sm:px-5">
         <EmptyState
           icon={<Inbox className="size-5" aria-hidden="true" />}
           title={emptyTitle}
@@ -282,6 +284,7 @@ export function InboxListPane({
         onRefresh={onRefresh}
         refreshing={!zoneReady || inboxFetching}
         title={heading}
+        scope={scope}
         actions={headerActions}
         narrowedTo={urlState.box === null && urlState.role === null ? null : title}
         copyAddress={narrowedTo?.address ?? null}

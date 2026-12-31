@@ -64,8 +64,7 @@ export function InboxReadingSection({
       aria-label={t('inbox.readingPane')}
       data-reading-pane=""
       className={cn(
-        'my-2.5 mr-2.5 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border-main bg-bg-surface max-md:ml-2.5',
-        'lg:rounded-l-none lg:border-l-0',
+        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg-surface',
         !openItem && 'max-lg:hidden'
       )}
     >
@@ -105,12 +104,11 @@ export function InboxReadingSection({
           />
         </Suspense>
       ) : (
-        <div className="flex h-full min-h-48 flex-col items-center justify-center gap-5 px-6 text-center">
-          <span
-            aria-hidden="true"
-            className="h-28 w-40 bg-[url('/inbox-letters.svg')] bg-contain bg-center bg-no-repeat motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300 dark:brightness-75"
-          />
-          <p className="text-sm text-text-muted">{t('list.readerEmpty')}</p>
+        <div className="relative flex h-full min-h-48 items-center justify-center px-6 text-center">
+          <div aria-hidden="true" className="dot-grid absolute inset-0 opacity-50" />
+          <p className="relative bg-bg-surface px-3 py-1.5 text-sm text-text-muted">
+            {t('list.readerEmpty')}
+          </p>
         </div>
       )}
     </section>

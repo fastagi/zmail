@@ -79,12 +79,12 @@ export function AiSummaryCard({
 
   return (
     <div
-      className="space-y-3 rounded-md border border-[#E4DDFF] bg-[#F5F3FF] p-3.5 text-[#3B2A8F] dark:border-white/10 dark:bg-white/[0.04] dark:text-text-main"
+      className="space-y-3 border-y border-border-main py-3 text-text-main"
       data-ai-summary=""
       aria-busy={summary.isPending}
     >
-      <p className="flex items-center gap-1.5 text-xs font-semibold">
-        <AiMark />
+      <p className="label-mono flex items-center gap-1.5 text-text-muted">
+        <AiMark className="size-3.5 [&_path]:fill-brand" />
         {t('assist.summary.title')}
       </p>
 
@@ -111,7 +111,7 @@ export function AiSummaryCard({
           </ul>
           {summary.data.asks.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold tracking-wide uppercase opacity-70">
+              <p className="label-mono text-text-muted">
                 {t('assist.summary.asks')}
               </p>
               <ul className="space-y-1 text-[13px]">
@@ -119,12 +119,12 @@ export function AiSummaryCard({
                   <li key={ask.text} className="flex items-start gap-2">
                     <span
                       aria-hidden="true"
-                      className="mt-[5px] size-2.5 shrink-0 rounded-xs border border-current opacity-60"
+                      className="mt-[5px] size-2.5 shrink-0 rounded-xs border border-text-muted"
                     />
                     <span>
                       {ask.text}
                       {ask.due_at ? (
-                        <span className="ml-1.5 rounded bg-white/70 px-1.5 py-px text-[11px] font-medium text-[#B4232C] dark:bg-white/10">
+                        <span className="label-mono ml-2 text-error">
                           {t('assist.summary.due', { date: ask.due_at })}
                         </span>
                       ) : null}
@@ -147,7 +147,7 @@ export function AiSummaryCard({
                   onClick={() => pickReply(reply)}
                   disabled={translating !== null}
                   aria-busy={translating === reply}
-                  className="inline-flex h-7 disabled:opacity-60 items-center rounded-full border border-[#E4DDFF] bg-white px-3 text-xs font-medium text-[#3B2A8F] transition-colors focus-ring hover:border-[#5B3FD1] dark:border-white/10 dark:bg-white/[0.06] dark:text-text-main"
+                  className="inline-flex h-7 items-center rounded-md border border-border-main px-2.5 text-xs text-text-main focus-ring hover:border-border-strong hover:bg-row-hover disabled:opacity-60"
                 >
                   {reply}
                 </button>
@@ -158,7 +158,7 @@ export function AiSummaryCard({
           summary.data.quick_replies.length > 0 &&
           replyLanguage &&
           replyLanguage !== language ? (
-            <p className="text-[11px] opacity-80" data-ai-reply-language="">
+            <p className="text-[11.5px] text-text-muted" data-ai-reply-language="">
               {translating !== null
                 ? t('assist.summary.translatingReply', { language: languageName(replyLanguage) })
                 : t('assist.summary.replyIn', { language: languageName(replyLanguage) })}
@@ -169,7 +169,7 @@ export function AiSummaryCard({
               {t(assistErrorKey(replyError))}
             </p>
           ) : null}
-          <div className="flex items-center gap-1 text-[11px] opacity-80">
+          <div className="flex items-center gap-1 text-[11.5px] text-text-muted">
             <span>{feedback ? t('assist.summary.thanks') : t('assist.summary.feedback')}</span>
             {(['up', 'down'] as const).map(value => (
               <button
@@ -181,8 +181,8 @@ export function AiSummaryCard({
                 }
                 onClick={() => setFeedback(value)}
                 className={cn(
-                  'inline-flex size-6 items-center justify-center rounded-md focus-ring hover:bg-white/70 dark:hover:bg-white/10',
-                  feedback === value && 'bg-white/80 dark:bg-white/10'
+                  'inline-flex size-6 items-center justify-center rounded-md focus-ring hover:bg-row-hover hover:text-text-main',
+                  feedback === value && 'bg-row-selected text-text-main'
                 )}
               >
                 {value === 'up' ? (
@@ -246,11 +246,11 @@ function AiTranslation({
   }
   return (
     <div
-      className="space-y-2 rounded-lg border border-[#E4DDFF] bg-white p-3 text-text-main dark:border-white/10 dark:bg-white/[0.03]"
+      className="space-y-2 border-t border-dashed border-border-main pt-3"
       data-ai-translation=""
     >
       <div className="flex items-center gap-2 text-xs">
-        <Languages className="size-3.5 text-[#5B3FD1]" aria-hidden="true" />
+        <Languages className="size-3.5 text-text-muted" aria-hidden="true" />
         <span className="font-medium">
           {t('assist.translate.title', {
             language: languageName(translation.data?.source_language || sourceLanguage),
@@ -274,7 +274,7 @@ function AiTranslation({
       ) : translation.data ? (
         <div className="space-y-1.5">
           {translation.data.subject ? (
-            <p className="text-[13px] font-semibold">{translation.data.subject}</p>
+            <p className="text-[13px] font-medium">{translation.data.subject}</p>
           ) : null}
           <p className="text-[13px] leading-relaxed whitespace-pre-wrap">{translation.data.body}</p>
         </div>

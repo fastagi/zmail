@@ -473,12 +473,12 @@ export function ManageMailboxesFlow({
   );
 }
 
-/** The reading pane while its code loads: the 52px bar over the article column. */
+/** The reading pane while its code loads: the 48px bar over the article column. */
 export function ReaderSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col" aria-hidden="true">
-      <div className="h-[52px] shrink-0 border-b border-border-subtle" />
-      <div className="py-[34px]">
+      <div className="h-12 shrink-0 border-b border-border-main" />
+      <div className="py-7">
         <ReaderArticleSkeleton className="w-full max-w-[760px] space-y-4 px-5 sm:px-7" />
       </div>
     </div>

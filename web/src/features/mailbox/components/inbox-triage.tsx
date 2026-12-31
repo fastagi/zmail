@@ -34,9 +34,9 @@ export function InboxTriageTabs({
       role="tab"
       aria-selected={active === value}
       className={cn(
-        'shrink-0 rounded-full px-2.5 py-1 text-xs transition-colors focus-ring motion-reduce:transition-none',
+        'h-9 shrink-0 text-xs focus-ring focus-visible:-outline-offset-2! motion-reduce:transition-none',
         active === value
-          ? 'bg-row-selected font-semibold text-text-main'
+          ? 'font-medium text-text-main shadow-[inset_0_-1px_var(--text-main)]'
           : 'text-text-muted hover:text-text-main'
       )}
       onClick={() => onChange(value)}
@@ -45,22 +45,26 @@ export function InboxTriageTabs({
       {count ? (
         <>
           {' '}
-          <span className="font-normal text-text-faint tabular-nums">{count}</span>
+          <span className="label-mono text-text-muted">{count}</span>
         </>
       ) : null}
     </button>
   );
 
   return (
-    <div className="shrink-0 px-4 pb-2 sm:px-6" data-inbox-triage="">
-      <p className="flex items-center gap-1.5 text-xs text-text-muted">
-        <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-        {t('triage.hint')}
-      </p>
+    <div
+      className="flex shrink-0 items-center gap-3 border-b border-border-main px-4 sm:px-5"
+      data-inbox-triage=""
+    >
+      {/* The mark explains the row on hover; a screen reader hears the same words. */}
+      <span title={t('triage.hint')} className="shrink-0 text-text-muted">
+        <Sparkles className="size-3.5" aria-hidden="true" />
+        <span className="sr-only">{t('triage.hint')}</span>
+      </span>
       <div
         role="tablist"
         aria-label={t('triage.tabs.label')}
-        className="mt-2 flex gap-1 overflow-x-auto"
+        className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]"
       >
         {tab(null, t('triage.tabs.all'))}
         {INBOX_TRIAGE_TABS.map(value => tab(value, t(`triage.tabs.${value}`), unread[value]))}

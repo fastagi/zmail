@@ -5,7 +5,7 @@ import {
   Archive,
   ArchiveRestore,
   Forward,
-  MailOpen,
+  Mail,
   Reply,
   ReplyAll,
   Star,
@@ -137,7 +137,7 @@ export function MessageActions({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1">
       {canSend && message.direction === 'inbound' ? (
         <>
           <Button
@@ -176,16 +176,19 @@ export function MessageActions({
       {message.direction === 'inbound' ? (
         <Button
           type="button"
+          isIcon
           size="sm"
           variant="ghost"
+          aria-label={t('actions.markUnread')}
+          title={t('actions.markUnread')}
+          className={iconButton}
           // Only marking unread spins here; a star shows at once on its own button.
           loading={update.isPending && update.variables?.read !== undefined}
-          icon={<MailOpen className="size-4" />}
           onClick={() =>
             void run(() => update.mutateAsync({ messageId: message.id, read: false }), null, onClose)
           }
         >
-          {t('actions.markUnread')}
+          <Mail className="size-4" />
         </Button>
       ) : null}
       <Button

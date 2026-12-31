@@ -1334,13 +1334,17 @@ describe('unified inbox', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-22T10:00:00Z') });
     try {
       renderRoute();
-      const menu = screen.getByRole('combobox', { name: 'Date' });
-      chooseOption(menu, 'Past week');
+      const chooseDate = (name: string) => {
+        fireEvent.keyDown(screen.getByRole('button', { name: /^Date/u }), { key: 'Enter' });
+        fireEvent.click(screen.getByRole('menuitemradio', { name }));
+      };
+      chooseDate('Past week');
+      expect(screen.getByRole('button', { name: 'Date: Past week' })).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).get('date')).toBe('week');
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', since: '2026-11-16', tz: 'UTC' });
-      chooseOption(menu, 'Older than a year');
+      chooseDate('Older than a year');
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', until: '2025-11-22', tz: 'UTC' });
-      chooseOption(menu, 'Any time');
+      chooseDate('Any time');
       expect(new URLSearchParams(window.location.search).get('date')).toBeNull();
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', group: 'thread', tz: 'UTC' });
     } finally {

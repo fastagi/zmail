@@ -274,7 +274,7 @@ function MenuButton({
       type="button"
       aria-pressed={pressed}
       className={cn(
-        'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm focus-ring hover:bg-accent',
+        'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm focus-ring hover:bg-row-hover',
         pressed && 'font-medium'
       )}
       onClick={onClick}

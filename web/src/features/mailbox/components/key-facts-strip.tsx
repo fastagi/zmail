@@ -20,18 +20,18 @@ function bodyText(text: string | null | undefined, html: string | null | undefin
 
 function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <li className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-bg-surface py-1 pr-3 pl-2 text-sm">
-      <span aria-hidden="true" className="text-primary">
+    <li className="inline-flex items-center gap-3 text-[13px]">
+      <span aria-hidden="true" className="text-text-muted">
         {icon}
       </span>
-      <span className="text-text-muted">{label}</span>
-      <span className="font-semibold text-text-main tabular-nums">{value}</span>
+      <span className="label-mono text-text-muted">{label}</span>
+      <span className="font-medium text-text-main tabular-nums">{value}</span>
     </li>
   );
 }
 
 /**
- * What the message costs and when it is due, as chips above the body, so the reader gets the
+ * What the message costs and when it is due, as one strip above the body, so the reader gets the
  * point before reading it. Renders nothing when the mail has neither. Loaded lazily by the reader.
  */
 export default function KeyFactsStrip({
@@ -53,11 +53,11 @@ export default function KeyFactsStrip({
     <ul
       aria-label={t('message.factsLabel')}
       data-key-facts=""
-      className="animate-fade flex flex-wrap gap-2"
+      className="animate-fade flex flex-wrap gap-x-7 gap-y-1.5"
     >
       {facts.due ? (
         <Fact
-          icon={<CalendarClock className="size-3.5" />}
+          icon={<CalendarClock className="size-4" />}
           label={t('message.factsDue')}
           value={facts.due}
         />
@@ -65,7 +65,7 @@ export default function KeyFactsStrip({
       {facts.amounts.map(amount => (
         <Fact
           key={amount}
-          icon={<Banknote className="size-3.5" />}
+          icon={<Banknote className="size-4" />}
           label={t('message.factsAmount')}
           value={amount}
         />

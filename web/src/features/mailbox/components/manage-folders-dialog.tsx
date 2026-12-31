@@ -180,7 +180,7 @@ export function NamedItemsDialog({
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t(copy.empty)}</p>
         ) : (
-          <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
+          <ul className="max-h-72 divide-y divide-dashed divide-border-main overflow-y-auto border-y border-border-main">
             {items.map(item =>
               editing?.id === item.id ? (
                 <li key={item.id} className="px-3 py-2">

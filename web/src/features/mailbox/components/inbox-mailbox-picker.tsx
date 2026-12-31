@@ -95,14 +95,14 @@ export function InboxMailboxPicker(props: InboxMailboxPickerProps) {
           type="button"
           data-mailbox-picker=""
           aria-label={t('inbox.picker.label', { current })}
-          className="affect-field flex h-8 max-w-52 min-w-0 items-center gap-1.5 rounded-md bg-bg-surface px-2.5 text-[13px] text-text-subtle focus-ring"
+          className="-ml-1.5 flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-[13px] text-text-muted focus-ring hover:bg-nav-hover hover:text-text-main"
         >
-          <span className="min-w-0 flex-1 truncate">{current}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+          <span className="min-w-0 truncate">{current}</span>
+          <ChevronsUpDown className="size-3 shrink-0" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align="start"
         onCloseAutoFocus={onCloseAutoFocus}
         className="max-h-[min(560px,var(--radix-popover-content-available-height))] w-[300px] overflow-y-auto p-1.5"
       >

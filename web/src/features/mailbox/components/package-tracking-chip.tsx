@@ -24,16 +24,16 @@ export default function PackageTrackingChip({
   const parcel = useMemo(() => extractPackageTracking(subject, text, html), [subject, text, html]);
   if (!parcel) return null;
   return (
-    <div data-package-tracking="" className="animate-fade flex flex-wrap items-center gap-2">
+    <div data-package-tracking="" className="animate-fade flex flex-wrap items-center gap-x-4 gap-y-1">
       <a
         href={parcel.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 rounded-lg bg-brand-subtle px-3 py-2 text-sm font-medium text-brand hover:bg-brand-subtle/70 focus-ring"
+        className="inline-flex items-center gap-3 text-[13px] font-medium text-brand underline-offset-4 hover:underline focus-ring"
       >
         <Package className="size-4 shrink-0" aria-hidden="true" />
         {t('message.trackPackage')}
-        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        <ArrowUpRight className="-ml-1.5 size-3.5" aria-hidden="true" />
       </a>
       {parcel.number ? (
         <span className="text-xs text-text-muted">

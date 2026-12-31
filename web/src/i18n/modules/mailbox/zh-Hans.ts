@@ -195,7 +195,7 @@ const messages = {
     },
     search: {
       label: '搜索全部邮件',
-      placeholder: '搜索，或试试“本周 未读 来自 stripe”',
+      placeholder: '搜索，或试试“未读 来自 stripe”',
       results: '“{q}”的搜索结果',
     },
     empty: {
@@ -3109,14 +3109,6 @@ const messages = {
     discard: '收起快捷回复',
     discarded: '已丢弃这条回复',
     replacedByAi: 'AI 草稿替换了你写的内容',
-  },
-  searchChips: {
-    label: '快捷搜索筛选',
-    toggle: '展开或收起快捷筛选',
-    unread: '未读',
-    hasAttachment: '有附件',
-    last7Days: '近 7 天',
-    last30Days: '近 30 天',
   },
   briefing: {
     sidebarButton: '今日汇报',

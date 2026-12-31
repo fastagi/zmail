@@ -73,7 +73,7 @@ export function InboxViewMenu({
   };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <h1 className="-ml-1.5 min-w-0 text-[22px] leading-tight font-semibold tracking-[-0.025em]">
+      <h1 className="-ml-1.5 min-w-0 text-[26px] leading-tight font-medium tracking-[-0.03em]">
         <PopoverTrigger asChild>
           <button
             ref={triggerRef}
