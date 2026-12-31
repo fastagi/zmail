@@ -2,13 +2,7 @@
 
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  Mail,
-  Sparkles,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -207,9 +201,9 @@ export function ClaimPublicMailboxCard({
 
   const containerClass =
     variant === 'hero'
-      ? 'rounded-lg border border-primary/25 bg-primary/5 p-4 sm:p-5'
+      ? 'rounded-lg border border-border-strong p-4 sm:p-5'
       : variant === 'card'
-        ? 'rounded-xl bg-card p-5 text-left shadow-hairline sm:p-6'
+        ? 'rounded-lg border border-border-main p-5 text-left sm:p-6'
         : 'text-left';
 
   if (isAlreadyClaimed) {
@@ -217,12 +211,10 @@ export function ClaimPublicMailboxCard({
     return (
       <div className={cn(containerClass, className)} data-slot="claim-public-mailbox-claimed">
         <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="size-5" aria-hidden="true" />
-          </span>
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-sm font-medium text-foreground">
                 {t('publicMailbox.alreadyClaimed', { address: claimedAddress })}
               </p>
               {claimedAddress ? (
@@ -262,18 +254,12 @@ export function ClaimPublicMailboxCard({
     <div className={cn(containerClass, className)} data-slot="claim-public-mailbox-card">
       {variant !== 'inline' ? (
         <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-            <Mail className="size-5" aria-hidden="true" />
-          </span>
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="text-base font-medium text-foreground">
                 {t('publicMailbox.title', { domain: activeDomain })}
               </h2>
-              <Badge variant="secondary" className="gap-1 text-[11px]">
-                <Sparkles className="size-3" aria-hidden="true" />
-                {t('publicMailbox.badge')}
-              </Badge>
+              <Badge variant="outline">{t('publicMailbox.badge')}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{t('publicMailbox.description')}</p>
           </div>
@@ -327,7 +313,7 @@ export function ClaimPublicMailboxCard({
                 <SelectTrigger
                   id={domainId}
                   aria-label={t('publicMailbox.domainLabel')}
-                  className="w-auto min-w-[132px] shrink-0 rounded-l-none bg-muted/60 font-medium text-foreground"
+                  className="w-auto min-w-[132px] shrink-0 rounded-l-none text-text-main"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -341,7 +327,7 @@ export function ClaimPublicMailboxCard({
               </Select>
             ) : (
               <span
-                className="inline-flex shrink-0 items-center rounded-r-md border border-input bg-muted/60 px-3 text-sm font-medium text-muted-foreground select-none"
+                className="inline-flex shrink-0 items-center rounded-r-md border border-input px-3 text-sm text-text-muted select-none"
                 aria-hidden="true"
               >
                 @{activeDomain}
@@ -360,22 +346,22 @@ export function ClaimPublicMailboxCard({
                 <span>{t('publicMailbox.checking')}</span>
               </p>
             ) : status === 'available' && availabilityData ? (
-              <p className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+              <p className="flex items-center gap-1.5 text-success">
                 <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('publicMailbox.available', { address: availabilityData.address })}</span>
               </p>
             ) : status === 'taken' && availabilityData ? (
-              <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+              <p className="flex items-center gap-1.5 text-warning">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('publicMailbox.taken', { address: availabilityData.address })}</span>
               </p>
             ) : status === 'reserved' ? (
-              <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+              <p className="flex items-center gap-1.5 text-warning">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('publicMailbox.reserved')}</span>
               </p>
             ) : status === 'too_short' ? (
-              <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+              <p className="flex items-center gap-1.5 text-warning">
                 <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('publicMailbox.tooShort', { min: options.min_local_length })}</span>
               </p>
@@ -402,7 +388,7 @@ export function ClaimPublicMailboxCard({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => handleSuggestionPick(suggestion)}
-                      className="inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 focus-ring"
+                      className="inline-flex items-center rounded-sm border border-border-main px-2 py-0.5 font-mono text-xs text-text-main transition-colors hover:border-border-strong hover:bg-row-hover focus-ring"
                     >
                       {display}
                     </button>

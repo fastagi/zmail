@@ -54,7 +54,7 @@ export function CopyAddressButton({
       title={copied ? copiedLabel : label}
       className={cn(
         'shrink-0 text-muted-foreground hover:text-foreground',
-        copied && 'text-emerald-600 hover:text-emerald-600 dark:text-emerald-400',
+        copied && 'text-success hover:text-success',
         className
       )}
       onClick={event => {

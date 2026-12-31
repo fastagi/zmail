@@ -269,9 +269,9 @@ export function BroadcastDetail({
         className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:grid-cols-5"
       >
         {stats.map(([label, value]) => (
-          <div key={label} className="border-t border-divider pt-3">
+          <div key={label} className="border-t border-border-main pt-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            <dd className="text-xl font-medium tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -346,12 +346,12 @@ function ProgressSummary({ broadcast }: { broadcast: MailBroadcast }) {
   return (
     <section className="space-y-2" aria-label={t('broadcasts.etaLabel')}>
       <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-        <div className="border-t border-divider pt-3">
+        <div className="border-t border-border-main pt-3">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Gauge className="size-3.5" aria-hidden="true" />
             {t('broadcasts.rateLabel')}
           </dt>
-          <dd className="text-base font-semibold tabular-nums" data-testid="broadcast-rate">
+          <dd className="text-base font-medium tabular-nums" data-testid="broadcast-rate">
             {rate != null
               ? t('broadcasts.rateValue', {
                   rate: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(rate),
@@ -361,12 +361,12 @@ function ProgressSummary({ broadcast }: { broadcast: MailBroadcast }) {
                 : '—'}
           </dd>
         </div>
-        <div className="border-t border-divider pt-3">
+        <div className="border-t border-border-main pt-3">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock className="size-3.5" aria-hidden="true" />
             {t('broadcasts.etaLabel')}
           </dt>
-          <dd className="text-base font-semibold tabular-nums" data-testid="broadcast-eta">
+          <dd className="text-base font-medium tabular-nums" data-testid="broadcast-eta">
             {eta}
           </dd>
         </div>

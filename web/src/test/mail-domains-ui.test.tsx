@@ -83,6 +83,11 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
   useDeleteDnsRecord: () => state.deleteRecord,
 }));
 
+/** Opens the menu at the end of a domain's row. */
+function openRowMenu(row: HTMLElement) {
+  fireEvent.pointerDown(within(row).getByRole('button', { name: /^More actions for/u }));
+}
+
 describe('organization mail domains', () => {
   beforeEach(() => {
     vi.spyOn(request, 'get').mockResolvedValue({ connection: null });
@@ -328,7 +333,12 @@ describe('organization mail domains', () => {
     expect(
       within(help).getByText('Receiving (MX): mail sent to @news.example.org arrives in Zmail.')
     ).toBeInTheDocument();
-    expect(within(help).getByText(/proves mail really comes from your domain/u)).toBeVisible();
+    const proof = within(help).getByText(/proves mail really comes from your domain/u);
+    // The explanation is folded under one line until it is asked for.
+    expect(proof).not.toBeVisible();
+    fireEvent.click(proof.closest('details')!.querySelector('summary')!);
+    proof.closest('details')!.open = true;
+    expect(proof).toBeVisible();
     // Only the purposes this domain has records for: it has no DMARC record.
     expect(within(help).queryByText(/pretends to be from your domain/u)).toBeNull();
   });
@@ -442,7 +452,8 @@ describe('organization mail domains', () => {
       expect(toast.message).toHaveBeenCalledWith('Some records are not in place yet')
     );
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Remove' }));
+    openRowMenu(card);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Remove news.example.org');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -562,7 +573,9 @@ describe('organization mail domains', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Connect' }).closest('form')!);
 
     expect(
-      await screen.findByText(/Another service receives mail for this domain, so “Send only” is chosen/u)
+      await screen.findByText(
+        /Another service receives mail for this domain, so “Send only” is chosen/u
+      )
     ).toBeInTheDocument();
     expect(state.connect.mutateAsync).not.toHaveBeenCalled();
   });
@@ -781,7 +794,8 @@ describe('organization mail domains', () => {
       'href',
       '/console/admin/domains/9/dns?org=1'
     );
-    fireEvent.click(within(zone).getByRole('button', { name: 'Remove from Zmail' }));
+    openRowMenu(zone);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove from Zmail' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from Zmail' }));
 
@@ -948,7 +962,7 @@ describe('organization mail domains', () => {
     );
   });
 
-  it('folds a verified domain into one row and shows its DNS records on request', () => {
+  it('folds a verified domain into one row and shows its DNS records on request', async () => {
     state.mailDomains.data = [
       verifiedDomain(11, 'fast-ui.com', { mailbox_count: 3, default: true }),
       verifiedDomain(12, 'shu.ie', { capability: 'send_only', mailbox_count: 1 }),
@@ -959,11 +973,14 @@ describe('organization mail domains', () => {
     expect(within(card).getByTestId('mail-domain-status')).toHaveTextContent('Verified');
     expect(within(card).getByText('Send and receive')).toBeInTheDocument();
     expect(within(card).getByText('3 mailboxes')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Check DNS' })).toBeInTheDocument();
     expect(
       within(card).getByRole('button', { name: 'Create a mailbox @fast-ui.com' })
     ).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    openRowMenu(card);
+    expect(await screen.findByRole('menuitem', { name: 'Check DNS' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     // The record table and the test checklist stay folded away.
     expect(within(card).queryByRole('table')).not.toBeInTheDocument();
     expect(within(card).queryByText('Test your domain')).not.toBeInTheDocument();
@@ -1032,26 +1049,35 @@ describe('organization mail domains', () => {
 
     const current = screen.getByRole('article', { name: 'fast-ui.com' });
     expect(within(current).getByText('Default')).toBeInTheDocument();
-    expect(within(current).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    openRowMenu(current);
+    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Make default' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     const other = screen.getByRole('article', { name: 'shu.ie' });
-    fireEvent.click(within(other).getByRole('button', { name: 'Make default' }));
+    openRowMenu(other);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Make default' }));
 
     await waitFor(() => expect(state.setDefault.mutateAsync).toHaveBeenCalledWith(12));
     expect(toast.success).toHaveBeenCalledWith('New mailboxes now use @shu.ie by default');
   });
 
-  it('offers no default choice to members or for a pending domain', () => {
+  it('offers no default choice to members or for a pending domain', async () => {
     state.mailDomains.data = [verifiedDomain(12, 'shu.ie'), pendingDomain()];
     const owner = renderPage();
     const pending = screen.getByRole('article', { name: 'news.example.org' });
-    expect(within(pending).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    openRowMenu(pending);
+    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Make default' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     // A pending domain stays open with its records.
     expect(within(pending).getAllByRole('row').length).toBeGreaterThan(1);
     owner.unmount();
 
     state.organizations.data = page([organization('member')]);
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More actions for/u })).toBeNull();
   });
 
   it('explains how to turn the feature on and loads nothing while it is off', () => {

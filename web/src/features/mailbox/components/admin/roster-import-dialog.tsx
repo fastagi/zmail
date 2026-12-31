@@ -2,14 +2,7 @@
 
 import { useId, useState, type ChangeEvent } from 'react';
 import Link from 'next/link';
-import {
-  AlertCircle,
-  Download,
-  FileSpreadsheet,
-  Globe,
-  RotateCcw,
-  Upload,
-} from 'lucide-react';
+import { AlertCircle, Download, FileSpreadsheet, Globe, RotateCcw, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';

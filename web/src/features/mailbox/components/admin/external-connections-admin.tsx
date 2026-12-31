@@ -5,7 +5,6 @@ import { Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageNote, PageSection } from '@/components/common/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -16,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import { ProviderMark } from '@/features/mailbox/components/provider-mark';
 import {
   OrganizationLostState,
@@ -29,12 +29,11 @@ import {
 import type { ExternalMailDirectoryEntry } from '@/features/mailbox/external-mail-schemas';
 import { useExternalMailDirectory } from '@/features/mailbox/hooks/use-external-mail';
 import { useForceDisconnectExternalMail } from '@/features/mailbox/hooks/use-external-mail-actions';
-import { providerName, statusDotClassName } from '@/features/mailbox/utils/external-mail';
+import { providerName } from '@/features/mailbox/utils/external-mail';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 /**
  * The part of the team's Mailboxes page about outside accounts (roadmap §5.2): who connected which
@@ -203,22 +202,27 @@ function ConnectionRow({
             <ProviderMark id={entry.provider} />
             <span className="whitespace-nowrap">{address}</span>
             {shared ? (
-              <Badge variant="outline" className="shrink-0 text-[0.6875rem]">
+              <span className="label-mono shrink-0 text-text-muted">
                 {t('external.directory.sharedBadge')}
-              </Badge>
+              </span>
             ) : null}
           </span>
         </TableCell>
         <TableCell className="whitespace-nowrap">{providerName(entry.provider)}</TableCell>
         <TableCell className="whitespace-nowrap">{owner}</TableCell>
         <TableCell>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span
-              aria-hidden="true"
-              className={cn('size-1.5 rounded-full', statusDotClassName(entry.status))}
-            />
+          <StatusDot
+            className="whitespace-nowrap"
+            tone={
+              entry.status === 'active'
+                ? 'good'
+                : entry.status === 'needs_reconnect'
+                  ? 'waiting'
+                  : 'quiet'
+            }
+          >
             {t(`external.status.${entry.status}`)}
-          </span>
+          </StatusDot>
         </TableCell>
         <TableCell className="min-w-28 whitespace-normal text-text-muted">
           {entry.last_synced_at
@@ -255,7 +259,7 @@ function ConnectionRow({
               role="group"
               aria-labelledby={`force-disconnect-${entry.id}`}
               aria-describedby={`force-disconnect-${entry.id}-detail`}
-              className="space-y-3 rounded-xl bg-well p-3.5 outline-none"
+              className="space-y-3 border-l-2 border-error py-1 pl-4 outline-none"
             >
               <p id={`force-disconnect-${entry.id}`} className="text-sm font-medium text-text-main">
                 {t('external.directory.confirmTitle', { address, owner })}

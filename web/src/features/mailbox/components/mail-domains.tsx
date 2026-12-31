@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ROUTES } from '@/constants/routes';
 import { CloudflareConnectionForm, useCloudflareConnection } from './cloudflare-connection';
 import { SESConnectionPanel } from './ses-connection';
+import { Disclosure } from '@/features/mailbox/components/admin/parts';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import { useDomainReadyNotices } from '@/features/mailbox/hooks/use-domain-ready-notices';
@@ -83,7 +84,7 @@ export function ConnectedDomains({
         <div className="min-w-0 space-y-1">
           <h2
             id="mail-domains-connected"
-            className="text-[15px] font-semibold tracking-[-0.015em] text-text-main"
+            className="text-[15px] font-medium tracking-[-0.015em] text-text-main"
           >
             {t('domain.connectedTitle')}
           </h2>
@@ -99,7 +100,7 @@ export function ConnectedDomains({
         </div>
         {enabled && domains.data ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-sm text-muted-foreground" data-testid="mail-domain-count">
+            <span className="label-mono text-text-muted" data-testid="mail-domain-count">
               {t('domain.domainCount', {
                 count: connectedCount,
                 max: MAIL_DOMAIN_MAX_PER_ORGANIZATION,
@@ -139,7 +140,7 @@ export function ConnectedDomains({
           {domains.data.length === 0 && unusedZones.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('domain.connectedEmpty')}</p>
           ) : (
-            <ul className="divide-y divide-divider border-y border-divider">
+            <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
               {domains.data.map(domain => (
                 <li key={domain.id}>
                   <DomainCard domain={domain} canManage={canManage} />
@@ -196,22 +197,13 @@ function OwnCloudflareAccount({ organizationId }: { organizationId: number }) {
   const [open, setOpen] = useState<boolean | null>(null);
   const connected = Boolean(connection.data?.connection);
   return (
-    <details
+    <Disclosure
+      summary={t('domain.cfSummary')}
       open={open ?? connected}
       onToggle={event => setOpen(event.currentTarget.open)}
-      className="group border-b border-divider"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
-          aria-hidden="true"
-        />
-        {t('domain.cfSummary')}
-      </summary>
-      <div className="pb-5">
-        <CloudflareConnectionForm organizationId={organizationId} />
-      </div>
-    </details>
+      <CloudflareConnectionForm organizationId={organizationId} />
+    </Disclosure>
   );
 }
 
@@ -237,21 +229,12 @@ function OwnSESAccount({
   }
   const connected = Boolean(connection.data);
   return (
-    <details
+    <Disclosure
+      summary={t('domain.sesSummary')}
       open={open ?? connected}
       onToggle={event => setOpen(event.currentTarget.open)}
-      className="group border-b border-divider"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium focus-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
-          aria-hidden="true"
-        />
-        {t('domain.sesSummary')}
-      </summary>
-      <div className="pb-5">
-        <SESConnectionPanel organizationId={organizationId} domains={domains} />
-      </div>
-    </details>
+      <SESConnectionPanel organizationId={organizationId} domains={domains} />
+    </Disclosure>
   );
 }

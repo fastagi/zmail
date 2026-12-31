@@ -53,8 +53,8 @@ export function HandoverSection({
   const candidates = people.filter(person => person.user_id !== mailbox.owner_user_id);
 
   return (
-    <section className="space-y-3 rounded-md border p-3" aria-labelledby={ids.title}>
-      <h3 id={ids.title} className="text-sm font-semibold">
+    <section className="space-y-3 border-t border-border-main pt-4" aria-labelledby={ids.title}>
+      <h3 id={ids.title} className="text-sm font-medium">
         {t('access.handover.title')}
       </h3>
       <p className="text-sm text-muted-foreground">{t('access.handover.description')}</p>
@@ -166,8 +166,8 @@ export function SealedSection({ mailbox, run }: { mailbox: Mailbox; run: Run }) 
   };
 
   return (
-    <section className="space-y-2 rounded-md border p-3">
-      <h3 className="text-sm font-semibold">{t('access.sealed.title')}</h3>
+    <section className="space-y-2 border-t border-border-main pt-4">
+      <h3 className="text-sm font-medium">{t('access.sealed.title')}</h3>
       <p className="text-sm text-muted-foreground">
         {t('access.sealed.description', { date: formatter.format(new Date(sealedBefore)) })}
       </p>

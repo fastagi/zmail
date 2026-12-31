@@ -10,7 +10,7 @@ export function ProviderMark({ id, className }: { id: string; className?: string
     <span
       aria-hidden="true"
       className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-md bg-row-selected text-[11px] font-semibold text-text-muted',
+        'grid size-6 shrink-0 place-items-center rounded-md bg-row-selected text-[11px] font-medium text-text-muted',
         className
       )}
     >

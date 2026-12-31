@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from 'react';
 import { FileText, LayoutTemplate, Plus, Search } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -138,10 +137,10 @@ export function TemplateList({
               <button
                 type="button"
                 aria-label={t('templates.edit', { name: template.name })}
-                className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-divider text-left transition-colors hover:bg-row-hover focus-ring"
+                className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-border-main text-left transition-colors hover:bg-row-hover focus-ring"
                 onClick={() => onOpen(template.id)}
               >
-                <span className="flex min-h-28 w-full flex-1 items-center bg-well px-5 py-4">
+                <span className="flex min-h-28 w-full flex-1 items-end border-b border-border-main px-4 py-4">
                   <span className="line-clamp-3 text-sm font-medium break-words text-text-main">
                     {template.subject}
                   </span>
@@ -150,18 +149,14 @@ export function TemplateList({
                   <span className="block truncate text-sm font-medium text-text-main">
                     {template.name}
                   </span>
-                  <span className="block text-xs text-text-muted">
+                  <span className="label-mono block text-text-muted">
                     {t('templates.updatedAt', {
                       time: formatter.format(new Date(template.updated_at)),
                     })}
                   </span>
                   {template.variables.length > 0 ? (
-                    <span className="flex flex-wrap gap-1">
-                      {template.variables.map(name => (
-                        <Badge key={name} variant="secondary" className="font-mono">
-                          {name}
-                        </Badge>
-                      ))}
+                    <span className="block truncate font-mono text-xs text-text-muted">
+                      {template.variables.join(' \u00b7 ')}
                     </span>
                   ) : null}
                 </span>

@@ -1,7 +1,6 @@
 'use client';
 
-import { Circle } from 'lucide-react';
-
+import { Disclosure } from '@/features/mailbox/components/admin/parts';
 import type { MailDomainCapability } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 
@@ -29,21 +28,24 @@ export function MailDomainTestChecklist({
     : [{ key: 'outbound', text: t('domain.testOutbound', name) }];
 
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <div className="space-y-0.5">
-        <h4 className="text-sm font-semibold">{t('domain.testTitle')}</h4>
-        <p className="text-sm text-muted-foreground">
-          {receives ? t('domain.testDescription') : t('domain.testSendOnly')}
-        </p>
-      </div>
-      <ul aria-label={t('domain.testTitle')} className="space-y-1.5">
-        {steps.map(step => (
-          <li key={step.key} data-test-step={step.key} className="flex gap-2 text-sm">
-            <Circle className="mt-1 size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <Disclosure summary={t('domain.testTitle')} className="border-b-0">
+      <p className="text-[13px] text-text-muted">
+        {receives ? t('domain.testDescription') : t('domain.testSendOnly')}
+      </p>
+      <ol aria-label={t('domain.testTitle')} className="mt-2">
+        {steps.map((step, index) => (
+          <li
+            key={step.key}
+            data-test-step={step.key}
+            className="flex gap-3 border-t border-dashed border-border-main py-2 text-sm"
+          >
+            <span className="label-mono pt-0.5 text-text-muted" aria-hidden="true">
+              0{index + 1}
+            </span>
             <span>{step.text}</span>
           </li>
         ))}
-      </ul>
-    </div>
+      </ol>
+    </Disclosure>
   );
 }

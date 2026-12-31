@@ -109,9 +109,7 @@ export function ExternalMailCallback() {
     () => false
   );
   if (!hydrated) return <Working />;
-  return (
-    <PendingCallback key={state} state={state} code={code} providerError={providerError} />
-  );
+  return <PendingCallback key={state} state={state} code={code} providerError={providerError} />;
 }
 
 const subscribeToNothing = () => () => {};
@@ -141,7 +139,11 @@ function CallbackHeading({ failed }: { failed: boolean }) {
     if (failed) ref.current?.focus();
   }, [failed]);
   return (
-    <h1 ref={ref} tabIndex={failed ? -1 : undefined} className="text-center text-xl font-semibold outline-none">
+    <h1
+      ref={ref}
+      tabIndex={failed ? -1 : undefined}
+      className="text-center text-xl font-medium outline-none"
+    >
       {t(failed ? 'external.callback.failedTitle' : 'external.callback.title')}
     </h1>
   );

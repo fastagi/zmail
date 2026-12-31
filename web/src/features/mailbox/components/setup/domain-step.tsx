@@ -92,12 +92,12 @@ export function DomainStep({
       }
     >
       {unfinished.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="max-w-md divide-y divide-dashed divide-border-main border-y border-border-main">
           {unfinished.map(domain => (
             <li key={domain.id}>
               <button
                 type="button"
-                className="flex w-full max-w-md items-center justify-between gap-3 rounded-xl px-4 py-3 text-left shadow-hairline focus-ring hover:bg-well"
+                className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left focus-ring hover:bg-row-hover"
                 onClick={() => onResume(domain)}
               >
                 <span className="min-w-0">

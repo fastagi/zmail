@@ -236,12 +236,13 @@ export function TemplateEditor({
           <div
             role="group"
             aria-label={t('templates.visual.mode')}
-            className="inline-flex rounded-xl bg-tray p-[3px]"
+            className="inline-flex divide-x divide-border-main overflow-hidden rounded-md border border-border-main"
           >
             <Button
               type="button"
               size="xs"
-              variant={editor.visual ? 'secondary' : 'ghost'}
+              variant={editor.visual ? 'default' : 'ghost'}
+              className="rounded-none"
               aria-pressed={editor.visual}
               icon={<LayoutTemplate className="size-3.5" />}
               disabled={editor.saving}
@@ -252,7 +253,8 @@ export function TemplateEditor({
             <Button
               type="button"
               size="xs"
-              variant={editor.visual ? 'ghost' : 'secondary'}
+              variant={editor.visual ? 'ghost' : 'default'}
+              className="rounded-none"
               aria-pressed={!editor.visual}
               icon={<Code2 className="size-3.5" />}
               disabled={editor.saving}
@@ -302,7 +304,7 @@ export function TemplateEditor({
             </>
           )}
 
-          <section className="space-y-2 border-t border-divider pt-5 text-[13px] leading-[19px]">
+          <section className="space-y-2 border-t border-border-main pt-5 text-[13px] leading-[19px]">
             <h3 className="font-medium">{t('templates.syntaxTitle')}</h3>
             <p>
               <code className="font-mono text-xs">{valueExample}</code> {t('templates.syntaxValue')}
@@ -382,7 +384,7 @@ function SampleValues({
   const baseId = useId();
   if (!variables) return null;
   return (
-    <fieldset className="space-y-2 border-t border-divider pt-5" aria-describedby={hintId}>
+    <fieldset className="space-y-2 border-t border-border-main pt-5" aria-describedby={hintId}>
       <legend className="float-left w-full text-sm font-medium">{t('templates.samples')}</legend>
       <p id={hintId} className="text-xs text-muted-foreground">
         {t('templates.samplesHint')}

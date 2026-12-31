@@ -54,11 +54,11 @@ export function TemplateSketch({
     >
       <span className="block h-20 space-y-2 overflow-hidden rounded-t-lg bg-bg-surface px-4 pt-3">
         <span className="block truncate text-[11px] text-text-muted">{brand.name}</span>
-        <span className="block truncate text-[13px] font-semibold text-text-main">
+        <span className="block truncate text-[13px] font-medium text-text-main">
           {sampleLine(heading?.type === 'heading' ? heading.text : subject, content.samples)}
         </span>
         <span
-          className={cn('block h-2 w-14 rounded-full', !hasButton && 'bg-tray-strong')}
+          className={cn('block h-2 w-14 rounded-sm', !hasButton && 'bg-tray-strong')}
           style={hasButton ? { backgroundColor: design.settings.accent } : undefined}
         />
       </span>

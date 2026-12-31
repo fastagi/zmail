@@ -33,7 +33,7 @@ export function GalleryCard({
       type="button"
       aria-label={t('templates.gallery.preview', { name: content.name })}
       aria-describedby={purposeId}
-      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-divider text-left transition-colors hover:bg-row-hover focus-ring"
+      className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-border-main text-left transition-colors hover:bg-row-hover focus-ring"
       onClick={event => onOpen(event.currentTarget)}
     >
       <TemplateSketch entry={entry} content={content} brand={brand} index={index} />
@@ -43,7 +43,7 @@ export function GalleryCard({
           <span className="min-w-0 text-sm font-medium break-words text-text-main">
             {content.name}
           </span>
-          <span className="text-xs text-text-muted">
+          <span className="label-mono text-text-muted">
             {entry.uses.map(use => t(usageKey[use])).join(' \u00b7 ')}
           </span>
         </span>

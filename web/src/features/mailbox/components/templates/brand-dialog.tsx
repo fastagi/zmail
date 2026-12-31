@@ -177,7 +177,7 @@ export function BrandDialog({
                 />
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-9 items-center rounded-md px-3.5 text-[13px] font-semibold"
+                  className="inline-flex h-9 items-center rounded-md px-3.5 text-[13px] font-medium"
                   style={{ backgroundColor: accent, color: contrastText(accent) }}
                 >
                   {t('templates.brand.sampleButton')}

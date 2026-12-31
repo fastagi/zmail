@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { Code2, Globe } from 'lucide-react';
 
 import { PageSection, SettingRow } from '@/components/common/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   MailOrganizationBoundary,
   MailPageHeader,
@@ -92,14 +92,16 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
 
       <PageSection
         title={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="break-all">{domain.domain}</span>
-            <Badge variant="secondary">{t('domain.sharedBadge')}</Badge>
+            <span className="label-mono font-normal text-text-muted">
+              {t('domain.sharedBadge')}
+            </span>
           </span>
         }
         description={t('domain.sharedDescription', { domain: domain.domain })}
       >
-        <dl className="grid gap-x-8 sm:grid-cols-2">
+        <dl className="grid gap-px rounded-md border border-border-main bg-border-main sm:grid-cols-2 xl:grid-cols-4">
           <Fact
             label={t('domain.sending')}
             hint={delivering ? undefined : t('domain.providerHintLog')}
@@ -139,9 +141,9 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
 
 function Fact({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="space-y-1 border-b border-divider py-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{children}</dd>
+    <div className="space-y-1 bg-bg-surface px-4 py-3">
+      <dt className="label-mono text-text-muted">{label}</dt>
+      <dd className="text-sm text-text-main">{children}</dd>
       {hint ? <dd className="text-xs text-muted-foreground">{hint}</dd> : null}
     </div>
   );
@@ -157,13 +159,13 @@ function StateBadge({
   children: ReactNode;
 }) {
   return (
-    <Badge
-      variant={good ? 'success' : 'warning'}
+    <StatusDot
+      tone={good ? 'good' : 'waiting'}
       data-testid={testId}
       data-state={good ? 'on' : 'off'}
-      className="whitespace-normal"
+      className="text-sm text-text-main"
     >
       {children}
-    </Badge>
+    </StatusDot>
   );
 }

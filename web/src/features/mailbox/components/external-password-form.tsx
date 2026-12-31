@@ -164,7 +164,9 @@ export function ExternalPasswordForm({
   const activePreset = EXTERNAL_MAIL_SERVER_PRESETS.find(
     preset => preset.imap === host.trim().toLowerCase()
   );
-  const appPasswordPage = activePreset ? EXTERNAL_MAIL_APP_PASSWORD_PAGES[activePreset.id] : undefined;
+  const appPasswordPage = activePreset
+    ? EXTERNAL_MAIL_APP_PASSWORD_PAGES[activePreset.id]
+    : undefined;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -330,10 +332,10 @@ export function ExternalPasswordForm({
           {t('external.password.portHint', { port: EXTERNAL_MAIL_IMAP_PORT })}
         </p>
         {activePreset ? (
-          <Alert className="border-amber-500/40 bg-amber-500/10 py-2.5 text-amber-950 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-100">
+          <Alert className="py-2.5">
             <AlertDescription className="space-y-1 text-[13px]">
-              <p className="font-semibold">{t('external.password.codeTitle')}</p>
-              <p className="leading-relaxed opacity-90">
+              <p className="font-medium">{t('external.password.codeTitle')}</p>
+              <p className="leading-relaxed text-text-subtle">
                 {t(`external.password.codeSteps.${activePreset.id}`)}
               </p>
               {appPasswordPage ? (
@@ -341,7 +343,7 @@ export function ExternalPasswordForm({
                   href={appPasswordPage}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block font-medium text-primary underline underline-offset-4 hover:opacity-80"
+                  className="inline-block rounded-sm text-brand underline underline-offset-4 focus-ring"
                 >
                   {t(`external.password.codeLinks.${activePreset.id as 'gmail' | 'icloud'}`)}
                 </a>
@@ -406,7 +408,7 @@ export function ExternalPasswordForm({
                   className={cn(
                     'inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-[13px] transition-colors focus-within:ring-2 motion-reduce:transition-none',
                     choice === smtpPort
-                      ? 'border-brand bg-nav-selected font-semibold text-text-main'
+                      ? 'border-brand bg-nav-selected font-medium text-text-main'
                       : 'border-border-main text-text-subtle hover:bg-nav-hover'
                   )}
                 >
@@ -434,7 +436,7 @@ export function ExternalPasswordForm({
                 className={cn(
                   'inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-[13px] transition-colors focus-within:ring-2 motion-reduce:transition-none',
                   choice === days
-                    ? 'border-brand bg-nav-selected font-semibold text-text-main'
+                    ? 'border-brand bg-nav-selected font-medium text-text-main'
                     : 'border-border-main text-text-subtle hover:bg-nav-hover'
                 )}
               >

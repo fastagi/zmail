@@ -60,7 +60,7 @@ export function ProviderPanel({
   const id = useId();
   const provider = t(`setup.provider.names.${guide.key}`);
   return (
-    <section className="space-y-3 rounded-2xl p-4 shadow-hairline sm:px-[18px]">
+    <section className="space-y-3 border-b border-border-main pb-5">
       <div className="space-y-1.5">
         <label htmlFor={id} className="text-sm font-medium">
           {t('setup.provider.label', { domain: domain.name })}

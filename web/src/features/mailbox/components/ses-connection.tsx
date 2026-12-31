@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useFormatter } from 'next-intl';
-import { CheckCircle2, KeyRound, Mail, RefreshCw, ShieldCheck, Unlink } from 'lucide-react';
+import { KeyRound, RefreshCw, Unlink } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ import {
   useSESConnection,
   useSESConnectionActions,
 } from '@/features/mailbox/hooks/use-ses-connection';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import type { MailDomain, SESConnection } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
@@ -92,19 +93,17 @@ export function SESConnectionPanel({
   return (
     <section className="space-y-4" aria-labelledby="mail-ses-title">
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Mail className="size-4 text-primary" aria-hidden="true" />
-          <h3 id="mail-ses-title" className="text-base font-semibold">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <h3 id="mail-ses-title" className="text-sm font-medium text-text-main">
             {t('domain.sesTitle')}
           </h3>
           {connection ? (
-            <Badge variant="secondary" className="gap-1 text-xs">
-              <CheckCircle2 className="size-3 text-emerald-500" aria-hidden="true" />
+            <StatusDot tone="good">
               {t('domain.sesConnected', { region: connection.region })}
-            </Badge>
+            </StatusDot>
           ) : null}
         </div>
-        <p className="text-xs text-muted-foreground">{t('domain.sesWhen')}</p>
+        <p className="max-w-[640px] text-[13px] text-text-muted">{t('domain.sesWhen')}</p>
       </div>
 
       {status.isPending ? (
@@ -149,32 +148,30 @@ export function SESConnectionPanel({
             </Button>
           </div>
 
-          <div className="space-y-2 rounded-xl bg-well p-3.5">
+          <div className="space-y-1.5 border-t border-border-main pt-4">
             <h4 className="text-sm font-medium">{t('domain.sesDomainsTitle')}</h4>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[13px] text-text-muted">
               {t('domain.sesDomainsHint', { region: connection.region })}
             </p>
             {domains.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('domain.sesDomainsEmpty')}</p>
             ) : (
-              <ul className="divide-y divide-divider">
+              <ul className="divide-y divide-dashed divide-border-main">
                 {domains.map(domain => (
                   <li
                     key={domain.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{domain.name}</span>
                       {domain.ses_connection_bound ? (
-                        <Badge variant="outline" className="text-xs">
-                          {t('domain.sesBoundBadge')}
-                        </Badge>
+                        <StatusDot tone="good">{t('domain.sesBoundBadge')}</StatusDot>
                       ) : null}
                     </span>
                     <Button
                       type="button"
                       size="sm"
-                      variant={domain.ses_connection_bound ? 'outline' : 'default'}
+                      variant="outline"
                       disabled={busy}
                       aria-label={`${t(
                         domain.ses_connection_bound ? 'domain.sesUnbind' : 'domain.sesBind'
@@ -198,14 +195,14 @@ export function SESConnectionPanel({
             )}
           </div>
 
-          <div className="border-t pt-3">
+          <div className="border-t border-border-main pt-4">
             {boundCount > 0 ? (
               <p className="mb-2 text-xs text-muted-foreground">
                 {t('domain.sesDisconnectBlocked')}
               </p>
             ) : null}
             {confirm ? (
-              <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+              <div className="space-y-2">
                 <p className="text-xs text-error">{t('domain.sesDisconnectImpact')}</p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -267,8 +264,7 @@ export function SESConnectionPanel({
           role="status"
           variant={notice.kind === 'error' ? 'destructive' : 'default'}
           className={cn(
-            notice.kind === 'success' &&
-              'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            notice.kind === 'success' && 'border border-success/40 bg-transparent text-success'
           )}
         >
           <AlertDescription>{notice.text}</AlertDescription>
@@ -282,23 +278,14 @@ function ConnectionStatus({ connection }: { connection: SESConnection }) {
   const t = useT('mailbox');
   const format = useFormatter();
   const flag = (ok: boolean, label: string) => (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
-        ok
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-          : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-      )}
-    >
-      {label}
-    </span>
+    <StatusDot tone={ok ? 'good' : 'waiting'}>{label}</StatusDot>
   );
   return (
     <div
-      className="space-y-3 rounded-xl bg-well p-3.5 text-sm"
+      className="space-y-3 border-t border-border-main pt-4 text-sm"
       data-testid="ses-connection-status"
     >
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
         <dt className="text-muted-foreground">{t('domain.sesKey')}</dt>
         <dd>
           <code className="font-mono">{connection.access_key_id_masked}</code>
@@ -308,7 +295,7 @@ function ConnectionStatus({ connection }: { connection: SESConnection }) {
         <dt className="text-muted-foreground">{t('domain.sesConfigurationSetValue')}</dt>
         <dd>{connection.configuration_set || t('domain.sesNoConfigurationSet')}</dd>
       </dl>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
         {flag(
           connection.sending_enabled,
           t(connection.sending_enabled ? 'domain.sesSendingEnabled' : 'domain.sesSendingPaused')
@@ -386,11 +373,8 @@ function ConnectForm({
       onSubmit={event => void submit(event)}
       aria-label={t('domain.sesTitle')}
     >
-      <div className="rounded-xl bg-well p-3 text-xs">
-        <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">
-          <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
-          {t('domain.sesPermissions')}
-        </div>
+      <div>
+        <p className="label-mono mb-2 text-text-muted">{t('domain.sesPermissions')}</p>
         <div className="flex flex-wrap gap-1.5">
           {sesPermissions.map(permission => (
             <Badge key={permission} variant="outline" className="font-mono text-[11px] font-normal">

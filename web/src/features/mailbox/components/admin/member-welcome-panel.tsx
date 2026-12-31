@@ -6,7 +6,6 @@ import { useFormatter } from 'next-intl';
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +19,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import {
   useMemberWelcomeMails,
   useMemberWelcomeSetting,
@@ -55,7 +55,7 @@ export function MemberWelcomePanel({ organizationId }: { organizationId: number 
   return (
     <section aria-labelledby="member-welcome-heading">
       <div className="mb-5">
-        <h2 id="member-welcome-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
+        <h2 id="member-welcome-heading" className="text-[15px] font-medium tracking-[-0.015em]">
           {t('admin.memberWelcome.title')}
         </h2>
         <p className="mt-1 max-w-[640px] text-[13px] leading-[19px] text-text-muted">
@@ -280,7 +280,7 @@ function MemberWelcomeForm({
 
       {preview.data ? (
         <div
-          className="space-y-3 rounded-xl bg-well p-4"
+          className="space-y-3 rounded-lg border border-border-main p-4"
           aria-label={t('admin.memberWelcome.previewTitle')}
           role="region"
         >
@@ -317,16 +317,13 @@ function failureKey(
     : 'other';
 }
 
-const STATUS_VARIANT: Record<
-  MemberWelcomeDeliveryStatus,
-  'default' | 'secondary' | 'destructive' | 'outline'
-> = {
-  not_sent: 'outline',
-  queued: 'secondary',
-  sent: 'default',
-  expired: 'default',
-  failed: 'destructive',
-  suppressed: 'destructive',
+const STATUS_TONE: Record<MemberWelcomeDeliveryStatus, StatusTone> = {
+  not_sent: 'quiet',
+  queued: 'live',
+  sent: 'good',
+  expired: 'good',
+  failed: 'bad',
+  suppressed: 'bad',
 };
 
 /**
@@ -360,7 +357,7 @@ function MemberWelcomeMails({ organizationId }: { organizationId: number }) {
 
   return (
     <div className="mt-8 max-w-2xl" aria-labelledby="member-welcome-mails-heading" role="region">
-      <h3 id="member-welcome-mails-heading" className="text-sm font-semibold">
+      <h3 id="member-welcome-mails-heading" className="text-sm font-medium">
         {t('admin.memberWelcome.mails.title')}
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -389,11 +386,11 @@ function MemberWelcomeMails({ organizationId }: { organizationId: number }) {
             </AlertDescription>
           </Alert>
         ) : query.data.length === 0 ? (
-          <p className="rounded-xl bg-well px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="border-y border-border-main py-4 text-sm text-text-muted">
             {t('admin.memberWelcome.mails.empty')}
           </p>
         ) : (
-          <ul className="divide-y divide-divider border-y border-divider">
+          <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
             {query.data.map(mail => (
               <MemberWelcomeMailRow
                 key={mail.mailbox_id}
@@ -442,13 +439,13 @@ function MemberWelcomeMailRow({
   })();
 
   return (
-    <li className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="min-w-0 break-all text-sm font-medium">{mail.address}</span>
-          <Badge variant={STATUS_VARIANT[mail.status]}>
+          <StatusDot tone={STATUS_TONE[mail.status]}>
             {t(`admin.memberWelcome.mails.status.${mail.status}`)}
-          </Badge>
+          </StatusDot>
         </div>
         <p className="break-words text-xs text-muted-foreground">
           {[

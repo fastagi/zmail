@@ -3,7 +3,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ArrowRight, Download } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -189,11 +188,13 @@ function ConfirmScreen({
         </div>
       }
     >
-      <section className="@container space-y-3 rounded-2xl p-4 shadow-hairline">
-        <h2 className="text-[15px] font-semibold">{t('setup.switch.changesTitle')}</h2>
+      <section className="@container space-y-3 border-y border-border-main py-4">
+        <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
+          {t('setup.switch.changesTitle')}
+        </h2>
         <div className="grid gap-4 text-sm @lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @lg:items-center">
           <div className="min-w-0 space-y-1">
-            <p className="text-[13px] text-text-muted">{t('setup.switch.remove')}</p>
+            <p className="label-mono text-text-muted">{t('setup.switch.remove')}</p>
             {mx.loading ? (
               <p role="status">{t('setup.switch.loading')}</p>
             ) : mx.hosts.length === 0 ? (
@@ -216,7 +217,7 @@ function ConfirmScreen({
             aria-hidden="true"
           />
           <div className="min-w-0 space-y-1">
-            <p className="text-[13px] text-text-muted">{t('setup.switch.add')}</p>
+            <p className="label-mono text-text-muted">{t('setup.switch.add')}</p>
             <p>
               {t(
                 domain.dns_mode === 'external_dns_ses'
@@ -228,7 +229,7 @@ function ConfirmScreen({
         </div>
       </section>
       <AsideSection title={t('setup.switch.beforeTitle')}>
-        <ul className="divide-y divide-divider">
+        <ul className="divide-y divide-dashed divide-border-main">
           <Task
             title={t('setup.switch.saveTitle')}
             hint={
@@ -297,7 +298,7 @@ function ConfirmScreen({
             </Button>
           </Task>
           <Task title={t('setup.switch.ttlTitle')} hint={t('setup.switch.ttl')}>
-            <Badge variant="secondary">{t('setup.switch.optional')}</Badge>
+            <span className="label-mono text-text-muted">{t('setup.switch.optional')}</span>
           </Task>
         </ul>
       </AsideSection>

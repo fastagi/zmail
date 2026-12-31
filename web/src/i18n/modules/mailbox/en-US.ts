@@ -428,8 +428,7 @@ const messages = {
   },
   roles: {
     title: 'Manage roles',
-    description:
-      'Group mailboxes by who they represent. A role is for navigation only: it grants and revokes no access.',
+    description: 'Groups mailboxes for navigation only. It changes no access.',
     list: 'Roles',
     empty: 'No roles yet.',
     newRole: 'New role',
@@ -594,7 +593,7 @@ const messages = {
   },
   emails: {
     title: 'Delivery log',
-    description: 'Every message sent or received by the team’s mailboxes, and what happened to it.',
+    description: 'Mail the team sent and received, and what happened to it.',
     send: 'Send email',
     sendUnavailable: 'Create a mailbox before you send email.',
     statsTitle: 'Last 7 days',
@@ -1178,8 +1177,6 @@ const messages = {
     connectedEmpty: 'No domains connected yet.',
     connectTitle: 'Connect your domain',
     connectAnotherTitle: 'Connect another domain',
-    connectAnotherHint:
-      'A team can connect up to {max} domains and create mailboxes on each of them.',
     domainCount: '{count} of {max} domains connected',
     addDomainAction: 'Add domain',
     domainLimitReached: 'A team can connect up to {max} domains. Remove one to add another.',
@@ -1198,10 +1195,6 @@ const messages = {
       'Cloudflare refused the request Zmail made for this domain (no token of yours was used). Check that the domain is spelled correctly and registered; reserved names such as .example or .test cannot be used. If it keeps failing, try again later or contact support.',
     connectLabel: 'Domain',
     connectPlaceholder: 'example.com',
-    connectHint:
-      'Use your domain or a subdomain such as mail.example.com. If its DNS is not in Cloudflare yet, Zmail adds it and shows the two name servers to set at your registrar. Existing DNS records are never changed.',
-    connectHintOwnDNS:
-      'Use your domain or a subdomain such as mail.example.com. After you connect it, add the listed records at your DNS host; Zmail checks them through Amazon SES. Nothing in your DNS is changed for you.',
     capabilityLabel: 'Use this domain to',
     capabilitySendReceive: 'Send and receive',
     capabilitySendReceiveHint:
@@ -2002,8 +1995,7 @@ const messages = {
   },
   contacts: {
     title: 'Contacts',
-    description:
-      'The people this team sends broadcasts to. Your own address book is not shown here.',
+    description: 'The people this team sends broadcasts to.',
     allContacts: 'All contacts',
     lists: 'Lists',
     listName: 'List name',
@@ -2294,8 +2286,7 @@ const messages = {
   },
   platformAccounts: {
     title: 'Platform accounts',
-    description:
-      'Accounts the team holds on other websites: which mailbox registered them, and who looks after them.',
+    description: 'Accounts the team holds on other websites, and who looks after them.',
     search: 'Search by platform, handle, or address',
     create: 'Add account',
     handOver: 'Hand over',
@@ -2417,7 +2408,6 @@ const messages = {
     empty: 'Create one, or import a spreadsheet of them.',
     noMatches: 'No mailbox matches.',
     editName: 'Edit name',
-    editNameOf: 'Edit the name of {address}',
     moreActions: 'More actions for {address}',
     manageMembers: 'Manage members',
     delete: 'Delete',
@@ -2910,8 +2900,7 @@ const messages = {
   },
   accounts: {
     title: 'Your accounts',
-    description:
-      'Mail accounts that belong to you. No team can see them, and they stay with you when you leave a team.',
+    description: 'Only you see these. They stay with you when you leave a team.',
     add: 'Connect account',
     loadFailed: 'Your accounts could not be loaded.',
     connectionsFailed: 'Your connected accounts could not be loaded.',
@@ -3310,8 +3299,7 @@ const messages = {
   },
   botSettings: {
     title: 'Feishu & Secretary Bot Settings',
-    description:
-      'Receive instant priority alerts and scheduled daily briefings in Feishu or your webhook bridge.',
+    description: 'Priority alerts and daily briefings in Feishu or your own webhook.',
     enabledLabel: 'Enable Secretary Bot notifications',
     enabledHint: 'Push new mail summaries and scheduled daily briefings automatically.',
     feishuSection: 'Feishu Custom Bot',

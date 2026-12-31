@@ -114,7 +114,10 @@ function AskAnAdmin({ organizationId }: { organizationId: number }) {
           <h2 id="setup-contacts" className="text-sm font-medium">
             {t('setup.member.contacts')}
           </h2>
-          <ul aria-labelledby="setup-contacts" className="divide-y divide-divider text-sm">
+          <ul
+            aria-labelledby="setup-contacts"
+            className="divide-y divide-dashed divide-border-main text-sm"
+          >
             {admins.map(member => (
               <li key={member.user_id} className="flex justify-between gap-4 py-2.5">
                 <span className="min-w-0 break-words">{memberName(member)}</span>
