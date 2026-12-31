@@ -29,6 +29,31 @@ principles, never its fonts, illustrations, logo, wording or code.
 Accessible names, keyboard behaviour, visible focus, 4.5:1 text and touch targets are never traded
 for looks.
 
+## Feel
+
+Speed is part of the look. The tokens and utilities are in `src/themes/motion.css`; no animation
+library is used, so none of this adds JavaScript to a route.
+
+| Need | Use |
+|---|---|
+| A control that is pressed | `press` (down in 90ms, back on a spring) |
+| Hover, selected, focus colours | `tint` (140ms, colour only) |
+| Something that appears (row, strip, panel) | `enter-up`; content replacing a skeleton: `enter-fade` |
+| Work in flight over existing content | `progress-line` on the container, not a spinner over it |
+| Times, counts, sizes | `tnum` |
+| Rows of a long list | `row-lazy` with `--row-size` set to the usual row height |
+| A scroll area inside the page | `scroll-contained` |
+
+- Answer within 100ms: change the screen first (optimistic update or cached copy), then ask the
+  server; roll back with a toast if it fails. The inbox loads its first six rows ahead of the click.
+- A refetch never replaces content with a skeleton; skeletons are for the first load only and have
+  the final layout's size, so nothing shifts.
+- Animate `opacity` and `transform` only. Nothing longer than 260ms, nothing bounces, and
+  `prefers-reduced-motion` removes movement.
+- Radix stays the primitive layer. Base UI and React Aria were compared (2026-12): neither changes
+  what the user sees enough to pay for a migration. `@tanstack/react-virtual` is the choice if a
+  list ever holds thousands of rows; at page sizes of 20 to 50, `row-lazy` is enough.
+
 ## Colour themes
 
 `src/themes/palettes.css` holds six themes: `blueprint` (default), `paper`, `forest`, `plum`,
