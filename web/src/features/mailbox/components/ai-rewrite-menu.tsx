@@ -1,9 +1,9 @@
 'use client';
 
+import { WandSparkles } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AiMark, assistErrorKey } from '@/features/mailbox/components/ai-assist-shared';
+import { assistErrorKey } from '@/features/mailbox/components/ai-assist-shared';
+import { ComposeIconButton } from '@/features/mailbox/components/compose-icon-button';
 import {
   assistLanguageForLocale,
   type MailAssistLanguage,
@@ -96,16 +97,13 @@ export function AiRewriteMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          disabled={disabled || rewrite.isPending}
-          icon={<AiMark />}
+        <ComposeIconButton
+          label={t(rewrite.isPending ? 'assist.rewrite.working' : 'assist.rewrite.menu')}
+          icon={<WandSparkles className="size-4" aria-hidden="true" />}
+          loading={rewrite.isPending}
+          disabled={disabled}
           data-ai-rewrite=""
-        >
-          {rewrite.isPending ? t('assist.rewrite.working') : t('assist.rewrite.menu')}
-        </Button>
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {STYLE_CHOICES.map(choice => (

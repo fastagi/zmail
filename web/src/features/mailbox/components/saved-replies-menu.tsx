@@ -19,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCurrentUser } from '@/features/auth/store/auth-store';
+import { ComposeIconButton } from '@/features/mailbox/components/compose-icon-button';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
 import { useLibraryContent } from '@/features/mailbox/components/templates/use-library-content';
 import { mailTemplateKeys, useMailTemplates } from '@/features/mailbox/hooks/use-mail-templates';
@@ -173,17 +174,12 @@ export function SavedRepliesMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-[30px] px-2.5 text-[12.5px]"
-          disabled={disabled || loading}
+        <ComposeIconButton
+          label={t(loading ? 'templates.replies.loading' : 'templates.replies.title')}
+          icon={<BookText className="size-4" aria-hidden="true" />}
+          disabled={disabled}
           loading={loading}
-        >
-          <BookText className="size-[13px]" aria-hidden="true" />
-          <span>{t(loading ? 'templates.replies.loading' : 'templates.replies.title')}</span>
-        </Button>
+        />
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -205,7 +201,7 @@ export function SavedRepliesMenu({
         />
         <div className="mt-2 max-h-72 space-y-3 overflow-y-auto p-0.5">
           <section aria-labelledby={headings.builtIn}>
-            <h3 id={headings.builtIn} className="px-2.5 py-1 text-xs text-text-muted">
+            <h3 id={headings.builtIn} className="px-2.5 py-1 label-mono text-text-muted">
               {t('templates.replies.builtIn')}
             </h3>
             {failed ? (
@@ -234,7 +230,7 @@ export function SavedRepliesMenu({
           </section>
           {teamTemplates ? (
             <section aria-labelledby={headings.team}>
-              <h3 id={headings.team} className="px-2.5 py-1 text-xs text-text-muted">
+              <h3 id={headings.team} className="px-2.5 py-1 label-mono text-text-muted">
                 {t('templates.replies.team')}
               </h3>
               {templates.error ? (

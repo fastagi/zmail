@@ -38,6 +38,9 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useChosenMemberFeatures: () => ({ templates: false }),
 }));
+vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
+  useMailTriageSetting: () => ({ data: undefined }),
+}));
 vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
   useMailTemplates: () => ({ data: [] }),
 }));
@@ -163,6 +166,8 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
 
   it('formats textarea selections via toolbar buttons and preserves cursor/selection', () => {
     const { dialog, body } = renderComposer();
+    expect(within(dialog).queryByRole('toolbar')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Formatting options' }));
     const toolbar = within(dialog).getByRole('toolbar', { name: 'Formatting' });
 
     fireEvent.change(body, { target: { value: 'Hello world' } });

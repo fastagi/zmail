@@ -997,7 +997,7 @@ describe('emails console', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Reply' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('To')).toHaveValue('bob@example.com');
-    expect(within(dialog).getByLabelText('Cc (optional)')).toHaveValue(
+    expect(within(dialog).getByLabelText('Cc')).toHaveValue(
       'carol@example.com, dave@example.com'
     );
     expect(within(dialog).getByLabelText('Subject')).toHaveValue('Re: Team sync');
@@ -1042,7 +1042,7 @@ describe('emails console', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Forward message' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('To')).toHaveValue('');
-    expect(within(dialog).getByLabelText('Cc (optional)')).toHaveValue('');
+    expect(within(dialog).queryByLabelText('Cc')).toBeNull();
     expect(within(dialog).getByLabelText('Subject')).toHaveValue('Fwd: Bounced offer');
 
     const bodyField = within(dialog).getByLabelText('Message') as HTMLTextAreaElement;

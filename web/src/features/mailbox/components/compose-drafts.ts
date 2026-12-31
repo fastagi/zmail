@@ -183,3 +183,20 @@ export function forwardDraft(message: MailMessage, copy: ForwardDraftCopy): Comp
       : {}),
   };
 }
+
+/**
+ * Splits a composer body into what the writer wrote and what follows it untouched: the signature,
+ * the quoted message of a reply, or the forwarded message.
+ */
+export function splitOwnText(
+  body: string,
+  { forwardedHeader, signature }: { forwardedHeader: string; signature: string }
+): { own: string; rest: string } {
+  const cuts = [
+    body.search(/\n\n[^\n]+\n>/u),
+    body.indexOf(`\n\n${forwardedHeader}`),
+    signature !== '' && body.endsWith(signature) ? body.length - signature.length : -1,
+  ].filter(index => index >= 0);
+  const cut = cuts.length > 0 ? Math.min(...cuts) : body.length;
+  return { own: body.slice(0, cut), rest: body.slice(cut) };
+}

@@ -179,9 +179,11 @@ interface ToolbarItem {
 }
 
 export function ComposeFormatToolbar({
+  id,
   disabled,
   onFormat,
 }: {
+  id?: string;
   disabled: boolean;
   onFormat: (action: ComposeFormatAction) => void;
 }) {
@@ -231,17 +233,18 @@ export function ComposeFormatToolbar({
 
   return (
     <div
+      id={id}
       role="toolbar"
       aria-label={isZh ? '\u6587\u672c\u683c\u5f0f' : 'Formatting'}
       data-compose-format-toolbar="true"
-      className="flex flex-wrap items-center gap-0.5 rounded-md border border-border/70 bg-muted/30 px-1 py-0.5"
+      className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-dashed border-border-main px-3 py-1"
     >
       {items.map(item => {
         const Icon = item.icon;
         return (
           <span key={item.action} className="inline-flex items-center">
             {item.dividerBefore ? (
-              <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border/70" />
+              <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border-main" />
             ) : null}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -250,6 +253,7 @@ export function ComposeFormatToolbar({
                   size="xs"
                   variant="ghost"
                   isIcon
+                  className="max-sm:size-10"
                   disabled={disabled}
                   aria-label={item.label}
                   icon={<Icon className="size-3.5" aria-hidden="true" />}

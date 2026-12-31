@@ -14,12 +14,10 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { Send } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { DialogFooter } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -28,7 +26,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AuthStoreContext } from '@/features/auth/store/auth-store';
+import { ComposeActionBar, ComposeRewrite } from '@/features/mailbox/components/compose-action-bar';
 import {
+  ComposeAttachButton,
   ComposeAttachmentsSection,
   ComposeDropOverlay,
   encodeComposeAttachments,
@@ -46,15 +46,15 @@ import {
   writeComposeDraft,
   writeComposeDraftFiles,
 } from '@/features/mailbox/components/compose-draft-store';
-import { type ComposeDraft } from '@/features/mailbox/components/compose-drafts';
+import { splitOwnText, type ComposeDraft } from '@/features/mailbox/components/compose-drafts';
 import { ComposeErrorAlert } from '@/features/mailbox/components/compose-error-alert';
 import { ComposeRecipientFields } from '@/features/mailbox/components/compose-recipient-fields';
+import { ComposeRow } from '@/features/mailbox/components/compose-row';
 import { ConfirmDialog } from '@/features/mailbox/components/confirm-dialog';
 import {
   ComposeWindowShell,
   type ComposeWindowMode,
 } from '@/features/mailbox/components/compose-window-shell';
-import { ScheduleSendMenu } from '@/features/mailbox/components/schedule-send-menu';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
 import { useSendMailMessage } from '@/features/mailbox/hooks/use-mailbox';
@@ -196,7 +196,9 @@ export function ComposeDialog({
   const [to, setTo] = useState(keptText?.to ?? draft.to);
   const [cc, setCc] = useState(keptText?.cc ?? draft.cc ?? '');
   const [bcc, setBcc] = useState((keptText ? keptText.bcc : draft.bcc) ?? '');
+  const [ccOpen, setCcOpen] = useState(false);
   const [bccOpen, setBccOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   const [subject, setSubject] = useState(keptText?.subject ?? draft.subject);
   const [body, setBody] = useState(keptText?.body ?? draft.body ?? '');
   // A new message starts with the writer's signature for the sending mailbox; choosing another
@@ -321,6 +323,7 @@ export function ComposeDialog({
   const [windowMode, setWindowMode] = useState<ComposeWindowMode>('docked');
   const titleId = useId();
   const descriptionId = useId();
+  const formatId = useId();
   // Addresses a recipient field holds that are not plain email addresses, shown on that field.
   const [badTo, setBadTo] = useState<string[]>([]);
   const [badCc, setBadCc] = useState<string[]>([]);
@@ -569,6 +572,24 @@ export function ComposeDialog({
     await submitForm();
   };
 
+  const selectTemplate = (nextTemplateId: number | null) => {
+    setErrorKey(null);
+    setValues({});
+    setTemplateId(nextTemplateId);
+  };
+
+  // AI rewrites only what the writer wrote, never the signature or the message quoted below it.
+  const ownTextEnd = {
+    forwardedHeader: t('compose.forwardedHeader'),
+    signature: signed?.block ?? '',
+  };
+
+  /** Shows the Cc field and starts writing in it. */
+  const openCc = () => {
+    flushSync(() => setCcOpen(true));
+    ccInput.current?.focus();
+  };
+
   /** Shows the Bcc field and starts writing in it. */
   const openBcc = () => {
     flushSync(() => setBccOpen(true));
@@ -587,7 +608,7 @@ export function ComposeDialog({
       void submitForm();
       return;
     }
-    // As in Gmail: Ctrl/⌘ Shift C goes to Cc and Ctrl/⌘ Shift B opens Bcc.
+    // As in Gmail: Ctrl/⌘ Shift C opens Cc and Ctrl/⌘ Shift B opens Bcc.
     if (
       (event.metaKey || event.ctrlKey) &&
       event.shiftKey &&
@@ -598,7 +619,7 @@ export function ComposeDialog({
       const key = event.key.toLowerCase();
       if (key !== 'c' && key !== 'b') return;
       event.preventDefault();
-      if (key === 'c') ccInput.current?.focus();
+      if (key === 'c') openCc();
       else openBcc();
     }
   };
@@ -672,6 +693,46 @@ export function ComposeDialog({
     closeComposer();
   };
 
+  /**
+   * Throws the message away: this browser's draft and files, and the saved draft. While the toast
+   * shows, Undo opens the composer again as it was; only after that is the saved draft deleted.
+   */
+  const discard = () => {
+    if (send.isPending) return;
+    const anything = draftToKeep(written(), startingDraft) !== null;
+    const snapshot: ReopenedCompose = {
+      fromId: from.id,
+      draft: { ...written(), ...(knownSavedId !== undefined && { savedId: knownSavedId }) },
+      files: [...files],
+    };
+    sentRef.current = true;
+    writeComposeDraft(draftKey, null);
+    writeComposeDraftFiles(draftKey, null);
+    closeComposer();
+    if (!anything && knownSavedId === undefined) return;
+    const undo = () => {
+      if (onReopen) {
+        markReopenedCompose(draftKey, snapshot);
+        onReopen();
+        return;
+      }
+      // Nothing can open the composer from here; the next one on this draft finds it again.
+      writeComposeDraft(draftKey, snapshot.draft);
+      writeComposeDraftFiles(draftKey, snapshot.files);
+    };
+    if (knownSavedId === undefined) {
+      toast(t('compose.discarded'), { action: { label: t('compose.undo'), onClick: undo } });
+      return;
+    }
+    scheduleUndoableSend(draftKey, {
+      delayMs: undoSendDelayMs(),
+      sending: t('compose.discarded'),
+      undoLabel: t('compose.undo'),
+      undo,
+      run: forgetSaved,
+    });
+  };
+
   const handleEscape = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     const target = event.target;
@@ -712,26 +773,24 @@ export function ComposeDialog({
       className={cn('relative flex min-h-0 flex-1 flex-col', isMinimized && 'hidden')}
     >
       {isDragOver ? <ComposeDropOverlay /> : null}
-      <div
-        className={cn(
-          'flex-1 overflow-y-auto overscroll-contain',
-          inline ? 'space-y-4' : 'space-y-3 px-4 py-3'
-        )}
-      >
-        {!inline ? (
-          <p id={descriptionId} className="text-xs text-muted-foreground">
-            {descriptionCopy}
-          </p>
-        ) : null}
-        {fromOptions ? (
-          <div className="space-y-2">
-            <Label htmlFor="mail-compose-from">{t('compose.from')}</Label>
+      {inline ? null : (
+        <p id={descriptionId} className="sr-only">
+          {descriptionCopy}
+        </p>
+      )}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        {fromOptions && fromOptions.length > 1 ? (
+          <ComposeRow label={t('compose.from')} htmlFor="mail-compose-from">
             <Select
               value={String(from.id)}
               disabled={send.isPending}
               onValueChange={value => setFromId(Number(value))}
             >
-              <SelectTrigger id="mail-compose-from" className="w-full">
+              <SelectTrigger
+                id="mail-compose-from"
+                variant="ghost"
+                className="-ml-2 max-w-full px-2 data-[size=default]:h-10"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -742,8 +801,14 @@ export function ComposeDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        ) : null}
+          </ComposeRow>
+        ) : (
+          <ComposeRow label={t('compose.from')}>
+            <p className="truncate py-2.5 text-base leading-5 text-text-main md:text-[13.5px]">
+              {from.address}
+            </p>
+          </ComposeRow>
+        )}
         <ComposeRecipientFields
           toRef={toInput}
           ccRef={ccInput}
@@ -754,10 +819,11 @@ export function ComposeDialog({
           badTo={badTo}
           badCc={badCc}
           badBcc={badBcc}
+          ccOpen={ccOpen}
           bccOpen={bccOpen}
+          onOpenCc={openCc}
           onOpenBcc={openBcc}
           disabled={send.isPending}
-          inline={inline}
           suggest={suggest}
           onChangeTo={next => {
             setBadTo([]);
@@ -766,73 +832,75 @@ export function ComposeDialog({
           onChangeCc={next => {
             setBadCc([]);
             setCc(next);
+            // Clearing the field keeps it in place while it is being edited.
+            setCcOpen(true);
           }}
           onChangeBcc={next => {
             setBadBcc([]);
             setBcc(next);
-            // Clearing the field keeps it in place while it is being edited.
             setBccOpen(true);
           }}
         />
         <ComposeContentFields
-          isReplyOrForward={isReplyOrForward}
-          templates={templates.data}
-          templateId={templateId}
           template={template}
           values={values}
           subject={subject}
           body={body}
+          formatOpen={formatOpen}
+          formatId={formatId}
           disabled={send.isPending}
-          onSelectTemplate={nextTemplateId => {
-            setErrorKey(null);
-            setValues({});
-            setTemplateId(nextTemplateId);
-          }}
+          onClearTemplate={() => selectTemplate(null)}
           onChangeValue={(name, value) => setValues(current => ({ ...current, [name]: value }))}
           onChangeSubject={setSubject}
           onChangeBody={setBody}
         />
-        <ComposeAttachmentsSection
-          files={files}
-          carried={carried}
-          lostFiles={lostFiles}
-          restoringFiles={restoringFiles}
-          filesTooMany={filesTooMany}
-          filesTooLarge={filesTooLarge}
-          disabled={send.isPending}
-          onAddFiles={addFiles}
-          onRemoveCarried={attachmentId =>
-            setCarried(current => current.filter(file => file.id !== attachmentId))
-          }
-          onRemoveFile={index =>
-            setFiles(current => current.filter((_, position) => position !== index))
-          }
-        />
-        {errorKey ? <ComposeErrorAlert errorKey={errorKey} mode={draft.mode} /> : null}
       </div>
-      {/* Inline, the page scrolls the form; Send stays pinned to its bottom, even on a phone. */}
-      <DialogFooter
-        className={cn(
-          inline
-            ? 'sticky bottom-0 z-10 -mx-4 mt-4 border-t bg-background px-4 py-3 sm:-mx-8 sm:px-8'
-            : 'shrink-0 border-t border-border/60 bg-background px-4 py-3'
-        )}
-      >
-        <Button type="button" variant="outline" disabled={send.isPending} onClick={dismiss}>
-          {t('actions.cancel')}
-        </Button>
-        <div className="inline-flex items-center">
-          <Button
-            type="submit"
-            loading={send.isPending}
-            icon={<Send className="size-4" />}
-            className="rounded-r-none"
-          >
-            {t('actions.send')}
-          </Button>
-          <ScheduleSendMenu disabled={send.isPending} onSchedule={iso => void submitForm(iso)} />
-        </div>
-      </DialogFooter>
+      <ComposeAttachmentsSection
+        files={files}
+        carried={carried}
+        lostFiles={lostFiles}
+        restoringFiles={restoringFiles}
+        overLimit={filesTooMany || filesTooLarge}
+        disabled={send.isPending}
+        onRemoveCarried={attachmentId =>
+          setCarried(current => current.filter(file => file.id !== attachmentId))
+        }
+        onRemoveFile={index =>
+          setFiles(current => current.filter((_, position) => position !== index))
+        }
+      />
+      {errorKey ? <ComposeErrorAlert errorKey={errorKey} mode={draft.mode} /> : null}
+      <ComposeActionBar
+        sending={send.isPending}
+        format={
+          template
+            ? null
+            : {
+                open: formatOpen,
+                controls: formatId,
+                onToggle: () => setFormatOpen(current => !current),
+              }
+        }
+        attach={<ComposeAttachButton disabled={send.isPending} onAddFiles={addFiles} />}
+        rewrite={
+          queryClient && !template ? (
+            <ComposeRewrite
+              organizationId={organizationId}
+              mailboxId={from.id}
+              text={splitOwnText(body, ownTextEnd).own}
+              disabled={send.isPending}
+              onRewritten={next =>
+                setBody(current => next + splitOwnText(current, ownTextEnd).rest)
+              }
+            />
+          ) : null
+        }
+        templates={isReplyOrForward ? [] : (templates.data ?? [])}
+        templateId={templateId}
+        onSchedule={iso => void submitForm(iso)}
+        onSelectTemplate={selectTemplate}
+        onDiscard={discard}
+      />
     </form>
   );
   // Outside the form, whose keys would otherwise act on the message behind the question.
@@ -857,15 +925,21 @@ export function ComposeDialog({
     return (
       <section
         aria-label={defaultTitle}
-        className="mx-auto h-full w-full max-w-3xl space-y-5 overflow-y-auto px-4 pt-5 sm:px-8"
+        className="mx-auto flex h-full min-h-[min(36rem,calc(100dvh-8rem))] w-full max-w-3xl flex-col bg-bg-surface"
       >
-        <header className="border-b pb-4">
-          <h1 className="text-xl font-semibold tracking-[-0.02em]">{defaultTitle}</h1>
-          {!fromOptions && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('compose.description', { address: from.address })}
-            </p>
-          )}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-main py-2 pr-2 pl-4">
+          <h1 className="truncate text-xl font-medium tracking-[-0.03em]">{defaultTitle}</h1>
+          <Button
+            type="button"
+            size="sm"
+            isIcon
+            variant="ghost"
+            className="max-sm:size-10"
+            disabled={send.isPending}
+            aria-label={t('actions.close')}
+            icon={<X className="size-4" aria-hidden="true" />}
+            onClick={dismiss}
+          />
         </header>
         {form}
         {attachmentReminder}
