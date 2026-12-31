@@ -5,10 +5,10 @@ import type { AuthMessages } from './en-US';
 const messages = {
   // Page titles
   welcomeBack: '欢迎回来',
-  signInToContinue: '一个账号，收发个人邮件，也能处理团队邮件。',
+  signInToContinue: '个人邮件和团队邮件，一个账号。',
   createAccount: '创建账号',
   createAnAccount: '创建账号',
-  getStarted: '账号归你个人所有，之后可以随时加入或创建团队。',
+  getStarted: '之后可以随时加入或创建团队。',
   registrationDisabled: '注册已关闭',
   registrationDisabledMessage: '当前暂未开放公开注册，请联系团队管理员邀请你加入。',
   backToSignIn: '返回登录',

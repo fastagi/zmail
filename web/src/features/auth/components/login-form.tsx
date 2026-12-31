@@ -108,7 +108,6 @@ export function LoginForm({
               name="email"
               type="email"
               autoComplete="email"
-              placeholder={t.auth('enterEmail')}
               required
               disabled={isPending}
               value={email}
@@ -128,7 +127,6 @@ export function LoginForm({
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
-                placeholder={t.auth('enterPassword')}
                 required
                 disabled={isPending}
                 className="pr-10"
@@ -180,7 +178,7 @@ export function LoginForm({
               </p>
               <button
                 type="button"
-                className={`text-[13.5px] ${entryLinkClassName}`}
+                className={`text-sm ${entryLinkClassName}`}
                 onClick={() => {
                   setNeedsCode(false);
                   setTotpCode('');
@@ -204,7 +202,7 @@ export function LoginForm({
         )}
 
         {demoCredentials && (
-          <div className="mt-4 rounded-xl bg-bg-surface px-3.5 py-3 text-[13px] leading-[19px] break-words text-text-subtle shadow-hairline">
+          <div className="mt-6 border-y border-dashed border-border-main py-3 text-[13px] leading-5 break-words text-text-subtle">
             <p className="font-medium text-text-main">{t.auth('demoCredentials')}</p>
             <p>
               {demoCredentials.email} / {demoCredentials.password}
@@ -212,7 +210,7 @@ export function LoginForm({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13.5px] leading-5 text-text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm leading-6 text-text-muted">
         {demoCredentials ? (
           <p>{t.auth('demoCredentialsHint')}</p>
         ) : (

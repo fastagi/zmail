@@ -2,10 +2,10 @@
 const messages = {
   // Page titles
   welcomeBack: 'Welcome back',
-  signInToContinue: 'Your personal mail and your teams, with one account.',
+  signInToContinue: 'One account for personal and team mail.',
   createAccount: 'Create your account',
   createAnAccount: 'Create an account',
-  getStarted: 'It’s yours. You can join or create teams afterwards.',
+  getStarted: 'You can join or create teams later.',
   registrationDisabled: 'Registration Disabled',
   registrationDisabledMessage:
     'Registration is currently disabled for this platform. Please contact your administrator for access.',

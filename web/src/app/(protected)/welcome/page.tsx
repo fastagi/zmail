@@ -12,7 +12,7 @@ export default function WelcomePage() {
   if (!isWebFeatureEnabled('organization')) redirect(ROUTES.CONSOLE.HOME);
   return (
     <EntryFrame>
-      <main className="m-auto w-full max-w-[860px] px-5 pt-8 pb-16">
+      <main className="mx-auto w-full max-w-[960px] flex-1 border-border-main bg-bg-canvas sm:border-x">
         <FirstRun />
       </main>
     </EntryFrame>
