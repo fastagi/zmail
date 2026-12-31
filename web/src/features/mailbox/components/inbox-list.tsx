@@ -52,7 +52,7 @@ import type {
   MailRole,
 } from '@/features/mailbox/types';
 import { displayExternalProviderLabel } from '@/features/mailbox/utils/external-mail';
-import { senderAvatarProps } from '@/features/mailbox/utils/sender-avatar';
+import { senderMonogram } from '@/features/mailbox/utils/sender-avatar';
 
 import { useAskedRefresh } from '@/features/mailbox/hooks/use-asked-refresh';
 import { useT } from '@/i18n';
@@ -98,13 +98,15 @@ function useRowTime(zone: string): (iso: string) => string {
 }
 
 /**
- * The head of the unified inbox list (§11.0, §11.5): the title, which opens the views, and which
- * mailboxes are listed; the search field; what the list is narrowed to, with the way out (back to
- * every mailbox, or into that mailbox's own workspace); and the tabs. `unreadCount` is shown on
- * the Unread tab when the counts know it for this listing.
+ * The head of the unified inbox list (§11.0, §11.5): the title, which opens the views, with the
+ * quiet actions; which mailboxes are listed, with the way out of a narrowed list (back to every
+ * mailbox, or into that mailbox's own workspace); the search line; and the tabs. The last two are
+ * joined cells from edge to edge. `unreadCount` is shown on the Unread tab when the counts know it
+ * for this listing.
  */
 export function InboxListHeader({
   title,
+  scope,
   actions,
   narrowedTo = null,
   copyAddress = null,
@@ -133,9 +135,11 @@ export function InboxListHeader({
   onToggleCopilot?: () => void;
   /** The title, or the menu that is also the title. */
   title: ReactNode;
-  /** Which mailboxes are listed, and Compose. */
+  /** The menu that says which mailboxes are listed. */
+  scope?: ReactNode;
+  /** Compose, after the quiet actions. */
   actions?: ReactNode;
-  /** The mailbox or role the list is narrowed to. */
+  /** The mailbox or role the list is narrowed to; shown when there is no `scope` to say it. */
   narrowedTo?: string | null;
   copyAddress?: string | null;
   unread: boolean;
@@ -174,10 +178,10 @@ export function InboxListHeader({
       role="tab"
       aria-selected={current === value}
       className={cn(
-        '-mb-px shrink-0 border-b-2 pb-2.5 whitespace-nowrap transition-colors focus-ring motion-reduce:transition-none',
+        'h-9 shrink-0 border-r border-border-main px-3.5 text-[13px] whitespace-nowrap focus-ring first:pl-4 focus-visible:-outline-offset-2! motion-reduce:transition-none sm:first:pl-5',
         current === value
-          ? 'border-text-main font-semibold text-text-main'
-          : 'border-transparent text-text-muted hover:text-text-main'
+          ? 'bg-block font-medium text-block-ink focus-visible:outline-block-ink!'
+          : 'text-text-muted hover:bg-row-hover hover:text-text-main'
       )}
       onClick={() => selectTab(value)}
     >
@@ -185,110 +189,110 @@ export function InboxListHeader({
       {count ? (
         <>
           {' '}
-          <span className="font-normal text-text-faint tabular-nums">{count}</span>
+          <span className={cn('label-mono ml-0.5', current !== value && 'text-brand')}>
+            {count}
+          </span>
         </>
       ) : null}
     </button>
   );
+  const narrowed = Boolean(copyAddress || mailboxHref || onClearMailbox);
 
   return (
-    <div className="shrink-0 px-4 pt-5 pb-2.5 sm:px-5">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        {typeof title === 'string' ? (
-          <h1 className="min-w-0 truncate text-[22px] leading-tight font-semibold tracking-[-0.025em]">
-            {title}
-          </h1>
-        ) : (
-          title
-        )}
-        {actions ? <div className="flex min-w-0 items-center gap-2">{actions}</div> : null}
-      </div>
-      <div className="mt-3.5 flex min-w-0 items-start gap-1">
-        <div className="min-w-0 flex-1">
-          <InboxSearchBar
-            q={q}
-            onSearch={onSearch}
-            unread={unread}
-            onUnreadChange={onUnreadChange}
-            attachments={attachments}
-            onAttachmentsChange={onAttachmentsChange}
-            dateRange={dateRange}
-            onDateRangeChange={onDateRangeChange}
-            searchRef={searchRef}
-          />
-        </div>
-        {onToggleCopilot ? (
-          <Button
-            type="button"
-            isIcon
-            size="sm"
-            variant={copilotOpen ? 'secondary' : 'ghost'}
-            data-copilot-toggle=""
-            aria-pressed={copilotOpen}
-            aria-label={t('copilot.headerButtonAria')}
-            title={`${t('copilot.headerButton')} (⌘J)`}
-            className="shrink-0"
-            onClick={onToggleCopilot}
-          >
-            <Sparkles className="size-4" aria-hidden="true" />
-                      </Button>
-        ) : null}
-        <Button
-          type="button"
-          isIcon
-          size="sm"
-          variant="ghost"
-          aria-label={t('actions.refresh')}
-          title={t('actions.refresh')}
-          aria-busy={manual.spinning}
-          disabled={manual.spinning}
-          onClick={manual.refresh}
-        >
-          <RefreshCw className={cn('size-4', manual.spinning && 'motion-safe:animate-spin')} />
-        </Button>
-      </div>
-      {copyAddress || mailboxHref || onClearMailbox ? (
-        <div className="mt-2 flex min-w-0 items-center gap-0.5 rounded-md bg-well py-0.5 pr-1 pl-3 text-[13px]">
-          <span className="min-w-0 flex-1 truncate font-medium">{narrowedTo}</span>
-          {copyAddress ? (
-            <CopyAddressButton
-              address={copyAddress}
-              label={t('inbox.copyAddress', { address: copyAddress })}
-              copiedLabel={t('inbox.addressCopied', { address: copyAddress })}
-              failedLabel={t('inbox.copyAddressFailed')}
-              size="xs"
-            />
-          ) : null}
-          {mailboxHref ? (
-            <Button asChild size="sm" isIcon variant="ghost">
-              <Link
-                href={mailboxHref}
-                aria-label={t('inbox.openInMailbox')}
-                title={t('inbox.openInMailbox')}
+    <div className="shrink-0">
+      <div className="px-4 pt-4 pb-3 sm:px-5">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          {typeof title === 'string' ? (
+            <h1 className="min-w-0 truncate text-[26px] leading-tight font-medium tracking-[-0.03em]">
+              {title}
+            </h1>
+          ) : (
+            title
+          )}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {onToggleCopilot ? (
+              <Button
+                type="button"
+                isIcon
+                size="sm"
+                variant={copilotOpen ? 'secondary' : 'ghost'}
+                data-copilot-toggle=""
+                aria-pressed={copilotOpen}
+                aria-label={t('copilot.headerButtonAria')}
+                title={`${t('copilot.headerButton')} (⌘J)`}
+                onClick={onToggleCopilot}
               >
-                <ExternalLink className="size-4" />
-              </Link>
-            </Button>
-          ) : null}
-          {onClearMailbox ? (
+                <Sparkles className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null}
             <Button
               type="button"
               isIcon
               size="sm"
               variant="ghost"
-              aria-label={t('inbox.clearMailbox')}
-              title={t('inbox.clearMailbox')}
-              onClick={onClearMailbox}
+              aria-label={t('actions.refresh')}
+              title={t('actions.refresh')}
+              aria-busy={manual.spinning}
+              disabled={manual.spinning}
+              onClick={manual.refresh}
             >
-              <X className="size-4" />
+              <RefreshCw className={cn('size-4', manual.spinning && 'motion-safe:animate-spin')} />
             </Button>
-          ) : null}
+            {actions}
+          </div>
         </div>
-      ) : null}
+        {scope || narrowed ? (
+          <div className="mt-0.5 flex h-7 min-w-0 items-center gap-0.5 text-[13px]">
+            {scope ?? <span className="min-w-0 truncate font-medium">{narrowedTo}</span>}
+            {copyAddress ? (
+              <CopyAddressButton
+                address={copyAddress}
+                label={t('inbox.copyAddress', { address: copyAddress })}
+                copiedLabel={t('inbox.addressCopied', { address: copyAddress })}
+                failedLabel={t('inbox.copyAddressFailed')}
+                size="xs"
+              />
+            ) : null}
+            {mailboxHref ? (
+              <Button asChild size="xs" isIcon variant="ghost">
+                <Link
+                  href={mailboxHref}
+                  aria-label={t('inbox.openInMailbox')}
+                  title={t('inbox.openInMailbox')}
+                >
+                  <ExternalLink className="size-3.5" />
+                </Link>
+              </Button>
+            ) : null}
+            {onClearMailbox ? (
+              <Button
+                type="button"
+                isIcon
+                size="xs"
+                variant="ghost"
+                aria-label={t('inbox.clearMailbox')}
+                title={t('inbox.clearMailbox')}
+                onClick={onClearMailbox}
+              >
+                <X className="size-3.5" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      <InboxSearchBar
+        q={q}
+        onSearch={onSearch}
+        onUnreadChange={onUnreadChange}
+        onAttachmentsChange={onAttachmentsChange}
+        dateRange={dateRange}
+        onDateRangeChange={onDateRangeChange}
+        searchRef={searchRef}
+      />
       <div
         role="tablist"
         aria-label={t('inbox.tabs.label')}
-        className="mt-3.5 flex gap-[18px] overflow-x-auto border-b border-border-subtle [scrollbar-width:none]"
+        className="flex overflow-x-auto border-y border-border-main [scrollbar-width:none]"
       >
         {tab('all', t('inbox.tabs.all'))}
         {tab('unread', t('inbox.tabs.unread'), unreadCount)}
@@ -305,8 +309,8 @@ export function InboxListHeader({
 
 /**
  * The rows of the unified inbox, newest first, across every loaded page, as a listbox whose
- * options are the rows (§11.0 row anatomy): an unread dot (with bold text, so unread never rests
- * on color alone), the sender, the thread size, the mailbox's role tag, the `E` `#` caps on hover
+ * options are the rows (§11.0 row anatomy): an unread dot in the margin (with heavier text, so
+ * unread never rests on color alone), the sender, the thread size, the mailbox's role tag, the `E` `#` caps on hover
  * where the mailbox may send, the time, then the subject and the snippet. The open row is the
  * selected option. The next page loads as the end of the list comes near, and stops once the
  * last page says there is no more.
@@ -432,8 +436,8 @@ export function InboxList({
   };
 
   return (
-    <div className="px-3 pb-3">
-      <ul ref={list} role="listbox" aria-label={label} className="flex flex-col gap-0.5">
+    <div>
+      <ul ref={list} role="listbox" aria-label={label}>
         {items.map(item => {
           const unread = rowUnread(item);
           const starred = item.thread?.starred ?? item.starred;
@@ -443,14 +447,14 @@ export function InboxList({
           const role = item.role_id === null ? undefined : roles?.get(item.role_id);
           const senderLabel = item.from.name || item.from.address;
           const subject = item.subject || t('list.noSubject');
-          const avatar = senderAvatarProps(senderLabel);
           const canArchive =
             onQuickAction !== undefined && canArchiveInboxItem(item, sendable, view);
           const canDelete = onQuickAction !== undefined && canDeleteInboxItem(item, sendable);
           const canSnooze = onSnooze !== undefined && canSnoozeInboxItem(item, sendable, view);
           const snoozeOpen = snoozeOpenId === item.id;
           return (
-            <li key={item.id} role="presentation" className="group/row relative min-w-0">
+            <li key={item.id} role="presentation" className="group/row relative min-w-0 border-b border-dashed border-border-main"
+            >
               <div
                 role="option"
                 data-row-id={item.id}
@@ -458,10 +462,11 @@ export function InboxList({
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
-                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-md px-3 py-2 transition-[background-color] duration-[120ms] focus-ring motion-reduce:transition-none',
-                  showMailbox && 'pb-6',
-                  unread &&
-                    'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-text-main',
+                  'relative flex cursor-pointer items-start gap-3 overflow-hidden py-2.5 pr-4 pl-4 focus-ring focus-visible:-outline-offset-2! motion-reduce:transition-none sm:pr-5 sm:pl-5',
+                  showMailbox && 'pb-7',
+                  // The open row keeps a mark at its edge, so it is told from a hovered one.
+                  selected &&
+                    'before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-block',
                   checked
                     ? 'bg-brand-subtle'
                     : selected
@@ -471,39 +476,40 @@ export function InboxList({
                 onClick={() => onOpen(item)}
                 onKeyDown={event => keyDown(event, item)}
               >
+                {unread ? (
+                  <span
+                    aria-hidden="true"
+                    data-unread-dot=""
+                    className="absolute top-[23px] left-[5px] size-1.5 rounded-full bg-brand sm:left-[7px]"
+                  />
+                ) : null}
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tracking-tight select-none transition-opacity duration-[120ms] motion-reduce:transition-none',
-                    avatar.className,
+                    'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-medium text-text-subtle select-none transition-opacity duration-[120ms] motion-reduce:transition-none',
+                    // On the open row's grey the usual fill would vanish.
+                    selected && !checked ? 'bg-bg-surface' : 'bg-avatar-bg',
                     selectable &&
                       (hasChecked
                         ? 'opacity-0'
                         : 'group-has-[[data-avatar-select]:hover]/row:opacity-0 group-has-[[data-avatar-select]:focus-within]/row:opacity-0')
                   )}
                 >
-                  {avatar.monogram}
+                  {senderMonogram(senderLabel)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-full',
-                        unread ? 'bg-brand' : 'bg-transparent'
-                      )}
-                    />
                     {unread ? <span className="sr-only">{t('list.unread')}</span> : null}
                     <span
                       className={cn(
                         'min-w-0 truncate text-[13.5px] leading-snug',
-                        unread ? 'font-semibold text-text-main' : 'text-text-muted'
+                        unread ? 'font-semibold text-text-main' : 'text-text-subtle'
                       )}
                     >
                       {senderLabel}
                     </span>
                     {count > 1 ? (
-                      <span className="shrink-0 text-xs text-text-muted">
+                      <span className="label-mono shrink-0 text-text-muted">
                         {t('inbox.threadCount', { count })}
                       </span>
                     ) : null}
@@ -529,7 +535,7 @@ export function InboxList({
                       <Star
                         aria-hidden="true"
                         className={cn(
-                          'size-3 shrink-0 fill-amber-500 text-amber-500',
+                          'size-3 shrink-0 fill-current text-warning',
                           hasQuickActions &&
                             'transition-opacity duration-[120ms] group-focus-within/row:opacity-0 group-hover/row:opacity-0 motion-reduce:transition-none',
                           snoozeOpen && 'opacity-0'
@@ -539,7 +545,7 @@ export function InboxList({
                     <time
                       dateTime={item.created_at}
                       className={cn(
-                        'shrink-0 text-xs text-text-faint tabular-nums',
+                        'label-mono shrink-0 text-text-muted tabular-nums',
                         hasQuickActions &&
                           'transition-opacity duration-[120ms] group-focus-within/row:opacity-0 group-hover/row:opacity-0 motion-reduce:transition-none',
                         snoozeOpen && 'opacity-0'
@@ -556,7 +562,7 @@ export function InboxList({
                         <AttachmentIndicator count={item.attachment_count} />{' '}
                       </>
                     ) : null}
-                    <span className={unread ? 'font-semibold text-text-main' : 'text-text-subtle'}>
+                    <span className={unread ? 'font-medium text-text-main' : 'text-text-subtle'}>
                       {subject}
                     </span>
                     {item.snippet ? (
@@ -569,7 +575,7 @@ export function InboxList({
                     ) : null}
                   </span>
                   {view === 'snoozed' && item.snoozed_until ? (
-                    <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-warning">
                       <Clock className="size-3 shrink-0" aria-hidden="true" />
                       <span>
                         {t('inbox.snooze.untilBadge', { time: rowTime(item.snoozed_until) })}
@@ -587,7 +593,7 @@ export function InboxList({
                     if (event.target === event.currentTarget) onToggleSelect(item.id);
                   }}
                   className={cn(
-                    'absolute top-3 left-3 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full transition-opacity duration-[120ms] motion-reduce:transition-none',
+                    'absolute top-3 left-4 z-10 flex size-7 cursor-pointer items-center justify-center transition-opacity sm:left-5 duration-[120ms] motion-reduce:transition-none',
                     hasChecked
                       ? 'opacity-100'
                       : 'opacity-0 hover:opacity-100 focus-within:opacity-100'
@@ -607,7 +613,13 @@ export function InboxList({
                   aria-label={t('inbox.quickActions.label', { subject })}
                   onClick={event => event.stopPropagation()}
                   className={cn(
-                    'absolute top-1 right-2 z-10 flex items-center gap-0.5 rounded-md bg-row-hover px-0.5 opacity-0 group-has-[[aria-selected=true]]/row:bg-row-selected group-has-[[data-checked]]/row:bg-brand-subtle transition-opacity duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none',
+                    'absolute top-1.5 right-3 z-10 flex items-center gap-0.5 pl-1 opacity-0 sm:right-4 transition-opacity duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none',
+                    // Over the row's own fill, so a long sender does not show through.
+                    checked
+                      ? 'bg-brand-subtle'
+                      : selected
+                        ? 'bg-row-selected'
+                        : 'bg-bg-surface group-hover/row:bg-row-hover',
                     snoozeOpen && 'opacity-100'
                   )}
                 >
@@ -617,12 +629,10 @@ export function InboxList({
                         label={t(starred ? 'list.unstarRow' : 'list.starRow', { subject })}
                         tooltip={t(starred ? 'list.unstar' : 'list.star')}
                         pressed={starred}
-                        className={starred ? 'text-amber-500 hover:text-amber-600' : undefined}
+                        className={starred ? 'text-warning hover:text-warning' : undefined}
                         onClick={() => onQuickAction(item, 'star')}
                       >
-                        <Star
-                          className={cn('size-3.5', starred && 'fill-amber-500 text-amber-500')}
-                        />
+                        <Star className={cn('size-3.5', starred && 'fill-current')} />
                       </RowQuickAction>
                       <RowQuickAction
                         label={t(unread ? 'list.markRowRead' : 'list.markRowUnread', { subject })}
@@ -674,7 +684,7 @@ export function InboxList({
                   title={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   aria-label={t('inbox.filterMailbox', { address: item.mailbox_address })}
                   onClick={() => onFilterMailbox(item.mailbox_id)}
-                  className="absolute bottom-1 left-[44px] inline-flex h-5 max-w-[calc(100%-3.5rem)] items-center gap-1 rounded-md px-1.5 text-[11px] text-text-muted focus-ring hover:bg-blue-50 hover:text-blue-800 focus-visible:text-blue-800 motion-safe:transition-colors dark:hover:bg-blue-950 dark:hover:text-blue-200 dark:focus-visible:text-blue-200"
+                  className="absolute bottom-1.5 left-[52px] inline-flex h-5 max-w-[calc(100%-4.5rem)] items-center gap-1 rounded-md px-1 text-[11.5px] text-text-muted focus-ring hover:text-brand focus-visible:text-brand sm:left-14"
                 >
                   <Inbox className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.mailbox_address}</span>
@@ -688,7 +698,7 @@ export function InboxList({
         <div
           ref={sentinel}
           data-list-end=""
-          className="px-3 py-2 text-center text-xs text-text-muted"
+          className="label-mono px-3 py-3 text-center text-text-muted"
         >
           {loadingMore ? t('inbox.loadingMore') : null}
         </div>
@@ -722,7 +732,7 @@ function RowQuickAction({
       aria-label={label}
       aria-pressed={pressed}
       title={tooltip}
-      className={cn('size-6 text-text-muted hover:bg-row-hover hover:text-text-main', className)}
+      className={cn('size-6 text-text-muted hover:bg-bg-surface hover:text-text-main', className)}
       onClick={event => {
         event.stopPropagation();
         onClick();
@@ -749,13 +759,13 @@ function SkeletonLine({ className }: { className: string }) {
  */
 export function InboxListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div aria-hidden="true" data-list-skeleton="" className="px-3 pb-3">
+    <div aria-hidden="true" data-list-skeleton="">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-start gap-2.5 px-3 py-2">
+        <div key={index} className="flex items-start gap-3 border-b border-dashed border-border-main px-4 py-2.5 sm:px-5"
+        >
           <Skeleton className="mt-0.5 size-7 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <span className="size-1.5 shrink-0" />
               <SkeletonLine className="w-28" />
               <span className="flex-1" />
               <SkeletonLine className="w-9" />
@@ -773,10 +783,13 @@ export function InboxListSkeleton({ rows = 6 }: { rows?: number }) {
 /** The head of the list while the page loads: the title, the search field, the tabs. */
 export function InboxListHeaderSkeleton() {
   return (
-    <div aria-hidden="true" className="shrink-0 px-4 pt-5 pb-2.5 sm:px-5">
-      <Skeleton className="h-[35px] w-40" />
-      <Skeleton className="mt-3 h-8 w-full" />
-      <div className="mt-3.5 h-[31px] border-b border-border-subtle" />
+    <div aria-hidden="true" className="shrink-0">
+      <div className="px-4 pt-4 pb-3 sm:px-5">
+        <Skeleton className="h-[33px] w-32" />
+        <Skeleton className="mt-1.5 h-[22px] w-40" />
+      </div>
+      <div className="h-10 border-t border-border-main" />
+      <div className="h-[38px] border-y border-border-main" />
     </div>
   );
 }

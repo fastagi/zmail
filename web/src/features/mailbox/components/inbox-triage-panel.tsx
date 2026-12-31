@@ -148,10 +148,10 @@ export function InboxTriagePanel({
       {canSend && replyTarget ? (
         draft.data ? (
           <div
-            className="space-y-2.5 rounded-md border border-border-subtle bg-bg-canvas p-3"
+            className="space-y-2.5 border-b border-border-main pb-3"
             data-reply-draft=""
           >
-            <p className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">
+            <p className="label-mono flex items-center gap-1.5 text-text-muted">
               <Sparkles className="size-3.5" aria-hidden="true" />
               {t('triage.draft.title')}
             </p>

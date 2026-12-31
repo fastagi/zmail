@@ -275,7 +275,7 @@ function GuideFrame({
       className="rounded-2xl px-5 pt-[18px] pb-4 shadow-hairline"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.015em]">
+        <h2 id={titleId} className="text-[15px] font-medium tracking-[-0.015em]">
           {title}
         </h2>
         <div className="flex items-center gap-2.5">
@@ -292,13 +292,13 @@ function GuideFrame({
               <span
                 key={index}
                 className={cn(
-                  'h-1 w-[18px] rounded-full transition-colors duration-300',
-                  index < done ? 'bg-text-main' : 'bg-[#E3E3E6] dark:bg-white/10'
+                  'h-1 w-[18px] transition-colors duration-200',
+                  index < done ? 'bg-text-main' : 'bg-border-main'
                 )}
               />
             ))}
           </div>
-          <p className="text-[12.5px] text-text-muted tabular-nums">
+          <p className="label-mono text-text-muted">
             {t('home.setup.progress', { done, total })}
           </p>
           {onHide ? (
@@ -367,7 +367,7 @@ function GuideStep({
             className={cn(
               open ? 'font-medium tracking-[-0.01em]' : 'text-text-subtle',
               state === 'done' &&
-                'text-text-muted line-through decoration-[#C9C9CE] dark:decoration-white/20'
+                'text-text-muted line-through decoration-border-strong'
             )}
           >
             {label}

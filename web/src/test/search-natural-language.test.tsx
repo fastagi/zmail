@@ -108,7 +108,6 @@ describe('InboxSearchBar natural language', () => {
       <InboxSearchBar
         q=""
         onSearch={onSearch}
-        unread={false}
         onUnreadChange={onUnreadChange}
         onAttachmentsChange={vi.fn()}
         onDateRangeChange={onDateRangeChange}

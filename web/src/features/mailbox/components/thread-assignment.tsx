@@ -59,7 +59,7 @@ export function ThreadAssignment({
       role="group"
       aria-label={t('assignment.label')}
       // After the mailbox label the group draws its own leading dot, so none dangles while loading.
-      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-text-muted [&:not(:first-child)]:before:text-[#C9C9CE] [&:not(:first-child)]:before:content-['·'] dark:[&:not(:first-child)]:before:text-white/25"
+      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-text-muted [&:not(:first-child)]:before:text-border-strong [&:not(:first-child)]:before:content-['·']"
     >
       {/* Status, assignee and the one action read as a line of text, separated by dots. */}
       <span className="inline-flex items-center gap-1.5">
@@ -129,7 +129,7 @@ export function ThreadAssignment({
 /** The separator between the items of the line under the subject. */
 function MetaDot() {
   return (
-    <span aria-hidden="true" className="text-[#C9C9CE] dark:text-white/25">
+    <span aria-hidden="true" className="text-border-strong">
       ·
     </span>
   );

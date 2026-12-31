@@ -118,8 +118,8 @@ export function EmailDetail({
         />
       </div>
 
-      <div className="space-y-4 rounded-md border p-4">
-        <h2 className="text-lg font-semibold break-words">
+      <div className="space-y-4 border-t border-border-main pt-4">
+        <h2 className="text-[22px] leading-7 font-medium tracking-[-0.03em] break-words">
           {message.subject || t('list.noSubject')}
         </h2>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
@@ -164,20 +164,20 @@ export function EmailDetail({
 
         {message.direction === 'outbound' ? (
           <section aria-labelledby={deliveryHeadingId} className="space-y-2">
-            <h3 id={deliveryHeadingId} className="text-sm font-medium">
+            <h3 id={deliveryHeadingId} className="label-mono text-text-muted">
               {t('emails.delivery')}
             </h3>
             {message.events.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('emails.deliveryEmpty')}</p>
             ) : (
-              <ol className="divide-y rounded-md border text-sm">
+              <ol className="divide-y divide-dashed divide-border-main border-y border-border-main text-sm">
                 {message.events.map((event, index) => {
                   const occurred = new Date(event.occurred_at);
                   return (
                     // Events are append-only and listed oldest first, so the position is stable.
                     <li
                       key={index}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
                     >
                       <MailEventBadge type={event.type} label={t(mailEventKey[event.type])} />
                       {event.recipient ? (
@@ -191,7 +191,7 @@ export function EmailDetail({
                       <time
                         dateTime={event.occurred_at}
                         title={formatter.format(occurred)}
-                        className="ml-auto text-xs whitespace-nowrap text-muted-foreground"
+                        className="label-mono ml-auto whitespace-nowrap text-text-muted"
                       >
                         {relativeTime(relative, occurred.getTime(), now)}
                       </time>
@@ -241,7 +241,7 @@ export function EmailDetail({
               <pre
                 aria-label={t('emails.htmlSource')}
                 tabIndex={0}
-                className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap focus-ring"
+                className="max-h-96 overflow-auto border-y border-border-main bg-well p-3 font-mono text-xs break-all whitespace-pre-wrap focus-ring"
               >
                 {message.html_body}
               </pre>

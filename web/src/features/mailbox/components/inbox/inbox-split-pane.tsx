@@ -74,7 +74,7 @@ export function InboxSplitPane({
         title={label}
         tabIndex={0}
         data-dragging={dragging || undefined}
-        className="relative z-10 mx-[-6px] my-2.5 hidden w-3 shrink-0 cursor-col-resize touch-none select-none focus-ring after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-border-main hover:after:bg-brand focus-visible:after:bg-brand data-[dragging]:after:bg-brand lg:block"
+        className="relative z-10 mx-[-6px] hidden w-3 shrink-0 cursor-col-resize touch-none select-none focus-ring after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-border-main hover:after:bg-brand focus-visible:after:bg-brand data-[dragging]:after:bg-brand lg:block"
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return;
           event.preventDefault();

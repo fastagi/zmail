@@ -50,29 +50,22 @@ export default function VerificationCodeCard({
       role="region"
       aria-label={t('message.codeTitle')}
       data-verification-code=""
-      className="animate-fade flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-3"
+      className="animate-fade flex flex-wrap items-center gap-x-3 gap-y-2"
     >
-      <span
-        aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+      <KeyRound className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+      <p className="label-mono text-text-muted">{t('message.codeTitle')}</p>
+      <button
+        type="button"
+        title={t('message.codeCopy')}
+        onClick={() => void copy()}
+        className="rounded-sm font-mono text-xl leading-tight font-medium tracking-[0.16em] text-text-main tabular-nums focus-ring"
       >
-        <KeyRound className="size-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-xs text-text-muted">{t('message.codeTitle')}</p>
-        <button
-          type="button"
-          title={t('message.codeCopy')}
-          onClick={() => void copy()}
-          className="rounded font-mono text-2xl leading-tight font-semibold tracking-[0.2em] text-text-main tabular-nums focus-ring"
-        >
-          {code}
-        </button>
-      </div>
+        {code}
+      </button>
       <Button
         type="button"
         size="xs"
-        variant={copied ? 'secondary' : 'default'}
+        variant="outline"
         className="ml-auto"
         icon={
           copied ? (

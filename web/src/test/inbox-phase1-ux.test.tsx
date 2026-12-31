@@ -201,64 +201,44 @@ describe('parseSearchOperators', () => {
   });
 });
 
-describe('InboxListHeader smart search quick-filter chips and operators', () => {
-  it('shows quick-filter chips on focus/toggle and toggles filters without losing typed text', () => {
-    const onSearch = vi.fn();
-    const onUnreadChange = vi.fn();
-    const onAttachmentsChange = vi.fn();
+describe('InboxListHeader search line', () => {
+  it('holds the date in one menu and keeps the typed text', () => {
     const onDateRangeChange = vi.fn();
 
     renderWithProviders(
       <InboxListHeader
         title="Inbox"
         unread={false}
-        onUnreadChange={onUnreadChange}
-        attachments={false}
-        onAttachmentsChange={onAttachmentsChange}
+        onUnreadChange={vi.fn()}
+        onAttachmentsChange={vi.fn()}
         dateRange={null}
         onDateRangeChange={onDateRangeChange}
         q=""
-        onSearch={onSearch}
+        onSearch={vi.fn()}
         onRefresh={vi.fn()}
         refreshing={false}
       />
     );
 
-    expect(screen.queryByRole('group', { name: 'Quick search filters' })).not.toBeInTheDocument();
-
     const input = screen.getByRole('searchbox', { name: 'Search all mail' });
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'design review' } });
 
-    const chipGroup = screen.getByRole('group', { name: 'Quick search filters' });
-    expect(chipGroup).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }));
-    expect(onUnreadChange).toHaveBeenCalledWith(true);
-    expect(input).toHaveValue('design review');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Has attachment' }));
-    expect(onAttachmentsChange).toHaveBeenCalledWith(true);
-    expect(input).toHaveValue('design review');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Past 7 days' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Date' }), { key: 'Enter' });
+    expect(screen.getByRole('menuitemradio', { name: 'Any time' })).toBeChecked();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Past week' }));
     expect(onDateRangeChange).toHaveBeenCalledWith('week');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Past 30 days' }));
-    expect(onDateRangeChange).toHaveBeenCalledWith('month');
     expect(input).toHaveValue('design review');
   });
 
-  it('toggles active chips off and supports zh-Hans labels via the filter trigger button', () => {
-    const onUnreadChange = vi.fn();
+  it('names the date range in use, in Chinese too, and clears it from the menu', () => {
     const onDateRangeChange = vi.fn();
 
     renderWithProviders(
       <InboxListHeader
         title="收件"
-        unread={true}
-        onUnreadChange={onUnreadChange}
-        attachments={false}
+        unread={false}
+        onUnreadChange={vi.fn()}
         onAttachmentsChange={vi.fn()}
         dateRange="week"
         onDateRangeChange={onDateRangeChange}
@@ -270,22 +250,10 @@ describe('InboxListHeader smart search quick-filter chips and operators', () => 
       { locale: 'zh-Hans' }
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '展开或收起快捷筛选' }));
-
-    const unreadChip = screen.getByRole('button', { name: '未读' });
-    const weekChip = screen.getByRole('button', { name: '近 7 天' });
-    expect(unreadChip).toHaveAttribute('aria-pressed', 'true');
-    expect(weekChip).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '有附件' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: '近 30 天' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
-
-    fireEvent.click(unreadChip);
-    expect(onUnreadChange).toHaveBeenCalledWith(false);
-
-    fireEvent.click(weekChip);
+    const trigger = screen.getByRole('button', { name: '日期: 最近一周' });
+    expect(trigger).toHaveTextContent('最近一周');
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '任何时间' }));
     expect(onDateRangeChange).toHaveBeenCalledWith(null);
   });
 

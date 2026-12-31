@@ -282,15 +282,20 @@ describe('unified inbox Gmail hover quick actions and bulk action bar', () => {
     vi.restoreAllMocks();
   });
 
-  it('puts the subject and the snippet on one line, with unread rows in bold', async () => {
+  it('puts the subject and the snippet on one line, with unread rows heavier', async () => {
     renderWorkspace();
 
     const subject = await screen.findByText('Launch plan');
     const line = subject.parentElement!;
     expect(line).toHaveClass('truncate');
     expect(within(line).getAllByText('Preview snippet')).toHaveLength(1);
-    expect(subject).toHaveClass('font-semibold');
-    expect(screen.getByText('Quarterly invoice')).not.toHaveClass('font-semibold');
+    expect(subject).toHaveClass('font-medium');
+    expect(screen.getByText('Quarterly invoice')).not.toHaveClass('font-medium');
+    // One mark besides the weight: a dot, on unread rows only.
+    expect(subject.closest('li')!.querySelectorAll('[data-unread-dot]')).toHaveLength(1);
+    expect(
+      screen.getByText('Quarterly invoice').closest('li')!.querySelector('[data-unread-dot]')
+    ).toBeNull();
   });
 
   it('marks the open and the checked rows with a background, not a border', async () => {

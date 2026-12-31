@@ -12,10 +12,8 @@ export function TriageReasonLine({ triage }: { triage: MailTriage }) {
     <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs" data-triage-reason="">
       <span
         className={cn(
-          'shrink-0 rounded-full px-1.5 font-medium',
-          triage.category === 'review'
-            ? 'bg-row-selected text-text-subtle'
-            : 'bg-brand/10 text-text-main'
+          'label-mono shrink-0',
+          triage.category === 'review' ? 'text-text-muted' : 'text-brand'
         )}
       >
         {t(`triage.categories.${triage.category}`)}

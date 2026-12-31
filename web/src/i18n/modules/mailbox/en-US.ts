@@ -200,7 +200,7 @@ const messages = {
     },
     search: {
       label: 'Search all mail',
-      placeholder: 'Search, or try “unread from stripe this week”',
+      placeholder: 'Search, or try “unread from stripe”',
       results: 'Results for “{q}”',
     },
     empty: {
@@ -3276,14 +3276,6 @@ const messages = {
     discard: 'Close quick reply',
     discarded: 'Reply discarded',
     replacedByAi: 'The AI draft replaced what you wrote',
-  },
-  searchChips: {
-    label: 'Quick search filters',
-    toggle: 'Toggle quick filters',
-    unread: 'Unread',
-    hasAttachment: 'Has attachment',
-    last7Days: 'Past 7 days',
-    last30Days: 'Past 30 days',
   },
   briefing: {
     sidebarButton: 'Daily Briefing',
