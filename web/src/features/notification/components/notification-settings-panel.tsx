@@ -127,7 +127,7 @@ function DeviceStatusNote({
   }
   if (status === 'ios-needs-install') {
     return (
-      <div className="rounded-xl bg-well px-4 py-3 text-sm">
+      <div className="border-l-2 border-border-strong py-0.5 pl-3.5 text-sm">
         <p className="flex items-center gap-2 font-medium">
           <Smartphone className="size-4 shrink-0" aria-hidden="true" />
           {t('push.iosTitle')}
@@ -143,7 +143,7 @@ function DeviceStatusNote({
   }
   if (status === 'denied') {
     return (
-      <div className="rounded-xl bg-well px-4 py-3 text-sm">
+      <div className="border-l-2 border-border-strong py-0.5 pl-3.5 text-sm">
         <p className="flex items-center gap-2 font-medium">
           <BellOff className="size-4 shrink-0" aria-hidden="true" />
           {t('push.deniedTitle')}
@@ -191,7 +191,7 @@ function ChannelSection() {
 
   return (
     <div className="space-y-2">
-      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+      <h2 className="text-[17px] leading-6 font-medium tracking-[-0.02em] text-text-main">
         {t('push.channelsTitle')}
       </h2>
       {preference.isPending ? (
@@ -244,7 +244,7 @@ function DeviceListSection({ device }: { device: Device }) {
 
   return (
     <div className="space-y-2">
-      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+      <h2 className="text-[17px] leading-6 font-medium tracking-[-0.02em] text-text-main">
         {t('push.devicesTitle')}
       </h2>
       {list.isPending ? (
@@ -263,7 +263,7 @@ function DeviceListSection({ device }: { device: Device }) {
           {list.data.map(item => {
             const current = item.id === device.deviceId;
             return (
-              <li key={item.id} className="flex items-center gap-3 border-b border-divider py-3.5">
+              <li key={item.id} className="flex items-center gap-3 border-b border-dashed border-border-main py-3.5">
                 <BellRing
                   className={cn('size-4 shrink-0', current ? 'text-primary' : 'text-text-muted')}
                   aria-hidden="true"

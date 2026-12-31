@@ -33,13 +33,13 @@ const ClaimPublicMailboxCard = lazy(async () => ({
 function SimplePersonalHero({ onStart, isPending }: { onStart: () => void; isPending: boolean }) {
   const t = useT('organization');
   return (
-    <div className="rounded-xl bg-well p-4 sm:p-5">
+    <div className="border-b border-border-main pb-6">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-strong text-text-main">
           <Mail className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-base font-semibold text-foreground">{t('setup.personalTitle')}</h2>
+          <h2 className="text-[17px] leading-6 font-medium tracking-[-0.02em] text-foreground">{t('setup.personalTitle')}</h2>
           <p className="text-sm text-muted-foreground">{t('setup.personalDescription')}</p>
           <div className="pt-2">
             <Button type="button" onClick={onStart} loading={isPending}>
@@ -101,7 +101,7 @@ export function TeamSetupCard({ className }: { className?: string }) {
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-2xl bg-bg-surface p-6 text-left shadow-hairline sm:p-8', className)}
+      className={cn('rounded-lg bg-bg-surface p-6 text-left shadow-hairline sm:p-8', className)}
     >
       {queryClient ? (
         <QueryAwarePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
@@ -109,18 +109,14 @@ export function TeamSetupCard({ className }: { className?: string }) {
         <SimplePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
       )}
 
-      <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-        <div className="h-px flex-1 bg-border" />
-        <span>{t('setup.orTeam')}</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
+      <p className="label-mono my-5 text-text-muted">{t('setup.orTeam')}</p>
 
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-strong">
           <Users className="size-5 text-muted-foreground" aria-hidden="true" />
         </span>
         <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-lg font-medium tracking-[-0.02em]">
             {t('setup.title')}
           </h2>
           <p className="text-sm text-muted-foreground">{t('setup.description')}</p>

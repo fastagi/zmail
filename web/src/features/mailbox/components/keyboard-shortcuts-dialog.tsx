@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useEffectEvent, useId } from 'react';
-import { Keyboard } from 'lucide-react';
 
 import {
   Dialog,
@@ -12,7 +11,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
-import { cn } from '@/utils';
 
 export interface ShortcutItem {
   /** Stable identifier for the shortcut row. */
@@ -160,45 +158,35 @@ export function KeyboardShortcutsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        size="default"
+        size="lg"
         closeLabel={closeLabel}
         onCloseAutoFocus={onCloseAutoFocus}
-        className={cn('gap-5', className)}
+        className={className}
       >
         <DialogHeader>
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground"
-            >
-              <Keyboard className="size-4" />
-            </span>
-            <div className="flex flex-col gap-0.5 text-left">
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </div>
-          </div>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <DialogBody>
-          <div className="flex flex-col gap-5 pb-1">
+          <div className="gap-x-10 sm:columns-2">
             {groups.map(group => {
               const headingId = `${baseId}-${group.id}`;
               return (
-                <section key={group.id} aria-labelledby={headingId} className="flex flex-col gap-1.5">
+                <section key={group.id} aria-labelledby={headingId} className="break-inside-avoid pb-5">
                   <h3
                     id={headingId}
-                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                    className="label-mono border-b border-border-main pb-1.5 text-text-muted"
                   >
                     {group.title}
                   </h3>
-                  <dl className="divide-y divide-border/50 rounded-lg border border-border/60 bg-muted/20 px-3 text-[13px]">
+                  <dl className="divide-y divide-dashed divide-border-main text-[13px]">
                     {group.items.map(item => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-4 py-2"
+                        className="flex items-center justify-between gap-4 py-1.5"
                       >
-                        <dt className="text-foreground/90">{item.label}</dt>
+                        <dt className="text-text-main">{item.label}</dt>
                         <dd className="flex shrink-0 items-center gap-1.5">
                           {item.keys.map(key => (
                             <Kbd key={key}>{key}</Kbd>

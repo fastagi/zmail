@@ -146,8 +146,8 @@ export function AcceptOrganizationInvitationDialog({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-muted/40 p-4">
-                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <div className="flex items-start gap-3 border-y border-border-main py-4">
+                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center text-text-muted">
                     <MailCheck className="size-4" aria-hidden="true" />
                   </div>
                   <p className="text-sm leading-relaxed text-foreground">

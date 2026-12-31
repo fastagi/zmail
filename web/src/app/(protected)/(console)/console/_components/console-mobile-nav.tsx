@@ -29,7 +29,7 @@ export function ConsoleMobileNav({
         side="left"
         id="console-mobile-nav"
         aria-describedby={undefined}
-        className="w-72 gap-0 bg-tray p-0"
+        className="w-72 gap-0 border-border-main bg-bg-canvas p-0"
         onCloseAutoFocus={event => {
           event.preventDefault();
           triggerRef.current?.focus();
@@ -38,7 +38,8 @@ export function ConsoleMobileNav({
         <SheetHeader className="sr-only">
           <SheetTitle>{t('navigation')}</SheetTitle>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-2.5 pt-12 pb-3">
+        {/* The menu's first row leaves room for the sheet's close button. */}
+        <div className="min-h-0 flex-1 [&_[data-sidebar-head]]:pr-12">
           <ConsoleSidebar {...sidebar} onNavigate={() => onOpenChange(false)} />
         </div>
       </SheetContent>

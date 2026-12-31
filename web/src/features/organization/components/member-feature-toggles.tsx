@@ -112,7 +112,7 @@ export function MemberFeatureToggles({
           return granted ? (
             <span
               key={feature}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 text-xs font-medium text-primary"
+              className="inline-flex h-7 items-center gap-1 rounded-sm border border-border-strong px-2 text-xs font-medium text-text-main"
             >
               {feature === 'developer' && <Code2 className="size-3" aria-hidden="true" />}
               {chipLabel(feature)}
@@ -133,8 +133,8 @@ export function MemberFeatureToggles({
             onPressedChange={pressed => toggle(feature, pressed)}
             className={cn(
               'h-7 gap-1 rounded-md px-2 text-xs text-muted-foreground shadow-none',
-              'data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary',
-              'data-[state=on]:hover:bg-primary/15 disabled:opacity-70'
+              'data-[state=on]:border-block',
+              'disabled:opacity-70'
             )}
           >
             {saving ? (

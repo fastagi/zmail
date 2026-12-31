@@ -146,7 +146,7 @@ export function OrganizationMembers({
         </Alert>
       ) : null}
       {query.data?.items.length === 0 ? (
-        <div className="rounded-xl bg-well px-4 py-10 text-center text-sm text-text-muted">
+        <div className="border border-dashed border-border-main px-4 py-10 text-center text-sm text-text-muted">
           {t('noMembers')}
         </div>
       ) : null}

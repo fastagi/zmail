@@ -85,7 +85,7 @@ export default function PersonalNav({
         href={inboxHref({ [COMPOSE_PARAM]: COMPOSE_RESUME })}
         data-compose-trigger=""
         onClick={onNavigate}
-        className="affect-primary flex h-9 items-center justify-center gap-2 rounded-xl text-[13.5px] font-medium tracking-[-0.01em] transition-transform duration-150 focus-ring active:scale-[0.97] motion-reduce:transition-none"
+        className="flex h-9 items-center justify-center gap-2 rounded-sm border border-text-main bg-bg-surface text-[13.5px] font-medium tracking-[-0.01em] text-text-main transition-colors duration-150 focus-ring focus-inset hover:bg-block hover:text-block-ink motion-reduce:transition-none"
       >
         <PenLine className="size-[15px]" aria-hidden="true" />
         {t('compose')}

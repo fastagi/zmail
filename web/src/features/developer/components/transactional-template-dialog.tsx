@@ -292,7 +292,7 @@ export function TransactionalTemplateDialog({
           </DialogHeader>
           <DialogBody className="space-y-4">
             {noDomain ? (
-              <Alert className="border-warning/40 bg-warning-subtle text-warning">
+              <Alert className="border-warning/40 text-warning">
                 <AlertCircle className="size-4" aria-hidden="true" />
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">

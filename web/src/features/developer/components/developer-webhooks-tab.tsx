@@ -58,13 +58,13 @@ export function DeveloperWebhooksTab({
       </div>
       <aside className="min-w-0 space-y-6">
         <section aria-labelledby="developer-webhook-events">
-          <h3 id="developer-webhook-events" className="text-sm font-semibold">
+          <h3 id="developer-webhook-events" className="text-sm font-medium">
             {t('webhooks.eventsTitle')}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">{t('webhooks.eventsDescription')}</p>
           <ul
             aria-labelledby="developer-webhook-events"
-            className="mt-3 divide-y divide-divider border-y border-divider"
+            className="mt-3 divide-y divide-dashed divide-border-main border-y border-border-main"
           >
             {TRANSACTIONAL_EVENTS.map(event => (
               <li key={event} className="py-2">
@@ -77,12 +77,12 @@ export function DeveloperWebhooksTab({
           </ul>
         </section>
         <section aria-labelledby="developer-webhook-sample">
-          <h3 id="developer-webhook-sample" className="text-sm font-semibold">
+          <h3 id="developer-webhook-sample" className="text-sm font-medium">
             {t('webhooks.sampleTitle')}
           </h3>
           <pre
             data-testid="developer-webhook-sample"
-            className="mt-2 overflow-x-auto rounded-xl bg-well p-4 font-mono text-xs leading-relaxed"
+            className="mt-2 overflow-x-auto rounded-md border border-border-main bg-bg-canvas p-4 font-mono text-xs leading-relaxed"
           >
             {SAMPLE_PAYLOAD}
           </pre>
