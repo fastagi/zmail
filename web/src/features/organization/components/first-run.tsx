@@ -69,7 +69,7 @@ export function FirstRun() {
         </Choice>
         <Choice
           tile={
-            <span className="flex size-10 items-center justify-center rounded-[11px] bg-[#E6EEF9] text-[#1F4B99] dark:bg-[#1F4B99]/30 dark:text-[#B9CFF3]">
+            <span className="flex size-10 items-center justify-center rounded-md bg-[#E6EEF9] text-[#1F4B99] dark:bg-[#1F4B99]/30 dark:text-[#B9CFF3]">
               <Users className="size-5" aria-hidden="true" />
             </span>
           }
@@ -111,7 +111,7 @@ function Choice({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-w-0 flex-col gap-3.5 rounded-[18px] bg-bg-surface p-5 shadow-hairline sm:p-7">
+    <section className="flex min-w-0 flex-col gap-3.5 rounded-2xl bg-bg-surface p-5 shadow-hairline sm:p-7">
       {tile}
       <h2 className="mt-1 text-[19px] leading-6 font-semibold tracking-[-0.02em]">{title}</h2>
       <p className="text-sm leading-[21px] text-text-muted">{description}</p>

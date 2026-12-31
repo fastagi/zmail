@@ -107,7 +107,7 @@ function SearchBody({
             onMouseMove={() => setActive(index)}
             onClick={() => onGo(target.href)}
             className={cn(
-              'flex h-9 cursor-pointer items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] text-text-main',
+              'flex h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-[13.5px] text-text-main',
               index === activeIndex && 'bg-tray dark:bg-white/[0.06]'
             )}
           >

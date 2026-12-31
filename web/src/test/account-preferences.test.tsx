@@ -3,7 +3,10 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountLanguageRow } from '@/app/(protected)/(console)/console/account/preferences/_components/account-language-row';
-import { AppearanceRow } from '@/app/(protected)/(console)/console/account/preferences/_components/display-rows';
+import {
+  AppearanceRow,
+  PaletteRow,
+} from '@/app/(protected)/(console)/console/account/preferences/_components/display-rows';
 import { messages } from '@/i18n/modules';
 
 const mocks = vi.hoisted(() => ({ setLocale: vi.fn(), setTheme: vi.fn(), save: vi.fn() }));
@@ -52,6 +55,17 @@ describe('account preferences', () => {
     renderRow(<AccountLanguageRow />);
     chooseChinese();
     await waitFor(() => expect(mocks.setLocale).toHaveBeenCalledWith('zh-Hans'));
+  });
+
+  it('applies a colour theme at once and remembers it on the device', () => {
+    renderRow(<PaletteRow />);
+    expect(screen.getByRole('radio', { name: 'Blueprint' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Forest' }));
+    expect(screen.getByRole('radio', { name: 'Forest' })).toBeChecked();
+    expect(document.documentElement.dataset.palette).toBe('forest');
+    expect(localStorage.getItem('palette')).toBe('forest');
+    localStorage.removeItem('palette');
+    delete document.documentElement.dataset.palette;
   });
 
   it('offers light, dark, and the device appearance', () => {

@@ -191,7 +191,7 @@ export function DatePicker({
             aria-invalid={controlA11y.ariaInvalid}
             aria-required={required || undefined}
             className={cn(
-              'affect-field flex h-9 w-full items-center justify-between rounded-[10px] bg-bg-surface px-3 py-1 text-left text-sm font-normal focus:outline-hidden',
+              'affect-field flex h-9 w-full items-center justify-between rounded-md bg-bg-surface px-3 py-1 text-left text-sm font-normal focus:outline-hidden',
               !selectedDate && 'text-muted-foreground',
               controlA11y.isInvalid &&
                 'border-destructive text-error focus:border-destructive',

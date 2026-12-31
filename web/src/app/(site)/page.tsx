@@ -89,7 +89,7 @@ export default async function HomePage() {
         <h2 className={sectionTitle}>{t('steps.heading')}</h2>
         <ol className="mt-7 grid gap-5 md:grid-cols-3">
           {steps.map((key, index) => (
-            <li key={key} className="flex min-w-0 flex-col rounded-[20px] bg-well p-6">
+            <li key={key} className="flex min-w-0 flex-col rounded-2xl bg-well p-6">
               <p className="text-[13px] text-text-subtle">
                 {t('steps.label', { number: index + 1 })}
               </p>
@@ -148,7 +148,7 @@ function SpacePanel({
   className: string;
 }) {
   return (
-    <div className={cn('min-w-0 rounded-[20px] p-5 sm:p-8', className)}>
+    <div className={cn('min-w-0 rounded-2xl p-5 sm:p-8', className)}>
       <h3 className="text-[22px] font-semibold tracking-[-0.025em]">{title}</h3>
       <p className="mt-2 text-[14.5px] leading-[22px] text-text-subtle">{description}</p>
       <ul className="mt-5 space-y-2">

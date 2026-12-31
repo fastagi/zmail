@@ -108,7 +108,7 @@ export default async function TemplatePage(props: TemplatePageProps) {
             </p>
           ) : null}
         </div>
-        <section className="min-w-0 space-y-3 rounded-[20px] bg-well p-3 sm:p-6">
+        <section className="min-w-0 space-y-3 rounded-2xl bg-well p-3 sm:p-6">
           <h2 className="px-1 text-[15px] font-medium break-words">{email?.subject}</h2>
           <iframe
             sandbox=""

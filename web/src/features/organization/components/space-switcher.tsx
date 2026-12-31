@@ -68,7 +68,7 @@ export function SpaceSwitcher({
         rememberActiveOrganization(space.id);
         onNavigate?.();
       }}
-      className={cn('gap-3 rounded-[10px] px-2.5 py-2', space.id === active?.id && 'bg-tray')}
+      className={cn('gap-3 rounded-md px-2.5 py-2', space.id === active?.id && 'bg-tray')}
     >
       <Link href={spaceHref(space)} aria-current={space.id === active?.id ? 'true' : undefined}>
         {tile(space)}
@@ -88,7 +88,7 @@ export function SpaceSwitcher({
         aria-label={t('space.loading')}
         className={cn('flex h-11 items-center gap-2.5 rounded-xl bg-tray-strong/60 px-2', className)}
       >
-        <span className="size-8 rounded-[9px] bg-tray-strong" />
+        <span className="size-8 rounded-sm bg-tray-strong" />
         <span className="h-3 w-24 rounded bg-tray-strong" />
       </div>
     );
@@ -138,13 +138,13 @@ export function SpaceSwitcher({
             </>
           ) : null}
           <DropdownMenuItem
-            className="h-9 gap-3 rounded-[10px] px-4 text-[13.5px]"
+            className="h-9 gap-3 rounded-md px-4 text-[13.5px]"
             onSelect={() => setCreating(true)}
           >
             <Plus className="size-4" aria-hidden="true" />
             {t('space.create')}
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-9 gap-3 rounded-[10px] px-4 text-[13.5px]">
+          <DropdownMenuItem asChild className="h-9 gap-3 rounded-md px-4 text-[13.5px]">
             <Link href={ROUTES.CONSOLE.ACCOUNT_SPACES} onClick={onNavigate}>
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               {t('space.manage')}

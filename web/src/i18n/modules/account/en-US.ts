@@ -26,6 +26,16 @@ const messages = {
     appearance: 'Appearance',
     appearanceDescription: 'Follow your device, or always light or dark.',
     appearanceSystem: 'Same as device',
+    palette: 'Colour theme',
+    paletteDescription: 'Works in light and dark. Saved on this device.',
+    palettes: {
+      blueprint: 'Blueprint',
+      paper: 'Paper',
+      forest: 'Forest',
+      plum: 'Plum',
+      graphite: 'Graphite',
+      classic: 'Classic',
+    },
   },
   notifications: {
     title: 'Notifications',

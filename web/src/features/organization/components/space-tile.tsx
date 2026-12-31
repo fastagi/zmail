@@ -25,7 +25,7 @@ export function SpaceTile({
       aria-hidden="true"
       className={cn(
         'flex size-8 shrink-0 items-center justify-center text-xs font-semibold',
-        personal ? cn('rounded-full', tints[3]) : cn('rounded-[9px]', tints[id % 3]),
+        personal ? cn('rounded-full', tints[3]) : cn('rounded-sm', tints[id % 3]),
         className
       )}
     >

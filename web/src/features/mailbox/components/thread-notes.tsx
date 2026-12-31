@@ -88,7 +88,7 @@ export function ThreadNotes({
   return (
     <section
       aria-label={t('notes.label')}
-      className="space-y-3 rounded-[8px] border border-dashed border-border bg-muted/30 p-3 text-sm"
+      className="space-y-3 rounded-sm border border-dashed border-border bg-muted/30 p-3 text-sm"
     >
       <header className="flex items-center gap-2">
         <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -102,7 +102,7 @@ export function ThreadNotes({
       ) : (
         <ol className="space-y-2">
           {notes.map(note => (
-            <li key={note.id} className="group rounded-[6px] bg-background px-3 py-2">
+            <li key={note.id} className="group rounded-sm bg-background px-3 py-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{authorOf(note.author_user_id)}</span>
                 <time dateTime={note.created_at}>

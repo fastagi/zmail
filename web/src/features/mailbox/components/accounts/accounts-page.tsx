@@ -241,7 +241,7 @@ function AccountRow({
     <TableRow>
       <TableCell className="py-3 pl-0 whitespace-normal">
         <div className="flex items-center gap-3">
-          <ProviderMark id={mark} className="size-8 rounded-[9px] text-xs" />
+          <ProviderMark id={mark} className="size-8 rounded-sm text-xs" />
           <div className="min-w-0">
             <p className="text-sm font-medium break-all text-text-main">{address}</p>
             <p className="text-[12.5px] text-text-muted">{kind}</p>

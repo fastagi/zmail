@@ -338,7 +338,7 @@ function GuideStep({
       data-state={state}
       className={cn(
         'flex gap-3 px-2.5',
-        open ? 'rounded-[10px] bg-well pt-3 pb-3.5' : 'min-h-8 items-center py-1.5'
+        open ? 'rounded-md bg-well pt-3 pb-3.5' : 'min-h-8 items-center py-1.5'
       )}
     >
       <span

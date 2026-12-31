@@ -149,7 +149,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
 
   return (
     <section
-      className="space-y-4 rounded-[14px] bg-card p-5 shadow-hairline"
+      className="space-y-4 rounded-xl bg-card p-5 shadow-hairline"
       aria-labelledby="mail-cloudflare-title"
     >
       {/* Header & Stepper */}

@@ -194,7 +194,7 @@ function AccountFooter({
           <button
             type="button"
             aria-label={t('console.profile')}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] p-1 text-left transition-colors focus-ring hover:bg-nav-hover"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left transition-colors focus-ring hover:bg-nav-hover"
           >
             <SpaceTile name={userName} personal className="size-7 text-[11px]" />
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{userName}</span>
@@ -231,7 +231,7 @@ function AccountFooter({
         </DropdownMenuContent>
       </DropdownMenu>
       {isWebFeatureEnabled('notification') ? <ConsoleNotifications /> : null}
-      <Button asChild variant="ghost" isIcon className="size-8 rounded-[9px] text-text-muted">
+      <Button asChild variant="ghost" isIcon className="size-8 rounded-sm text-text-muted">
         <Link
           href={ROUTES.CONSOLE.ACCOUNT_PROFILE}
           aria-label={t('nav.accountSettings')}

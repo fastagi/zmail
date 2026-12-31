@@ -85,7 +85,7 @@ export default function ConnectedMailboxes({
             data-connected-mailbox={mailbox.id}
             data-connection-status={connection?.status}
             className={cn(
-              'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-[8px] pr-3 pl-3 text-left text-[12.5px] transition-colors focus-ring motion-reduce:transition-none',
+              'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-sm pr-3 pl-3 text-left text-[12.5px] transition-colors focus-ring motion-reduce:transition-none',
               selected
                 ? 'bg-tray font-medium text-text-main'
                 : 'text-text-subtle hover:bg-nav-hover'
@@ -134,7 +134,7 @@ export default function ConnectedMailboxes({
         <button
           type="button"
           className={cn(
-            'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-3 text-left text-[12.5px] text-text-muted transition-colors focus-ring hover:bg-nav-hover hover:text-text-main motion-reduce:transition-none'
+            'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2 rounded-sm px-3 text-left text-[12.5px] text-text-muted transition-colors focus-ring hover:bg-nav-hover hover:text-text-main motion-reduce:transition-none'
           )}
           onClick={external.onAdd}
         >

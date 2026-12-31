@@ -144,7 +144,7 @@ export function CommandPalette({
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
         overlayClassName="bg-[oklch(from_var(--shadow-color)_l_c_h/0.18)] backdrop-blur-[2px]"
-        className="top-[140px] max-h-[calc(100vh-180px)] max-w-[min(600px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden rounded-[14px] border-border-main bg-bg-surface p-0 shadow-[0_30px_80px_oklch(from_var(--shadow-color)_l_c_h/0.22)] data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0 sm:rounded-[14px]"
+        className="top-[140px] max-h-[calc(100vh-180px)] max-w-[min(600px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden rounded-xl border-border-main bg-bg-surface p-0 shadow-[0_30px_80px_oklch(from_var(--shadow-color)_l_c_h/0.22)] data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0 sm:rounded-xl"
       >
         <DialogTitle className="sr-only">{t('palette.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('palette.description')}</DialogDescription>
@@ -359,7 +359,7 @@ function PaletteBody({
                       if (!entry.disabled) entry.run();
                     }}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-[8px] px-2.5 py-[9px] text-[13px]',
+                      'flex items-center gap-2.5 rounded-sm px-2.5 py-[9px] text-[13px]',
                       entry.disabled
                         ? 'cursor-not-allowed text-text-faint'
                         : 'cursor-pointer text-text-main',

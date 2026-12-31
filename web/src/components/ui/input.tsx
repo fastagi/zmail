@@ -16,7 +16,7 @@ import { cn } from "@/utils"
 import { FormControlError, useFormControlA11y } from "./form-control"
 
 const inputVariants = cva(
-  "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-[10px] px-3 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-55 md:text-[13.5px] focus-border",
+  "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-md px-3 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-55 md:text-[13.5px] focus-border",
   {
     variants: {
       variant: {
@@ -197,7 +197,7 @@ function ColorPicker({
       <div
         data-slot="color-picker"
         className={cn(
-          "affect-field relative flex h-9 w-full items-center gap-3 rounded-[10px] border bg-bg-surface px-3 py-1 cursor-pointer",
+          "affect-field relative flex h-9 w-full items-center gap-3 rounded-md border bg-bg-surface px-3 py-1 cursor-pointer",
           disabled && "opacity-50 cursor-not-allowed",
           controlA11y.isInvalid && "border-destructive focus-within:border-destructive",
           className

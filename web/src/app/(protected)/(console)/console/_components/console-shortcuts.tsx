@@ -95,7 +95,7 @@ export function ConsoleSearchTrigger({
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       className={cn(
-        'focus-ring interactive-no-scale flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] text-text-muted hover:bg-nav-hover hover:text-text-main',
+        'focus-ring interactive-no-scale flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px] text-text-muted hover:bg-nav-hover hover:text-text-main',
         className
       )}
     >

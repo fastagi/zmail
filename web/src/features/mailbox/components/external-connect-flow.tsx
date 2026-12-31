@@ -613,7 +613,7 @@ function PageChooser({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'grid size-9 shrink-0 place-items-center rounded-[10px] text-xs font-semibold',
+                      'grid size-9 shrink-0 place-items-center rounded-md text-xs font-semibold',
                       preset.accentClass
                     )}
                   >
@@ -641,7 +641,7 @@ function PageChooser({
                   className={tileClassName}
                   onClick={() => onConnector(connector)}
                 >
-                  <ProviderMark id={connector.id} className="size-9 rounded-[10px] text-xs" />
+                  <ProviderMark id={connector.id} className="size-9 rounded-md text-xs" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-main">
                     {providerName(connector.id)}
                   </span>

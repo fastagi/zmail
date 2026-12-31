@@ -35,6 +35,10 @@
   --color-nav-selected: var(--nav-selected);
   --color-avatar-bg: var(--avatar-bg);
 
+  /* Solid ink block: the selected tab or navigation item, and the primary button */
+  --color-block: var(--block);
+  --color-block-ink: var(--block-ink);
+
   /* Semantic Borders */
   --color-border-main: var(--border-main);
   --color-border-subtle: var(--border-subtle);
@@ -107,10 +111,12 @@
   --color-chart-5: var(--chart-5);
 
   /* Radius mapping */
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-xs: calc(var(--radius) * 0.25);
+  --radius-sm: calc(var(--radius) * 0.6667);
+  --radius-md: calc(var(--radius) * 0.8333);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) * 1.3333);
+  --radius-2xl: calc(var(--radius) * 1.6667);
 
   /* Theme-aware Shadows */
   --shadow-sm: 0 1px 2px 0 oklch(from var(--shadow-color) l c h / 0.04);
@@ -149,7 +155,7 @@
      error page), because an undefined var() would otherwise invalidate the whole font-family. */
   --font-sans: var(--font-inter, "PingFang SC"), "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-newsreader, "Songti SC"), var(--font-noto-serif-sc, "Songti SC"), "Songti SC", "STSong", Georgia, serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  --font-mono: var(--font-plex-mono, ui-monospace), ui-monospace, "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
 
   /* Animations & Easings */
   --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -300,6 +306,21 @@
 }
 
 @layer utilities {
+  /* Small mono caption for section names, counts and column headings. */
+  .label-mono {
+    font-family: var(--font-plex-mono, ui-monospace), ui-monospace, "PingFang SC", "Noto Sans SC", monospace;
+    font-size: 11.5px;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  /* Faint dot grid for empty states and quiet side panels. */
+  .dot-grid {
+    background-image: radial-gradient(var(--border-strong) 0.75px, transparent 0.75px);
+    background-size: 10px 10px;
+  }
+
   /* Affect focus: a 2px blue outline offset from the control, never a glow. */
   .focus-ring {
     outline: none;
@@ -341,7 +362,7 @@
     animation: affect-nudge 320ms var(--ease-affect);
   }
 
-  /* Affect primary: a dark gradient pill with a lit top edge (inverted in dark mode). */
+  /* Affect primary: a solid ink block (inverted in dark mode). */
   .affect-primary {
     color: var(--btn-primary-ink);
     border: 1px solid transparent;
@@ -362,7 +383,7 @@
   .affect-tray {
     background: var(--tray);
     padding: 4px;
-    border-radius: 20px;
+    border-radius: calc(var(--radius) * 1.6667);
     box-shadow: var(--aff-card);
   }
 

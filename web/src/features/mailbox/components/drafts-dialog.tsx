@@ -68,11 +68,11 @@ export default function DraftsDialog({
           return (
             <li
               key={draft.id}
-              className="group flex items-center gap-1 rounded-[9px] hover:bg-nav-hover"
+              className="group flex items-center gap-1 rounded-sm hover:bg-nav-hover"
             >
               <button
                 type="button"
-                className="min-w-0 flex-1 rounded-[9px] px-2 py-2 text-left focus-ring"
+                className="min-w-0 flex-1 rounded-sm px-2 py-2 text-left focus-ring"
                 onClick={() => onOpenDraft(draft)}
               >
                 <span className="flex items-baseline gap-2">

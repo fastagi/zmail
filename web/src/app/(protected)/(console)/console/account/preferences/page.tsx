@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { isWebFeatureEnabled } from '@/config/features';
 import { getT } from '@/i18n/server';
 
-import { AppearanceRow, LanguageRow } from './_components/display-rows';
+import { AppearanceRow, LanguageRow, PaletteRow } from './_components/display-rows';
 
 const AccountLanguageRow = lazy(async () => {
   const feature = await import('./_components/account-language-row');
@@ -33,6 +33,7 @@ export default async function AccountPreferencesPage() {
           <LanguageRow />
         )}
         <AppearanceRow />
+        <PaletteRow />
         {settingEnabled ? (
           <Suspense fallback={<Skeleton className="h-20 w-full" aria-hidden="true" />}>
             <UserSettingPanel />

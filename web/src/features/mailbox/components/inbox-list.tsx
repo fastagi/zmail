@@ -248,7 +248,7 @@ export function InboxListHeader({
         </Button>
       </div>
       {copyAddress || mailboxHref || onClearMailbox ? (
-        <div className="mt-2 flex min-w-0 items-center gap-0.5 rounded-[10px] bg-well py-0.5 pr-1 pl-3 text-[13px]">
+        <div className="mt-2 flex min-w-0 items-center gap-0.5 rounded-md bg-well py-0.5 pr-1 pl-3 text-[13px]">
           <span className="min-w-0 flex-1 truncate font-medium">{narrowedTo}</span>
           {copyAddress ? (
             <CopyAddressButton
@@ -458,7 +458,7 @@ export function InboxList({
                 aria-selected={selected}
                 tabIndex={item.id === focusable ? 0 : -1}
                 className={cn(
-                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-[11px] px-3 py-2 transition-[background-color] duration-[120ms] focus-ring motion-reduce:transition-none',
+                  'group relative flex cursor-pointer items-start gap-2.5 overflow-hidden rounded-md px-3 py-2 transition-[background-color] duration-[120ms] focus-ring motion-reduce:transition-none',
                   showMailbox && 'pb-6',
                   unread &&
                     'before:absolute before:inset-y-2 before:left-0 before:w-[2.5px] before:rounded-r-full before:bg-text-main',

@@ -46,7 +46,7 @@ export function MailboxRow({
       aria-current={selected ? 'page' : undefined}
       title={mailbox.address}
       className={cn(
-        'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2.5 rounded-[8px] pr-3 text-left text-[12.5px] transition-colors focus-ring motion-reduce:transition-none',
+        'flex h-[30px] w-full min-w-0 shrink-0 items-center gap-2.5 rounded-sm pr-3 text-left text-[12.5px] transition-colors focus-ring motion-reduce:transition-none',
         flat ? 'pl-3' : 'pl-[29px]',
         selected
           ? 'bg-tray font-medium text-text-main'
@@ -77,7 +77,7 @@ export function LockedMailboxRow({
   return (
     <div
       className={cn(
-        'flex h-[30px] min-w-0 items-center gap-2.5 rounded-[8px] pr-3 text-[12.5px] text-text-faint',
+        'flex h-[30px] min-w-0 items-center gap-2.5 rounded-sm pr-3 text-[12.5px] text-text-faint',
         flat ? 'pl-3' : 'pl-[29px]'
       )}
     >

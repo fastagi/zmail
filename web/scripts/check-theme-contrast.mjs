@@ -59,6 +59,9 @@ const textChecks = [
   ['info', 'bg-surface'],
   ['info', 'bg-subtle'],
   ['destructive-foreground', 'destructive'],
+  ['block-ink', 'block'],
+  ['brand-main', 'bg-canvas'],
+  ['brand-main', 'bg-surface'],
 ];
 
 const checks = [
@@ -96,13 +99,23 @@ function localImports(file) {
   );
 }
 
-// Token values for one mode after the cascade of the given stylesheets.
-function cascade(files, mode) {
+// "a,\nb" as ['a', 'b'].
+function selectors(block) {
+  return block.selector.split(',').map(selector => selector.trim());
+}
+
+// Token values for one mode and colour theme after the cascade of the given stylesheets.
+function cascade(files, mode, palette) {
+  const applied = new Set([':root', `[data-palette='${palette}']`]);
+  if (mode === 'dark') {
+    applied.add('.dark');
+    applied.add(`.dark[data-palette='${palette}']`);
+  }
   const tokens = new Map();
   for (const file of files) {
-    for (const { selector, declarations } of readBlocks(file)) {
-      if (selector === ':root' || (mode === 'dark' && selector === '.dark')) {
-        for (const [name, value] of declarations) {
+    for (const block of readBlocks(file)) {
+      if (selectors(block).some(selector => applied.has(selector))) {
+        for (const [name, value] of block.declarations) {
           tokens.set(name, value);
         }
       }
@@ -137,12 +150,20 @@ function resolveColor(token, tokens, seen = new Set()) {
   return color;
 }
 
+// The themes the picker offers; each must have a light and a dark block in palettes.css.
+const palettes = [
+  .../PALETTES = \[([^\]]+)\]/
+    .exec(readFileSync(join(sourceRoot, 'config/palettes.ts'), 'utf8'))[1]
+    .matchAll(/'([a-z]+)'/g),
+].map(match => match[1]);
+const defaultPalette = palettes[0];
+
 const failures = [];
 let checked = 0;
 
-function checkLayers(label, files) {
+function checkLayers(label, files, palette = defaultPalette) {
   for (const mode of ['light', 'dark']) {
-    const tokens = cascade(files, mode);
+    const tokens = cascade(files, mode, palette);
     for (const [foreground, background, minimum] of checks) {
       checked += 1;
       try {
@@ -168,7 +189,7 @@ function checkPresetShape(label, presetFile, coreFiles) {
   const coreDark = new Set(
     coreFiles.flatMap(file =>
       readBlocks(file)
-        .filter(block => block.selector === '.dark')
+        .filter(block => selectors(block).includes('.dark'))
         .flatMap(block => [...block.declarations.keys()])
     )
   );
@@ -196,7 +217,25 @@ function checkPresetShape(label, presetFile, coreFiles) {
 
 const imported = localImports(join(themeRoot, 'index.css'));
 const coreFiles = imported.filter(file => !file.startsWith(presetRoot + '/'));
-checkLayers('web', imported);
+const paletteBlocks = readBlocks(join(themeRoot, 'palettes.css'));
+for (const palette of palettes) {
+  const light = paletteBlocks.find(block =>
+    selectors(block).includes(`[data-palette='${palette}']`)
+  );
+  const dark = paletteBlocks.find(block =>
+    selectors(block).includes(`.dark[data-palette='${palette}']`)
+  );
+  if (!light || !dark) {
+    failures.push(`palette ${palette}: needs a light and a dark block in palettes.css`);
+    continue;
+  }
+  for (const name of light.declarations.keys()) {
+    if (name !== 'radius' && !dark.declarations.has(name)) {
+      failures.push(`palette ${palette}: --${name} has no dark value`);
+    }
+  }
+  checkLayers(`palette ${palette}`, imported, palette);
+}
 for (const file of imported.filter(candidate => candidate.startsWith(presetRoot + '/'))) {
   checkPresetShape(relative(webRoot, file), file, coreFiles);
 }

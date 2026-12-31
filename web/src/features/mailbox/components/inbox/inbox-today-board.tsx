@@ -82,7 +82,7 @@ export function InboxTodayBoard({
           <button
             type="button"
             onClick={onAsk}
-            className="flex h-9 w-full max-w-[300px] items-center gap-2 rounded-[10px] px-3 text-[13px] text-text-muted shadow-[0_0_0_1px_rgba(0,0,0,0.1)] transition-colors focus-ring hover:text-text-main dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
+            className="flex h-9 w-full max-w-[300px] items-center gap-2 rounded-md px-3 text-[13px] text-text-muted shadow-[0_0_0_1px_rgba(0,0,0,0.1)] transition-colors focus-ring hover:text-text-main dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
           >
             <AiMark />
             <span className="min-w-0 flex-1 truncate text-left">{t('assist.today.ask')}</span>
@@ -245,7 +245,7 @@ export function InboxTodayBoard({
             {fyi.items.length > 0 ? (
               <section
                 aria-labelledby="today-fyi"
-                className="rounded-[14px] bg-[#F5F3FF] px-4 py-3.5 text-[#3B3548] dark:bg-white/[0.04] dark:text-text-main"
+                className="rounded-xl bg-[#F5F3FF] px-4 py-3.5 text-[#3B3548] dark:bg-white/[0.04] dark:text-text-main"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 id="today-fyi" className="flex items-center gap-1.5 text-sm font-semibold">
@@ -341,7 +341,7 @@ function StatCard({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-[14px] px-3 py-3 @lg:gap-1.5 @lg:px-4 @lg:py-3.5',
+        'flex min-w-0 flex-col gap-1 rounded-xl px-3 py-3 @lg:gap-1.5 @lg:px-4 @lg:py-3.5',
         emphasized ? 'ring-[1.5px] ring-text-main' : 'bg-[#F7F7F8] dark:bg-white/[0.04]'
       )}
       data-today-stat=""

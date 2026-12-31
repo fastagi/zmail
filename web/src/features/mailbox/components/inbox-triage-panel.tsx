@@ -148,7 +148,7 @@ export function InboxTriagePanel({
       {canSend && replyTarget ? (
         draft.data ? (
           <div
-            className="space-y-2.5 rounded-[10px] border border-border-subtle bg-bg-canvas p-3"
+            className="space-y-2.5 rounded-md border border-border-subtle bg-bg-canvas p-3"
             data-reply-draft=""
           >
             <p className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">

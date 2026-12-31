@@ -21,7 +21,7 @@ export function NavRow({
     <Link
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-8 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-ring active:scale-[0.98] motion-reduce:transition-none',
+        'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-ring active:scale-[0.98] motion-reduce:transition-none',
         active
           ? 'bg-nav-selected font-medium text-text-main shadow-pill'
           : 'text-text-muted hover:bg-nav-hover hover:text-text-main',

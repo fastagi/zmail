@@ -14,7 +14,7 @@ import { cn } from "@/utils"
 import { FormControlError, useFormControlA11y } from "./form-control"
 
 const textareaVariants = cva(
-  "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex min-h-[80px] w-full rounded-[10px] px-3 py-2 text-base transition-all disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-border resize-none",
+  "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex min-h-[80px] w-full rounded-md px-3 py-2 text-base transition-all disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-border resize-none",
   {
     variants: {
       variant: {

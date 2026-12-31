@@ -27,7 +27,7 @@ export default async function PricingPage() {
       </p>
 
       <div className="mt-10 grid max-w-[1120px] gap-6 md:grid-cols-2">
-        <section className="flex flex-col items-start rounded-[20px] border border-divider p-6 sm:p-8">
+        <section className="flex flex-col items-start rounded-2xl border border-divider p-6 sm:p-8">
           <h2 className="text-base font-semibold">{t('pricing.hosted.name')}</h2>
           <p className="mt-1.5 text-[32px] font-semibold tracking-[-0.03em]">
             {t('pricing.hosted.price')}
@@ -39,7 +39,7 @@ export default async function PricingPage() {
             <Link href={ROUTES.AUTH.REGISTER}>{t('hosting.start')}</Link>
           </Button>
         </section>
-        <section className="flex flex-col items-start rounded-[20px] border border-divider p-6 sm:p-8">
+        <section className="flex flex-col items-start rounded-2xl border border-divider p-6 sm:p-8">
           <h2 className="text-base font-semibold">{t('pricing.selfHosted.name')}</h2>
           <p className="mt-1.5 text-[32px] font-semibold tracking-[-0.03em]">
             {t('pricing.selfHosted.price')}

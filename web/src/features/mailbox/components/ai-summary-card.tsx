@@ -79,7 +79,7 @@ export function AiSummaryCard({
 
   return (
     <div
-      className="space-y-3 rounded-[10px] border border-[#E4DDFF] bg-[#F5F3FF] p-3.5 text-[#3B2A8F] dark:border-white/10 dark:bg-white/[0.04] dark:text-text-main"
+      className="space-y-3 rounded-md border border-[#E4DDFF] bg-[#F5F3FF] p-3.5 text-[#3B2A8F] dark:border-white/10 dark:bg-white/[0.04] dark:text-text-main"
       data-ai-summary=""
       aria-busy={summary.isPending}
     >
@@ -119,7 +119,7 @@ export function AiSummaryCard({
                   <li key={ask.text} className="flex items-start gap-2">
                     <span
                       aria-hidden="true"
-                      className="mt-[5px] size-2.5 shrink-0 rounded-[3px] border border-current opacity-60"
+                      className="mt-[5px] size-2.5 shrink-0 rounded-xs border border-current opacity-60"
                     />
                     <span>
                       {ask.text}
