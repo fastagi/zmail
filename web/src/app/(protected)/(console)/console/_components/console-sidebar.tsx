@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowUpLeft, Bell, LogOut, Settings, UserRound } from 'lucide-react';
@@ -84,57 +84,66 @@ export function ConsoleSidebar({
 
   if (mode === 'account') {
     return (
-      <div className="flex min-h-full flex-col gap-4">
-        <Link
-          href={active ? spaceHref(active) : ROUTES.CONSOLE.HOME}
-          onClick={onNavigate}
-          className="flex h-11 items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] font-medium text-text-subtle transition-colors focus-ring hover:bg-nav-hover hover:text-text-main"
-        >
-          <ArrowLeft className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">
-            {t('nav.backTo', {
-              space: !active || active.kind === 'personal' ? t('nav.space.personal') : active.name,
-            })}
-          </span>
-        </Link>
+      <SidebarFrame
+        head={
+          <Link
+            href={active ? spaceHref(active) : ROUTES.CONSOLE.HOME}
+            onClick={onNavigate}
+            className="flex h-full items-center gap-2.5 px-5 text-[13.5px] font-medium text-text-subtle transition-colors focus-ring focus-inset hover:bg-nav-hover hover:text-text-main"
+          >
+            <ArrowLeft className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">
+              {t('nav.backTo', {
+                space:
+                  !active || active.kind === 'personal' ? t('nav.space.personal') : active.name,
+              })}
+            </span>
+          </Link>
+        }
+        footer={<AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />}
+      >
         <nav aria-label={t('nav.accountHeading')}>
           <NavGroup title={t('nav.accountHeading')}>
             {account.map(item => row(item, false))}
           </NavGroup>
         </nav>
-        <div className="mt-auto space-y-3">
-          <p className="px-2.5 text-[12.5px] leading-[18px] text-text-muted">
-            {t('nav.accountHint')}
-          </p>
-          <AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />
-        </div>
-      </div>
+        <p className="mt-auto px-2.5 text-[12.5px] leading-[18px] text-text-muted">
+          {t('nav.accountHint')}
+        </p>
+      </SidebarFrame>
     );
   }
 
   return (
-    <div className="flex min-h-full flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        {isWebFeatureEnabled('organization') ? (
-          <SpaceSwitcher spaces={spaces} userName={userName} onNavigate={onNavigate} />
+    <SidebarFrame
+      head={
+        isWebFeatureEnabled('organization') ? (
+          <SpaceSwitcher
+            spaces={spaces}
+            userName={userName}
+            onNavigate={onNavigate}
+            className="h-full"
+          />
         ) : (
           <Link
             href={ROUTES.SITE.HOME}
-            className="flex h-11 items-center gap-2.5 rounded-xl px-2 focus-ring"
+            className="flex h-full items-center gap-2.5 px-5 focus-ring focus-inset"
           >
             <Logo className="size-7" />
-            <span className="text-[14.5px] font-semibold tracking-[-0.02em]">Zmail</span>
+            <span className="text-[15px] font-medium tracking-[-0.02em]">Zmail</span>
           </Link>
-        )}
-        <ConsoleSearchTrigger
-          label={t('console.search.trigger')}
-          onOpen={() => {
-            onNavigate?.();
-            onOpenSearch();
-          }}
-        />
-      </div>
-      <nav aria-label={t('console.navigation')} className="flex flex-col gap-4">
+        )
+      }
+      footer={<AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />}
+    >
+      <ConsoleSearchTrigger
+        label={t('console.search.trigger')}
+        onOpen={() => {
+          onNavigate?.();
+          onOpenSearch();
+        }}
+      />
+      <nav aria-label={t('console.navigation')} className="flex flex-col gap-5">
         {mode === 'personal' && active ? (
           <Suspense fallback={null}>
             <PersonalNav organizationId={active.id} onNavigate={onNavigate} />
@@ -157,9 +166,27 @@ export function ConsoleSidebar({
           </>
         )}
       </nav>
-      <div className="mt-auto">
-        <AccountFooter userName={userName} email={user?.email} onNavigate={onNavigate} />
+    </SidebarFrame>
+  );
+}
+
+/** Three cells sharing hairlines: the space, its menu, which alone scrolls, and the person. */
+function SidebarFrame({
+  head,
+  footer,
+  children,
+}: {
+  head: ReactNode;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      <div data-sidebar-head="" className="h-14 shrink-0 border-b border-border-main">
+        {head}
       </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5">{children}</div>
+      <div className="shrink-0 border-t border-border-main p-2">{footer}</div>
     </div>
   );
 }
@@ -188,29 +215,29 @@ function AccountFooter({
   const t = useT();
   const { mutate: logout, isPending } = useLogout();
   return (
-    <div className="flex items-center gap-0.5 border-t border-divider pt-2.5">
+    <div className="flex items-center gap-0.5">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={t('console.profile')}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left transition-colors focus-ring hover:bg-nav-hover"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left transition-colors focus-ring focus-inset hover:bg-nav-hover"
           >
-            <SpaceTile name={userName} personal className="size-7 text-[11px]" />
+            <SpaceTile name={userName} personal className="size-7" />
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{userName}</span>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" className="w-56 rounded-xl p-1">
+        <DropdownMenuContent align="start" side="top" className="w-56">
           {email ? (
-            <p className="truncate px-2 py-1.5 text-xs font-medium text-text-muted">{email}</p>
+            <p className="truncate px-2 py-1.5 font-mono text-[11.5px] text-text-muted">{email}</p>
           ) : null}
-          <DropdownMenuItem asChild className="rounded-lg">
+          <DropdownMenuItem asChild>
             <Link href={ROUTES.CONSOLE.ACCOUNT_PROFILE} onClick={onNavigate}>
               <UserRound className="size-4" aria-hidden="true" />
               {t('nav.profile')}
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="rounded-lg">
+          <DropdownMenuItem asChild>
             <Link href={ROUTES.SITE.HOME}>
               <ArrowUpLeft className="size-4" aria-hidden="true" />
               {t('console.returnToSite')}
@@ -218,7 +245,7 @@ function AccountFooter({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="rounded-lg text-error focus:bg-destructive/10 focus:text-error"
+            variant="destructive"
             disabled={isPending}
             onSelect={event => {
               event.preventDefault();
@@ -231,7 +258,7 @@ function AccountFooter({
         </DropdownMenuContent>
       </DropdownMenu>
       {isWebFeatureEnabled('notification') ? <ConsoleNotifications /> : null}
-      <Button asChild variant="ghost" isIcon className="size-8 rounded-sm text-text-muted">
+      <Button asChild variant="ghost" isIcon className="size-8 text-text-muted">
         <Link
           href={ROUTES.CONSOLE.ACCOUNT_PROFILE}
           aria-label={t('nav.accountSettings')}
@@ -250,7 +277,7 @@ export function ConsoleNotifications() {
   return (
     <Suspense
       fallback={
-        <Button variant="ghost" isIcon className="h-9 w-9 rounded-full" disabled>
+        <Button variant="ghost" isIcon className="size-8" disabled>
           <Bell className="h-4 w-4 text-text-muted" />
           <span className="sr-only">{t('notifications')}</span>
         </Button>

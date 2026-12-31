@@ -221,7 +221,7 @@ export function ApiKeyPanel() {
             </AlertDescription>
           </Alert>
         ) : apiKeys.data.items.length === 0 ? (
-          <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl bg-well p-6 text-center">
+          <div className="flex min-h-40 flex-col items-center justify-center gap-3 border border-dashed border-border-main p-6 text-center">
             <KeyRound className="size-7 text-muted-foreground" />
             <div>
               <p className="text-sm font-medium">{t('emptyTitle')}</p>
@@ -368,7 +368,7 @@ export function ApiKeyPanel() {
                 {canSend(created.api_key.scopes) && createdReadiness.status !== 'unavailable' ? (
                   <section className="space-y-3 border-t pt-4">
                     <div className="space-y-1">
-                      <h3 className="text-sm font-semibold">{t('quickStart.title')}</h3>
+                      <h3 className="text-sm font-medium">{t('quickStart.title')}</h3>
                       <p className="text-sm text-muted-foreground">
                         {t('quickStart.secretDescription')}
                       </p>
@@ -426,7 +426,7 @@ export function ApiKeyPanel() {
                     {API_KEY_PURPOSES.map(option => (
                       <label
                         key={option}
-                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 has-[:checked]:border-primary/50 has-[:checked]:bg-primary/5"
+                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-row-hover has-[:checked]:border-text-main"
                       >
                         <input
                           type="radio"
@@ -475,7 +475,7 @@ export function ApiKeyPanel() {
                         return (
                           <label
                             key={scope}
-                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5"
+                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-row-hover has-[[data-state=checked]]:border-text-main"
                           >
                             <Checkbox
                               checked={checked}
@@ -569,7 +569,7 @@ export function ApiKeyPanel() {
                               {offeredDomains.map(item => (
                                 <label
                                   key={item}
-                                  className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5"
+                                  className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-row-hover has-[[data-state=checked]]:border-text-main"
                                 >
                                   <Checkbox
                                     checked={sendingDomains.includes(item)}
@@ -597,7 +597,7 @@ export function ApiKeyPanel() {
                     {API_KEY_EXPIRY_CHOICES.map(option => (
                       <label
                         key={option}
-                        className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/50 has-[:checked]:bg-primary/5"
+                        className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-row-hover has-[:checked]:border-text-main"
                       >
                         <input
                           type="radio"

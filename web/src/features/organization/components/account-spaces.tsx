@@ -91,7 +91,7 @@ export function AccountSpaces() {
                 space={team}
                 name={team.name}
                 detail={<span className="font-mono text-xs">{team.slug}</span>}
-                tile={<SpaceTile name={team.name} id={team.id} className="size-9" />}
+                tile={<SpaceTile name={team.name} className="size-9" />}
                 badge={<RoleBadge role={team.role} />}
               >
                 {team.role === 'owner' ? null : (
@@ -196,7 +196,7 @@ function SpaceRow({
 }) {
   const t = useT('account.spaces');
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider py-3.5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-dashed border-border-main py-3.5">
       {tile}
       <div className="min-w-0 flex-1 basis-40">
         <p className="truncate text-sm font-medium text-text-main">{name}</p>

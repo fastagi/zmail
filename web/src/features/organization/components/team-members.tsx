@@ -153,5 +153,5 @@ function TeamPeople({ context }: { context: OrganizationContext }) {
 }
 
 function TabCount({ value }: { value: number | undefined }) {
-  return value ? <span className="text-text-muted tabular-nums">{value}</span> : null;
+  return value ? <span className="font-mono text-[11.5px] font-normal tabular-nums">{value}</span> : null;
 }

@@ -47,19 +47,19 @@ export function PageHeader({
       {back ? (
         <Link
           href={back.href}
-          className="inline-flex items-center gap-2 rounded-md text-[13px] text-text-subtle focus-ring hover:text-text-main"
+          className="inline-flex items-center gap-2 text-[13px] text-text-muted focus-ring hover:text-text-main"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {back.label}
         </Link>
       ) : null}
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border-main pb-5">
         <div className="min-w-0 flex-[1_1_280px]">
-          <h1 className="text-2xl leading-[30px] font-semibold tracking-[-0.025em] text-text-main">
+          <h1 className="text-[26px] leading-[32px] font-medium tracking-[-0.03em] sm:text-[30px] sm:leading-[36px] text-text-main">
             {title}
           </h1>
           {description ? (
-            <p className="mt-[5px] max-w-[640px] text-sm leading-[21px] text-text-muted">
+            <p className="mt-1.5 max-w-[640px] text-sm leading-[21px] text-text-muted">
               {description}
             </p>
           ) : null}
@@ -88,7 +88,7 @@ export function PageSection({
     <section className={cn('space-y-4', className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">{title}</h2>
+          <h2 className="text-[17px] leading-6 font-medium tracking-[-0.02em] text-text-main">{title}</h2>
           {description ? (
             <p className="mt-1 max-w-[640px] text-[13px] leading-[19px] text-text-muted">
               {description}
@@ -113,7 +113,7 @@ export function SettingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-divider py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-3 border-b border-dashed border-border-main py-4 has-[[role=switch]]:flex-row has-[[role=switch]]:items-center has-[[role=switch]]:justify-between sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="min-w-0 max-w-[600px]">
         <div className="text-sm font-medium text-text-main">{title}</div>
         {description ? (
@@ -125,12 +125,12 @@ export function SettingRow({
   );
 }
 
-/** A quiet aside on the page. */
+/** A quiet aside on the page, set off by a rule at its side. */
 export function PageNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        'rounded-xl bg-well px-3.5 py-3 text-[13px] leading-[19px] text-text-subtle',
+        'border-l-2 border-border-strong py-0.5 pl-3.5 text-[13px] leading-[19px] text-text-muted',
         className
       )}
     >

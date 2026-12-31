@@ -173,18 +173,18 @@ export function SendLogDetail({
   return (
     <section
       aria-label={t('detail.title', { template: templateLabel, to: entry.to_masked })}
-      className="min-w-0 space-y-3 rounded-2xl bg-well p-4"
+      className="min-w-0 space-y-3 rounded-md border border-border-main p-4"
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+          <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             {entry.template ? (
               <span className="truncate">
                 {t('detail.title', { template: entry.template, to: entry.to_masked })}
               </span>
             ) : (
               <>
-                <span className="inline-flex flex-none items-center rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex flex-none items-center rounded-sm border border-border-main px-1.5 py-px text-xs font-normal text-text-muted">
                   {t('log.directEmail')}
                 </span>
                 <span className="truncate">→ {entry.to_masked}</span>
@@ -195,7 +195,7 @@ export function SendLogDetail({
         </div>
         <span
           className={cn(
-            'inline-flex h-6 flex-none items-center rounded-full px-2.5 text-xs',
+            'inline-flex h-[21px] flex-none items-center rounded-sm px-1.5 text-[11.5px]',
             LOG_STATUS_CLASSES[status]
           )}
         >
@@ -327,7 +327,7 @@ export function SendLogDetail({
             </div>
           ) : null}
           {hasSecret ? (
-            <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs leading-relaxed text-warning">
+            <p className="border-l-2 border-warning py-0.5 pl-3 text-xs leading-relaxed text-warning">
               {t('detail.secretNote')}
             </p>
           ) : null}

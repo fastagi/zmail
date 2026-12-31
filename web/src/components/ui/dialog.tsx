@@ -103,7 +103,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       {!hideCloseButton && (
-        <DialogPrimitive.Close className="absolute right-3 top-3 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-tray hover:text-foreground active:scale-[0.94] focus-ring disabled:cursor-not-allowed disabled:opacity-50">
+        <DialogPrimitive.Close className="absolute right-3 top-3 flex size-8 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-row-selected hover:text-text-main focus-ring disabled:cursor-not-allowed disabled:opacity-50">
           <X className="size-4" />
           <span className="sr-only">{closeLabel ?? <CloseLabel />}</span>
         </DialogPrimitive.Close>
@@ -119,7 +119,7 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col gap-1.5 text-center sm:text-left",
+      "flex flex-col gap-1.5 pr-8 text-left",
       className
     )}
     {...props}
@@ -133,7 +133,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "-mx-6 -mb-6 mt-1 flex flex-col-reverse gap-2 rounded-b-2xl border-t border-border-subtle bg-tray/70 px-6 py-3 sm:flex-row sm:justify-end sm:gap-2",
+      "-mx-6 -mb-6 mt-1 flex flex-col-reverse gap-2 rounded-b-2xl border-t border-border-main px-6 py-3 sm:flex-row sm:justify-end sm:gap-2",
       className
     )}
     {...props}
@@ -162,7 +162,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-[16px] font-semibold leading-snug tracking-[-0.01em] text-foreground",
+      "text-[18px] font-medium leading-snug tracking-[-0.02em] text-text-main",
       className
     )}
     {...props}

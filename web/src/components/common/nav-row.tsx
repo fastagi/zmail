@@ -21,10 +21,10 @@ export function NavRow({
     <Link
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-ring active:scale-[0.98] motion-reduce:transition-none',
+        'flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] transition-colors duration-150 focus-ring focus-inset motion-reduce:transition-none',
         active
-          ? 'bg-nav-selected font-medium text-text-main shadow-pill'
-          : 'text-text-muted hover:bg-nav-hover hover:text-text-main',
+          ? 'bg-block font-medium text-block-ink'
+          : 'text-text-subtle hover:bg-nav-hover hover:text-text-main',
         className
       )}
       {...props}
@@ -34,7 +34,10 @@ export function NavRow({
       </span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {count ? (
-        <span aria-hidden="true" className="text-xs font-normal text-text-muted tabular-nums">
+        <span
+          aria-hidden="true"
+          className={cn('font-mono text-[11.5px] font-normal tabular-nums', !active && 'text-text-muted')}
+        >
           {count}
         </span>
       ) : null}
@@ -55,8 +58,8 @@ export function NavGroup({
   return (
     <div role={title ? 'group' : undefined} aria-label={title}>
       {title ? (
-        <p className="flex justify-between px-2.5 pb-[5px] text-xs text-text-muted">
-          <span className="font-medium">{title}</span>
+        <p className="label-mono flex justify-between gap-2 px-2.5 pb-1.5 text-text-muted">
+          <span className="truncate">{title}</span>
           {hint ? <span>{hint}</span> : null}
         </p>
       ) : null}

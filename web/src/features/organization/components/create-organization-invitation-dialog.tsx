@@ -180,7 +180,7 @@ export function CreateOrganizationInvitationDialog({
                 {t(`emailSendStatus.${issued.status}`)}
               </p>
               {issued.assignedMailbox ? (
-                <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-foreground">
+                <p className="border-l-2 border-border-strong py-0.5 pl-3.5 text-sm text-foreground">
                   {t('invitationMailbox.autoGrantHint', {
                     address: issued.assignedMailbox.address,
                     permission: t(
@@ -255,7 +255,7 @@ export function CreateOrganizationInvitationDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-3 rounded-md border p-3">
+                <div className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="organization-invitation-mailbox-mode">
                       {t('invitationMailbox.label')}

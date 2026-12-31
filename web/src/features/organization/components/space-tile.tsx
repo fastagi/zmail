@@ -1,21 +1,13 @@
 import { cn } from '@/utils';
 
-const tints = [
-  'bg-[#E6EEF9] text-[#1F4B99] dark:bg-[#1F4B99]/30 dark:text-[#B9CFF3]',
-  'bg-[#E9F3E6] text-[#2F5E22] dark:bg-[#2F5E22]/35 dark:text-[#BFDDB5]',
-  'bg-[#F3EAF7] text-[#65357A] dark:bg-[#65357A]/35 dark:text-[#DDC2E8]',
-  'bg-[#FBEFE0] text-[#7A4B00] dark:bg-[#7A4B00]/35 dark:text-[#F1D3A4]',
-] as const;
-
-/** A team is a tinted square, a person a round one, so the two read apart at a glance. */
+/** A team is a square tile, a person a round one, so the two read apart at a glance. */
 export function SpaceTile({
   name,
-  id = 0,
   personal = false,
   className,
 }: {
   name: string;
-  /** Picks the tint, so a team keeps its color everywhere. */
+  /** Accepted for callers that still pass it; tiles no longer carry a tint of their own. */
   id?: number;
   personal?: boolean;
   className?: string;
@@ -24,8 +16,10 @@ export function SpaceTile({
     <span
       aria-hidden="true"
       className={cn(
-        'flex size-8 shrink-0 items-center justify-center text-xs font-semibold',
-        personal ? cn('rounded-full', tints[3]) : cn('rounded-sm', tints[id % 3]),
+        'flex size-8 shrink-0 items-center justify-center font-mono text-[11.5px] font-medium',
+        personal
+          ? 'rounded-full bg-avatar-bg text-text-subtle'
+          : 'rounded-sm border border-border-strong bg-bg-surface text-text-main',
         className
       )}
     >

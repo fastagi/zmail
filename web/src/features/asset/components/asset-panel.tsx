@@ -95,7 +95,7 @@ export function AssetPanel() {
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{t('title')}</h1>
+          <h1 className="text-2xl font-medium tracking-[-0.03em]">{t('title')}</h1>
           <p className="mt-1 text-sm text-text-muted">
             {t('count', { count: assets.data?.meta.total ?? 0 })}
           </p>

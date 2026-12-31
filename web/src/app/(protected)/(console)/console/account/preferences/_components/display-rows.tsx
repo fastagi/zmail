@@ -1,6 +1,7 @@
 'use client';
 
 import type { ComponentProps } from 'react';
+import { Check } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
 import { LanguageSelect } from '@/components/common/language-select';
@@ -13,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { PALETTES } from '@/config/palettes';
+import { PALETTES, type Palette } from '@/config/palettes';
 import { useHydrated } from '@/features/organization/hooks/use-spaces';
 import { usePalette } from '@/hooks/use-palette';
 import { isLocaleSwitcherEnabled, useT } from '@/i18n';
@@ -66,14 +67,20 @@ export function PaletteRow() {
   const { palette, setPalette } = usePalette();
 
   return (
-    <div className="border-b border-divider py-4">
-      <div id="preference-palette" className="text-sm font-medium">
+    <div className="border-b border-dashed border-border-main py-4">
+      <div id="preference-palette" className="text-sm font-medium text-text-main">
         {t('palette')}
       </div>
-      <p className="mt-[3px] text-[13px] leading-[19px] text-text-muted">{t('paletteDescription')}</p>
-      <div role="radiogroup" aria-labelledby="preference-palette" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <p className="mt-[3px] text-[13px] leading-[19px] text-text-muted">
+        {t('paletteDescription')}
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby="preference-palette"
+        className="mt-3.5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border-main bg-border-main sm:grid-cols-3 lg:grid-cols-6"
+      >
         {PALETTES.map(option => (
-          <label key={option} className="cursor-pointer">
+          <label key={option} className="group relative flex cursor-pointer flex-col bg-bg-surface">
             <input
               type="radio"
               name="preference-palette"
@@ -82,30 +89,42 @@ export function PaletteRow() {
               onChange={() => setPalette(option)}
               className="peer sr-only"
             />
-            <span className="block border border-border-main peer-checked:border-text-main peer-checked:ring-1 peer-checked:ring-text-main peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--focus-ring) hover:border-border-strong">
-              <span
-                data-palette={option}
-                aria-hidden="true"
-                className="flex h-16 gap-2 bg-bg-canvas p-2"
-              >
-                <span className="flex w-1/4 shrink-0 flex-col gap-1.5">
-                  <span className="h-2.5 bg-block" />
-                  <span className="h-1.5 bg-nav-selected" />
-                  <span className="h-1.5 bg-nav-selected" />
-                </span>
-                <span className="flex flex-1 flex-col gap-1.5 border border-border-main bg-bg-surface p-1.5">
-                  <span className="h-1.5 w-2/3 bg-text-main" />
-                  <span className="h-1.5 w-full bg-border-strong" />
-                  <span className="h-1.5 w-1/3 bg-brand" />
-                </span>
-              </span>
-              <span className="block border-t border-border-main bg-bg-surface px-2.5 py-2 text-[13px]">
-                {t(`palettes.${option}`)}
-              </span>
+            <PalettePreview palette={option} />
+            <span className="flex h-9 items-center justify-between gap-2 border-t border-border-main px-2.5 text-[13px] text-text-subtle transition-colors group-hover:bg-row-hover group-hover:text-text-main group-has-checked:bg-block group-has-checked:font-medium group-has-checked:text-block-ink">
+              {t(`palettes.${option}`)}
+              <Check className="hidden size-3.5 group-has-checked:block" aria-hidden="true" />
             </span>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-(--focus-ring)"
+            />
           </label>
         ))}
       </div>
     </div>
+  );
+}
+
+/** A small inbox in the theme's own colours and corners, whichever theme is in use. */
+function PalettePreview({ palette }: { palette: Palette }) {
+  return (
+    <span data-palette={palette} aria-hidden="true" className="flex h-[72px] bg-bg-canvas">
+      <span className="flex w-2/5 shrink-0 flex-col gap-1.5 border-r border-border-main p-2">
+        <span className="h-2.5 rounded-sm bg-block" />
+        <span className="h-1 w-3/4 bg-border-strong" />
+        <span className="h-1 w-1/2 bg-border-strong" />
+      </span>
+      <span className="flex flex-1 flex-col bg-bg-surface">
+        <span className="flex flex-1 items-center border-b border-border-main px-2">
+          <span className="h-1 w-3/4 bg-text-main" />
+        </span>
+        <span className="flex flex-1 items-center border-b border-border-main bg-row-selected px-2">
+          <span className="h-1 w-1/2 bg-brand" />
+        </span>
+        <span className="flex flex-1 items-center px-2">
+          <span className="h-1 w-2/3 bg-border-strong" />
+        </span>
+      </span>
+    </span>
   );
 }
