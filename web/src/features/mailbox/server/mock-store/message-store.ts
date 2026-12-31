@@ -417,9 +417,7 @@ export function sendMailboxMessage(
   const replied =
     normalized.in_reply_to === ''
       ? undefined
-      : [...state.messages.values()].find(
-          message => message.message_id === normalized.in_reply_to
-        );
+      : [...state.messages.values()].find(message => message.message_id === normalized.in_reply_to);
   const files = new Map<number, { filename: string; content: Uint8Array }>();
   const attachments = drafts.map((file): MailAttachment => {
     const attachmentId = ctx.nextAttachmentId++;
@@ -442,7 +440,7 @@ export function sendMailboxMessage(
     ? []
     : [
         { type: 'accepted', recipient: '', detail: '', occurred_at: sentAt },
-        ...[...normalized.to, ...normalized.cc].map((recipient): MailEvent => ({
+        ...[...normalized.to, ...normalized.cc, ...normalized.bcc].map((recipient): MailEvent => ({
           type: 'delivered',
           recipient,
           detail: '',
@@ -457,6 +455,7 @@ export function sendMailboxMessage(
     from: { address: state.mailbox.address, name: state.mailbox.display_name },
     to: normalized.to,
     cc: normalized.cc,
+    ...(normalized.bcc.length > 0 ? { bcc: normalized.bcc } : {}),
     subject: normalized.subject,
     // A member wrote it, so it starts out read.
     read: true,
@@ -481,6 +480,7 @@ export function sendMailboxMessage(
     attachments,
   };
   ctx.store(state, message);
+  if (message.bcc && viewer) state.blindCopySenders.set(id, viewer.userId);
   if (files.size > 0) state.files.set(id, files);
   return { ok: true, message };
 }
@@ -553,7 +553,10 @@ function applyMessageChange(
     if (change.clear_snooze) {
       message = { ...message, snoozed_until: null };
     } else if (change.snoozed_until !== undefined) {
-      message = { ...message, snoozed_until: new Date(Date.parse(change.snoozed_until)).toISOString() };
+      message = {
+        ...message,
+        snoozed_until: new Date(Date.parse(change.snoozed_until)).toISOString(),
+      };
     }
     state.messages.set(message.id, message);
   }

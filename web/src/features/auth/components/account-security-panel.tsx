@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,6 +47,7 @@ export function AccountSecurityPanel() {
   const currentRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -79,9 +81,17 @@ export function AccountSecurityPanel() {
     setConfirmPassword('');
   };
 
+  const toggle = () => {
+    clearPasswords();
+    setFieldErrors({});
+    setFormError(null);
+    if (!open) focusTarget.current = 'currentPassword';
+    setOpen(!open);
+  };
+
   const signInAgain = () => {
     resetAuth();
-    const returnUrl = encodeURIComponent(ROUTES.CONSOLE.SETTINGS);
+    const returnUrl = encodeURIComponent(ROUTES.CONSOLE.ACCOUNT_SECURITY);
     router.replace(`${authConfig.routes.login}?returnUrl=${returnUrl}`);
   };
 
@@ -121,83 +131,97 @@ export function AccountSecurityPanel() {
   };
 
   return (
-    <section aria-labelledby="security-password-title" className="max-w-xl space-y-5 py-2">
-      <div className="space-y-1">
-        <h2 id="security-password-title" className="text-lg font-semibold">
-          {t('settings.security.passwordTitle')}
-        </h2>
-        <p className="text-sm text-text-muted">{t('settings.security.passwordDescription')}</p>
-      </div>
-
-      {formError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertCircle aria-hidden="true" className="size-4" />
-          <AlertDescription>{t(formError)}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <form onSubmit={submit} noValidate className="space-y-4" aria-busy={pending}>
-        <div className="space-y-2">
-          <Label htmlFor="security-current-password">
-            {t('settings.security.currentPassword')}
-          </Label>
-          <Input
-            ref={currentRef}
-            id="security-current-password"
-            type="password"
-            autoComplete="current-password"
-            required
-            root
-            disabled={pending}
-            value={currentPassword}
-            onChange={event => setCurrentPassword(event.target.value)}
-            errorText={fieldErrors.currentPassword ? t(fieldErrors.currentPassword) : undefined}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="security-new-password">{t('settings.security.newPassword')}</Label>
-          <Input
-            ref={newRef}
-            id="security-new-password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={minPasswordLength}
-            maxLength={maxPasswordLength}
-            root
-            aria-describedby={fieldErrors.newPassword ? undefined : 'security-new-password-hint'}
-            disabled={pending}
-            value={newPassword}
-            onChange={event => setNewPassword(event.target.value)}
-            errorText={fieldErrors.newPassword ? t(fieldErrors.newPassword) : undefined}
-          />
-          {fieldErrors.newPassword ? null : (
-            <p id="security-new-password-hint" className="text-xs text-text-muted">
-              {t('settings.security.newPasswordHint')}
-            </p>
-          )}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="security-confirm-password">
-            {t('settings.security.confirmPassword')}
-          </Label>
-          <Input
-            ref={confirmRef}
-            id="security-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            required
-            root
-            disabled={pending}
-            value={confirmPassword}
-            onChange={event => setConfirmPassword(event.target.value)}
-            errorText={fieldErrors.confirmPassword ? t(fieldErrors.confirmPassword) : undefined}
-          />
-        </div>
-        <Button type="submit" loading={pending}>
-          {t('settings.security.submit')}
+    <section aria-label={t('settings.security.passwordTitle')}>
+      <SettingRow
+        title={t('settings.security.password')}
+        description={t('settings.security.passwordDescription')}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={open}
+          disabled={pending}
+          onClick={toggle}
+        >
+          {open ? t('settings.security.cancel') : t('settings.security.submit')}
         </Button>
-      </form>
+      </SettingRow>
+
+      {open ? (
+        <div className="max-w-xl space-y-5 border-b border-divider py-5">
+          {formError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertCircle aria-hidden="true" className="size-4" />
+              <AlertDescription>{t(formError)}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <form onSubmit={submit} noValidate className="space-y-4" aria-busy={pending}>
+            <div className="space-y-2">
+              <Label htmlFor="security-current-password">
+                {t('settings.security.currentPassword')}
+              </Label>
+              <Input
+                ref={currentRef}
+                id="security-current-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                root
+                disabled={pending}
+                value={currentPassword}
+                onChange={event => setCurrentPassword(event.target.value)}
+                errorText={fieldErrors.currentPassword ? t(fieldErrors.currentPassword) : undefined}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="security-new-password">{t('settings.security.newPassword')}</Label>
+              <Input
+                ref={newRef}
+                id="security-new-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={minPasswordLength}
+                maxLength={maxPasswordLength}
+                root
+                aria-describedby={
+                  fieldErrors.newPassword ? undefined : 'security-new-password-hint'
+                }
+                disabled={pending}
+                value={newPassword}
+                onChange={event => setNewPassword(event.target.value)}
+                errorText={fieldErrors.newPassword ? t(fieldErrors.newPassword) : undefined}
+              />
+              {fieldErrors.newPassword ? null : (
+                <p id="security-new-password-hint" className="text-xs text-text-muted">
+                  {t('settings.security.newPasswordHint')}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="security-confirm-password">
+                {t('settings.security.confirmPassword')}
+              </Label>
+              <Input
+                ref={confirmRef}
+                id="security-confirm-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                root
+                disabled={pending}
+                value={confirmPassword}
+                onChange={event => setConfirmPassword(event.target.value)}
+                errorText={fieldErrors.confirmPassword ? t(fieldErrors.confirmPassword) : undefined}
+              />
+            </div>
+            <Button type="submit" loading={pending}>
+              {t('settings.security.submit')}
+            </Button>
+          </form>
+        </div>
+      ) : null}
     </section>
   );
 }

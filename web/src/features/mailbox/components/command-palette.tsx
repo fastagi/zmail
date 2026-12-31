@@ -6,14 +6,16 @@ import { useTheme } from 'next-themes';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
+import { PALETTES, type Palette } from '@/config/palettes';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
 import { MAIL_SEARCH_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { InboxItem, InboxView, Mailbox, MailRole } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
+import { usePalette } from '@/hooks/use-palette';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
-/** What a chosen palette result asks the inbox to do; the theme switch runs in the palette. */
+/** What a chosen palette result asks the inbox to do; the theme switches run in the palette. */
 export type PaletteCommand =
   | { kind: 'mailbox'; mailboxId: number }
   | { kind: 'role'; roleId: number }
@@ -28,7 +30,7 @@ export type PaletteCommand =
 const GROUP_LIMIT = 5;
 /** The pause after the last keystroke before mail is searched (§11.8). */
 export const MAIL_SEARCH_DELAY_MS = 250;
-const PALETTE_VIEWS: readonly InboxView[] = ['all', 'today', 'pending', 'snoozed', 'sent'];
+const PALETTE_VIEWS: readonly InboxView[] = ['all', 'today', 'pending', 'snoozed', 'sent', 'archive'];
 
 type MailSearch =
   | { status: 'idle' }
@@ -46,7 +48,7 @@ interface PaletteEntry {
 }
 
 interface PaletteGroup {
-  key: 'mailboxes' | 'roles' | 'mail' | 'actions';
+  key: 'mailboxes' | 'roles' | 'mail' | 'actions' | 'themes';
   entries: PaletteEntry[];
   notice?: string;
 }
@@ -143,14 +145,28 @@ export function CommandPalette({
         hideCloseButton
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
-        overlayClassName="bg-[oklch(from_var(--shadow-color)_l_c_h/0.18)] backdrop-blur-[2px]"
-        className="top-[140px] max-h-[calc(100vh-180px)] max-w-[min(600px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden rounded-[14px] border-border-main bg-bg-surface p-0 shadow-[0_30px_80px_oklch(from_var(--shadow-color)_l_c_h/0.22)] data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0 sm:rounded-[14px]"
+        overlayClassName="bg-[oklch(from_var(--shadow-color)_l_c_h/0.18)]"
+        className="top-[140px] max-h-[calc(100dvh-180px)] sm:max-h-[calc(100dvh-180px)] max-w-[min(600px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden p-0 shadow-[0_0_0_1px_var(--border-strong),0_20px_48px_-20px_oklch(from_var(--shadow-color)_l_c_h/0.24)] data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0"
       >
         <DialogTitle className="sr-only">{t('palette.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('palette.description')}</DialogDescription>
         {open ? <PaletteBody {...props} onClose={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A theme's block and accent, drawn in its own colours. */
+function ThemeSwatch({ palette }: { palette: Palette }) {
+  return (
+    <span
+      data-palette={palette}
+      aria-hidden="true"
+      className="flex size-4 shrink-0 border border-border-strong bg-bg-canvas"
+    >
+      <span className="w-1/2 bg-block" />
+      <span className="mt-auto h-1/2 w-1/2 bg-brand" />
+    </span>
   );
 }
 
@@ -167,6 +183,7 @@ function PaletteBody({
   const t = useT('mailbox');
   const listId = useId();
   const { resolvedTheme, setTheme } = useTheme();
+  const { palette, setPalette } = usePalette();
   const [input, setInput] = useState('');
   const [active, setActive] = useState(0);
   const query = input.trim().toLocaleLowerCase();
@@ -267,6 +284,20 @@ function PaletteBody({
     // Actions are a short fixed list, so all that match show.
     const matchedActions = matching(actions, action => [action.label], query, actions.length);
     if (matchedActions.length > 0) result.push({ key: 'actions', entries: matchedActions });
+    const themes = PALETTES.map(
+      (option): PaletteEntry => ({
+        key: `palette-${option}`,
+        label: t(`palette.themes.${option}`),
+        detail: option === palette ? t('palette.themeInUse') : undefined,
+        icon: <ThemeSwatch palette={option} />,
+        run: () => {
+          onClose();
+          setPalette(option);
+        },
+      })
+    );
+    const matchedThemes = matching(themes, theme => [theme.label], query, themes.length);
+    if (matchedThemes.length > 0) result.push({ key: 'themes', entries: matchedThemes });
     return result;
   }, [
     mailboxes,
@@ -279,6 +310,8 @@ function PaletteBody({
     canManage,
     resolvedTheme,
     setTheme,
+    palette,
+    setPalette,
     onClose,
     onCommand,
     t,
@@ -304,7 +337,7 @@ function PaletteBody({
 
   return (
     <>
-      <div className="flex items-center gap-2.5 border-b border-border-subtle px-[18px] py-3.5">
+      <div className="flex items-center gap-2.5 border-b border-border-main px-4 py-3.5">
         <Search className="size-4 flex-none text-text-muted" aria-hidden="true" />
         <input
           role="combobox"
@@ -331,7 +364,7 @@ function PaletteBody({
         id={listId}
         role="listbox"
         aria-label={t('palette.label')}
-        className="overflow-y-auto p-2"
+        className="overflow-y-auto p-1.5"
       >
         {groups.map(group => {
           const headingId = `${listId}-${group.key}`;
@@ -339,7 +372,7 @@ function PaletteBody({
             <div key={group.key} role="group" aria-labelledby={headingId} className="pb-1">
               <div
                 id={headingId}
-                className="px-2.5 py-1.5 text-[11px] font-medium tracking-[0.06em] text-text-faint uppercase"
+                className="label-mono px-2.5 py-1.5 text-text-muted"
               >
                 {t(`palette.groups.${group.key}`)}
               </div>
@@ -359,11 +392,11 @@ function PaletteBody({
                       if (!entry.disabled) entry.run();
                     }}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-[8px] px-2.5 py-[9px] text-[13px]',
+                      'flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-[13.5px]',
                       entry.disabled
                         ? 'cursor-not-allowed text-text-faint'
                         : 'cursor-pointer text-text-main',
-                      selected && 'bg-brand-subtle'
+                      selected && 'bg-row-selected'
                     )}
                   >
                     {entry.icon}

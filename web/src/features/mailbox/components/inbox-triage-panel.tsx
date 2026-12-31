@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
 import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
+import { AiSummaryCard } from '@/features/mailbox/components/ai-summary-card';
 import { TriageReasonLine } from '@/features/mailbox/components/inbox-triage-reason';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useMailReplyDraft, useOverrideMailTriage } from '@/features/mailbox/hooks/use-mail-triage';
@@ -99,7 +100,7 @@ export function InboxTriagePanel({
   return (
     <section
       aria-label={t('triage.label')}
-      className="mx-auto mb-6 w-full max-w-[640px] space-y-3 px-5 sm:px-7"
+      className="mb-6 w-full max-w-[760px] space-y-3 px-5 sm:px-7"
       data-triage-panel=""
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
@@ -134,13 +135,23 @@ export function InboxTriagePanel({
         </DropdownMenu>
       </div>
 
+      {replyTarget ? (
+        <AiSummaryCard
+          key={replyTarget.id}
+          organizationId={organizationId}
+          mailboxId={item.mailbox_id}
+          message={replyTarget}
+          {...(canSend ? { onQuickReply: (text: string) => onUseDraft(replyTarget, text) } : {})}
+        />
+      ) : null}
+
       {canSend && replyTarget ? (
         draft.data ? (
           <div
-            className="space-y-2.5 rounded-[10px] border border-border-subtle bg-bg-canvas p-3"
+            className="space-y-2.5 border-b border-border-main pb-3"
             data-reply-draft=""
           >
-            <p className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">
+            <p className="label-mono flex items-center gap-1.5 text-text-muted">
               <Sparkles className="size-3.5" aria-hidden="true" />
               {t('triage.draft.title')}
             </p>

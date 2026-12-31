@@ -33,8 +33,12 @@ export const mailboxKeys = {
     [...mailboxKeys.organization(organizationId), 'domains'] as const,
   mailDomains: (organizationId: number) =>
     [...mailboxKeys.organization(organizationId), 'mail-domains'] as const,
+  mailDomainPreview: (organizationId: number, name: string) =>
+    [...mailboxKeys.organization(organizationId), 'mail-domain-preview', name] as const,
   mailZones: (organizationId: number) =>
     [...mailboxKeys.organization(organizationId), 'mail-zones'] as const,
+  sesConnection: (organizationId: number) =>
+    [...mailboxKeys.organization(organizationId), 'ses-connection'] as const,
   mailZone: (organizationId: number, zoneId: number) =>
     [...mailboxKeys.mailZones(organizationId), zoneId] as const,
   dnsRecords: (organizationId: number, zoneId: number) =>
@@ -118,6 +122,16 @@ export const mailboxKeys = {
       filters.since ?? '',
       filters.until ?? '',
       filters.tz,
+    ] as const,
+  /**
+   * The first page of an inbox listing, polled alone while more pages are loaded. Outside
+   * `inboxes`, so writes that patch every listing never meet a plain page.
+   */
+  inboxHead: (organizationId: number, filters: InboxFilters) =>
+    [
+      ...mailboxKeys.organization(organizationId),
+      'inbox-head',
+      ...mailboxKeys.inbox(organizationId, filters).slice(3),
     ] as const,
   /** Every unified inbox count of the organization, whatever the zone. */
   allInboxCounts: (organizationId: number) =>

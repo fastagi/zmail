@@ -26,26 +26,26 @@ const (
 
 // MailBotSettings holds one member's bot webhook and briefing schedule preferences within an organization.
 type MailBotSettings struct {
-	ID                     uint
-	OrganizationID         uint
-	UserID                 uint
-	Enabled                bool
+	ID                       uint
+	OrganizationID           uint
+	UserID                   uint
+	Enabled                  bool
 	EncryptedFeishuWebhook   string
 	FeishuWebhookMasked      string
 	EncryptedFeishuSecret    string
 	EncryptedWhatsAppWebhook string
 	WhatsAppWebhookMasked    string
 	FilterMode               string
-	DNDEnabled             bool
-	DNDStart               string
-	DNDEnd                 string
-	Timezone               string
-	MorningBriefTime       string
-	EveningBriefTime       string
-	LastBriefSentAt        *time.Time
-	Saved                  bool
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
+	DNDEnabled               bool
+	DNDStart                 string
+	DNDEnd                   string
+	Timezone                 string
+	MorningBriefTime         string
+	EveningBriefTime         string
+	LastBriefSentAt          *time.Time
+	Saved                    bool
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
 }
 
 // DefaultMailBotSettings returns unsaved default bot preferences for (organizationID, userID).

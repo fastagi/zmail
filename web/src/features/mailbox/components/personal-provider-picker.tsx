@@ -14,13 +14,7 @@ import {
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   EXTERNAL_MAIL_APP_PASSWORD_PAGES,
@@ -93,7 +87,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     guidance: 'Sign in with Google OAuth in one click — no manual server setup required.',
     appPasswordUrl: EXTERNAL_MAIL_APP_PASSWORD_PAGES.gmail,
     domains: ['gmail.com', 'googlemail.com'],
-    accentClass: 'bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'outlook',
@@ -107,7 +101,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     smtpPort: 587,
     guidance: 'Connect Outlook, Hotmail, or Live accounts securely with Microsoft OAuth.',
     domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.cn'],
-    accentClass: 'bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'icloud',
@@ -122,7 +116,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     guidance: 'Generate an Apple app-specific password; IMAP & SMTP servers are pre-filled.',
     appPasswordUrl: EXTERNAL_MAIL_APP_PASSWORD_PAGES.icloud,
     domains: ['icloud.com', 'me.com', 'mac.com'],
-    accentClass: 'bg-sky-500/10 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'qq',
@@ -134,10 +128,11 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     imapPort: EXTERNAL_MAIL_IMAP_PORT,
     smtpHost: QQ_SERVER.smtp,
     smtpPort: QQ_SERVER.smtpPort,
-    guidance: 'Enable IMAP/SMTP in QQ Mail settings and paste your 16-character authorization code.',
+    guidance:
+      'Enable IMAP/SMTP in QQ Mail settings and paste your 16-character authorization code.',
     appPasswordUrl: 'https://mail.qq.com',
     domains: ['qq.com', 'foxmail.com', 'vip.qq.com'],
-    accentClass: 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'netease163',
@@ -152,7 +147,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     guidance: 'Enable IMAP/SMTP in NetEase Mail settings and sign in with your authorization code.',
     appPasswordUrl: 'https://mail.163.com',
     domains: ['163.com', 'vip.163.com'],
-    accentClass: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'fastmail',
@@ -167,7 +162,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     guidance: 'Create a Fastmail app password with IMAP & SMTP access; servers are pre-filled.',
     appPasswordUrl: 'https://app.fastmail.com/settings/security/apps',
     domains: ['fastmail.com', 'fastmail.fm'],
-    accentClass: 'bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'yahoo',
@@ -182,7 +177,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     guidance: 'Generate a Yahoo app password from Account Security; IMAP & SMTP are pre-filled.',
     appPasswordUrl: 'https://login.yahoo.com/myaccount/security/',
     domains: ['yahoo.com', 'ymail.com', 'yahoo.co.jp', 'yahoo.co.uk'],
-    accentClass: 'bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400',
+    accentClass: 'border border-border-main text-text-subtle',
   },
   {
     id: 'custom',
@@ -196,7 +191,7 @@ export const PERSONAL_PROVIDER_PRESETS: readonly PersonalProviderPreset[] = [
     smtpPort: EXTERNAL_MAIL_DEFAULT_SMTP_PORT,
     guidance: 'Connect any standard mailbox using its IMAP (TLS 993) and SMTP server credentials.',
     domains: [],
-    accentClass: 'bg-muted text-foreground dark:bg-muted/80',
+    accentClass: 'border border-border-main text-text-subtle',
   },
 ] as const;
 
@@ -213,7 +208,7 @@ const NETEASE_126_PRESET: PersonalProviderPreset = {
   guidance: 'Enable IMAP/SMTP in 126 Mail settings and sign in with your authorization code.',
   appPasswordUrl: 'https://mail.126.com',
   domains: ['126.com'],
-  accentClass: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
+  accentClass: 'border border-border-main text-text-subtle',
 };
 
 const ALL_DETECTABLE_PRESETS: readonly PersonalProviderPreset[] = [
@@ -318,13 +313,13 @@ export function PersonalProviderPicker({
               aria-live="polite"
               data-slot="detected-provider-preview"
               data-provider-id={detected.id}
-              className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-sm dark:bg-muted/25"
+              className="flex flex-col gap-2 border-y border-border-main py-3 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     className={cn(
-                      'inline-flex size-6 items-center justify-center rounded-md text-xs font-semibold',
+                      'inline-flex size-6 items-center justify-center rounded-md text-xs font-medium',
                       detected.accentClass
                     )}
                     aria-hidden="true"
@@ -333,7 +328,7 @@ export function PersonalProviderPicker({
                   </span>
                   <span className="font-medium text-foreground">{detected.label}</span>
                 </div>
-                <Badge variant={detected.authMethod === 'oauth' ? 'default' : 'secondary'}>
+                <Badge variant="outline">
                   {detected.authMethod === 'oauth' ? (
                     <ShieldCheck className="size-3" aria-hidden="true" />
                   ) : (
@@ -380,10 +375,7 @@ export function PersonalProviderPicker({
 
         <div className="flex flex-col gap-2.5">
           <p className="text-xs font-medium text-muted-foreground">Or choose a provider</p>
-          <ul
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-            aria-label="Email providers"
-          >
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Email providers">
             {PERSONAL_PROVIDER_PRESETS.map(preset => {
               const isHighlighted =
                 detected?.id === preset.id ||
@@ -396,26 +388,23 @@ export function PersonalProviderPicker({
                     data-provider-tile={preset.id}
                     onClick={() => handleTileClick(preset)}
                     className={cn(
-                      'group flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                      'group flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left transition-colors focus-ring',
                       isHighlighted
-                        ? 'border-primary bg-primary/5 shadow-xs dark:bg-primary/10'
-                        : 'border-border/80 bg-background hover:border-border-strong hover:bg-muted/40 dark:bg-card/60 dark:hover:bg-muted/30'
+                        ? 'border-border-strong bg-row-selected'
+                        : 'border-border-main hover:border-border-strong hover:bg-row-hover'
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
                       <span
                         className={cn(
-                          'inline-flex size-7 items-center justify-center rounded-md text-xs font-semibold',
+                          'inline-flex size-7 items-center justify-center rounded-md text-xs font-medium',
                           preset.accentClass
                         )}
                         aria-hidden="true"
                       >
                         {preset.shortLabel}
                       </span>
-                      <Badge
-                        variant={preset.authMethod === 'oauth' ? 'default' : 'outline'}
-                        className="px-1.5 py-0 text-[10px]"
-                      >
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                         {preset.authMethod === 'oauth' ? 'OAuth' : 'IMAP'}
                       </Badge>
                     </div>

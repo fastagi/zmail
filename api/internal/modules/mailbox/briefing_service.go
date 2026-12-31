@@ -182,7 +182,7 @@ func (s *service) buildMailBriefing(
 		from := formatMaskedSender(msg)
 		subject := strings.TrimSpace(masked.Subject)
 		if subject == "" {
-			subject = "(无主题)"
+			subject = "(\u65e0\u4e3b\u9898)"
 		}
 		plainBody, _ := maskedPlainBody(masked)
 		snippet := inboxSnippet(plainBody)

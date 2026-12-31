@@ -16,6 +16,8 @@ const (
 	ruleMailAIChatOrg      = "mail_ai_chat_org"
 	ruleMailAIDraftUser    = "mail_ai_draft_user"
 	ruleMailAIDraftOrg     = "mail_ai_draft_org"
+	ruleMailAIAssistUser   = "mail_ai_assist_user"
+	ruleMailAIAssistOrg    = "mail_ai_assist_org"
 
 	mailAIBriefingUserPerMinute = 15
 	mailAIBriefingOrgPerMinute  = 90
@@ -23,6 +25,8 @@ const (
 	mailAIChatOrgPerMinute      = 120
 	mailAIDraftUserPerMinute    = 15
 	mailAIDraftOrgPerMinute     = 90
+	mailAIAssistUserPerMinute   = 30
+	mailAIAssistOrgPerMinute    = 180
 )
 
 type mailAILimits struct {
@@ -32,6 +36,8 @@ type mailAILimits struct {
 	chatOrg      ratelimit.Store
 	draftUser    ratelimit.Store
 	draftOrg     ratelimit.Store
+	assistUser   ratelimit.Store
+	assistOrg    ratelimit.Store
 }
 
 func newMailAILimits(stores *ratelimit.Stores) mailAILimits {
@@ -45,6 +51,8 @@ func newMailAILimits(stores *ratelimit.Stores) mailAILimits {
 		chatOrg:      stores.New(ratelimit.Rule{Name: ruleMailAIChatOrg, Max: mailAIChatOrgPerMinute, Window: time.Minute}),
 		draftUser:    stores.New(ratelimit.Rule{Name: ruleMailAIDraftUser, Max: mailAIDraftUserPerMinute, Window: time.Minute}),
 		draftOrg:     stores.New(ratelimit.Rule{Name: ruleMailAIDraftOrg, Max: mailAIDraftOrgPerMinute, Window: time.Minute}),
+		assistUser:   stores.New(ratelimit.Rule{Name: ruleMailAIAssistUser, Max: mailAIAssistUserPerMinute, Window: time.Minute}),
+		assistOrg:    stores.New(ratelimit.Rule{Name: ruleMailAIAssistOrg, Max: mailAIAssistOrgPerMinute, Window: time.Minute}),
 	}
 }
 

@@ -272,7 +272,8 @@ func (r *repository) CountMembershipsForUser(ctx context.Context, userID uint) (
 			"COUNT(*) AS total, COALESCE(SUM(CASE WHEN role = ? THEN 1 ELSE 0 END), 0) AS owned",
 			domain.OrganizationRoleOwner,
 		).
-		Where("user_id = ?", userID).
+		Where("user_id = ? AND organization_id NOT IN (?)", userID,
+			db.Session(&gorm.Session{NewDB: true}).Model(&OrganizationPO{}).Select("id").Where("kind = ?", domain.OrganizationKindPersonal)).
 		Scan(&counts).Error
 	return counts.Total, counts.Owned, err
 }

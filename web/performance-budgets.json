@@ -6,7 +6,7 @@
       "/login": 900000,
       "/register": 900000,
       "/console": 1000000,
-      "/console/organizations/[organizationId]": 1120000
+      "/console/admin/members": 1120000
     }
   }
 }

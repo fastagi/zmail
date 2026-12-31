@@ -115,11 +115,10 @@ function chooseOption(trigger: HTMLElement, optionName: string) {
   fireEvent.click(screen.getByRole('option', { name: optionName }));
 }
 
-function readOptions(trigger: HTMLElement): string[] {
+function chooseTemplate(dialog: HTMLElement, name: string) {
+  const trigger = within(dialog).getByRole('button', { name: 'Template' });
   fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-  const texts = screen.getAllByRole('option').map(option => option.textContent ?? '');
-  fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-  return texts;
+  fireEvent.click(screen.getByRole('menuitemradio', { name }));
 }
 
 const twoPeople = [
@@ -334,11 +333,9 @@ describe('mailbox workspace', () => {
     expect(within(dialog).getByText('@mail.example.com')).toBeInTheDocument();
   });
 
-  it('names the only organization as text and asks every hook for it', () => {
+  it('asks every hook for the only organization and writes it into the address', () => {
     renderWorkspace();
 
-    expect(screen.getByTestId('mail-organization-name')).toHaveTextContent('Acme');
-    expect(screen.queryByLabelText('Organization')).toBeNull();
     // The fallback choice is written into the URL, so a reload or a link keeps it.
     expect(navigation.replace).toHaveBeenCalledWith('/console/mailboxes?org=1', { scroll: false });
     expect(window.location.search).toBe('?org=1');
@@ -346,7 +343,7 @@ describe('mailbox workspace', () => {
     expect(new Set(state.organizationIds)).toEqual(new Set([1]));
   });
 
-  it('offers a picker with two organizations and shows the chosen one', () => {
+  it('acts in the organization the address names, without a picker of its own', () => {
     state.organizations.data = organizations(
       organization(1, 'Acme', 'owner'),
       organization(2, 'Globex', 'member')
@@ -354,19 +351,11 @@ describe('mailbox workspace', () => {
     window.history.replaceState(null, '', '/console/mailboxes?org=2');
     renderWorkspace();
 
-    const picker = screen.getByLabelText('Organization');
-    expect(readOptions(picker)).toEqual(['Acme', 'Globex']);
-    expect(picker).toHaveTextContent('Globex');
-    expect(screen.queryByTestId('mail-organization-name')).toBeNull();
+    // The console's sidebar switches spaces; a page never does.
+    expect(screen.queryByLabelText('Team')).toBeNull();
     // A valid choice in the URL is used as it is.
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(new Set(state.organizationIds)).toEqual(new Set([2]));
-
-    state.organizationIds = [];
-    chooseOption(picker, 'Acme');
-    expect(navigation.replace).toHaveBeenCalledWith('/console/mailboxes?org=1', { scroll: false });
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Acme');
-    expect(new Set(state.organizationIds)).toEqual(new Set([1]));
   });
 
   it('falls back to the first organization when the URL names one the user is not in', () => {
@@ -380,7 +369,6 @@ describe('mailbox workspace', () => {
       state.organizationIds = [];
       const view = renderWorkspace();
 
-      expect(screen.getByLabelText('Organization'), search).toHaveTextContent('Acme');
       expect(new URLSearchParams(window.location.search).get('org'), search).toBe('4');
       expect(new Set(state.organizationIds), search).toEqual(new Set([4]));
       view.unmount();
@@ -398,10 +386,9 @@ describe('mailbox workspace', () => {
     window.history.replaceState(null, '', '/console/mailboxes?org=9&open=76&box=3&other=1');
     renderWorkspace();
 
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Acme');
     await waitFor(() => expect(window.location.search).toBe('?org=4&other=1'));
     expect(toast.error).toHaveBeenCalledWith(
-      'The organization in this link is no longer available to you. Showing Acme instead.',
+      'The team in this link is no longer available to you. Showing Acme instead.',
       expect.anything()
     );
   });
@@ -421,7 +408,6 @@ describe('mailbox workspace', () => {
     window.history.replaceState(null, '', '/console/mailboxes');
     const sidebarVisit = renderWorkspace();
 
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Globex');
     expect(navigation.replace).toHaveBeenCalledWith('/console/mailboxes?org=2', { scroll: false });
     expect(window.location.search).toBe('?org=2');
     expect(new Set(state.organizationIds)).toEqual(new Set([2]));
@@ -431,7 +417,6 @@ describe('mailbox workspace', () => {
     state.organizationIds = [];
     window.history.replaceState(null, '', '/console/mailboxes?org=1');
     renderWorkspace();
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Acme');
     expect(window.sessionStorage.getItem('zmail.activeOrganizationId')).toBe('1');
     expect(new Set(state.organizationIds)).toEqual(new Set([1]));
   });
@@ -485,7 +470,7 @@ describe('mailbox workspace', () => {
 
     expect(screen.getByText('No mailboxes yet')).toBeInTheDocument();
     expect(
-      screen.getByText('Owners and admins of this organization create and delete mailboxes.')
+      screen.getByText('Owners and admins of this team create and delete mailboxes.')
     ).toBeInTheDocument();
     expect(screen.queryByText('Create an address to start receiving and sending mail.')).toBeNull();
   });
@@ -495,13 +480,13 @@ describe('mailbox workspace', () => {
     renderWorkspace();
 
     expect(screen.getByRole('heading', { name: 'Mailboxes' })).toBeInTheDocument();
-    expect(screen.getByText('No organization yet')).toBeInTheDocument();
-    expect(screen.getByText(/Mailboxes belong to an organization/u)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to organizations' })).toHaveAttribute(
+    expect(screen.getByText('No team yet')).toBeInTheDocument();
+    expect(screen.getByText(/Mailboxes belong to a team/u)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to teams' })).toHaveAttribute(
       'href',
       '/console/organizations'
     );
-    expect(screen.queryByLabelText('Organization')).toBeNull();
+    expect(screen.queryByLabelText('Team')).toBeNull();
     // Nothing is asked of the mailbox API without an organization.
     expect(state.organizationIds).toEqual([]);
     expect(navigation.replace).not.toHaveBeenCalled();
@@ -512,14 +497,14 @@ describe('mailbox workspace', () => {
     state.organizations.isPending = true;
     const view = renderWorkspace();
     expect(screen.getByRole('heading', { name: 'Mailboxes' })).toBeInTheDocument();
-    expect(screen.queryByText('No organization yet')).toBeNull();
+    expect(screen.queryByText('No team yet')).toBeNull();
     expect(state.organizationIds).toEqual([]);
     view.unmount();
 
     state.organizations.isPending = false;
     state.organizations.error = new ApiError('boom', ApiErrorCode.COMMON_SERVICE_UNAVAILABLE);
     renderWorkspace();
-    expect(screen.getByText('Your organizations could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText('Your teams could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('boom')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.organizations.refetch).toHaveBeenCalled();
@@ -531,10 +516,10 @@ describe('mailbox workspace', () => {
     state.mailboxes.error = new ApiError('gone', ApiErrorCode.ORGANIZATION_NOT_FOUND, 404);
     renderWorkspace();
 
-    expect(screen.getByText('No access to this organization')).toBeInTheDocument();
+    expect(screen.getByText('No access to this team')).toBeInTheDocument();
     expect(screen.getByText(/you are no longer a member of it/u)).toBeInTheDocument();
     expect(screen.queryByText('gone')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Go to organizations' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Go to teams' })).toHaveAttribute(
       'href',
       '/console/organizations'
     );
@@ -612,7 +597,7 @@ describe('mailbox workspace', () => {
       [ApiErrorCode.MAILBOX_LIMIT_REACHED, /reached the mailbox limit/u],
       [
         ApiErrorCode.PERMISSION_DENIED,
-        /Only owners and admins of the organization can create mailboxes/u,
+        /Only owners and admins of the team can create mailboxes/u,
       ],
     ] as const;
     fireEvent.change(address, { target: { value: 'hello' } });
@@ -644,7 +629,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     expect(state.deleteMailbox.mutateAsync).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(/sales@mail\.example\.com and every message in it/u);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -661,7 +646,7 @@ describe('mailbox workspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete sales@mail.example.com' }));
     fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' })
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' })
     );
 
     await waitFor(() =>
@@ -743,6 +728,8 @@ describe('mailbox workspace', () => {
     expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('srcdoc')).toContain('<p id="from-sender">Hi</p>');
     expect(frame.getAttribute('srcdoc')).toContain("default-src 'none'");
+    // Received mail never loads images from the network: that would report it was opened.
+    expect(frame.getAttribute('srcdoc')).toContain('img-src data:;');
     expect(frame.hasAttribute('src')).toBe(false);
     // The frame keeps a fixed height that grows with the window, and scrolls inside: sizing it to
     // the content would need the sandbox loosened.
@@ -1074,7 +1061,8 @@ describe('mailbox workspace', () => {
     fireEvent.change(within(dialog).getByLabelText('To'), {
       target: { value: 'Bob@Example.com, carol@example.com\nbob@example.com' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Cc (optional)'), {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Cc' }));
+    fireEvent.change(within(dialog).getByLabelText('Cc'), {
       target: { value: 'dave@example.com' },
     });
     fireEvent.change(within(dialog).getByLabelText('Subject'), { target: { value: ' Hello ' } });
@@ -1170,6 +1158,25 @@ describe('mailbox workspace', () => {
     expect(state.send.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('shows each file as a chip with its kind, and the total for several', async () => {
+    const files = [
+      { id: 5, filename: 'report.pdf', content_type: 'application/pdf', size: 2_048 },
+      { id: 6, filename: 'numbers.xlsx', content_type: 'application/vnd.ms-excel', size: 1_024 },
+    ];
+    state.inbox.data = page([summary({ id: 11, subject: 'Unread question', attachment_count: 2 })]);
+    state.detail.data = message({ attachment_count: 2, attachments: files });
+    renderWorkspace();
+
+    fireEvent.click(rowButton('Unread question'));
+    const section = await screen.findByRole('region', { name: 'Attachments' });
+    expect(section).toHaveTextContent('2 · 3.0 KB');
+    const pdf = within(section).getByRole('button', { name: 'Download report.pdf' });
+    expect(pdf).toHaveTextContent('PDF');
+    expect(
+      within(section).getByRole('button', { name: 'Download numbers.xlsx' })
+    ).toHaveTextContent('XLSX');
+  });
+
   it('lists the files of a message and downloads one on request', async () => {
     const attachment = {
       id: 5,
@@ -1184,7 +1191,7 @@ describe('mailbox workspace', () => {
 
     expect(screen.getByRole('img', { name: 'Attachments: 1' })).toBeInTheDocument();
     fireEvent.click(rowButton('Unread question'));
-    expect(screen.getByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Attachments' })).toBeInTheDocument();
     expect(screen.getByText('report.pdf')).toBeInTheDocument();
     expect(screen.getByText('2.0 KB')).toBeInTheDocument();
 
@@ -1214,7 +1221,7 @@ describe('mailbox workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compose' }));
     const dialog = screen.getByRole('region', { name: 'New message' });
 
-    chooseOption(within(dialog).getByLabelText('Template'), 'Welcome');
+    chooseTemplate(dialog, 'Welcome');
     expect(within(dialog).queryByLabelText('Subject')).toBeNull();
     expect(within(dialog).queryByLabelText('Message')).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'bob@example.com' } });
@@ -1247,7 +1254,7 @@ describe('mailbox workspace', () => {
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'Compose' }));
     const dialog = screen.getByRole('region', { name: 'New message' });
-    chooseOption(within(dialog).getByLabelText('Template'), 'Welcome');
+    chooseTemplate(dialog, 'Welcome');
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: 'bob@example.com' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
 
@@ -1567,6 +1574,32 @@ describe('mailbox workspace', () => {
       // An older message opens on request.
       fireEvent.click(within(items[0]).getByRole('button', { name: /Show the message from Bob/u }));
       expect(within(items[0]).getByText('Bob <bob@example.com>')).toBeInTheDocument();
+    });
+
+    it('folds the middle of a long thread into one line until asked', async () => {
+      state.inbox.data = page([summary({ id: 11, subject: 'Quote request', read: true })]);
+      state.thread.data = [11, 12, 13, 14, 15, 16].map(id =>
+        message({
+          id,
+          thread_id: 11,
+          subject: 'Quote request',
+          text_body: `Message number ${id}`,
+          html_body: '',
+          read: true,
+        })
+      );
+      renderWorkspace();
+
+      fireEvent.click(rowButton('Quote request'));
+      const conversation = screen.getByRole('list', { name: 'Conversation' });
+      // The first, the fold, the one before the newest, and the newest.
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(4);
+      expect(conversation).toHaveTextContent('Message number 11');
+      expect(conversation).not.toHaveTextContent('Message number 13');
+
+      fireEvent.click(within(conversation).getByRole('button', { name: '3 more messages' }));
+      expect(within(conversation).getAllByRole('listitem')).toHaveLength(6);
+      expect(conversation).toHaveTextContent('Message number 13');
     });
 
     it('trash shows restore and, for organize, delete forever', async () => {

@@ -132,7 +132,7 @@ func (b *viewerMailToolBackend) searchCandidates(
 		}
 		subj := strings.TrimSpace(masked.Subject)
 		if subj == "" {
-			subj = "(无主题)"
+			subj = "(\u65e0\u4e3b\u9898)"
 		}
 		plain, _ := maskedPlainBody(masked)
 		if lowerQuery != "" && !strings.Contains(strings.ToLower(from+"\n"+subj+"\n"+plain), lowerQuery) {
@@ -184,7 +184,10 @@ func (b *viewerMailToolBackend) ReadThread(ctx context.Context, input mcp.ReadTh
 	}
 	var thread []*domain.MailMessage
 	if b.svc.organize != nil {
-		thread, _ = b.svc.organize.ThreadMessages(ctx, mailboxID, threadOrMsgID, b.viewer.MembershipID)
+		messages, threadErr := b.svc.organize.ThreadMessages(ctx, mailboxID, threadOrMsgID, b.viewer.MembershipID)
+		if threadErr == nil {
+			thread = messages
+		}
 	}
 	if len(thread) == 0 {
 		msg, findErr := b.svc.repo.FindMessage(ctx, mailboxID, threadOrMsgID)

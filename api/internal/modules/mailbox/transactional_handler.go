@@ -21,9 +21,6 @@ import (
 // includes nor is included by mail:send.
 const ScopeMailTransactional = "mail:transactional"
 
-// maxTransactionalBodyBytes bounds a transactional send request.
-const maxTransactionalBodyBytes = 64 << 10
-
 // SendTransactionalMessageRequest is the body of POST /v1/transactional-messages.
 type SendTransactionalMessageRequest struct {
 	Template  string            `json:"template" binding:"required,max=64"`

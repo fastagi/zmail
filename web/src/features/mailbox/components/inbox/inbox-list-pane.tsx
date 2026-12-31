@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, type RefObject } from 'react';
+import { lazy, Suspense, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Inbox } from 'lucide-react';
 
@@ -66,9 +66,9 @@ const WebPushBanner = lazy(async () => ({
 }));
 
 export function InboxListPane({
+  id,
   organizationId,
   title,
-  subtitle,
   narrowedTo,
   urlState,
   counts,
@@ -98,7 +98,9 @@ export function InboxListPane({
   onBox,
   onOpenRow,
   onLoadMore,
-  onShowSidebar,
+  heading,
+  scope,
+  headerActions,
   onReconnectWithPassword,
   mailboxHref,
   checkedIds,
@@ -113,9 +115,9 @@ export function InboxListPane({
   copilotOpen = false,
   onToggleCopilot,
 }: {
+  id: string;
   organizationId: number;
   title: string;
-  subtitle: string | undefined;
   narrowedTo: Mailbox | null;
   urlState: InboxUrlState;
   counts: InboxCounts | undefined;
@@ -145,7 +147,10 @@ export function InboxListPane({
   onBox: (mailboxId: number) => void;
   onOpenRow: (rowId: number) => void;
   onLoadMore: () => void;
-  onShowSidebar: () => void;
+  /** The title as the menu of views, the mailboxes listed, and Compose. */
+  heading: ReactNode;
+  scope: ReactNode;
+  headerActions: ReactNode;
   onReconnectWithPassword: (preset: ExternalConnectPreset) => void;
   mailboxHref: (mailboxId: number) => string;
   checkedIds?: ReadonlySet<number>;
@@ -195,14 +200,14 @@ export function InboxListPane({
     list = <InboxListSkeleton />;
   } else if (!inboxHasData && isSearchTooBroad(inboxError)) {
     list = (
-      <Alert className="mx-3 w-auto">
+      <Alert className="m-4 w-auto sm:mx-5">
         <AlertCircle className="size-4" aria-hidden="true" />
         <AlertDescription>{t(resolveMailboxErrorKey(inboxError))}</AlertDescription>
       </Alert>
     );
   } else if (!inboxHasData) {
     list = (
-      <div className="space-y-3 px-3">
+      <div className="space-y-3 p-4 sm:px-5">
         <ErrorAlert
           message={t(resolveMailboxErrorKey(inboxError))}
           retryLabel={t('actions.retry')}
@@ -215,7 +220,7 @@ export function InboxListPane({
     );
   } else if (rows.length === 0) {
     list = (
-      <div className="px-3">
+      <div className="px-4 pt-6 sm:px-5">
         <EmptyState
           icon={<Inbox className="size-5" aria-hidden="true" />}
           title={emptyTitle}
@@ -267,20 +272,22 @@ export function InboxListPane({
 
   return (
     <section
+      id={id}
       aria-label={title}
       className={cn(
-        'my-2.5 ml-2.5 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface shadow-sm max-lg:mr-2.5 md:ml-0',
-        'lg:w-[380px] lg:flex-none lg:rounded-r-none lg:border-y-0 xl:w-[470px]',
+        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg-surface',
+        'lg:w-[var(--inbox-list-width,380px)] lg:max-w-[var(--inbox-list-max)] lg:flex-none xl:w-[var(--inbox-list-width,420px)]',
         openItem && 'max-lg:hidden'
       )}
     >
       <InboxListHeader
         onRefresh={onRefresh}
         refreshing={!zoneReady || inboxFetching}
-        title={title}
-        mailboxSelected={narrowedTo !== null}
+        title={heading}
+        scope={scope}
+        actions={headerActions}
+        narrowedTo={urlState.box === null && urlState.role === null ? null : title}
         copyAddress={narrowedTo?.address ?? null}
-        subtitle={subtitle}
         unread={urlState.unread}
         unreadCount={listingUnread(counts, urlState)}
         onUnreadChange={unread => onSetListing({ [TAB_PARAM]: unread ? UNREAD_TAB : null })}
@@ -300,7 +307,6 @@ export function InboxListPane({
             ? undefined
             : () => onSetListing({ [BOX_PARAM]: null, [ROLE_PARAM]: null })
         }
-        onShowSidebar={onShowSidebar}
         searchRef={searchRef}
         copilotOpen={copilotOpen}
         onToggleCopilot={onToggleCopilot}

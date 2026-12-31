@@ -70,22 +70,22 @@ export interface MailBriefingSnapshot {
 }
 
 export const BILL_PATTERN =
-  /invoice|receipt|billing|bill|payment|statement|subscription|cloudflare|aws|stripe|账单|发票|收据|续费|扣款|费用/i;
+  /invoice|receipt|billing|bill|payment|statement|subscription|cloudflare|aws|stripe|\u8d26\u5355|\u53d1\u7968|\u6536\u636e|\u7eed\u8d39|\u6263\u6b3e|\u8d39\u7528/i;
 export const NOISE_PATTERN =
-  /unsubscribe|newsletter|digest|weekly|promo|marketing|noreply|no-reply|release-bot|notification|订阅|周报|推广|退订|通知/i;
+  /unsubscribe|newsletter|digest|weekly|promo|marketing|noreply|no-reply|release-bot|notification|\u8ba2\u9605|\u5468\u62a5|\u63a8\u5e7f|\u9000\u8ba2|\u901a\u77e5/i;
 export const ACTION_PATTERN =
-  /urgent|action required|approve|approval|review|deadline|contract|sign|sla|escalat|asap|qa|紧急|请确认|审批|待办|截止|合同|回复|签署/i;
+  /urgent|action required|approve|approval|review|deadline|contract|sign|sla|escalat|asap|qa|\u7d27\u6025|\u8bf7\u786e\u8ba4|\u5ba1\u6279|\u5f85\u529e|\u622a\u6b62|\u5408\u540c|\u56de\u590d|\u7b7e\u7f72/i;
 
 export function extractAmountLabel(text: string): string | null {
   const match =
     text.match(/(?:USD|CNY|RMB|\$|¥|€|£)\s?\d[\d,]*(?:\.\d{1,2})?/i) ??
-    text.match(/\d[\d,]*(?:\.\d{1,2})?\s*(?:美元|元|USD|CNY|RMB)/i);
+    text.match(/\d[\d,]*(?:\.\d{1,2})?\s*(?:\u7f8e\u5143|\u5143|USD|CNY|RMB)/i);
   return match ? match[0].trim() : null;
 }
 
 export function buildQuickDraftText(subject: string, sender: string): string {
   const senderLabel = sender.split('@')[0] || sender;
-  return `Hi ${senderLabel},\n\n已收到关于「${subject}」的邮件，我已审阅关键内容并将按计划推进，稍后同步具体进展。\n\nBest,\nZmail Desktop`;
+  return `Hi ${senderLabel},\n\n\u5df2\u6536\u5230\u5173\u4e8e\u300c${subject}\u300d\u7684\u90ae\u4ef6\uff0c\u6211\u5df2\u5ba1\u9605\u5173\u952e\u5185\u5bb9\u5e76\u5c06\u6309\u8ba1\u5212\u63a8\u8fdb\uff0c\u7a0d\u540e\u540c\u6b65\u5177\u4f53\u8fdb\u5c55\u3002\n\nBest,\nZmail Desktop`;
 }
 
 export function buildLocalBriefing(
@@ -126,13 +126,13 @@ export function buildLocalBriefing(
         accountId: msg.accountId,
         from: msg.from,
         subject: msg.subject,
-        category: /newsletter|digest|weekly|订阅|周报/i.test(blob) ? 'newsletter' : 'notification',
+        category: /newsletter|digest|weekly|\u8ba2\u9605|\u5468\u62a5/i.test(blob) ? 'newsletter' : 'notification',
       });
       continue;
     }
 
     if (!msg.read || msg.starred || ACTION_PATTERN.test(blob)) {
-      const isUrgent = msg.starred || /urgent|asap|sla|deadline|紧急|立即|截止/i.test(blob);
+      const isUrgent = msg.starred || /urgent|asap|sla|deadline|\u7d27\u6025|\u7acb\u5373|\u622a\u6b62/i.test(blob);
       actionItems.push({
         id: `act-${msg.accountId}-${msg.id}`,
         messageId: msg.id,
@@ -144,7 +144,7 @@ export function buildLocalBriefing(
         snippet: msg.snippet || msg.bodyText.slice(0, 120),
         receivedAt: msg.createdAt,
         priority: isUrgent ? 'urgent' : !msg.read ? 'high' : 'normal',
-        reason: isUrgent ? '星标/紧急时效事项，建议优先回复' : '未读核心来信，需要确认跟进',
+        reason: isUrgent ? '\u661f\u6807/\u7d27\u6025\u65f6\u6548\u4e8b\u9879\uff0c\u5efa\u8bae\u4f18\u5148\u56de\u590d' : '\u672a\u8bfb\u6838\u5fc3\u6765\u4fe1\uff0c\u9700\u8981\u786e\u8ba4\u8ddf\u8fdb',
         suggestedReplyDraft: buildQuickDraftText(msg.subject, msg.from),
       });
     }
@@ -166,8 +166,8 @@ export function buildLocalBriefing(
   const traySummary = `${trayIcon} ${actionCount} Action Required · ${unread.length} Unread`;
   const headline =
     actionCount > 0
-      ? `今日共有 ${actionCount} 项优先待办、${billsAndAlerts.length} 笔账单提醒，已为您自动降噪 ${noiseFiltered.length} 封通知邮件。`
-      : `收件箱状态健康：${unread.length} 封未读邮件，共享工作邮箱 SLA 达标率 ${slaHealthyPercent}%。`;
+      ? `\u4eca\u65e5\u5171\u6709 ${actionCount} \u9879\u4f18\u5148\u5f85\u529e\u3001${billsAndAlerts.length} \u7b14\u8d26\u5355\u63d0\u9192\uff0c\u5df2\u4e3a\u60a8\u81ea\u52a8\u964d\u566a ${noiseFiltered.length} \u5c01\u901a\u77e5\u90ae\u4ef6\u3002`
+      : `\u6536\u4ef6\u7bb1\u72b6\u6001\u5065\u5eb7\uff1a${unread.length} \u5c01\u672a\u8bfb\u90ae\u4ef6\uff0c\u5171\u4eab\u5de5\u4f5c\u90ae\u7bb1 SLA \u8fbe\u6807\u7387 ${slaHealthyPercent}%\u3002`;
 
   return {
     generatedAt: new Date().toISOString(),
@@ -189,7 +189,7 @@ export function buildLocalBriefing(
       totalWorkUnread: workUnread.length,
       overdueCount,
       healthPercent: slaHealthyPercent,
-      statusLabel: overdueCount === 0 ? 'SLA 全部达标 (<4h)' : `${overdueCount} 封工作邮件超 4h 待响应`,
+      statusLabel: overdueCount === 0 ? 'SLA \u5168\u90e8\u8fbe\u6807 (<4h)' : `${overdueCount} \u5c01\u5de5\u4f5c\u90ae\u4ef6\u8d85 4h \u5f85\u54cd\u5e94`,
     },
     noiseFiltered: noiseFiltered.slice(0, 10),
   };

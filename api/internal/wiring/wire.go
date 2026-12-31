@@ -4,11 +4,12 @@
 package wiring
 
 import (
+	"github.com/google/wire"
+
 	"github.com/fastagi/zmail/api/internal/app"
 	"github.com/fastagi/zmail/api/internal/infra"
 	"github.com/fastagi/zmail/api/internal/infra/config"
 	"github.com/fastagi/zmail/api/internal/starter"
-	"github.com/google/wire"
 )
 
 // InitApplication initializes the entire application with all dependencies.

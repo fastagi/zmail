@@ -103,14 +103,19 @@ describe('API key settings workflow', () => {
     renderWithMessages(<ApiKeyPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
-    const organization = screen.getByRole('combobox', { name: 'Use only in one organization' });
-    expect(organization).toHaveTextContent('Any organization');
-    expect(screen.queryByRole('group', { name: 'Send only from these domains' })).not.toBeInTheDocument();
+    const organization = screen.getByRole('combobox', { name: 'Use only in one team' });
+    expect(organization).toHaveTextContent('Any team I belong to');
+    expect(
+      screen.queryByRole('group', { name: 'Send only from these domains' })
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Deploy' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Create key' }).at(-1)!);
 
     await waitFor(() =>
-      expect(state.create.mutateAsync).toHaveBeenCalledWith({ name: 'Deploy', scopes: ['mail:send'] })
+      expect(state.create.mutateAsync).toHaveBeenCalledWith({
+        name: 'Deploy',
+        scopes: ['mail:send'],
+      })
     );
   });
 
@@ -120,7 +125,7 @@ describe('API key settings workflow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Deploy' } });
-    chooseOption(screen.getByRole('combobox', { name: 'Use only in one organization' }), 'Acme');
+    chooseOption(screen.getByRole('combobox', { name: 'Use only in one team' }), 'Acme');
     const domains = screen.getByRole('group', { name: 'Send only from these domains' });
     expect(within(domains).getAllByRole('checkbox')).toHaveLength(2);
     fireEvent.click(within(domains).getByRole('checkbox', { name: 'mail.acme.example' }));
@@ -142,11 +147,13 @@ describe('API key settings workflow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Deploy' } });
-    const organization = screen.getByRole('combobox', { name: 'Use only in one organization' });
+    const organization = screen.getByRole('combobox', { name: 'Use only in one team' });
     chooseOption(organization, 'Acme');
     fireEvent.click(screen.getByRole('checkbox', { name: 'acme.zmail.im' }));
     chooseOption(organization, 'Globex');
-    expect(screen.getByText('This organization has no domains to send from yet.')).toBeInTheDocument();
+    expect(
+      screen.getByText('This team has no domains to send from yet.')
+    ).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Create key' }).at(-1)!);
 
     await waitFor(() =>
@@ -161,7 +168,13 @@ describe('API key settings workflow', () => {
   it('shows what a limited key may reach on its row, and nothing on an unrestricted one', () => {
     state.apiKeys.data = {
       items: [
-        { ...apiKey, id: 43, name: 'Billing', organization_id: 12, sending_domains: ['mail.acme.example'] },
+        {
+          ...apiKey,
+          id: 43,
+          name: 'Billing',
+          organization_id: 12,
+          sending_domains: ['mail.acme.example'],
+        },
         { ...apiKey, id: 44, name: 'Archived org', organization_id: 99 },
         apiKey,
       ],
@@ -171,7 +184,7 @@ describe('API key settings workflow', () => {
 
     expect(screen.getByText('Only in Acme')).toBeInTheDocument();
     expect(screen.getByText('Sends only from mail.acme.example')).toBeInTheDocument();
-    expect(screen.getByText('Only in organization #99')).toBeInTheDocument();
+    expect(screen.getByText('Only in team #99')).toBeInTheDocument();
     expect(screen.getAllByText(/^Only in /)).toHaveLength(2);
   });
 
@@ -180,7 +193,9 @@ describe('API key settings workflow', () => {
     renderWithMessages(<ApiKeyPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
-    expect(screen.queryByRole('combobox', { name: 'Use only in one organization' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: 'Use only in one team' })
+    ).not.toBeInTheDocument();
   });
 
   it('renders metadata without fabricating or exposing a plaintext key', () => {
@@ -206,7 +221,10 @@ describe('API key settings workflow', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Create key' }).at(-1)!);
 
     await waitFor(() => expect(screen.getByDisplayValue(plaintextKey)).toBeInTheDocument());
-    expect(state.create.mutateAsync).toHaveBeenCalledWith({ name: 'Deploy', scopes: ['mail:send'] });
+    expect(state.create.mutateAsync).toHaveBeenCalledWith({
+      name: 'Deploy',
+      scopes: ['mail:send'],
+    });
     expect(state.create.reset).toHaveBeenCalled();
   });
 
@@ -304,7 +322,10 @@ describe('API key settings workflow', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-23T12:00:00Z'));
     try {
-      state.create.mutateAsync.mockResolvedValue({ api_key: apiKey, plaintext_key: 'x'.repeat(32) });
+      state.create.mutateAsync.mockResolvedValue({
+        api_key: apiKey,
+        plaintext_key: 'x'.repeat(32),
+      });
       renderWithMessages(<ApiKeyPanel />);
 
       fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
@@ -360,7 +381,9 @@ describe('API key settings workflow', () => {
       within(dialog).getByText('Copy the key, or confirm you have stored it, before closing.')
     ).toHaveAttribute('role', 'alert');
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'I have stored this key safely' }));
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', { name: 'I have stored this key safely' })
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(screen.queryByDisplayValue(plaintextKey)).not.toBeInTheDocument();
   });
@@ -380,7 +403,9 @@ describe('API key settings workflow', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copy key' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(plaintextKey));
     await waitFor(() =>
-      expect(within(dialog).getByRole('checkbox', { name: 'I have stored this key safely' })).toBeChecked()
+      expect(
+        within(dialog).getByRole('checkbox', { name: 'I have stored this key safely' })
+      ).toBeChecked()
     );
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByDisplayValue(plaintextKey)).not.toBeInTheDocument());
@@ -432,7 +457,9 @@ describe('API key settings workflow', () => {
         'This key only works in Acme, so the example sends no Organization-Id header.'
       )
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText(/one key works in every organization/)).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(/one key works in every team/)
+    ).not.toBeInTheDocument();
   });
 
   it('sends the example of a domain-restricted key from an allowed domain', async () => {
@@ -468,7 +495,9 @@ describe('API key settings workflow', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Code sample')).toHaveTextContent('dev@acme.zmail.im');
     expect(
-      within(dialog).getByText(/This key only sends from mail\.acme\.example, and you have no mailbox there yet/)
+      within(dialog).getByText(
+        /This key only sends from mail\.acme\.example, and you have no mailbox there yet/
+      )
     ).toBeInTheDocument();
   });
 
@@ -478,17 +507,17 @@ describe('API key settings workflow', () => {
     const sample = screen.getByLabelText('Code sample');
     expect(sample).toHaveTextContent('X-API-Key: YOUR_API_KEY');
     expect(sample).toHaveTextContent('Organization-Id: 12');
-    expect(screen.getByText(/says which organization the key acts in/)).toBeInTheDocument();
+    expect(screen.getByText(/says which team the key acts in/)).toBeInTheDocument();
   });
 
   it('says an organization comes first when the user has none', () => {
     state.readiness = { status: 'no-organization' };
     renderWithMessages(<ApiKeyPanel />);
 
-    expect(screen.getByText('Create an organization first')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Create organization' })).toHaveAttribute(
+    expect(screen.getByText('Create a team first')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create team' })).toHaveAttribute(
       'href',
-      '/console/organizations'
+      '/console/account/spaces'
     );
     expect(screen.queryByLabelText('Code sample')).not.toBeInTheDocument();
   });

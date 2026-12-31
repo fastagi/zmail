@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, Globe2, RefreshCw, RotateCcw, Save } from 'lucide-react';
+import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -103,15 +104,15 @@ function OrganizationSettingForm({
   };
 
   return (
-    <section className="py-6" aria-labelledby="organization-setting-heading">
-      <div className="mb-5">
-        <h2 id="organization-setting-heading" className="text-base font-semibold">
+    <section className="pt-2" aria-labelledby="organization-setting-heading">
+      <div className="mb-2">
+        <h2 id="organization-setting-heading" className="text-[17px] leading-6 font-medium tracking-[-0.02em]">
           {t('organization.title')}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('organization.description')}</p>
       </div>
 
-      <form onSubmit={submit} className="max-w-xl space-y-5" aria-busy={pending}>
+      <form onSubmit={submit} aria-busy={pending}>
         {clientError || mutationError ? (
           <Alert variant="destructive">
             <AlertCircle className="size-4" aria-hidden="true" />
@@ -120,59 +121,57 @@ function OrganizationSettingForm({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-[1fr_16rem_auto] sm:items-end">
-          <div className="flex min-w-0 gap-3">
-            <Globe2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div>
-              <Label htmlFor="organization-setting-locale">{t('fields.locale')}</Label>
-              <p className="mt-1 text-sm text-muted-foreground">{t('fields.localeDescription')}</p>
-            </div>
-          </div>
-          <Select
-            value={value}
-            disabled={!canManage || pending}
-            onValueChange={next => {
-              setValue(next);
-              setClientError(undefined);
-            }}
-          >
-            <SelectTrigger id="organization-setting-locale" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="en-US">{t('options.enUS')}</SelectItem>
-              <SelectItem value="zh-Hans">{t('options.zhHans')}</SelectItem>
-            </SelectContent>
-          </Select>
-          {canManage ? (
-            <Button
-              type="button"
-              isIcon
-              variant="ghost"
-              title={t('actions.reset')}
-              aria-label={t('actions.resetLocale')}
-              disabled={pending || locale.source === 'default'}
-              onClick={() =>
-                resetMutation.mutate(
-                  { key: 'localization.locale', expectedVersion: locale.version },
-                  { onSuccess: () => toast.success(t('messages.reset')) }
-                )
-              }
+        <SettingRow
+          title={<Label htmlFor="organization-setting-locale">{t('fields.locale')}</Label>}
+          description={t('fields.localeDescription')}
+        >
+          <div className="flex items-center gap-2">
+            <Select
+              value={value}
+              disabled={!canManage || pending}
+              onValueChange={next => {
+                setValue(next);
+                setClientError(undefined);
+              }}
             >
-              <RotateCcw className="size-4" />
-            </Button>
-          ) : null}
-        </div>
-        {canManage ? (
-          <Button
-            type="submit"
-            icon={<Save className="size-4" />}
-            loading={setMutation.isPending}
-            disabled={pending || value === locale.value}
-          >
-            {t('actions.save')}
-          </Button>
-        ) : null}
+              <SelectTrigger id="organization-setting-locale" className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en-US">{t('options.enUS')}</SelectItem>
+                <SelectItem value="zh-Hans">{t('options.zhHans')}</SelectItem>
+              </SelectContent>
+            </Select>
+            {canManage ? (
+              <Button
+                type="button"
+                isIcon
+                variant="ghost"
+                title={t('actions.reset')}
+                aria-label={t('actions.resetLocale')}
+                disabled={pending || locale.source === 'default'}
+                onClick={() =>
+                  resetMutation.mutate(
+                    { key: 'localization.locale', expectedVersion: locale.version },
+                    { onSuccess: () => toast.success(t('messages.reset')) }
+                  )
+                }
+              >
+                <RotateCcw className="size-4" />
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button
+                type="submit"
+                variant="outline"
+                loading={setMutation.isPending}
+                disabled={pending || value === locale.value}
+              >
+                {t('actions.save')}
+              </Button>
+            ) : null}
+          </div>
+        </SettingRow>
       </form>
     </section>
   );
@@ -181,8 +180,8 @@ function OrganizationSettingForm({
 function OrganizationSettingSkeleton() {
   return (
     <div className="space-y-5 py-6" aria-hidden="true">
-      <Skeleton className="h-14 w-full max-w-xl" />
-      <Skeleton className="h-20 w-full max-w-xl" />
+      <Skeleton className="h-14 w-full" />
+      <Skeleton className="h-20 w-full" />
     </div>
   );
 }

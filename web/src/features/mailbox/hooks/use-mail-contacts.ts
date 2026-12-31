@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { LOCAL_ERROR_HANDLING_META } from '@/config/query-meta';
 import { mailboxKeys } from '@/features/mailbox/hooks/use-mailbox';
-import { mailboxService } from '@/features/mailbox/services/mailbox-service';
+import { mailCampaignService } from '@/features/mailbox/services/mail-campaign-service';
 import type {
   MailContactFilters,
   MailContactImportInput,
@@ -37,7 +37,7 @@ export function useMailContacts(organizationId: number, filters: MailContactFilt
   return useQuery({
     queryKey: mailContactKeys.page(organizationId, filters, page),
     queryFn: () =>
-      mailboxService.contacts(organizationId, {
+      mailCampaignService.contacts(organizationId, {
         ...filters,
         page,
         perPage: MAIL_CONTACT_PAGE_SIZE,
@@ -52,7 +52,7 @@ export function useMailContacts(organizationId: number, filters: MailContactFilt
 export function useMailContactLists(organizationId: number) {
   return useQuery({
     queryKey: mailContactKeys.lists(organizationId),
-    queryFn: () => mailboxService.contactLists(organizationId),
+    queryFn: () => mailCampaignService.contactLists(organizationId),
     enabled: validId(organizationId),
     staleTime: 30_000,
     meta: LOCAL_ERROR_HANDLING_META,
@@ -69,7 +69,7 @@ export function useSaveMailContact(organizationId: number) {
   const invalidate = useInvalidateContacts(organizationId);
   return useMutation({
     mutationFn: ({ input, contactId }: { input: MailContactInput; contactId?: number }) =>
-      mailboxService.saveContact(organizationId, input, contactId),
+      mailCampaignService.saveContact(organizationId, input, contactId),
     meta: LOCAL_ERROR_HANDLING_META,
     onSettled: invalidate,
   });
@@ -78,7 +78,7 @@ export function useSaveMailContact(organizationId: number) {
 export function useDeleteMailContact(organizationId: number) {
   const invalidate = useInvalidateContacts(organizationId);
   return useMutation({
-    mutationFn: (contactId: number) => mailboxService.deleteContact(organizationId, contactId),
+    mutationFn: (contactId: number) => mailCampaignService.deleteContact(organizationId, contactId),
     meta: LOCAL_ERROR_HANDLING_META,
     onSettled: invalidate,
   });
@@ -88,7 +88,7 @@ export function useImportMailContacts(organizationId: number) {
   const invalidate = useInvalidateContacts(organizationId);
   return useMutation({
     mutationFn: (input: MailContactImportInput) =>
-      mailboxService.importContacts(organizationId, input),
+      mailCampaignService.importContacts(organizationId, input),
     meta: LOCAL_ERROR_HANDLING_META,
     onSettled: invalidate,
   });
@@ -98,7 +98,7 @@ export function useSaveMailContactList(organizationId: number) {
   const invalidate = useInvalidateContacts(organizationId);
   return useMutation({
     mutationFn: ({ name, listId }: { name: string; listId?: number }) =>
-      mailboxService.saveContactList(organizationId, { name }, listId),
+      mailCampaignService.saveContactList(organizationId, { name }, listId),
     meta: LOCAL_ERROR_HANDLING_META,
     onSettled: invalidate,
   });
@@ -107,7 +107,7 @@ export function useSaveMailContactList(organizationId: number) {
 export function useDeleteMailContactList(organizationId: number) {
   const invalidate = useInvalidateContacts(organizationId);
   return useMutation({
-    mutationFn: (listId: number) => mailboxService.deleteContactList(organizationId, listId),
+    mutationFn: (listId: number) => mailCampaignService.deleteContactList(organizationId, listId),
     meta: LOCAL_ERROR_HANDLING_META,
     onSettled: invalidate,
   });

@@ -16,9 +16,6 @@ import (
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
-// triageClaimLease is how long a claimed row stays with its worker before another may take it.
-const triageClaimLease = 2 * time.Minute
-
 // triageAvailable reports whether a model is configured and the triage store exists.
 func (s *service) triageAvailable() bool {
 	return s.triage != nil && s.settings.Triage.Available()
@@ -49,6 +46,12 @@ type TriageService interface {
 	OverrideTriage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, input TriageOverrideInput) (*domain.MailTriage, error)
 	// DraftReply drafts a reply to an inbound message; it needs send and stores nothing.
 	DraftReply(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, opts ...DraftReplyOptions) (DraftOutput, error)
+	// SummarizeMessage summarizes a message's thread up to it; it needs view and stores nothing.
+	SummarizeMessage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (MailSummary, error)
+	// TranslateMessage translates one message; it needs view and stores nothing.
+	TranslateMessage(ctx context.Context, viewer domain.OrganizationContext, mailboxID, messageID uint, language string) (MailTranslation, error)
+	// RewriteText rewrites text being written from a mailbox; it needs send and stores nothing.
+	RewriteText(ctx context.Context, viewer domain.OrganizationContext, mailboxID uint, input RewriteTextInput) (MailRewrite, error)
 }
 
 // DraftReplyOptions carries optional tone and instructions when drafting a reply.
@@ -285,8 +288,8 @@ func (s *service) DraftReply(ctx context.Context, viewer domain.OrganizationCont
 	if len(opts) > 0 {
 		resolvedOpts = opts[0]
 	}
-	if err := validateDraftReplyOptions(&resolvedOpts); err != nil {
-		return DraftOutput{}, err
+	if validateDraftReplyOptionsErr := validateDraftReplyOptions(&resolvedOpts); validateDraftReplyOptionsErr != nil {
+		return DraftOutput{}, validateDraftReplyOptionsErr
 	}
 	mailbox, message, err := s.inboundMessage(ctx, viewer, mailboxID, messageID, canSend)
 	if err != nil {

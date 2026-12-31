@@ -43,6 +43,7 @@ import {
   type MockMailboxCreateResult,
   type StoredMailbox,
 } from '@/features/mailbox/server/mock-store/types';
+import { seedDemoInbox } from '@/features/mailbox/server/mock-store/demo-inbox';
 
 /**
  * The shared domain first, then the organization's verified domains.
@@ -166,6 +167,7 @@ export function createMailbox(
     roleId: null,
     messages: new Map(),
     reads: new Map(),
+    blindCopySenders: new Map(),
     stars: new Map(),
     folders: new Map(),
     labels: new Map(),
@@ -179,9 +181,12 @@ export function createMailbox(
       permission: member.permission,
     });
   }
+  // Only the organization's first mailbox gets the demo mail, so the unified inbox has no copies.
+  const seedsDemo = ctx.dependencies.demoInbox && mailboxes.size === 0;
   mailboxes.set(mailbox.id, state);
   ctx.claimedAddresses.add(address);
-  ctx.store(state, ctx.welcomeMessage(mailbox));
+  if (seedsDemo) seedDemoInbox(ctx, state, viewer);
+  else ctx.store(state, ctx.welcomeMessage(mailbox));
   // As in the API, a create response reports 0 unread.
   return { ok: true, mailbox: { ...ctx.view(state, viewer), unread_count: 0 } };
 }
@@ -221,6 +226,7 @@ export function createExternalMailbox(
     roleId: null,
     messages: new Map(),
     reads: new Map(),
+    blindCopySenders: new Map(),
     stars: new Map(),
     folders: new Map(),
     labels: new Map(),

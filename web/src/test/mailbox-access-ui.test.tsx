@@ -420,7 +420,7 @@ describe('mailbox access in the console', () => {
 
     const history = within(panel).getByRole('list', { name: 'Access history' });
     const entries = within(history).getAllByRole('listitem');
-    expect(entries[0]).toHaveTextContent('Morgan Lee turned organization webhooks on');
+    expect(entries[0]).toHaveTextContent('Morgan Lee turned team webhooks on');
     expect(entries[1]).toHaveTextContent('Admin User set Riley Chen to View');
     expect(entries[2]).toHaveTextContent('Admin User created the mailbox as a shared mailbox');
     expect(state.eventCalls.at(-1)).toEqual({ mailboxId: 1, page: 1, enabled: true });
@@ -434,7 +434,7 @@ describe('mailbox access in the console', () => {
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'Access to hello@mail.example.com' }));
     const toggle = within(screen.getByRole('dialog')).getByRole('switch', {
-      name: 'Push to organization webhooks',
+      name: 'Push to team webhooks',
     });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
@@ -496,7 +496,7 @@ describe('mailbox access in the console', () => {
     );
     const panel = screen.getByRole('dialog');
 
-    expect(within(panel).getByText(/owner has left the organization/u)).toBeInTheDocument();
+    expect(within(panel).getByText(/owner has left the team/u)).toBeInTheDocument();
     expect(within(panel).getByText(/Mail from before .* is sealed/u)).toBeInTheDocument();
     const submit = within(panel).getByRole('button', { name: 'Hand over' });
     expect(submit).toBeDisabled();

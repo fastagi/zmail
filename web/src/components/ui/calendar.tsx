@@ -157,29 +157,29 @@ export function Calendar({
           [UI.MonthCaption]: 'flex h-8 items-center justify-center px-16',
           [UI.Dropdowns]: 'flex items-center justify-center gap-1',
           [UI.DropdownRoot]:
-            'relative inline-flex h-8 items-center rounded-md border border-border bg-background shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20',
+            'affect-field relative inline-flex h-8 items-center rounded-md bg-background',
           [UI.Dropdown]:
             'absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0',
           [UI.CaptionLabel]:
-            'inline-flex items-center gap-1 px-2 text-sm font-semibold',
+            'inline-flex items-center gap-1 px-2 text-sm font-medium',
           [UI.Nav]:
             'pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between',
           [UI.PreviousMonthButton]:
-            'pointer-events-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50',
+            'pointer-events-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-row-selected hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50',
           [UI.NextMonthButton]:
-            'pointer-events-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50',
+            'pointer-events-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-row-selected hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50',
           [UI.Chevron]: 'fill-current text-current',
           [UI.MonthGrid]: 'w-full border-collapse',
           [UI.Weekdays]: 'flex',
           [UI.Weekday]:
-            'w-8 text-center text-[0.7rem] font-medium text-muted-foreground',
+            'w-8 label-mono text-center font-normal text-text-muted',
           [UI.Weeks]: 'block',
           [UI.Week]: 'mt-1 flex w-full',
           [UI.Day]: 'relative size-8 p-0 text-center text-sm',
           [UI.DayButton]:
-            'inline-flex size-8 items-center justify-center rounded-md font-medium transition-colors hover:bg-muted focus-ring disabled:pointer-events-none',
+            'inline-flex size-8 items-center justify-center rounded-md font-medium transition-colors hover:bg-row-selected focus-ring disabled:pointer-events-none',
           [SelectionState.selected]:
-            'rounded-md bg-primary text-primary-foreground shadow-button-primary [&>button]:font-semibold [&>button]:hover:bg-primary',
+            'rounded-md bg-block text-block-ink [&>button]:hover:bg-block',
           [DayFlag.today]:
             'rounded-md bg-accent text-accent-foreground after:absolute after:bottom-1 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-primary',
           [DayFlag.outside]: 'text-muted-foreground opacity-45',
@@ -194,7 +194,7 @@ export function Calendar({
         <div className="border-t border-border px-3 py-2 text-xs">
           <button
             type="button"
-            className="rounded-md px-2 py-1 font-semibold text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary focus-ring"
+            className="rounded-md px-2 py-1 font-medium text-text-muted transition-colors hover:bg-row-selected hover:text-text-main focus-ring"
             onClick={handleToday}
           >
             {t('today')}

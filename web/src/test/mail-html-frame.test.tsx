@@ -95,6 +95,17 @@ describe('MailHtmlFrame (ZMAIL-11)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('loads no image from the network unless the preview of an own template asks', () => {
+    const html = '<img src="https://example.com/logo.png" alt="Atlas">';
+    const view = render(<MailHtmlFrame html={html} title="Message" />);
+    expect(screen.getByTitle('Message').getAttribute('srcdoc')).toContain('img-src data:;');
+    view.rerender(<MailHtmlFrame html={html} title="Message" allowRemoteImages />);
+    const frame = screen.getByTitle('Message');
+    expect(frame.getAttribute('srcdoc')).toContain('img-src data: https:;');
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+
   it('drops in-page anchors so a click cannot blank the message frame', () => {
     render(
       <MailHtmlFrame

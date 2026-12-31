@@ -332,6 +332,7 @@ function reservePersonal(
     roleId: null,
     messages: new Map(),
     reads: new Map(),
+    blindCopySenders: new Map(),
     stars: new Map(),
     folders: new Map(),
     labels: new Map(),

@@ -36,9 +36,9 @@ export function SendQuotaCard({
   return (
     <section
       aria-labelledby={titleId}
-      className="mx-1 rounded-[10px] border border-border-main bg-bg-surface px-3 py-2.5 text-xs leading-[1.6] text-text-muted"
+      className="border-t border-border-main px-3 py-2.5 text-xs leading-[1.6] text-text-muted"
     >
-      <h2 id={titleId} className="font-normal text-text-subtle">
+      <h2 id={titleId} className="mb-0.5 label-mono font-normal text-text-muted">
         {t('quota.title')}
       </h2>
       {today ? <p>{t('quota.own', { sent: today.sent, failed: today.failed })}</p> : null}

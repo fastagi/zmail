@@ -124,7 +124,7 @@ export function MessageListPane({
           </>
         ) : (
           <>
-            <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
+            <h2 className="min-w-0 flex-1 truncate text-xl font-medium tracking-[-0.03em]">{title}</h2>
             <Button
               type="button"
               size="xs"
@@ -172,7 +172,7 @@ export function MessageListPane({
           <Button
             type="button"
             size="xs"
-            className="rounded-full shadow-md"
+            className="shadow-popover"
             icon={<ArrowUp className="size-3.5" />}
             onClick={showNew}
           >

@@ -4,6 +4,8 @@ import type { ErrorsMessages } from './en-US';
 
 const messages = {
   notFound: '页面未找到',
+  notFoundDescription: '链接可能有误，或页面已经移动。',
+  backHome: '返回首页',
   serverError: '服务器错误',
   networkError: '网络错误，请检查网络连接',
   rateLimited: '操作过于频繁，请稍后重试',

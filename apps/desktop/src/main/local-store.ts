@@ -13,7 +13,7 @@ import type {
 /**
  * Persistence seam for offline cache snapshots.
  * Defaults to atomic JSON snapshots in portable builds and is structured to
- * back onto native SQLite/FTS5 storage in packaged Electron builds.
+ * back onto native embedded storage in packaged Electron builds.
  */
 export interface LocalStorePersistence {
   load(): LocalStoreSnapshot | null;

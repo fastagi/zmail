@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AdminEntryLink } from '@/features/mailbox/components/admin/admin-entry-link';
+import AdminPage from '@/app/(protected)/(console)/console/admin/page';
+import AdminExternalConnectionsPage from '@/app/(protected)/(console)/console/admin/external-connections/page';
+import OrganizationsPage from '@/app/(protected)/(console)/console/organizations/page';
 import { AdminShell } from '@/features/mailbox/components/admin/admin-shell';
+import { OrganizationRedirect } from '@/features/organization/components/organization-redirect';
 import { messages } from '@/i18n/modules';
 import nextConfig from '../../next.config';
 
@@ -14,6 +15,8 @@ const state = vi.hoisted(() => ({
   pathname: '/console/admin/mailboxes',
   notFound: vi.fn(),
   replace: vi.fn(),
+  redirect: vi.fn(),
+  context: {} as { data?: { role: string }; error?: unknown },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -21,10 +24,12 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
   useSearchParams: () => new URLSearchParams('org=1'),
   notFound: () => state.notFound(),
+  redirect: (href: string) => state.redirect(href),
 }));
 vi.mock('@/features/organization/hooks/use-organizations', () => {
   const now = '2026-11-16T10:00:00Z';
   return {
+    useOrganizationContext: () => state.context,
     useOrganizations: () => ({
       data: {
         items: [
@@ -53,6 +58,9 @@ describe('organization admin area', () => {
     state.role = 'owner';
     state.pathname = '/console/admin/mailboxes';
     state.notFound.mockReset();
+    state.replace.mockReset();
+    state.redirect.mockReset();
+    state.context = {};
   });
 
   it('a member gets the console 404', () => {
@@ -65,7 +73,19 @@ describe('organization admin area', () => {
     expect(state.notFound).toHaveBeenCalled();
   });
 
-  it('owners and admins see the admin navigation', () => {
+  it('a member reaches the mail setup, which says whom to ask', () => {
+    state.role = 'member';
+    state.pathname = '/console/admin/setup';
+    renderWithMessages(
+      <AdminShell>
+        <p>ask an admin</p>
+      </AdminShell>
+    );
+    expect(screen.getByText('ask an admin')).toBeInTheDocument();
+    expect(state.notFound).not.toHaveBeenCalled();
+  });
+
+  it('owners and admins see the page', () => {
     for (const role of ['owner', 'admin']) {
       state.role = role;
       const { unmount } = renderWithMessages(
@@ -73,55 +93,45 @@ describe('organization admin area', () => {
           <p>admin content</p>
         </AdminShell>
       );
-      const nav = screen.getByRole('navigation', { name: 'Admin console' });
-      const domains = screen.getByRole('link', { name: 'Domains' });
-      const mailboxes = screen.getByRole('link', { name: 'Shared mailboxes' });
-      expect(nav).toContainElement(domains);
-      expect(domains).toHaveAttribute('href', '/console/admin/domains?org=1');
-      expect(mailboxes).toHaveAttribute('href', '/console/admin/mailboxes?org=1');
-      expect(mailboxes).toHaveAttribute('aria-current', 'page');
-      expect(domains).not.toHaveAttribute('aria-current');
       expect(screen.getByText('admin content')).toBeInTheDocument();
       unmount();
     }
     expect(state.notFound).not.toHaveBeenCalled();
   });
 
-  it('lists the platform account page', () => {
-    state.pathname = '/console/admin/platform-accounts';
-    renderWithMessages(<AdminShell>content</AdminShell>);
-    const link = screen.getByRole('link', { name: 'Platform accounts' });
-    expect(link).toHaveAttribute('href', '/console/admin/platform-accounts?org=1');
-    expect(link).toHaveAttribute('aria-current', 'page');
+  it('opens on members and lists outside accounts under mailboxes, keeping the team', async () => {
+    await AdminPage({ searchParams: Promise.resolve({ org: '7' }) });
+    expect(state.redirect).toHaveBeenLastCalledWith('/console/admin/members?org=7');
+    await AdminExternalConnectionsPage({ searchParams: Promise.resolve({}) });
+    expect(state.redirect).toHaveBeenLastCalledWith('/console/admin/mailboxes');
   });
 
-  it('lists the AI triage page', () => {
-    state.pathname = '/console/admin/ai-triage';
-    renderWithMessages(<AdminShell>content</AdminShell>);
-    const link = screen.getByRole('link', { name: 'AI triage' });
-    expect(link).toHaveAttribute('href', '/console/admin/ai-triage?org=1');
-    expect(link).toHaveAttribute('aria-current', 'page');
+  it('sends the former organization list to Spaces with a waiting invitation', async () => {
+    await OrganizationsPage({ searchParams: Promise.resolve({ accept: '1' }) });
+    expect(state.redirect).toHaveBeenLastCalledWith('/console/account/spaces?accept=1');
+    await OrganizationsPage({ searchParams: Promise.resolve({}) });
+    expect(state.redirect).toHaveBeenLastCalledWith('/console/account/spaces');
   });
 
-  it('marks Domains current on a zone DNS page', () => {
-    state.pathname = '/console/admin/domains/9/dns';
-    renderWithMessages(<AdminShell>content</AdminShell>);
-    expect(screen.getByRole('link', { name: 'Domains' })).toHaveAttribute('aria-current', 'page');
+  it.each([
+    ['owner', 'invitations', '/console/admin/members?org=7&tab=invitations'],
+    ['admin', 'members', '/console/admin/members?org=7'],
+    ['admin', 'usage', '/console/admin/settings?org=7'],
+    ['owner', undefined, '/console/admin/settings?org=7'],
+    ['member', 'invitations', '/console/account/spaces'],
+  ])('moves an old organization link of a %s (%s) to %s', (role, tab, target) => {
+    state.context = { data: { role } };
+    renderWithMessages(<OrganizationRedirect organizationId={7} tab={tab} />);
+    expect(state.replace).toHaveBeenCalledWith(target);
   });
 
-  it('the entry link shows only for owners and admins', () => {
-    const { unmount } = renderWithMessages(<AdminEntryLink />);
-    expect(screen.getByRole('link', { name: 'Admin console' })).toHaveAttribute(
-      'href',
-      '/console/admin?org=1'
-    );
-    unmount();
-
-    state.role = 'member';
-    renderWithMessages(<AdminEntryLink />);
-    expect(screen.queryByRole('link', { name: 'Admin console' })).toBeNull();
-    // The link reads the organization and never changes the URL.
+  it('sends someone no longer in the organization to Spaces, once that is known', () => {
+    const { unmount } = renderWithMessages(<OrganizationRedirect organizationId={7} />);
     expect(state.replace).not.toHaveBeenCalled();
+    unmount();
+    state.context = { error: new Error('gone') };
+    renderWithMessages(<OrganizationRedirect organizationId={7} />);
+    expect(state.replace).toHaveBeenCalledWith('/console/account/spaces');
   });
 
   it('old domain paths redirect', async () => {
@@ -140,20 +150,5 @@ describe('organization admin area', () => {
         },
       ])
     );
-  });
-
-  it('the console sidebar no longer lists Domain', () => {
-    const layout = readFileSync(
-      resolve(process.cwd(), 'src/app/(protected)/(console)/console/layout.tsx'),
-      'utf8'
-    );
-    const home = readFileSync(
-      resolve(process.cwd(), 'src/app/(protected)/(console)/console/page.tsx'),
-      'utf8'
-    );
-    expect(layout).not.toContain('nav.mailDomain');
-    expect(layout).toContain('<AdminEntryLink />');
-    expect(home).not.toContain('home.quickLinks.domain');
-    expect(messages.nav).not.toHaveProperty('mailDomain');
   });
 });

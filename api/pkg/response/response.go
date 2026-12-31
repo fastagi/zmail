@@ -228,6 +228,7 @@ func recordInternalError(c *gin.Context, statusCode int, err error) {
 	if c == nil || err == nil || statusCode < http.StatusInternalServerError {
 		return
 	}
+	//nolint:errcheck // Gin returns the registered error entry for optional metadata chaining.
 	_ = c.Error(err)
 }
 

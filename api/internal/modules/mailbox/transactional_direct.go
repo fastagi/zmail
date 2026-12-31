@@ -55,13 +55,13 @@ func (s *service) SendDirectTransactional(ctx context.Context, actor Transaction
 
 	if actor.APIKeyID != nil {
 		bucket := "key:" + strconv.FormatUint(uint64(*actor.APIKeyID), 10)
-		if err := take(ctx, s.transactionalLimits.key, ruleTransactionalKey, bucket, ErrTransactionalRateLimited); err != nil {
-			return nil, false, err
+		if takeErr := take(ctx, s.transactionalLimits.key, ruleTransactionalKey, bucket, ErrTransactionalRateLimited); takeErr != nil {
+			return nil, false, takeErr
 		}
 	}
 
-	if err := s.authorizeDirectSender(ctx, actor, fromAddress); err != nil {
-		return nil, false, err
+	if authorizeDirectSenderErr := s.authorizeDirectSender(ctx, actor, fromAddress); authorizeDirectSenderErr != nil {
+		return nil, false, authorizeDirectSenderErr
 	}
 
 	_, simulatedAddress, ok := simulatorOutcome(to, s.settings.simulatorDomain())

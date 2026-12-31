@@ -14,20 +14,22 @@ import (
 	"github.com/fastagi/zmail/api/internal/modules/mailbox/triage"
 )
 
+// Chinese keywords and copy are \u-escaped so Go source stays English-only (as in secret_mask.go);
+// each keyword list mixes Chinese terms with their English equivalents.
 var (
 	briefingDeadlineRegex = regexp.MustCompile(`(?i)(\d{4}-\d{2}-\d{2})\s*\x{524d}|\b(?:before|by|due)\s+(\d{4}-\d{2}-\d{2})`)
 	briefingActionTokens  = []string{
-		"?", "？", "能不能", "请确认", "请回复", "麻烦", "尽快", "紧急",
+		"?", "\uff1f", "\u80fd\u4e0d\u80fd", "\u8bf7\u786e\u8ba4", "\u8bf7\u56de\u590d", "\u9ebb\u70e6", "\u5c3d\u5feb", "\u7d27\u6025",
 		"can you", "could you", "please confirm", "please review", "urgent", "asap", "action required", "deadline",
 	}
 	briefingAlertTokens = []string{
-		"alert", "告警", "failed", "failure", "incident", "outage", "declined", "异常", "bounced", "suspended", "overdue",
+		"alert", "\u544a\u8b66", "failed", "failure", "incident", "outage", "declined", "\u5f02\u5e38", "bounced", "suspended", "overdue",
 	}
 	briefingBillTokens = []string{
-		"invoice", "receipt", "billing", "账单", "发票", "收据", "付款", "续费", "payment", "statement",
+		"invoice", "receipt", "billing", "\u8d26\u5355", "\u53d1\u7968", "\u6536\u636e", "\u4ed8\u6b3e", "\u7eed\u8d39", "payment", "statement",
 	}
 	briefingNoiseTokens = []string{
-		"unsubscribe", "newsletter", "noreply", "no-reply", "digest", "marketing", "promotion", "退订", "周报订阅",
+		"unsubscribe", "newsletter", "noreply", "no-reply", "digest", "marketing", "promotion", "\u9000\u8ba2", "\u5468\u62a5\u8ba2\u9605",
 	}
 )
 
@@ -66,7 +68,7 @@ func classifyBriefingAction(
 		}
 		sum := snippet
 		if sum == "" {
-			sum = "包含明确截止日期 " + rawDue
+			sum = "\u5305\u542b\u660e\u786e\u622a\u6b62\u65e5\u671f " + rawDue
 		}
 		return string(domain.MailTriageDeadline), sum, parsedDue, true
 	}
@@ -164,7 +166,7 @@ func computeSharedMailboxHealth(mb *domain.Mailbox, messages []*domain.MailMessa
 	if oldestUnreplied != nil {
 		subj := strings.TrimSpace(maskedSubject(oldestUnreplied))
 		if subj == "" {
-			subj = "(无主题)"
+			subj = "(\u65e0\u4e3b\u9898)"
 		}
 		item.OldestUnrepliedSubject = subj
 		item.OldestUnrepliedMessageID = oldestUnreplied.ID
@@ -189,12 +191,12 @@ func formatMaskedSender(msg *domain.MailMessage) string {
 func deterministicBriefingHeadline(stats MailBriefingStats, windowHours int) string {
 	if stats.ActionRequiredCount == 0 && stats.BillsAndAlertsCount == 0 && stats.OverdueSharedCount == 0 {
 		if stats.NoiseFilteredCount > 0 {
-			return fmt.Sprintf("过去 %d 小时收件箱平稳：暂无待回复或告警邮件，已静默过滤 %d 封低优通知。", windowHours, stats.NoiseFilteredCount)
+			return fmt.Sprintf("\u8fc7\u53bb %d \u5c0f\u65f6\u6536\u4ef6\u7bb1\u5e73\u7a33\uff1a\u6682\u65e0\u5f85\u56de\u590d\u6216\u544a\u8b66\u90ae\u4ef6\uff0c\u5df2\u9759\u9ed8\u8fc7\u6ee4 %d \u5c01\u4f4e\u4f18\u901a\u77e5\u3002", windowHours, stats.NoiseFilteredCount)
 		}
-		return fmt.Sprintf("过去 %d 小时收件箱清爽：共 %d 封未读，暂无紧急待办或超时会话。", windowHours, stats.UnreadTotal)
+		return fmt.Sprintf("\u8fc7\u53bb %d \u5c0f\u65f6\u6536\u4ef6\u7bb1\u6e05\u723d\uff1a\u5171 %d \u5c01\u672a\u8bfb\uff0c\u6682\u65e0\u7d27\u6025\u5f85\u529e\u6216\u8d85\u65f6\u4f1a\u8bdd\u3002", windowHours, stats.UnreadTotal)
 	}
 	return fmt.Sprintf(
-		"过去 %d 小时共 %d 封未读：%d 封需重点跟进，%d 封账单/告警，%d 个共享邮箱会话超时未回。",
+		"\u8fc7\u53bb %d \u5c0f\u65f6\u5171 %d \u5c01\u672a\u8bfb\uff1a%d \u5c01\u9700\u91cd\u70b9\u8ddf\u8fdb\uff0c%d \u5c01\u8d26\u5355/\u544a\u8b66\uff0c%d \u4e2a\u5171\u4eab\u90ae\u7bb1\u4f1a\u8bdd\u8d85\u65f6\u672a\u56de\u3002",
 		windowHours,
 		stats.UnreadTotal,
 		stats.ActionRequiredCount,
@@ -285,7 +287,7 @@ func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 	lines := []string{
 		escapeFeishuLarkMD(headline),
 		fmt.Sprintf(
-			"**核心指标：** 未读 `%d` · 需跟进 `%d` · 账单/告警 `%d` · 共享超时 `%d`",
+			"**\u6838\u5fc3\u6307\u6807\uff1a** \u672a\u8bfb `%d` · \u9700\u8ddf\u8fdb `%d` · \u8d26\u5355/\u544a\u8b66 `%d` · \u5171\u4eab\u8d85\u65f6 `%d`",
 			briefing.Stats.UnreadTotal,
 			briefing.Stats.ActionRequiredCount,
 			briefing.Stats.BillsAndAlertsCount,
@@ -311,9 +313,9 @@ func BuildFeishuBriefingCard(briefing MailBriefing) FeishuCard {
 		template = "blue"
 	}
 	return FeishuCard{
-		Title:          fmt.Sprintf("Zmail AI 幕僚长简报（过去 %d 小时）", briefing.WindowHours),
+		Title:          fmt.Sprintf("Zmail AI \u5e55\u50da\u957f\u7b80\u62a5\uff08\u8fc7\u53bb %d \u5c0f\u65f6\uff09", briefing.WindowHours),
 		HeaderTemplate: template,
 		Summary:        strings.Join(lines, "\n"),
-		Note:           "敏感验证码与登录链接已在简报中自动脱敏",
+		Note:           "\u654f\u611f\u9a8c\u8bc1\u7801\u4e0e\u767b\u5f55\u94fe\u63a5\u5df2\u5728\u7b80\u62a5\u4e2d\u81ea\u52a8\u8131\u654f",
 	}
 }

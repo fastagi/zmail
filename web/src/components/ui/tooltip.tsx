@@ -52,23 +52,15 @@ function TooltipTrigger({
 }
 
 const tooltipVariants = cva(
-  "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-lg px-4 py-2 text-xs font-medium shadow-tooltip transition-all duration-500 " +
-  "data-[state=delayed-open]:data-[side=top]:animate-[float-in-top_0.4s_ease-out] " +
-  "data-[state=delayed-open]:data-[side=bottom]:animate-[float-in-bottom_0.4s_ease-out] " +
-  "data-[state=delayed-open]:data-[side=left]:animate-[float-in-left_0.4s_ease-out] " +
-  "data-[state=delayed-open]:data-[side=right]:animate-[float-in-right_0.4s_ease-out] " +
-  "data-[state=closed]:data-[side=top]:animate-[float-out-top_0.2s_ease-in] " +
-  "data-[state=closed]:data-[side=bottom]:animate-[float-out-bottom_0.2s_ease-in] " +
-  "data-[state=closed]:data-[side=left]:animate-[float-out-left_0.2s_ease-in] " +
-  "data-[state=closed]:data-[side=right]:animate-[float-out-right_0.2s_ease-in] " +
-  "data-[state=closed]:opacity-0",
+  "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-2.5 py-1.5 text-xs shadow-tooltip " +
+  "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none",
   {
     variants: {
       variant: {
-        default: "bg-popover/90 text-popover-foreground backdrop-blur-md border",
-        inverted: "bg-zinc-950/90 text-zinc-50 backdrop-blur-md border border-white/10 shadow-2xl",
-        primary: "bg-primary/90 text-primary-foreground backdrop-blur-md border border-primary/20 shadow-lg shadow-primary/10",
-        destructive: "bg-destructive/10 text-error backdrop-blur-md border border-destructive/20 shadow-lg shadow-destructive/5",
+        default: "bg-block text-block-ink",
+        inverted: "bg-block text-block-ink",
+        primary: "bg-block text-block-ink",
+        destructive: "border border-error/40 bg-bg-surface text-error",
       },
     },
     defaultVariants: {

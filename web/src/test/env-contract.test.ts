@@ -7,6 +7,9 @@ const allowedProcessEnvFiles = new Set([
   'config/env.ts',
   'config/server-env.ts',
   'test/setup.ts',
+  // Code samples shown on the public /docs page: `process.env` there is text inside string
+  // literals for the reader's own app, not a read of this app's environment.
+  'app/(site)/docs/snippets.ts',
 ]);
 const originalEnv = { ...process.env };
 const managedEnvKeys = [

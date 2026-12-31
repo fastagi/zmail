@@ -250,7 +250,7 @@ func (r *inMemoryCopilotRepo) DeleteFolder(context.Context, uint, uint) error { 
 func (r *inMemoryCopilotRepo) ListLabels(context.Context, uint) ([]*domain.MailLabel, error) {
 	return nil, nil
 }
-func (r *inMemoryCopilotRepo) CountLabels(context.Context, uint) (int64, error) { return 0, nil }
+func (r *inMemoryCopilotRepo) CountLabels(context.Context, uint) (int64, error)          { return 0, nil }
 func (r *inMemoryCopilotRepo) CreateLabel(context.Context, *domain.MailLabel, int) error { return nil }
 func (r *inMemoryCopilotRepo) UpdateLabel(context.Context, *domain.MailLabel) error      { return nil }
 func (r *inMemoryCopilotRepo) DeleteLabel(context.Context, uint, uint) error             { return nil }

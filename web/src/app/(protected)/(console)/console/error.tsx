@@ -46,7 +46,7 @@ export default function ConsoleError({ error, retry }: ConsoleErrorProps) {
       role="alert"
       aria-live="assertive"
     >
-      <h1 className="text-2xl font-semibold text-text-main">
+      <h1 className="text-2xl font-medium tracking-[-0.03em] text-text-main">
         {t('console.boundary.errorTitle')}
       </h1>
       <p className="mt-3 text-sm leading-6 text-text-subtle">

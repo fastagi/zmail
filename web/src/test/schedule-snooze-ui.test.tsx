@@ -263,10 +263,10 @@ describe('Schedule Send split-button in ComposeDialog', () => {
     });
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'More send options' }));
-    expect(screen.getByText('Tomorrow afternoon (13:00)')).toBeInTheDocument();
-    expect(screen.getByText('Monday morning (09:00)')).toBeInTheDocument();
+    expect(screen.getByText('Tomorrow afternoon')).toBeInTheDocument();
+    expect(screen.getByText('Monday morning')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Tomorrow morning \(09:00\)/u }));
+    fireEvent.click(screen.getByRole('button', { name: /Tomorrow morning/u }));
 
     await waitFor(() => {
       expect(sendSpy).toHaveBeenCalledWith(10, 1, {
@@ -489,9 +489,11 @@ describe('Snooze quick-action popover and Sidebar Snoozed view', () => {
     });
   });
 
-  it('renders Sidebar Snoozed view with live count badge and lets users unsnooze from Snoozed view', async () => {
+  it('renders the Snoozed view with live count badge and lets users unsnooze from Snoozed view', async () => {
     renderWithLocale(<InboxWorkspace />);
 
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+    fireEvent.click(document.querySelector('[data-view-menu]') as HTMLElement);
     const snoozedNav = await screen.findByRole('button', { name: 'Snoozed: 1' });
     expect(snoozedNav).toHaveTextContent('Snoozed');
     expect(snoozedNav).toHaveTextContent('1');

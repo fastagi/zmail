@@ -132,9 +132,9 @@ describe('connect dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Before you connect Outlook' });
     expect(dialog).toHaveTextContent('Read-only.');
     expect(dialog).toHaveTextContent(
-      'Only you can see this mail. Organization owners and admins cannot read it.'
+      'Only you can see this mail. Team owners and admins cannot read it.'
     );
-    expect(dialog).toHaveTextContent('The connection is removed when you leave the organization.');
+    expect(dialog).toHaveTextContent('The connection is removed when you leave the team.');
     const fourteen = within(dialog).getByRole('radio', { name: '14 days' });
     expect(fourteen).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: '30 days' })).not.toBeChecked();
@@ -267,6 +267,24 @@ describe('callback page', () => {
     expect(router.replace).toHaveBeenCalledWith('/console/mailboxes?org=7&box=41');
   });
 
+  it('goes back to the accounts page when the sign-in started there', async () => {
+    arrive('state=abc&code=xyz', { ...newBinding, returnTo: 'accounts' });
+    service.complete.mockResolvedValue({
+      outcome: 'created',
+      connection: connectionOf({ id: 3, mailbox_id: 41 }),
+    });
+    const { unmount } = renderWith(<ExternalMailCallback />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/console/accounts?org=7'));
+    unmount();
+
+    arrive('error=access_denied&state=abc', { ...newBinding, returnTo: 'accounts' });
+    renderWith(<ExternalMailCallback />);
+    expect(screen.getByRole('link', { name: 'Your accounts' })).toHaveAttribute(
+      'href',
+      '/console/accounts?org=7'
+    );
+  });
+
   it.each([
     [
       ApiErrorCode.MAILBOX_EXTERNAL_AUTHORIZATION_NOT_FOUND,
@@ -281,7 +299,7 @@ describe('callback page', () => {
     [
       ApiErrorCode.MAILBOX_EXTERNAL_ACCOUNT_TAKEN,
       409,
-      'Another member of your organization already connected this account.',
+      'Another member of your team already connected this account.',
     ],
     [
       ApiErrorCode.MAILBOX_EXTERNAL_CONNECTION_LIMIT,
@@ -615,7 +633,7 @@ describe('external mail copy', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Gmail' }));
     const dialog = screen.getByRole('dialog', { name: '接入 Gmail 之前' });
-    expect(dialog).toHaveTextContent('只有你能看到这些邮件，组织的所有者和管理员都看不到。');
+    expect(dialog).toHaveTextContent('只有你能看到这些邮件，团队的所有者和管理员都看不到。');
     expect(within(dialog).getByRole('radio', { name: '30 天' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: '前往 Gmail' })).toBeInTheDocument();
   });

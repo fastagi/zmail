@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from 'react';
 import { ChevronUp, Maximize2, Minimize2, Minus, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -22,8 +23,8 @@ interface ComposeWindowShellProps {
 }
 
 /**
- * Gmail-style bottom-right docked floating composer shell with Minimize, Expand-to-Modal, and
- * Close controls. Keeps `children` mounted across every window mode so draft text, recipient
+ * Gmail-style bottom-right docked composer window with Minimize, Expand-to-Modal, and Close
+ * controls; on a phone the open window fills the screen. Keeps `children` mounted across every window mode so draft text, recipient
  * chips, and attached files are preserved without remounting.
  */
 export function ComposeWindowShell({
@@ -42,15 +43,17 @@ export function ComposeWindowShell({
   const isMinimized = windowMode === 'minimized';
   const isExpanded = windowMode === 'expanded';
   const headerButtonClass =
-    'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-tray hover:text-text-main focus-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:size-10';
 
-  return (
+  // In the body: the page's panels clip and offset a fixed window drawn inside them, which cut off
+  // the bottom bar on small screens.
+  return createPortal(
     <>
       {isExpanded ? (
         <div
           aria-hidden="true"
           data-compose-backdrop="true"
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]"
+          className="fixed inset-0 z-40 bg-[var(--scrim)]"
           onClick={() => onWindowModeChange('docked')}
         />
       ) : null}
@@ -62,9 +65,9 @@ export function ComposeWindowShell({
         data-state={isMinimized ? 'minimized' : 'open'}
         data-compose-mode={windowMode}
         className={cn(
-          'fixed z-50 flex flex-col overflow-hidden border border-border/80 bg-background shadow-2xl',
+          'fixed z-50 flex flex-col overflow-hidden bg-bg-surface shadow-dialog',
           windowMode === 'docked' &&
-            'right-5 bottom-0 max-h-[82vh] w-[560px] max-w-[calc(100vw-2rem)] rounded-t-xl',
+            'right-5 bottom-0 h-[min(38rem,calc(100dvh-4rem))] w-[560px] max-w-[calc(100vw-2rem)] rounded-t-xl max-sm:inset-0 max-sm:h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none',
           windowMode === 'minimized' &&
             'right-5 bottom-0 h-11 w-72 max-w-[calc(100vw-2rem)] rounded-t-xl',
           windowMode === 'expanded' &&
@@ -75,11 +78,11 @@ export function ComposeWindowShell({
           data-compose-header="true"
           onClick={isMinimized ? () => onWindowModeChange('docked') : undefined}
           className={cn(
-            'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/80 px-3.5 text-foreground dark:bg-muted/60',
-            isMinimized && 'cursor-pointer border-b-0 hover:bg-muted'
+            'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border-main pr-2 pl-4 text-text-main',
+            isMinimized && 'cursor-pointer border-b-0 hover:bg-row-hover'
           )}
         >
-          <h2 id={titleId} aria-label={accessibleTitle} className="truncate text-sm font-semibold">
+          <h2 id={titleId} aria-label={accessibleTitle} className="truncate text-sm font-medium">
             {displayTitle}
           </h2>
           <div className="flex shrink-0 items-center gap-0.5">
@@ -109,7 +112,8 @@ export function ComposeWindowShell({
                   type="button"
                   aria-label={isExpanded ? t('compose.dock') : t('compose.expand')}
                   onClick={() => onWindowModeChange(isExpanded ? 'docked' : 'expanded')}
-                  className={headerButtonClass}
+                  // A phone already shows the open window full screen.
+                  className={cn(headerButtonClass, !isExpanded && 'max-sm:hidden')}
                 >
                   {isExpanded ? (
                     <Minimize2 className="size-3.5" aria-hidden="true" />
@@ -135,6 +139,7 @@ export function ComposeWindowShell({
         </header>
         {children}
       </div>
-    </>
+    </>,
+    document.body
   );
 }

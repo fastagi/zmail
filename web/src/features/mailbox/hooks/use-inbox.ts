@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
@@ -15,6 +16,7 @@ import {
   invalidateMail,
   liveRefresh,
   MAIL_PAGE_SIZE,
+  MAIL_REFRESH_MS,
   mailboxKeys,
   validId,
 } from '@/features/mailbox/hooks/use-mailbox';
@@ -33,26 +35,107 @@ interface InboxQueryOptions {
   enabled?: boolean;
 }
 
+// With more than the first page loaded, the whole list refetches this seldom on its own.
+const DEEP_REFRESH_MS = 60_000;
+
 /**
  * The unified inbox, one cursor page at a time: each next page continues after the last one's
  * `meta.next_cursor`, and the list stays fresh while the tab is visible.
+ *
+ * A refetch of an infinite list asks for every loaded page again, so once the member has scrolled
+ * past the first page only the first page is polled; the whole list refetches when it changed, on
+ * window focus, and every `DEEP_REFRESH_MS`.
  */
 export function useInboxMessages(
   organizationId: number,
   filters: InboxFilters,
   { enabled = true }: InboxQueryOptions = {}
 ) {
-  return useInfiniteQuery({
+  const active = enabled && validId(organizationId);
+  const inbox = useInfiniteQuery({
     queryKey: mailboxKeys.inbox(organizationId, filters),
     queryFn: ({ pageParam }) =>
       mailboxService.listInbox(organizationId, filters, pageParam, MAIL_PAGE_SIZE),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.meta.next_cursor ?? undefined,
-    enabled: enabled && validId(organizationId),
+    enabled: active,
     staleTime: 15_000,
     ...liveRefresh,
+    refetchInterval: query =>
+      (query.state.data?.pages.length ?? 0) > 1 ? DEEP_REFRESH_MS : MAIL_REFRESH_MS,
     meta: LOCAL_ERROR_HANDLING_META,
   });
+
+  const deep = (inbox.data?.pages.length ?? 0) > 1;
+  const head = useQuery({
+    queryKey: mailboxKeys.inboxHead(organizationId, filters),
+    queryFn: () => mailboxService.listInbox(organizationId, filters, undefined, MAIL_PAGE_SIZE),
+    enabled: active && deep,
+    // Like the list, it waits while the tab is hidden.
+    refetchInterval: MAIL_REFRESH_MS,
+    meta: LOCAL_ERROR_HANDLING_META,
+  });
+
+  const { refetch } = inbox;
+  const firstPage = inbox.data?.pages[0];
+  usePrefetchInboxRows(organizationId, firstPage?.items);
+  useEffect(() => {
+    if (!deep || !head.data || !firstPage) return;
+    if (JSON.stringify(head.data.items) !== JSON.stringify(firstPage.items)) void refetch();
+    // Compare only when a new first page arrives, not on every cache edit of the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [head.dataUpdatedAt]);
+
+  return inbox;
+}
+
+// The rows at the top are the ones opened next; more would spend requests on mail nobody reads.
+const PREFETCH_ROWS = 6;
+
+/**
+ * Loads the first rows of a listing ahead of the click, so opening one shows it at once. Reading a
+ * message or thread changes nothing on the server, and a copy the cache already holds is not asked
+ * for again. Skipped on a connection the user asked to spare.
+ */
+function usePrefetchInboxRows(organizationId: number, items: readonly InboxItem[] | undefined) {
+  const queryClient = useQueryClient();
+  const targets = (items ?? [])
+    .slice(0, PREFETCH_ROWS)
+    .map(item =>
+      item.thread ? `t:${item.mailbox_id}:${item.thread_id}` : `m:${item.mailbox_id}:${item.id}`
+    )
+    .join(',');
+
+  useEffect(() => {
+    if (!targets || !validId(organizationId)) return undefined;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
+      .connection;
+    if (connection?.saveData) return undefined;
+    // After the list has painted, never in its way.
+    const timer = window.setTimeout(() => {
+      for (const target of targets.split(',')) {
+        const [kind, mailbox, id] = target.split(':');
+        const mailboxId = Number(mailbox);
+        const rowId = Number(id);
+        if (kind === 't') {
+          void queryClient.prefetchQuery({
+            queryKey: mailboxKeys.thread(organizationId, mailboxId, rowId),
+            queryFn: () => mailboxService.getThread(organizationId, mailboxId, rowId),
+            staleTime: 15_000,
+            meta: LOCAL_ERROR_HANDLING_META,
+          });
+        } else {
+          void queryClient.prefetchQuery({
+            queryKey: mailboxKeys.message(organizationId, mailboxId, rowId),
+            queryFn: () => mailboxService.message(organizationId, mailboxId, rowId),
+            staleTime: 15_000,
+            meta: LOCAL_ERROR_HANDLING_META,
+          });
+        }
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [organizationId, queryClient, targets]);
 }
 
 /**

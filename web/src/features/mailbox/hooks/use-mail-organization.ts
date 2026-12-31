@@ -1,15 +1,23 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
 import { useOrganizations } from '@/features/organization/hooks/use-organizations';
+import { useHydrated } from '@/features/organization/hooks/use-spaces';
 import type {
   DeveloperScope,
   MemberFeatures,
   Organization,
 } from '@/features/organization/types';
+import {
+  opensInTeam,
+  organizationIdPattern,
+  pickOrganization,
+  readActiveOrganization,
+  rememberActiveOrganization,
+} from '@/features/organization/utils/active-organization';
 import { effectiveMemberFeatures } from '@/features/organization/utils/member-features';
 import { useT } from '@/i18n';
 
@@ -20,14 +28,12 @@ import {
 
 export { MAIL_ORGANIZATION_PARAM };
 
-const ACTIVE_ORGANIZATION_STORAGE_KEY = 'zmail.activeOrganizationId';
-
-const organizationIdPattern = /^[1-9]\d{0,15}$/u;
-
 /** The organization the mail pages act in, with what the member may do there. */
 export interface MailOrganization {
   id: number;
   name: string;
+  /** Whether it is the caller's own personal space, which nobody else can join. */
+  personal: boolean;
   /** Owners and admins create and delete mailboxes; the API remains the authority. */
   canManage: boolean;
   /** The features this member may use here; owners and admins have every one. */
@@ -56,40 +62,9 @@ export function mailOrganizationHref(path: string, organizationId: number): stri
   return `${path}?${MAIL_ORGANIZATION_PARAM}=${organizationId}`;
 }
 
-function readStoredOrganizationId(): number | null {
-  try {
-    const raw = window.sessionStorage.getItem(ACTIVE_ORGANIZATION_STORAGE_KEY) ?? '';
-    return organizationIdPattern.test(raw) ? Number(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredOrganizationId(organizationId: number): void {
-  try {
-    window.sessionStorage.setItem(ACTIVE_ORGANIZATION_STORAGE_KEY, String(organizationId));
-  } catch {
-    // Storage may be unavailable in restricted contexts; URL remains authoritative.
-  }
-}
-
-const subscribeToNothing = () => () => {};
-
-/**
- * False on the server and while hydrating, true afterwards. The console header loads the
- * organization list too, so by the time a mail page hydrates the list can already be cached;
- * rendering it then would not match the server's loading markup.
- */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false
-  );
-}
-
 /** Which organization the `org` parameter, or else the session's last choice, names. */
 function useOrganizationChoice(enabled = true) {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const organizations = useOrganizations(enabled);
   const hydrated = useHydrated();
@@ -98,9 +73,13 @@ function useOrganizationChoice(enabled = true) {
   const hasExplicitOrg = searchParams.has(MAIL_ORGANIZATION_PARAM);
   const raw = searchParams.get(MAIL_ORGANIZATION_PARAM) ?? '';
   const requestedId = organizationIdPattern.test(raw) ? Number(raw) : null;
-  const storedId = !hasExplicitOrg && hydrated ? readStoredOrganizationId() : null;
+  const storedId = !hasExplicitOrg && hydrated ? readActiveOrganization() : null;
   const candidateId = hasExplicitOrg ? requestedId : storedId;
-  const selected = items?.find(item => item.id === candidateId) ?? items?.[0];
+  const selected = pickOrganization(
+    items,
+    candidateId,
+    !hasExplicitOrg && opensInTeam(pathname)
+  );
   return { organizations, hydrated, items, requestedId, selected };
 }
 
@@ -112,6 +91,11 @@ function useOrganizationChoice(enabled = true) {
 export function useChosenMailOrganization(enabled = true): Organization | undefined {
   const { hydrated, selected } = useOrganizationChoice(enabled);
   return hydrated && enabled ? selected : undefined;
+}
+
+/** Whether the console acts in the caller's personal space rather than in a team. */
+export function useIsPersonalSpace(): boolean {
+  return useChosenMailOrganization()?.kind === 'personal';
 }
 
 /**
@@ -143,7 +127,7 @@ export function useMailOrganization(): MailOrganizationScope {
 
   useEffect(() => {
     if (selectedId === undefined) return;
-    writeStoredOrganizationId(selectedId);
+    rememberActiveOrganization(selectedId);
     if (selectedId === requestedId) return;
     const next = new URLSearchParams(window.location.search);
     if (next.get(MAIL_ORGANIZATION_PARAM) === String(selectedId)) return;
@@ -167,13 +151,14 @@ export function useMailOrganization(): MailOrganizationScope {
     organization: {
       id: selected.id,
       name: selected.name,
+      personal: selected.kind === 'personal',
       canManage: selected.role === 'owner' || selected.role === 'admin',
       features: effectiveMemberFeatures(selected.role, selected.features),
       developerScope: selected.developer_scope ?? null,
     },
     organizations: items,
     select: organizationId => {
-      writeStoredOrganizationId(organizationId);
+      rememberActiveOrganization(organizationId);
       router.replace(mailOrganizationHref(pathname, organizationId), { scroll: false });
     },
   };

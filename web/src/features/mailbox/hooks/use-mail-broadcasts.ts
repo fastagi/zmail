@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { LOCAL_ERROR_HANDLING_META } from '@/config/query-meta';
 import { mailboxKeys } from '@/features/mailbox/hooks/use-mailbox';
-import { mailboxService } from '@/features/mailbox/services/mailbox-service';
+import { mailCampaignService } from '@/features/mailbox/services/mail-campaign-service';
 import type {
   MailBroadcast,
   MailBroadcastInput,
@@ -55,7 +55,7 @@ function running(broadcast: MailBroadcast | undefined): boolean {
 export function useMailBroadcasts(organizationId: number, page: number) {
   return useQuery({
     queryKey: mailBroadcastKeys.page(organizationId, page),
-    queryFn: () => mailboxService.broadcasts(organizationId, page, MAIL_BROADCAST_PAGE_SIZE),
+    queryFn: () => mailCampaignService.broadcasts(organizationId, page, MAIL_BROADCAST_PAGE_SIZE),
     enabled: validId(organizationId),
     placeholderData: keepPreviousData,
     // Progress keeps moving while any broadcast on the page runs.
@@ -68,7 +68,7 @@ export function useMailBroadcasts(organizationId: number, page: number) {
 export function useMailBroadcast(organizationId: number, broadcastId: number | null) {
   return useQuery({
     queryKey: mailBroadcastKeys.detail(organizationId, broadcastId ?? 0),
-    queryFn: () => mailboxService.broadcast(organizationId, broadcastId ?? 0),
+    queryFn: () => mailCampaignService.broadcast(organizationId, broadcastId ?? 0),
     enabled: validId(organizationId) && broadcastId !== null && validId(broadcastId),
     refetchInterval: query => (running(query.state.data) ? runningRefreshMs : false),
     meta: LOCAL_ERROR_HANDLING_META,
@@ -98,7 +98,7 @@ export function useMailBroadcastRecipients(
   return useQuery({
     queryKey: mailBroadcastKeys.recipients(organizationId, broadcastId, status, page),
     queryFn: () =>
-      mailboxService.broadcastRecipients(organizationId, broadcastId, {
+      mailCampaignService.broadcastRecipients(organizationId, broadcastId, {
         ...(status ? { status } : {}),
         page,
         perPage: MAIL_RECIPIENT_PAGE_SIZE,
@@ -128,7 +128,7 @@ export function useSaveMailBroadcast(organizationId: number) {
   return useBroadcastMutation(
     organizationId,
     ({ input, broadcastId }: { input: MailBroadcastInput; broadcastId?: number }) =>
-      mailboxService.saveBroadcast(organizationId, input, broadcastId)
+      mailCampaignService.saveBroadcast(organizationId, input, broadcastId)
   );
 }
 
@@ -136,30 +136,30 @@ export function useSendMailBroadcast(organizationId: number) {
   return useBroadcastMutation(
     organizationId,
     ({ broadcastId, input }: { broadcastId: number; input: MailBroadcastSendInput }) =>
-      mailboxService.sendBroadcast(organizationId, broadcastId, input)
+      mailCampaignService.sendBroadcast(organizationId, broadcastId, input)
   );
 }
 
 export function useCancelMailBroadcast(organizationId: number) {
   return useBroadcastMutation(organizationId, (broadcastId: number) =>
-    mailboxService.cancelBroadcast(organizationId, broadcastId)
+    mailCampaignService.cancelBroadcast(organizationId, broadcastId)
   );
 }
 
 export function usePauseMailBroadcast(organizationId: number) {
   return useBroadcastMutation(organizationId, (broadcastId: number) =>
-    mailboxService.controlBroadcast(organizationId, broadcastId, 'pauses')
+    mailCampaignService.controlBroadcast(organizationId, broadcastId, 'pauses')
   );
 }
 
 export function useResumeMailBroadcast(organizationId: number) {
   return useBroadcastMutation(organizationId, (broadcastId: number) =>
-    mailboxService.controlBroadcast(organizationId, broadcastId, 'resumptions')
+    mailCampaignService.controlBroadcast(organizationId, broadcastId, 'resumptions')
   );
 }
 
 export function useDeleteMailBroadcast(organizationId: number) {
   return useBroadcastMutation(organizationId, (broadcastId: number) =>
-    mailboxService.deleteBroadcast(organizationId, broadcastId)
+    mailCampaignService.deleteBroadcast(organizationId, broadcastId)
   );
 }

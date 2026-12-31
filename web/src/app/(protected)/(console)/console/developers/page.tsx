@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 
+import { PageBody } from '@/components/common/page';
 import { isWebFeatureEnabled } from '@/config/features';
 import { DeveloperAccessRequired, DeveloperConsole } from '@/features/developer';
 import { MemberFeatureGate } from '@/features/mailbox/components/member-feature-gate';
@@ -7,11 +8,19 @@ import { MemberFeatureGate } from '@/features/mailbox/components/member-feature-
 export default function DevelopersPage() {
   if (!isWebFeatureEnabled('organization') || !isWebFeatureEnabled('mailbox')) notFound();
 
+  // Either grant opens the page; the console then shows only the tabs that grant covers.
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-      <MemberFeatureGate feature="developer" fallback={<DeveloperAccessRequired />}>
+    <PageBody>
+      <MemberFeatureGate
+        feature="developer"
+        fallback={
+          <MemberFeatureGate feature="api_keys" fallback={<DeveloperAccessRequired />}>
+            <DeveloperConsole />
+          </MemberFeatureGate>
+        }
+      >
         <DeveloperConsole />
       </MemberFeatureGate>
-    </div>
+    </PageBody>
   );
 }

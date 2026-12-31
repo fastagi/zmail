@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Code2, Globe } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { PageSection, SettingRow } from '@/components/common/page';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   MailOrganizationBoundary,
   MailPageHeader,
@@ -20,7 +21,6 @@ import { useMailboxDomains } from '@/features/mailbox/hooks/use-mailbox';
 import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { isOrganizationLost, resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 /**
  * Domain console for an organization: connect its own domain and follow it to verified, then the
@@ -31,16 +31,12 @@ export function MailDomainStatus() {
   const t = useT('mailbox');
   const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('domain.title')}
-        description={t('domain.description')}
-        scope={scope}
-      />
+    <>
+      <MailPageHeader title={t('domain.title')} description={t('domain.description')} />
       <MailOrganizationBoundary scope={scope}>
         {organization => <DomainStatus canManage={organization.canManage} />}
       </MailOrganizationBoundary>
-    </div>
+    </>
   );
 }
 
@@ -87,25 +83,25 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
         : 'domain.providerLog';
 
   return (
-    <div className="space-y-6">
-      <ConnectedDomains enabled={domain.custom_domains_enabled} canManage={canManage} />
+    <>
+      <ConnectedDomains
+        enabled={domain.custom_domains_enabled}
+        ownDNS={domain.custom_domain_mode === 'own_dns'}
+        canManage={canManage}
+      />
 
-      <section aria-labelledby="mail-domain-name" className="rounded-md border">
-        <div className="space-y-1 border-b p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Globe className="size-5 text-muted-foreground" aria-hidden="true" />
-            <h2 id="mail-domain-name" className="text-base font-semibold break-all">
-              {domain.domain}
-            </h2>
-            <Badge variant="outline" className="font-normal text-muted-foreground">
+      <PageSection
+        title={
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="break-all">{domain.domain}</span>
+            <span className="label-mono font-normal text-text-muted">
               {t('domain.sharedBadge')}
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t('domain.sharedDescription', { domain: domain.domain })}
-          </p>
-        </div>
-        <dl className="grid gap-px bg-border sm:grid-cols-2">
+            </span>
+          </span>
+        }
+        description={t('domain.sharedDescription', { domain: domain.domain })}
+      >
+        <dl className="grid gap-px rounded-md border border-border-main bg-border-main sm:grid-cols-2 xl:grid-cols-4">
           <Fact
             label={t('domain.sending')}
             hint={delivering ? undefined : t('domain.providerHintLog')}
@@ -129,34 +125,25 @@ function DomainStatus({ canManage }: { canManage: boolean }) {
             {t('domain.dailySendLimitValue', { count: domain.daily_send_limit })}
           </Fact>
         </dl>
-      </section>
+      </PageSection>
 
-      <section
-        aria-labelledby="mail-domain-api"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-4"
-      >
-        <div className="min-w-0 space-y-1">
-          <h2 id="mail-domain-api" className="text-base font-semibold">
-            {t('domain.apiTitle')}
-          </h2>
-          <p className="max-w-2xl text-sm text-muted-foreground">{t('domain.apiDescription')}</p>
-        </div>
+      <SettingRow title={t('domain.apiTitle')} description={t('domain.apiDescription')}>
         <Button asChild size="sm" variant="outline">
           <Link href={ROUTES.CONSOLE.DEVELOPERS}>
             <Code2 className="size-4" aria-hidden="true" />
             {t('domain.apiOpen')}
           </Link>
         </Button>
-      </section>
-    </div>
+      </SettingRow>
+    </>
   );
 }
 
 function Fact({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="space-y-1 bg-background p-4">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{children}</dd>
+    <div className="space-y-1 bg-bg-surface px-4 py-3">
+      <dt className="label-mono text-text-muted">{label}</dt>
+      <dd className="text-sm text-text-main">{children}</dd>
       {hint ? <dd className="text-xs text-muted-foreground">{hint}</dd> : null}
     </div>
   );
@@ -172,16 +159,13 @@ function StateBadge({
   children: ReactNode;
 }) {
   return (
-    <Badge
-      variant="outline"
+    <StatusDot
+      tone={good ? 'good' : 'waiting'}
       data-testid={testId}
       data-state={good ? 'on' : 'off'}
-      className={cn(
-        'border-transparent whitespace-normal',
-        good ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-      )}
+      className="text-sm text-text-main"
     >
       {children}
-    </Badge>
+    </StatusDot>
   );
 }

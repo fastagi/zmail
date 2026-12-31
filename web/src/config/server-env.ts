@@ -28,6 +28,7 @@ const parsed = serverEnvSchema.safeParse({
   ),
   AUTH_REGISTRATION_ENABLED: process.env.AUTH_REGISTRATION_ENABLED,
   MOCK_BFF_ENABLED: process.env.MOCK_BFF_ENABLED,
+  MOCK_DEMO_INBOX: process.env.MOCK_DEMO_INBOX,
   SESSION_SECRET: process.env.SESSION_SECRET,
 });
 

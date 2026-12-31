@@ -61,28 +61,25 @@ export default function DraftsDialog({
     content = <p className="py-6 text-center text-text-muted">{t('drafts.empty')}</p>;
   } else {
     content = (
-      <ul className="-mx-2 flex flex-col">
+      <ul className="flex flex-col border-t border-border-main">
         {drafts.data.map(draft => {
           const subject = draft.subject.trim() || t('drafts.noSubject');
           const preview = draft.preview;
           return (
             <li
               key={draft.id}
-              className="group flex items-center gap-1 rounded-[9px] hover:bg-nav-hover"
+              className="flex items-center gap-1 border-b border-dashed border-border-main hover:bg-row-hover"
             >
               <button
                 type="button"
-                className="min-w-0 flex-1 rounded-[9px] px-2 py-2 text-left focus-ring"
+                className="min-w-0 flex-1 px-2 py-2.5 text-left focus-ring"
                 onClick={() => onOpenDraft(draft)}
               >
                 <span className="flex items-baseline gap-2">
                   <span className="min-w-0 flex-1 truncate font-medium text-text-main">
                     {subject}
                   </span>
-                  <time
-                    dateTime={draft.updated_at}
-                    className="shrink-0 text-xs text-text-faint tabular-nums"
-                  >
+                  <time dateTime={draft.updated_at} className="shrink-0 label-mono text-text-muted">
                     {formatter.format(new Date(draft.updated_at))}
                   </time>
                 </span>
@@ -101,6 +98,7 @@ export default function DraftsDialog({
                 variant="ghost"
                 size="sm"
                 isIcon
+                className="text-text-muted max-sm:size-10"
                 aria-label={t('drafts.delete', { subject })}
                 title={t('drafts.delete', { subject })}
                 disabled={remove.isPending && remove.variables === draft.id}

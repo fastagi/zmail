@@ -114,8 +114,8 @@ export function SnoozeMenu({
           aria-label={label}
           title={tooltip}
           className={cn(
-            'size-6 text-text-muted hover:bg-row-hover hover:text-text-main',
-            isSnoozed && 'text-amber-600 hover:text-amber-700 dark:text-amber-400'
+            'size-6 text-text-muted hover:bg-bg-surface hover:text-text-main',
+            isSnoozed && 'text-warning hover:text-warning'
           )}
           onClick={event => event.stopPropagation()}
         >
@@ -126,9 +126,9 @@ export function SnoozeMenu({
         align="end"
         side="bottom"
         onClick={event => event.stopPropagation()}
-        className="w-72 rounded-xl border-border bg-popover p-1.5 shadow-lg"
+        className="w-72 rounded-xl bg-popover p-1.5"
       >
-        <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+        <div className="flex items-center gap-2 px-2.5 label-mono py-1.5 text-text-muted">
           <Clock className="size-3.5" aria-hidden="true" />
           <span>{t('inbox.snooze.title')}</span>
         </div>
@@ -137,7 +137,7 @@ export function SnoozeMenu({
             <button
               type="button"
               onClick={handleUnsnooze}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground focus-ring hover:bg-row-hover"
             >
               <RotateCcw className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span>{t('inbox.snooze.unsnooze')}</span>
@@ -151,10 +151,10 @@ export function SnoozeMenu({
               key={preset.key}
               type="button"
               onClick={() => pickPreset(preset.date)}
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-ring"
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs focus-ring hover:bg-row-hover"
             >
               <span className="font-medium text-foreground">{preset.label}</span>
-              <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+              <span className="shrink-0 label-mono text-text-muted">
                 {formatPresetPreview(preset.date, locale, timeZone)}
               </span>
             </button>
@@ -175,7 +175,7 @@ export function SnoozeMenu({
               className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-ring"
             />
             {customError ? (
-              <p role="alert" className="text-[11px] text-destructive">
+              <p role="alert" className="text-[11px] text-error">
                 {t('inbox.snooze.customInvalid')}
               </p>
             ) : null}
@@ -200,7 +200,7 @@ export function SnoozeMenu({
           <button
             type="button"
             onClick={openCustomPicker}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground focus-ring hover:bg-row-hover"
           >
             <CalendarClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t('inbox.snooze.customToggle')}</span>

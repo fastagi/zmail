@@ -135,4 +135,3 @@ func TestSanitizeMailHTMLStyleAndControlCharEdges(t *testing.T) {
 		t.Fatalf("fragment href dropped: %q", ctrlHref)
 	}
 }
-

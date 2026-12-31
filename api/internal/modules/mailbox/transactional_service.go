@@ -75,7 +75,7 @@ func (e *FieldsError) Error() string {
 func (e *FieldsError) Unwrap() error { return e.Err }
 
 // FieldErrors exposes the wrapped sentinel and field map without coupling callers to package mailbox.
-func (e *FieldsError) FieldErrors() (error, map[string][]string) { return e.Err, e.Fields }
+func (e *FieldsError) FieldErrors() (map[string][]string, error) { return e.Fields, e.Err }
 
 // accountDirectory reads the account a member signed in with, for console test sends.
 type accountDirectory interface {

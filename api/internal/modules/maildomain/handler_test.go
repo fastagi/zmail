@@ -16,7 +16,8 @@ import (
 )
 
 type fakeMailDomainPort struct {
-	err error
+	err     error
+	preview *domain.MailDomainPreviewView
 }
 
 func (f *fakeMailDomainPort) ListMailDomainsPort(_ context.Context, _ uint) ([]*domain.MailDomain, error) {
@@ -53,6 +54,9 @@ func (f *fakeMailDomainPort) SetDefaultMailDomainPort(_ context.Context, _, id u
 func (f *fakeMailDomainPort) DeleteMailDomainPort(_ context.Context, _, _ uint) error { return f.err }
 
 func (f *fakeMailDomainPort) PreviewMailDomainPort(_ context.Context, name string) (domain.MailDomainPreviewView, error) {
+	if f.preview != nil {
+		return *f.preview, f.err
+	}
 	return domain.MailDomainPreviewView{Name: name, Apex: name, ExistingMX: []string{}, SuggestedCapability: domain.MailDomainSendReceive}, f.err
 }
 
@@ -118,22 +122,22 @@ func TestMailDomainHandlerFunctionalFlow(t *testing.T) {
 		{http.MethodGet, "/v1/mail-zones", nil},
 		{http.MethodGet, "/v1/mail-zones/5", nil},
 	} {
-		req := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
+		nextRequest := httptest.NewRequest(tc.method, tc.path, bytes.NewReader(tc.body))
 		if tc.body != nil {
-			req.Header.Set("Content-Type", "application/json")
+			nextRequest.Header.Set("Content-Type", "application/json")
 		}
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, rec.Code, rec.Body.String())
+		actionRecorder := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder, nextRequest)
+		if actionRecorder.Code != http.StatusOK {
+			t.Fatalf("%s %s: status=%d body=%s", tc.method, tc.path, actionRecorder.Code, actionRecorder.Body.String())
 		}
 	}
 
 	for _, path := range []string{"/v1/mail-domains/1", "/v1/mail-zones/5"} {
-		rec := httptest.NewRecorder()
-		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, path, nil))
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("DELETE %s: expected 204, got %d", path, rec.Code)
+		actionRecorder2 := httptest.NewRecorder()
+		engine.ServeHTTP(actionRecorder2, httptest.NewRequest(http.MethodDelete, path, nil))
+		if actionRecorder2.Code != http.StatusNoContent {
+			t.Fatalf("DELETE %s: expected 204, got %d", path, actionRecorder2.Code)
 		}
 	}
 
@@ -167,5 +171,51 @@ func TestMailDomainErrorMappingsMatchContract(t *testing.T) {
 		if got.StatusCode != tc.wantStatus || got.ErrorCode != tc.wantCode {
 			t.Errorf("Resolve(%v) = (%d, %q), want (%d, %q)", tc.err, got.StatusCode, got.ErrorCode, tc.wantStatus, tc.wantCode)
 		}
+	}
+}
+
+func TestMailDomainPreviewAnswersDNSHostAndExistingSPF(t *testing.T) {
+	port := &fakeMailDomainPort{preview: &domain.MailDomainPreviewView{
+		Name: "acme.dev", Apex: "acme.dev", ExistingMX: []string{"mx.example.net"},
+		SuggestedCapability: domain.MailDomainSendOnly, DetectedDNSProvider: "tencent_dnspod",
+		ExistingSPF: "v=spf1 include:spf.example.net ~all",
+	}}
+	engine := newMailDomainTestRouter(t, port, domain.OrganizationRoleMember)
+	body, _ := json.Marshal(map[string]any{"name": "acme.dev"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/mail-domain-previews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var envelope struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Data["detected_dns_provider"] != "tencent_dnspod" ||
+		envelope.Data["existing_spf"] != "v=spf1 include:spf.example.net ~all" ||
+		envelope.Data["has_cname_conflict"] != false {
+		t.Fatalf("preview = %v", envelope.Data)
+	}
+
+	// An unknown host and no SPF are left out rather than sent empty.
+	port.preview = &domain.MailDomainPreviewView{Name: "acme.dev", Apex: "acme.dev", ExistingMX: []string{},
+		SuggestedCapability: domain.MailDomainSendReceive}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/mail-domain-previews", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	envelope.Data = nil
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := envelope.Data["detected_dns_provider"]; ok {
+		t.Fatalf("unknown provider was sent: %v", envelope.Data)
+	}
+	if _, ok := envelope.Data["existing_spf"]; ok {
+		t.Fatalf("empty SPF was sent: %v", envelope.Data)
 	}
 }

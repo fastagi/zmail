@@ -53,6 +53,8 @@ vi.mock('@/features/organization/hooks/use-organizations', () => {
   };
 });
 vi.mock('@/features/mailbox/services/triage-service', () => ({ triageService: service }));
+const mail = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('@/features/mailbox/services/mailbox-service', () => ({ mailboxService: mail }));
 
 function setting(overrides: Partial<MailTriageSetting> = {}): MailTriageSetting {
   return {
@@ -109,6 +111,7 @@ function renderWithProviders(node: ReactNode) {
 
 beforeEach(() => {
   for (const fn of Object.values(service)) fn.mockReset();
+  mail.list.mockReset().mockResolvedValue([]);
   toast.success.mockReset();
   toast.error.mockReset();
 });
@@ -154,6 +157,22 @@ describe('organization AI triage page', () => {
     expect(screen.getByRole('switch', { name: 'Reply drafts' })).toBeChecked();
     expect(screen.getByRole('spinbutton', { name: 'Daily message cap' })).toHaveValue(200);
     expect(screen.queryByText(/never been saved/i)).not.toBeInTheDocument();
+  });
+
+  it('switches each mailbox the caller manages, and leaves out a colleague’s own', async () => {
+    service.setting.mockResolvedValue(setting({ enabled: true }));
+    service.setMailboxTriage.mockResolvedValue(undefined);
+    mail.list.mockResolvedValue([
+      mailbox(),
+      mailbox({ id: 8, address: 'ann@acme.test', type: 'personal', owner_user_id: 5, access: noAccess }),
+    ]);
+    renderWithProviders(<AiTriageAdmin />);
+
+    const toggle = await screen.findByRole('switch', { name: 'AI triage for support@acme.test' });
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByText('ann@acme.test')).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(service.setMailboxTriage).toHaveBeenCalledWith(1, 7, true));
   });
 
   it('saves every field and reports success', async () => {

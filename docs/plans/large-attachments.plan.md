@@ -61,7 +61,7 @@ delivery with `MAILBOX.INBOUND_TOO_LARGE`.
 | R8 | Providers have their own caps: Cloudflare Email Sending 25 MiB per encoded message, Amazon SES 40 MB (40 000 000 bytes) per encoded message. Each transport measures the encoded message before any network call and refuses a larger one with `transport.message_too_large` (permanent, never uploaded). Under the `cloudflare_then_ses` and `round_robin` policies the other provider is tried, as for a quota refusal. When no provider can carry it the message is stored `failed` with that failure code and the request answers `413 MAILBOX.MESSAGE_TOO_LARGE`. With Cloudflare alone the practical ceiling is about 18 MiB of files; the contract says so. |
 | R9 | One provider call gets the configured `MAILBOX_REQUEST_TIMEOUT` plus one second per MiB of request payload, still inside the request deadline (180 s by default). |
 | R10 | IMAP gateway: the count of concurrently held sources (`DefaultMaxSourceFetches`) drops from 32 to 8, which bounds held sources at 320 MiB at the 40 MiB limit without a second mechanism; the source cache stays 64 MiB. SMTP gateway: concurrent `DATA` bodies share a byte budget of 256 MiB, taken by the declared `SIZE` (the whole limit when none is declared). |
-| R11 | Migration `2026_12_31_090000_raise_mail_size_limits`: the `mail_message_sources` size CHECK goes from 5 242 880 to 41 943 040, and `mail_attachments.content` and `mail_message_sources.raw` are set to `STORAGE EXTERNAL`. No row is rewritten and no backfill is needed. |
+| R11 | Migration `2027_01_13_090000_raise_mail_size_limits`: the `mail_message_sources` size CHECK goes from 5 242 880 to 41 943 040, and `mail_attachments.content` and `mail_message_sources.raw` are set to `STORAGE EXTERNAL`. No row is rewritten and no backfill is needed. |
 | R12 | Web: `MAIL_ATTACHMENTS_MAX_BYTES` = 25 MiB, send body limit 36 MiB, attachment download limit 40 MiB (R3), the send and download routes use the 120 s upstream timeout, the browser send request has a 10 minute timeout and reports upload progress, shown as a percentage on the send control. Copy: `compose.attachHint` says 25 MB in both locales; `MAILBOX.MESSAGE_TOO_LARGE` gets its own message. |
 | R13 | Edge worker `MAX_RAW_BYTES` = 25 MiB: Cloudflare Email Routing itself refuses larger mail, and a Worker has 128 MB of memory. Edges without that cap (the signed inbound route called directly, SES inbound) may deliver up to 40 MiB. |
 | R14 | Self-host Compose: the API container default memory rises from 512 MiB to 1 GiB and sets `GOMEMLIMIT` to 800 MiB, so the garbage collector works before the container limit. |
@@ -177,7 +177,7 @@ No entity, attribute, relationship, or lifecycle changes. Values and units:
 | `MailClientMaxSubmissionBytes` | 8 388 608 | 41 943 040 | Bytes, SMTP `SIZE` |
 | `externalMailMaxMessageBytes` | 5 242 880 (shared) | 5 242 880 (own constant) | Bytes, one synced external message |
 
-**Migration `2026_12_31_090000_raise_mail_size_limits`** (owner: `mailbox`).
+**Migration `2027_01_13_090000_raise_mail_size_limits`** (owner: `mailbox`).
 
 - Up: drop `chk_mail_message_sources_size` and add it again as
   `CHECK (size = octet_length(raw) AND size BETWEEN 1 AND 41943040)`. Validation reads only the

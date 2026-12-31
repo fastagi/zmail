@@ -2,7 +2,6 @@
 
 import { ArrowLeft } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import { useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
 import type {
   MailBroadcast,
@@ -140,21 +140,20 @@ export function StatusBadge({
   // A test wave waiting out its observation window continues on its own; it is not a pause.
   const waiting = status === 'paused' && broadcast.stop_reason === 'test_wave_complete';
   return (
-    <Badge
-      variant={
+    <StatusDot
+      pulse={status === 'sending'}
+      tone={
         status === 'sending' || status === 'scheduled' || waiting
-          ? 'default'
+          ? 'live'
           : status === 'paused'
-            ? 'outline'
-            : 'secondary'
+            ? 'waiting'
+            : status === 'sent'
+              ? 'good'
+              : 'quiet'
       }
-      className="gap-1.5"
     >
-      {status === 'sending' ? (
-        <span className="size-1.5 rounded-full bg-current animate-pulse" aria-hidden="true" />
-      ) : null}
       {t(waiting ? 'broadcasts.statusWaitingTestWave' : statusKey[status])}
-    </Badge>
+    </StatusDot>
   );
 }
 
@@ -166,19 +165,16 @@ export function Progress({ broadcast }: { broadcast: MailBroadcast }) {
   return (
     <div className="min-w-32 space-y-1">
       <div
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        className="h-1 overflow-hidden bg-border-main"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={counts.total}
         aria-valuenow={done}
         aria-label={t('broadcasts.progress')}
       >
-        <div
-          className="h-full bg-primary transition-all duration-500 ease-out"
-          style={{ width: `${(done / counts.total) * 100}%` }}
-        />
+        <div className="h-full bg-block" style={{ width: `${(done / counts.total) * 100}%` }} />
       </div>
-      <span className="text-xs text-muted-foreground">
+      <span className="label-mono text-text-muted">
         {t('broadcasts.progressValue', { sent: counts.sent, total: counts.total })}
         {counts.failed > 0 ? (
           <span className="text-error">
@@ -217,6 +213,7 @@ export function BackButton({ onBack }: { onBack: () => void }) {
       type="button"
       size="sm"
       variant="ghost"
+      className="-ml-2 w-fit text-text-subtle"
       icon={<ArrowLeft className="size-4" />}
       onClick={onBack}
     >

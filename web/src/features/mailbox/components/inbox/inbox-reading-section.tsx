@@ -12,6 +12,18 @@ import type { InboxItem, MailMessage, Mailbox } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
+// "Today" shows only while AI triage is on and nothing is open, so it loads on demand.
+const InboxTodayBoard = lazy(async () => ({
+  default: (await import('@/features/mailbox/components/inbox/inbox-today-board')).InboxTodayBoard,
+}));
+
+/** What the empty pane needs to show "Today" instead of the placeholder. */
+export interface InboxTodayProps {
+  organizationId: number;
+  onOpen: (item: InboxItem) => void;
+  onAsk: () => void;
+}
+
 // The reading pane, with the thread and message readers, loads when a row first opens.
 const InboxReadingPane = lazy(async () => ({
   default: (await import('@/features/mailbox/components/inbox-reading-pane')).InboxReadingPane,
@@ -30,6 +42,7 @@ export function InboxReadingSection({
   triageMenuOpen,
   onTriageMenuOpenChange,
   onUseTriageDraft,
+  today = null,
 }: {
   openItem: InboxItem | null;
   openMailbox: Mailbox | null;
@@ -43,6 +56,7 @@ export function InboxReadingSection({
   triageMenuOpen: boolean;
   onTriageMenuOpenChange: (open: boolean) => void;
   onUseTriageDraft: (message: MailMessage, body: string) => void;
+  today?: InboxTodayProps | null;
 }) {
   const t = useT('mailbox');
   return (
@@ -50,8 +64,7 @@ export function InboxReadingSection({
       aria-label={t('inbox.readingPane')}
       data-reading-pane=""
       className={cn(
-        'my-2.5 mr-2.5 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface max-md:ml-2.5',
-        'lg:rounded-l-none lg:border-l-0',
+        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg-surface',
         !openItem && 'max-lg:hidden'
       )}
     >
@@ -81,13 +94,21 @@ export function InboxReadingSection({
             />
           </MailTimeZoneContext>
         </Suspense>
-      ) : (
-        <div className="flex h-full min-h-48 flex-col items-center justify-center gap-5 px-6 text-center">
-          <span
-            aria-hidden="true"
-            className="h-28 w-40 bg-[url('/inbox-letters.svg')] bg-contain bg-center bg-no-repeat motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300 dark:brightness-75"
+      ) : today ? (
+        <Suspense fallback={<ReaderSkeleton />}>
+          <InboxTodayBoard
+            organizationId={today.organizationId}
+            timeZone={timeZone}
+            onOpen={today.onOpen}
+            onAsk={today.onAsk}
           />
-          <p className="text-sm text-text-muted">{t('list.readerEmpty')}</p>
+        </Suspense>
+      ) : (
+        <div className="relative flex h-full min-h-48 items-center justify-center px-6 text-center">
+          <div aria-hidden="true" className="dot-grid absolute inset-0 opacity-50" />
+          <p className="relative bg-bg-surface px-3 py-1.5 text-sm text-text-muted">
+            {t('list.readerEmpty')}
+          </p>
         </div>
       )}
     </section>

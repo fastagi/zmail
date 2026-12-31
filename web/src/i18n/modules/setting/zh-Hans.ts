@@ -2,13 +2,9 @@ import type { LocaleMessageShape } from '../../locale-message-shape';
 import type { SettingMessages } from './en-US';
 
 const messages = {
-  user: {
-    title: '个人偏好',
-    description: '当前账户使用的语言区域和时区。',
-  },
   organization: {
-    title: '组织偏好',
-    description: '当前组织使用的默认语言区域。',
+    title: '团队偏好',
+    description: '这个团队的默认语言。',
   },
   fields: {
     locale: '语言区域',

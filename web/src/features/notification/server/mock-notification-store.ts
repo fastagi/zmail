@@ -226,7 +226,7 @@ function stateFor(user: AuthUser): MockNotificationState {
         kind: 'starter.notification_ready',
         title: 'Notification starter ready',
         body: 'In-app records, preferences, and durable email delivery are connected.',
-        action_url: '/console/settings',
+        action_url: '/console/account/notifications',
         is_read: false,
         read_at: null,
         created_at: '2026-07-15T14:20:00Z',

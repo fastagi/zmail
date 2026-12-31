@@ -43,9 +43,10 @@ downstream apps that add browser-visible settings must extend the schema, types,
 
 ## UI Ownership
 
-`/console/settings` always contains the real API key workflow. When `setting` is selected it also
-contains current-user locale and IANA timezone controls. Organization pages add one locale tab;
-members can read it and owner/admin roles can mutate it.
+`/console/account/preferences` owns the language, appearance, and, when `setting` is selected, the
+current user's IANA time zone; choosing a language also stores it as the user's locale. Organization
+pages add one locale control; members can read it and owner/admin roles can mutate it.
+`/console/settings` only redirects old `?tab=` links to the account pages and the API keys.
 
 The old placeholder controls for company URL, support email, dark mode, SMS, browser push, 2FA, and
 session timeout were removed because no durable owner implemented them. Notification channel

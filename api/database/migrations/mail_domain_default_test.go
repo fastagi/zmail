@@ -34,6 +34,7 @@ func TestMailDomainDefaultConstraints(t *testing.T) {
 func TestMailDomainDefaultUpDown(t *testing.T) {
 	db, _ := mailClientFixture(t)
 	migrated := dumpSchema(t, db)
+	require.NoError(t, (&addMailSESConnections{}).Down(db))
 	require.NoError(t, (&addMailDomainOwnDNS{}).Down(db))
 	require.NoError(t, (&addMailDomainDefault{}).Down(db))
 	rolledBack := dumpSchema(t, db)
@@ -41,5 +42,6 @@ func TestMailDomainDefaultUpDown(t *testing.T) {
 	assert.NotContains(t, rolledBack, "idx_mail_domains_default")
 	require.NoError(t, (&addMailDomainDefault{}).Up(db))
 	require.NoError(t, (&addMailDomainOwnDNS{}).Up(db))
+	require.NoError(t, (&addMailSESConnections{}).Up(db))
 	assert.Equal(t, migrated, dumpSchema(t, db), "up after down must leave the golden schema")
 }

@@ -1,0 +1,69 @@
+import type { ComponentProps, ReactNode } from 'react';
+import Link from 'next/link';
+
+import { cn } from '@/utils';
+
+/** One row of the console's sidebar: an icon, a name, and an optional count. */
+export function NavRow({
+  active,
+  icon,
+  count,
+  children,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Link>, 'children'> & {
+  active: boolean;
+  icon: ReactNode;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] transition-colors duration-150 focus-ring focus-inset motion-reduce:transition-none',
+        active
+          ? 'bg-block font-medium text-block-ink'
+          : 'text-text-subtle hover:bg-nav-hover hover:text-text-main',
+        className
+      )}
+      {...props}
+    >
+      <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {count ? (
+        <span
+          aria-hidden="true"
+          className={cn('font-mono text-[11.5px] font-normal tabular-nums', !active && 'text-text-muted')}
+        >
+          {count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** A titled run of rows. */
+export function NavGroup({
+  title,
+  hint,
+  children,
+}: {
+  title?: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div role={title ? 'group' : undefined} aria-label={title}>
+      {title ? (
+        <p className="label-mono flex justify-between gap-2 px-2.5 pb-1.5 text-text-muted">
+          <span className="truncate">{title}</span>
+          {hint ? <span>{hint}</span> : null}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-px">{children}</div>
+    </div>
+  );
+}

@@ -19,7 +19,7 @@ type platformAccountRow struct {
 }
 
 func (row *platformAccountRow) toDomain() *domain.PlatformAccount {
-	account := row.PlatformAccountPO.ToDomain()
+	account := row.ToDomain()
 	if row.MailboxAddress != nil {
 		account.MailboxAddress = *row.MailboxAddress
 	}

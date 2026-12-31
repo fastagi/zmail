@@ -28,6 +28,8 @@ export {
   deleteMailDnsRecordRoute,
   getCloudflareConnectionRoute,
   changeCloudflareConnectionRoute,
+  getSESConnectionRoute,
+  changeSESConnectionRoute,
 } from './domain-route';
 export {
   listMailboxesRoute,
@@ -130,6 +132,11 @@ export {
   updateMailMessageTriageRoute,
   createMailReplyDraftRoute,
 } from './triage-route';
+export {
+  createMailSummaryRoute,
+  createMailTranslationRoute,
+  createMailTextRewriteRoute,
+} from './assist-route';
 export {
   listExternalMailConnectorsRoute,
   listExternalMailConnectionsRoute,

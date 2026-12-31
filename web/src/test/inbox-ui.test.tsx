@@ -9,10 +9,6 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MailboxesRoute } from '@/features/mailbox/components/mailboxes-route';
-import {
-  DEFAULT_WORKSPACE_MODE,
-  useWorkspaceModeStore,
-} from '@/features/mailbox/stores/workspace-mode';
 import { markInboxRowRead } from '@/features/mailbox/hooks/use-inbox';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
 import { mailboxKeys } from '@/features/mailbox/hooks/use-mailbox';
@@ -39,7 +35,7 @@ beforeAll(async () => {
     import('@/features/mailbox/components/external-connect-dialog'),
     import('@/features/mailbox/components/external-reconnect-banner'),
     import('@/features/mailbox/components/connected-mailboxes-dialog'),
-    import('@/features/mailbox/components/inbox-sidebar-connected'),
+    import('@/features/mailbox/components/inbox-picker-connected'),
   ]);
 });
 
@@ -101,14 +97,23 @@ const state = vi.hoisted(() => {
   };
 });
 
-/** A router whose `replace` changes the URL the page reads, as the real one does. */
+/**
+ * A router whose `replace` changes the URL the page reads, as the real one does. With `deferred`,
+ * the URL changes after the current task, as in Next.js, where history updates once React commits.
+ */
 const navigation = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+  const state = { deferred: false };
+  const apply = (url: string) => {
+    window.history.replaceState(null, '', url);
+    for (const listener of listeners) listener();
+  };
   return {
     listeners,
+    state,
     replace: vi.fn((url: string) => {
-      window.history.replaceState(null, '', url);
-      for (const listener of listeners) listener();
+      if (state.deferred) setTimeout(() => apply(url), 0);
+      else apply(url);
     }),
   };
 });
@@ -142,6 +147,7 @@ vi.mock('@/features/organization/hooks/use-organizations', () => ({
   useOrganizations: () => state.organizations,
   useOrganizationMembers: () => state.members,
   useCreateOrganization: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }),
+  useEnsurePersonalOrganization: () => ({ mutate: vi.fn(), isPending: false, isIdle: true }),
 }));
 vi.mock('@/config/features', async importOriginal => {
   const original = await importOriginal<typeof import('@/config/features')>();
@@ -263,6 +269,7 @@ describe('unified inbox', () => {
     toast.success.mockReset();
     toast.error.mockReset();
     navigation.replace.mockClear();
+    navigation.state.deferred = false;
     window.localStorage.clear();
     window.history.replaceState(null, '', '/console/mailboxes');
     // Every test runs in UTC unless it names another zone, whatever the machine's zone.
@@ -349,10 +356,10 @@ describe('unified inbox', () => {
     expect(rowButton('Launch plan')).toHaveTextContent('(3)');
     expect(rowButton('Launch plan')).toHaveTextContent('Are we ready');
     // The sidebar lists the views and the readable mailboxes with the caller's counts.
-    expect(viewButton(/^All mail/u)).toHaveAccessibleName('All mail: 4 unread');
-    expect(viewButton(/^All mail/u)).toHaveAttribute('aria-current', 'page');
+    expect(viewButton(/^Inbox/u)).toHaveAccessibleName('Inbox: 4 unread');
+    expect(viewButton(/^Inbox/u)).toHaveAttribute('aria-current', 'page');
     expect(viewButton(/^Today/u)).toHaveAccessibleName('Today: 5');
-    expect(viewButton(/^Pending/u)).toHaveAccessibleName('Pending: 1');
+    expect(viewButton(/^Starred/u)).toHaveAccessibleName('Starred: 1');
     expect(mailboxButton(/^sales@/u)).toHaveAccessibleName('sales@mail.example.com: 3 unread');
     unmount();
 
@@ -361,6 +368,15 @@ describe('unified inbox', () => {
     // The mailbox workspace loads on demand.
     expect(await screen.findByTestId('mailbox-workspace')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Inbox' })).not.toBeInTheDocument();
+  });
+
+  it('a view chosen from the title changes the address once', () => {
+    renderRoute();
+    const button = viewButton(/^Today/u);
+    navigation.replace.mockClear();
+    fireEvent.click(button);
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('today');
   });
 
   it('hides every external mailbox control while the instance lists no connector', () => {
@@ -396,7 +412,7 @@ describe('unified inbox', () => {
     const team = groupsNav();
     expect(within(team).getByText('Team mailboxes')).toBeInTheDocument();
     expect(within(team).queryByText(/gmail\.com|outlook\.com/u)).not.toBeInTheDocument();
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const active = within(mine).getByRole('button', {
       name: 'me@gmail.com, Gmail, Syncing',
     });
@@ -413,7 +429,9 @@ describe('unified inbox', () => {
     expect(new URLSearchParams(window.location.search).get('box')).toBe('41');
 
     // "Add external mailbox" opens the connect dialog with the instance's connectors.
-    fireEvent.click(within(mine).getByRole('button', { name: 'Add external mailbox' }));
+    fireEvent.click(
+      within((await connectedNavs())[0]!).getByRole('button', { name: 'Add external mailbox' })
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Add an external mailbox' });
     expect(within(dialog).getByRole('button', { name: 'Gmail' })).toBeEnabled();
   });
@@ -428,7 +446,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const row = within(mine).getByRole('button', { name: /old@outlook\.com/u });
     expect(row.querySelector('[data-status-dot]')).toBeNull();
     expect(within(mine).queryByRole('button', { name: 'Add external mailbox' })).toBeNull();
@@ -446,7 +464,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const row = within(mine).getByRole('button', { name: 'me@gmail.com, Gmail, Disconnected' });
     expect(row.querySelector('[data-status-dot="revoked"]')).toHaveClass('bg-text-faint');
     expect(within(mine).queryByRole('button', { name: 'Add external mailbox' })).toBeNull();
@@ -481,7 +499,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const rows = within(mine)
       .getAllByRole('button')
       .filter(button => button.hasAttribute('data-connected-mailbox'));
@@ -502,7 +520,7 @@ describe('unified inbox', () => {
     expect(within(mine).queryByText('purged@gmail.com')).not.toBeInTheDocument();
   });
 
-  it('returns focus to the sidebar control that opened the external mailbox dialogs', async () => {
+  it('returns focus to the mailbox picker after the external mailbox dialogs', async () => {
     state.connectors.data = [{ id: 'gmail', auth_kind: 'oauth2', capabilities: { read: true } }];
     state.mailboxes.data = [mailbox(1, 'hello'), externalMailbox(41, 'me@gmail.com')];
     state.connections.data = [
@@ -510,7 +528,7 @@ describe('unified inbox', () => {
     ];
     renderRoute();
 
-    const mine = (await screen.findAllByRole('navigation', { name: 'Connected by me' }))[0];
+    const mine = (await connectedNavs())[0];
     const add = within(mine).getByRole('button', { name: 'Add external mailbox' });
     add.focus();
     fireEvent.click(add);
@@ -518,10 +536,12 @@ describe('unified inbox', () => {
     await waitFor(() => expect(connect).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(connect, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(add).toHaveFocus());
+    await waitFor(() => expect(pickerButton()).toHaveFocus());
 
     // Manage, then Add inside it: closing the connect dialog goes back to the manage control.
-    const manage = within(mine).getByRole('button', { name: 'Manage connected mailboxes' });
+    const manage = within((await connectedNavs())[0]!).getByRole('button', {
+      name: 'Manage connected mailboxes',
+    });
     manage.focus();
     fireEvent.click(manage);
     const list = await screen.findByRole('dialog', { name: 'Connected mailboxes' });
@@ -533,7 +553,7 @@ describe('unified inbox', () => {
     await waitFor(() => expect(again).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(again, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(manage).toHaveFocus());
+    await waitFor(() => expect(pickerButton()).toHaveFocus());
   });
 
   it('shows a one-time reconnect notice for a connection that lost its grant', async () => {
@@ -566,7 +586,7 @@ describe('unified inbox', () => {
     expect(screen.queryByText('Your Gmail account needs reconnecting')).not.toBeInTheDocument();
     unmount();
     renderRoute();
-    await screen.findAllByRole('navigation', { name: 'Connected by me' });
+    await connectedNavs();
     expect(screen.queryByText('Your Gmail account needs reconnecting')).not.toBeInTheDocument();
   });
 
@@ -621,7 +641,7 @@ describe('unified inbox', () => {
     const notice = await screen.findByText('Your IMAP account needs reconnecting');
     const banner = notice.closest('[role="status"]') as HTMLElement;
     expect(banner).toHaveTextContent(
-      'This provider is no longer enabled in your organization, so it cannot be reconnected.'
+      'This provider is no longer enabled in your team, so it cannot be reconnected.'
     );
     expect(within(banner).queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(state.begin.begin).not.toHaveBeenCalled();
@@ -849,20 +869,15 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('button', { name: 'Manage mailboxes' })).not.toBeInTheDocument();
   });
 
-  it('shows the MailMaster-style personal empty state when Personal Mode has 0 mailboxes', () => {
+  it('asks to connect an account while the personal space has none', () => {
     state.mailboxes.data = [];
+    state.organizations.data = page([{ ...organization('owner'), kind: 'personal' }]);
     state.connectors.data = [{ id: 'gmail', auth_kind: 'oauth2', capabilities: { read: true } }];
-    useWorkspaceModeStore.getState().setMode('personal');
-    const { unmount } = renderRoute();
-    try {
+    renderRoute();
       expect(screen.getByText('Connect your personal mailboxes')).toBeInTheDocument();
       expect(screen.getByText(/Gmail, Outlook, 163, QQ, iCloud/u)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add external mailbox' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Manage mailboxes' })).not.toBeInTheDocument();
-    } finally {
-      unmount();
-      useWorkspaceModeStore.getState().setMode(DEFAULT_WORKSPACE_MODE);
-    }
   });
 
   it('opens mailbox creation at once for a team just created', async () => {
@@ -948,6 +963,121 @@ describe('unified inbox', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('groups the reader toolbar: Archive and Delete first, then the replies', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Conversation actions' });
+    const names = within(toolbar)
+      .getAllByRole('button')
+      .map(button => button.getAttribute('aria-label') ?? button.textContent?.trim());
+    const at = (label: RegExp) => names.findIndex(name => label.test(name ?? ''));
+    expect(at(/^Archive/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Delete|^Move to trash/u)).toBeLessThan(at(/^Reply(?! all)/u));
+    expect(at(/^Reply all/u)).toBeLessThan(at(/^Forward/u));
+  });
+
+  it('labels the subject with its mailbox after it, like a thread label', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Launch plan' });
+    expect(heading.nextElementSibling).toHaveTextContent(/^To /u);
+  });
+
+  it('lifts the one-time code of a sign-in mail into a card above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Your sign-in code' }),
+        text_body: 'Your verification code is 482913. It expires in 10 minutes.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const card = await screen.findByRole('region', { name: 'Verification code' });
+    expect(within(card).getByRole('button', { name: '482913' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+  });
+
+  it('shows no code card on ordinary mail', async () => {
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+    expect((await screen.findAllByText('Are we ready for Monday?')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: 'Verification code' })).toBeNull();
+  });
+
+  it('puts the amount and the due date of a mail in chips above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Invoice #2041' }),
+        text_body: 'Your total is $4,821.00, due Friday, Dec 12.',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const facts = await screen.findByRole('list', { name: 'Key facts' });
+    expect(facts).toHaveTextContent('DueFriday, Dec 12');
+    expect(facts).toHaveTextContent('Amount$4,821.00');
+  });
+
+  it("offers a newsletter's unsubscribe link above the body", async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Weekly digest' }),
+        text_body: 'This week in launches.\nUnsubscribe: https://news.example.com/leave?u=1',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Unsubscribe' });
+    expect(link).toHaveAttribute('href', 'https://news.example.com/leave?u=1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('offers a one-click tracking link for a shipping notice', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Your order has shipped' }),
+        text_body: 'Good news.\nTracking number: 1Z999AA10123456784',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Track package' });
+    expect(link).toHaveAttribute('href', 'https://www.ups.com/track?tracknum=1Z999AA10123456784');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('1Z999AA10123456784')).toBeInTheDocument();
+  });
+
+  it('lifts a meeting link into a join button above the body', async () => {
+    state.thread.data = [
+      {
+        ...message({ id: 31, thread_id: 30, subject: 'Weekly sync' }),
+        text_body: 'Agenda below.\nJoin: https://meet.google.com/abc-defg-hij\nThanks',
+      },
+    ];
+    window.history.replaceState(null, '', '/console/mailboxes?open=31');
+    renderRoute();
+    await readingPaneLoaded();
+
+    const link = await screen.findByRole('link', { name: 'Join Google Meet meeting' });
+    expect(link).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('a loading mail shows the subject, sender, and body skeleton in the article column', async () => {
     state.thread.data = undefined;
     state.thread.isPending = true;
@@ -957,7 +1087,7 @@ describe('unified inbox', () => {
 
     const skeleton = container.querySelector('[data-reader-skeleton]');
     expect(skeleton).not.toBeNull();
-    expect(skeleton).toHaveClass('max-w-[640px]');
+    expect(skeleton).toHaveClass('max-w-[760px]');
     expect(screen.queryByRole('heading', { level: 2, name: 'Launch plan' })).toBeNull();
   });
 
@@ -1204,13 +1334,17 @@ describe('unified inbox', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-22T10:00:00Z') });
     try {
       renderRoute();
-      const menu = screen.getByRole('combobox', { name: 'Date' });
-      chooseOption(menu, 'Past week');
+      const chooseDate = (name: string) => {
+        fireEvent.keyDown(screen.getByRole('button', { name: /^Date/u }), { key: 'Enter' });
+        fireEvent.click(screen.getByRole('menuitemradio', { name }));
+      };
+      chooseDate('Past week');
+      expect(screen.getByRole('button', { name: 'Date: Past week' })).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).get('date')).toBe('week');
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', since: '2026-11-16', tz: 'UTC' });
-      chooseOption(menu, 'Older than a year');
+      chooseDate('Older than a year');
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', until: '2025-11-22', tz: 'UTC' });
-      chooseOption(menu, 'Any time');
+      chooseDate('Any time');
       expect(new URLSearchParams(window.location.search).get('date')).toBeNull();
       expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', group: 'thread', tz: 'UTC' });
     } finally {
@@ -1218,7 +1352,7 @@ describe('unified inbox', () => {
     }
   });
 
-  it('search requests view=all with q and shows the too-broad notice on 422', () => {
+  it('search requests view=all with q and shows the too-broad notice on 422', async () => {
     window.history.replaceState(null, '', '/console/mailboxes?view=today');
     state.reject = filters =>
       filters.q === 'x' ? new ApiError('broad', ApiErrorCode.MAILBOX_SEARCH_TOO_BROAD, 422) : null;
@@ -1228,8 +1362,8 @@ describe('unified inbox', () => {
     fireEvent.change(search, { target: { value: '  x ' } });
     fireEvent.submit(search);
 
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('x'));
     const params = new URLSearchParams(window.location.search);
-    expect(params.get('q')).toBe('x');
     expect(params.get('view')).toBeNull();
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', q: 'x', tz: 'UTC' });
     expect(
@@ -1242,6 +1376,22 @@ describe('unified inbox', () => {
     // Clearing the field lists the view again.
     fireEvent.change(search, { target: { value: '' } });
     expect(new URLSearchParams(window.location.search).get('q')).toBeNull();
+  });
+
+  it('a search that sets filters keeps them all when the router commits later', async () => {
+    navigation.state.deferred = true;
+    renderRoute();
+
+    const search = screen.getByRole('searchbox', { name: 'Search all mail' });
+    fireEvent.change(search, { target: { value: 'unread from northwind this month' } });
+    fireEvent.submit(search);
+
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get('q')).toBe('northwind')
+    );
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('tab')).toBe('unread');
+    expect(params.get('date')).toBe('month');
   });
 
   it('box narrowing links to the mailbox workspace', () => {
@@ -1257,9 +1407,7 @@ describe('unified inbox', () => {
       tz: 'UTC',
     });
     expect(mailboxButton(/^sales@/u)).toHaveAttribute('aria-current', 'page');
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'sales@mail.example.com' })
-    ).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('sales@mail.example.com');
     expect(screen.getByRole('link', { name: 'Open in mailbox' })).toHaveAttribute(
       'href',
       '/console/mailboxes?org=1&mailbox=2'
@@ -1283,7 +1431,7 @@ describe('unified inbox', () => {
     renderRoute();
 
     expect(state.inboxCalls.at(-1)).toEqual({ view: 'all', group: 'thread', tz: 'UTC' });
-    expect(viewButton(/^All mail/u)).toHaveAttribute('aria-current', 'page');
+    expect(viewButton(/^Inbox/u)).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('tab', { name: /^All/u })).toHaveAttribute('aria-selected', 'true');
     expect(rowButton('Launch plan')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -1376,7 +1524,7 @@ describe('unified inbox', () => {
       'true'
     );
     expect(mailboxButton(/^sales@/u)).toHaveAccessibleName('sales@mail.example.com: 3 unread');
-    expect(screen.getByRole('heading', { level: 1, name: 'Agency' })).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('Agency');
 
     // A mailbox of the role narrows to that mailbox instead.
     fireEvent.click(mailboxButton(/^sales@/u));
@@ -1389,7 +1537,7 @@ describe('unified inbox', () => {
     expect([params.get('box'), params.get('role')]).toEqual([null, 'none']);
     expect(state.inboxCalls.at(-1)).toMatchObject({ roleId: 'none' });
     expect(mailboxButton(/^ops@/u)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Ungrouped' })).toBeInTheDocument();
+    expect(pickerButton()).toHaveTextContent('Ungrouped');
   });
 
   it('choosing a role or a mailbox drops the search', () => {
@@ -1487,7 +1635,7 @@ describe('unified inbox', () => {
       fireEvent.click(within(form).getByRole('button', { name: 'Add role' }));
     });
     expect(within(form).getByRole('alert')).toHaveTextContent(
-      'This organization has 50 roles. Delete one to create another.'
+      'This team has 50 roles. Delete one to create another.'
     );
     expect(name).not.toHaveAttribute('aria-invalid', 'true');
 
@@ -1635,8 +1783,6 @@ describe('unified inbox', () => {
     // No lone "Ungrouped" folder to open first: every mailbox is one click away.
     expect(groupNames()).toEqual([]);
     expect(within(groupsNav()).getByText('Mailboxes')).toBeInTheDocument();
-    expect(screen.getByText('2 mailboxes')).toBeInTheDocument();
-    expect(screen.queryByText(/0 roles/u)).toBeNull();
     expect(mailboxButton(/^hello@/u)).toBeInTheDocument();
     fireEvent.click(mailboxButton(/^sales@/u));
     expect(new URLSearchParams(window.location.search).get('box')).toBe('2');
@@ -1670,9 +1816,10 @@ describe('unified inbox', () => {
   it('quota card shows own stats to members and the organization limit only to admins', () => {
     const { unmount } = renderRoute();
 
+    openPicker();
     let card = screen.getByRole('region', { name: 'Sent today' });
     expect(card).toHaveTextContent('Mailboxes you can see: sent 7 · failed 1 (UTC day)');
-    expect(card).toHaveTextContent('Organization limit 200 / rolling 24 hours');
+    expect(card).toHaveTextContent('Team limit 200 / rolling 24 hours');
     // No progress bar, no breakdown, and nothing queued.
     expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
     expect(within(card).queryByRole('link')).not.toBeInTheDocument();
@@ -1680,6 +1827,7 @@ describe('unified inbox', () => {
 
     state.organizations.data = page([organization('member')]);
     renderRoute();
+    openPicker();
     card = screen.getByRole('region', { name: 'Sent today' });
     expect(card).toHaveTextContent('Mailboxes you can see: sent 7 · failed 1 (UTC day)');
     expect(card).not.toHaveTextContent('Organization limit');
@@ -1690,6 +1838,7 @@ describe('unified inbox', () => {
     state.counts.data = counts({ sent_waiting: 3 });
     renderRoute();
 
+    openPicker();
     const card = screen.getByRole('region', { name: 'Sent today' });
     const queued = within(card).getByRole('link', { name: 'Limit reached, queued' });
     expect(new URL(queued.getAttribute('href') ?? '', 'http://x').searchParams.get('view')).toBe(
@@ -1915,12 +2064,20 @@ describe('inbox keyboard shortcuts', () => {
       message_ids: [12],
       placement: 'archive',
     });
-    // k moves back up; the arrow keys do the same as j and k.
+    // k moves back up. The arrow keys outside the list stay the browser's, to scroll the reader.
     window.history.replaceState(null, '', '/console/mailboxes?open=12');
     press('k');
     expect(openParam()).toBe('31');
-    press('ArrowDown');
-    expect(openParam()).toBe('12');
+    const arrow = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      document.body.dispatchEvent(arrow);
+    });
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(openParam()).toBe('31');
   });
 
   it('e e archives two rows in a row without waiting for the first answer', async () => {
@@ -2125,7 +2282,7 @@ describe('inbox keyboard shortcuts', () => {
       press('c');
       expect(await screen.findByLabelText('Message')).toHaveValue('\n\n-- \nBest,\nAda');
       toast.success.mockReset();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
       expect(toast.success).not.toHaveBeenCalled();
     } finally {
@@ -2152,6 +2309,16 @@ describe('inbox keyboard shortcuts', () => {
     }
   });
 
+  it('a new message opens docked beside the inbox, like a reply', async () => {
+    renderRoute();
+
+    press('c');
+    const subject = await screen.findByLabelText('Subject');
+    expect(subject.closest('[data-compose-mode]')).toHaveAttribute('data-compose-mode', 'docked');
+    // The list stays on the page while the member writes.
+    expect(screen.getByRole('searchbox', { name: 'Search all mail' })).toBeInTheDocument();
+  });
+
   it('closing the compose dialog keeps what was written as a draft, without asking', async () => {
     renderRoute();
 
@@ -2159,7 +2326,7 @@ describe('inbox keyboard shortcuts', () => {
     const subject = await screen.findByLabelText('Subject');
     fireEvent.change(subject, { target: { value: 'Quarterly numbers' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -2174,7 +2341,7 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: '' } });
     toast.success.mockReset();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(toast.success).not.toHaveBeenCalled();
     press('c');
@@ -2192,7 +2359,7 @@ describe('inbox keyboard shortcuts', () => {
       target: { files: [file] },
     });
     expect(await screen.findByText('must-stay.txt')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     expect(toast.success).toHaveBeenCalledWith(
@@ -2205,7 +2372,7 @@ describe('inbox keyboard shortcuts', () => {
 
     // Removing the file and closing forgets it.
     fireEvent.click(screen.getByRole('button', { name: 'Remove must-stay.txt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     press('c');
     expect(await screen.findByLabelText('Subject')).toHaveValue('With file');
@@ -2236,7 +2403,7 @@ describe('inbox keyboard shortcuts', () => {
         target: { files: [file] },
       });
       expect(await screen.findByText('must-stay.txt')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
       await waitFor(() =>
         expect(toast.success).toHaveBeenCalledWith(
@@ -2268,7 +2435,7 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.change(document.getElementById('mail-compose-files') as HTMLInputElement, {
       target: { files: [new File(['x'], 'lost.pdf')] },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
 
     // A reload keeps the stored draft but not the files this page held.
@@ -2281,7 +2448,7 @@ describe('inbox keyboard shortcuts', () => {
     for (let round = 0; round < 2; round += 1) {
       press('c');
       expect(await screen.findByText(reminder)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     }
 
@@ -2293,7 +2460,7 @@ describe('inbox keyboard shortcuts', () => {
     expect(screen.queryByText(reminder)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove lost.pdf' }));
     expect(screen.queryByText(reminder)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     press('c');
     await screen.findByLabelText('Subject');
@@ -2307,14 +2474,14 @@ describe('inbox keyboard shortcuts', () => {
     press('c');
     const to = await screen.findByLabelText('To');
     await waitFor(() => expect(to).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
 
     const trigger = screen.getAllByRole('button', { name: /Compose/u })[0];
     act(() => trigger.focus());
     fireEvent.click(trigger);
     await waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByLabelText('Subject')).toBeNull());
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /Compose/u })[0])
@@ -2383,7 +2550,7 @@ describe('inbox keyboard shortcuts', () => {
     });
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Plan' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Draft body' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(drafts.save).toHaveBeenCalledOnce());
     expect(drafts.save.mock.calls[0]?.[0]).toMatchObject({
       id: null,
@@ -2406,7 +2573,7 @@ describe('inbox keyboard shortcuts', () => {
     drafts.body = 'Draft body';
     first.unmount();
     renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     const list = await screen.findByRole('dialog', { name: 'Drafts' });
     fireEvent.click(within(list).getByRole('button', { name: /^Plan/u }));
     expect(await screen.findByLabelText('Message')).toHaveValue('Draft body');
@@ -2432,7 +2599,7 @@ describe('inbox keyboard shortcuts', () => {
     ];
     drafts.body = 'Old body';
     const first = renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2445,13 +2612,13 @@ describe('inbox keyboard shortcuts', () => {
     drafts.save.mockRejectedValueOnce(new Error('offline'));
     toast.success.mockClear();
     toast.error.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     expect(toast.success).not.toHaveBeenCalled();
 
     first.unmount();
     renderRoute();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2460,10 +2627,10 @@ describe('inbox keyboard shortcuts', () => {
     expect(await screen.findByLabelText('Message')).toHaveValue('Offline edit');
 
     // Once the API takes the close, its text leads again, as another device may change it.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     drafts.body = 'Edited on another device';
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Drafts: 1' }))[0]!);
+    fireEvent.click(viewButton(/^Drafts: 1$/u));
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Drafts' })).getByRole('button', {
         name: /^Plan/u,
@@ -2613,16 +2780,10 @@ describe('inbox keyboard shortcuts', () => {
     fireEvent.click(within(help).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    // The sidebar footer opens it too.
+    // The title's menu opens it too.
+    viewButton(/^Inbox/u);
     fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
-  });
-
-  it('the sidebar footer links to the developer console in the active organization', async () => {
-    renderRoute();
-    const footer = await screen.findByRole('navigation', { name: 'Mail pages' });
-    const link = within(footer).getByRole('link', { name: 'Developers' });
-    expect(link.getAttribute('href')).toMatch(/^\/console\/developers\?org=1$/u);
   });
 });
 
@@ -2677,7 +2838,7 @@ describe('command palette', () => {
 
   it('Esc puts focus back where the palette and the shortcuts dialog opened from', async () => {
     renderRoute();
-    const shortcuts = await screen.findByRole('button', { name: 'Shortcuts' });
+    const shortcuts = document.querySelector('[data-view-menu]') as HTMLElement;
     shortcuts.focus();
     press('k', shortcuts, { metaKey: true });
     const palette = await screen.findByRole('dialog', { name: 'Command palette' });
@@ -2685,7 +2846,8 @@ describe('command palette', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(shortcuts).toHaveFocus();
 
-    fireEvent.click(shortcuts);
+    viewButton(/^Inbox/u);
+    fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
     const help = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     fireEvent.keyDown(help, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -2836,12 +2998,31 @@ function openParam() {
   return new URLSearchParams(window.location.search).get('open');
 }
 
+/** The title opens the views. */
 function viewButton(name: RegExp) {
+  if (!screen.queryByRole('navigation', { name: 'Inbox views' })) {
+    fireEvent.click(document.querySelector('[data-view-menu]') as HTMLElement);
+  }
   const views = screen.getByRole('navigation', { name: 'Inbox views' });
   return within(views).getByRole('button', { name });
 }
 
+/** The button beside the title, which says which mailboxes are listed and opens them. */
+function pickerButton() {
+  return document.querySelector('[data-mailbox-picker]') as HTMLElement;
+}
+
+function openPicker() {
+  if (pickerButton().getAttribute('aria-expanded') !== 'true') fireEvent.click(pickerButton());
+}
+
+function connectedNavs() {
+  openPicker();
+  return screen.findAllByRole('navigation', { name: 'Connected by me' });
+}
+
 function groupsNav() {
+  openPicker();
   return screen.getByRole('navigation', { name: 'Roles & mailboxes' });
 }
 

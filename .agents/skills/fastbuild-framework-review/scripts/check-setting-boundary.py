@@ -370,17 +370,16 @@ def main() -> int:
     )
     require_all(
         failures,
-        "web/src/app/(protected)/(console)/console/settings/page.tsx",
+        "web/src/app/(protected)/(console)/console/account/preferences/page.tsx",
         (
             "isWebFeatureEnabled('setting')",
             "lazy(async () =>",
             "UserSettingPanel",
-            "ApiKeyPanel",
         ),
     )
     forbid_any(
         failures,
-        "web/src/app/(protected)/(console)/console/settings/page.tsx",
+        "web/src/app/(protected)/(console)/console/account/preferences/page.tsx",
         ("companyUrl", "supportEmail", "twoFactor", "sessionTimeout", "darkMode"),
     )
     require_all(

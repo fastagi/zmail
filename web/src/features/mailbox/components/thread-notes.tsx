@@ -40,8 +40,12 @@ export function ThreadNotes({
   const remove = useDeleteThreadNote(organizationId, mailboxId, threadId);
   const members = useOrganizationMembers(organizationId, query.isSuccess);
   const [draft, setDraft] = useState('');
+  const [composing, setComposing] = useState(false);
   const notes = query.data;
   if (!notes) return null;
+  // With no notes the section steps aside for the message and the reply: a viewer has nothing to
+  // read, and a sender gets a one-line entry that opens the composer.
+  if (notes.length === 0 && !canSend) return null;
 
   const names = new Map(
     (members.data?.items ?? []).map(member => [
@@ -63,27 +67,45 @@ export function ThreadNotes({
     add.mutate(body, { onSuccess: () => setDraft('') });
   };
 
+  if (notes.length === 0 && !composing && !draft && !failed) {
+    return (
+      <section aria-label={t('notes.label')} className="text-sm">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="-ml-2 text-text-muted hover:text-text-main"
+          icon={<MessageSquareText className="size-4" aria-hidden="true" />}
+          title={t('notes.hint')}
+          onClick={() => setComposing(true)}
+        >
+          {t('notes.open')}
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={t('notes.label')}
-      className="space-y-3 rounded-[8px] border border-dashed border-border bg-muted/30 p-3 text-sm"
+      className="space-y-3 text-sm"
     >
-      <header className="flex items-center gap-2">
-        <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h3 className="font-medium">{t('notes.label')}</h3>
+      <header className="label-mono flex items-center gap-2 text-text-muted">
+        <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
+        <h3>{t('notes.label')}</h3>
         {notes.length > 0 ? (
-          <span className="text-muted-foreground">{t('notes.count', { count: notes.length })}</span>
+          <span>{t('notes.count', { count: notes.length })}</span>
         ) : null}
       </header>
       {notes.length === 0 ? (
-        <p className="text-muted-foreground">{t('notes.empty')}</p>
+        composing ? null : <p className="text-muted-foreground">{t('notes.empty')}</p>
       ) : (
-        <ol className="space-y-2">
+        <ol className="divide-y divide-dashed divide-border-main border-y border-border-main">
           {notes.map(note => (
-            <li key={note.id} className="group rounded-[6px] bg-background px-3 py-2">
+            <li key={note.id} className="py-2.5">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{authorOf(note.author_user_id)}</span>
-                <time dateTime={note.created_at}>
+                <time dateTime={note.created_at} className="label-mono">
                   {format.dateTime(new Date(note.created_at), {
                     dateStyle: 'medium',
                     timeStyle: 'short',
@@ -115,12 +137,19 @@ export function ThreadNotes({
           <Textarea
             value={draft}
             rows={2}
+            // Opened from the entry line, the composer takes focus so typing can start at once.
+            autoFocus={composing && notes.length === 0}
             aria-label={t('notes.placeholder')}
             placeholder={t('notes.placeholder')}
             aria-invalid={tooLong || undefined}
             onChange={event => setDraft(event.target.value)}
             onKeyDown={event => {
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
+              // Escape on an empty composer folds it back to the entry line.
+              if (event.key === 'Escape' && !draft.trim() && notes.length === 0) {
+                event.stopPropagation();
+                setComposing(false);
+              }
             }}
           />
           <div className="flex items-center gap-2">

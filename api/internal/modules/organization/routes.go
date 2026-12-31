@@ -18,6 +18,7 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 
 		auth.GET("/organizations", h.List).Name("organizations.index")
 		auth.POST("/organizations", h.Create).Name("organizations.store")
+		auth.PUT("/organizations/personal", h.EnsurePersonal).Name("organizations.personal.ensure")
 		auth.GET("/organizations/:id", h.Get).Name("organizations.show").WhereNumber("id")
 		auth.PATCH("/organizations/:id", h.activeOnly(h.Update)).Name("organizations.update").WhereNumber("id")
 		auth.GET("/organizations/:id/members", h.ListMembers).Name("organization-members.index").WhereNumber("id")

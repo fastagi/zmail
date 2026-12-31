@@ -1,6 +1,5 @@
-export { OrganizationDirectory } from './components/organization-directory';
-export { OrganizationOverview } from './components/organization-overview';
-export { OrganizationSwitcher } from './components/organization-switcher';
+export { AccountSpaces } from './components/account-spaces';
+export { SpaceSwitcher } from './components/space-switcher';
 export {
   organizationKeys,
   useAcceptOrganizationInvitation,

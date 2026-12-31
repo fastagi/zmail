@@ -81,6 +81,9 @@ export function statusDotClassName(status: ExternalMailConnectionStatus): string
   return 'bg-text-faint';
 }
 
+/** The page a provider sign-in goes back to when it is not the inbox. */
+export type ExternalMailReturnTarget = 'accounts';
+
 /**
  * What the callback page needs to finish a sign-in, kept in session storage under the `state` the
  * provider sends back. The provider never sees it: the organization stays out of the provider URL.
@@ -92,6 +95,8 @@ export interface PendingExternalAuthorization {
   backfillDays: number | null;
   /** The connection being reconnected; null for a new binding. */
   connectionId: number | null;
+  /** Set when the sign-in started on the accounts page. */
+  returnTo?: ExternalMailReturnTarget;
 }
 
 const STORAGE_PREFIX = 'zmail.externalMailAuthorization.';
@@ -128,7 +133,13 @@ export function recallAuthorization(state: string): PendingExternalAuthorization
     ) {
       return null;
     }
-    return { organizationId, provider, backfillDays, connectionId };
+    return {
+      organizationId,
+      provider,
+      backfillDays,
+      connectionId,
+      ...(item.returnTo === 'accounts' ? { returnTo: 'accounts' as const } : {}),
+    };
   } catch {
     return null;
   }

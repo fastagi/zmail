@@ -21,9 +21,9 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-background text-foreground",
+        default: "border-border-main text-text-main",
         destructive:
-          "border-destructive/50 text-error dark:border-destructive [&>svg]:text-error",
+          "border-error/40 text-error [&>svg]:text-error",
       },
     },
     defaultVariants: {

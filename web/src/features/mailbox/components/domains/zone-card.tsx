@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Globe, ListTree, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { getMailZoneDnsRoute } from '@/constants/routes';
+import { RowMenu, StatusDot } from '@/features/mailbox/components/admin/parts';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { useDeleteMailZone } from '@/features/mailbox/hooks/use-mailbox';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
@@ -25,7 +26,6 @@ import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 /**
  * A managed zone no domain uses: its DNS can still be edited, and it can be removed from Zmail
@@ -67,50 +67,41 @@ export function ZoneCard({ zone, canManage }: { zone: MailZone; canManage: boole
   };
 
   return (
-    <article aria-labelledby={headingId} className="rounded-md border" data-zone={zone.name}>
-      <div className="flex flex-wrap items-center gap-3 border-b p-3">
-        <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
-        <h3 id={headingId} className="min-w-0 font-semibold break-all">
-          {zone.name}
-        </h3>
-        <Badge
-          variant="outline"
-          className={cn(
-            'border-transparent',
-            active ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-          )}
-        >
+    <article aria-labelledby={headingId} data-zone={zone.name}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">
+        <div className="min-w-0 flex-[1_1_240px]">
+          <h3 id={headingId} className="text-sm font-medium break-all text-text-main">
+            {zone.name}
+          </h3>
+          <p className="mt-0.5 text-[13px] text-text-muted">{t('domain.zoneUnused')}</p>
+        </div>
+        <StatusDot tone={active ? 'good' : 'waiting'}>
           {t(active ? 'domain.zoneStatusActive' : 'domain.zoneStatusPending')}
-        </Badge>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline">
+        </StatusDot>
+        <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
+          <Button asChild size="sm" variant="ghost">
             <Link href={mailOrganizationHref(getMailZoneDnsRoute(zone.id), organizationId)}>
-              <ListTree className="size-4" aria-hidden="true" />
               {t('domain.dnsRecords')}
             </Link>
           </Button>
           {canManage ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
+            <RowMenu
+              label={t('admin.moreActions', { address: zone.name })}
               disabled={remove.isPending}
-              icon={<Trash2 className="size-4" />}
-              onClick={() => setConfirmRemove(true)}
             >
-              {t('domain.zoneRemoveAction')}
-            </Button>
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirmRemove(true)}>
+                <Trash2 />
+                {t('domain.zoneRemoveAction')}
+              </DropdownMenuItem>
+            </RowMenu>
           ) : null}
         </div>
       </div>
-      <div className="space-y-3 p-3">
-        <p className="text-sm text-muted-foreground">{t('domain.zoneUnused')}</p>
-        {error ? (
-          <p role="alert" className="text-sm break-words text-error">
-            {error}
-          </p>
-        ) : null}
-      </div>
+      {error ? (
+        <p role="alert" className="pb-4 text-sm break-words text-error">
+          {error}
+        </p>
+      ) : null}
       {confirmRemove ? (
         <Dialog open onOpenChange={open => !open && !remove.isPending && setConfirmRemove(false)}>
           <DialogContent size="sm">

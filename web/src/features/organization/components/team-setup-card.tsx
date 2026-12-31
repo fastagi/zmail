@@ -11,14 +11,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ROUTES } from '@/constants/routes';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
-import { useWorkspaceModeStore } from '@/features/mailbox/stores/workspace-mode';
-import { useCreateOrganization } from '@/features/organization/hooks/use-organizations';
+import {
+  useCreateOrganization,
+  useEnsurePersonalOrganization,
+} from '@/features/organization/hooks/use-organizations';
 import { createOrganizationSchema } from '@/features/organization/schemas';
 import type { Organization } from '@/features/organization/types';
 import {
   hasOrganizationFieldError,
   resolveOrganizationErrorKey,
 } from '@/features/organization/utils/organization-error';
+import { spaceHref } from '@/features/organization/utils/space-href';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
 
@@ -27,22 +30,16 @@ const ClaimPublicMailboxCard = lazy(async () => ({
     .ClaimPublicMailboxCard,
 }));
 
-function SimplePersonalModeHero({
-  onStart,
-  isPending,
-}: {
-  onStart: () => void;
-  isPending: boolean;
-}) {
+function SimplePersonalHero({ onStart, isPending }: { onStart: () => void; isPending: boolean }) {
   const t = useT('organization');
   return (
-    <div className="rounded-lg border border-primary/25 bg-primary/5 p-4 sm:p-5">
+    <div className="border-b border-border-main pb-6">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-strong text-text-main">
           <Mail className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-base font-semibold text-foreground">{t('setup.personalTitle')}</h2>
+          <h2 className="text-[17px] leading-6 font-medium tracking-[-0.02em] text-foreground">{t('setup.personalTitle')}</h2>
           <p className="text-sm text-muted-foreground">{t('setup.personalDescription')}</p>
           <div className="pt-2">
             <Button type="button" onClick={onStart} loading={isPending}>
@@ -69,7 +66,7 @@ function QueryAwarePersonalHero({
 
   if (canClaim && options.data) {
     return (
-      <Suspense fallback={<SimplePersonalModeHero onStart={onStart} isPending={isPending} />}>
+      <Suspense fallback={<SimplePersonalHero onStart={onStart} isPending={isPending} />}>
         <ClaimPublicMailboxCard
           options={options.data}
           variant="hero"
@@ -80,7 +77,7 @@ function QueryAwarePersonalHero({
     );
   }
 
-  return <SimplePersonalModeHero onStart={onStart} isPending={isPending} />;
+  return <SimplePersonalHero onStart={onStart} isPending={isPending} />;
 }
 
 /**
@@ -92,51 +89,34 @@ export function TeamSetupCard({ className }: { className?: string }) {
   const titleId = useId();
   const router = useRouter();
   const queryClient = useContext(QueryClientContext);
-  const setMode = useWorkspaceModeStore(state => state.setMode);
-  const personalMutation = useCreateOrganization();
+  const personalMutation = useEnsurePersonalOrganization();
 
-  const startPersonalMode = () => {
+  const startPersonal = () => {
     if (personalMutation.isPending) return;
-    personalMutation.mutate(
-      { name: 'Personal' },
-      {
-        onSuccess: organization => {
-          setMode('personal');
-          router.push(`${ROUTES.CONSOLE.MAILBOXES}?org=${organization.id}`);
-        },
-      }
-    );
+    personalMutation.mutate(undefined, {
+      onSuccess: organization => router.push(spaceHref(organization)),
+    });
   };
 
   return (
     <section
       aria-labelledby={titleId}
-      className={cn('rounded-lg border bg-card p-6 text-left shadow-xs sm:p-8', className)}
+      className={cn('rounded-lg bg-bg-surface p-6 text-left shadow-hairline sm:p-8', className)}
     >
       {queryClient ? (
-        <QueryAwarePersonalHero
-          onStart={startPersonalMode}
-          isPending={personalMutation.isPending}
-        />
+        <QueryAwarePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
       ) : (
-        <SimplePersonalModeHero
-          onStart={startPersonalMode}
-          isPending={personalMutation.isPending}
-        />
+        <SimplePersonalHero onStart={startPersonal} isPending={personalMutation.isPending} />
       )}
 
-      <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-        <div className="h-px flex-1 bg-border" />
-        <span>{t('setup.orTeam')}</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
+      <p className="label-mono my-5 text-text-muted">{t('setup.orTeam')}</p>
 
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-strong">
           <Users className="size-5 text-muted-foreground" aria-hidden="true" />
         </span>
         <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-lg font-medium tracking-[-0.02em]">
             {t('setup.title')}
           </h2>
           <p className="text-sm text-muted-foreground">{t('setup.description')}</p>
@@ -150,13 +130,16 @@ export function TeamSetupCard({ className }: { className?: string }) {
 /**
  * The team name form on its own. Without `onCreated` it goes on to the new team's first mailbox;
  * the console home's setup guide passes `onCreated` and stays where it is, on the next step.
+ * `showInvitedHint` is off where the page itself says what an invited person should do.
  */
 export function TeamSetupForm({
   className,
   onCreated,
+  showInvitedHint = true,
 }: {
   className?: string;
   onCreated?: (organization: Organization) => void;
+  showInvitedHint?: boolean;
 }) {
   const t = useT('organization');
   const router = useRouter();
@@ -219,7 +202,9 @@ export function TeamSetupForm({
           </Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t('setup.invited')}</p>
+      {showInvitedHint ? (
+        <p className="text-xs text-muted-foreground">{t('setup.invited')}</p>
+      ) : null}
     </form>
   );
 }

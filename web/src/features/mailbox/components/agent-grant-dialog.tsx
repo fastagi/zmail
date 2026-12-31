@@ -219,10 +219,12 @@ function GrantForm({
             {t('agents.form.keysFailed')}
           </p>
         ) : usableKeys.length === 0 ? (
-          <div className="space-y-2 rounded-md border p-3 text-sm">
+          <div className="space-y-2 text-sm">
             <p>{t('agents.form.noKeys')}</p>
             <Button asChild size="sm" variant="outline" icon={<KeyRound className="size-3.5" />}>
-              <Link href={ROUTES.CONSOLE.SETTINGS}>{t('agents.form.createKey')}</Link>
+              <Link href={`${ROUTES.CONSOLE.DEVELOPERS}?tab=api-keys`}>
+                {t('agents.form.createKey')}
+              </Link>
             </Button>
           </div>
         ) : (
@@ -313,7 +315,7 @@ function GrantForm({
               ) : null}
               <p
                 id={ids.sendersWarning}
-                className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs"
+                className="flex items-start gap-2 text-xs text-text-subtle"
               >
                 <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
                 <span>{t('agents.form.sendersWarning')}</span>
@@ -463,7 +465,7 @@ function GrantForm({
         ) : null}
       </fieldset>
 
-      <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
+      <p className="border-l border-border-strong pl-3 text-xs text-text-subtle">
         {t('agents.neverSends')}
       </p>
 

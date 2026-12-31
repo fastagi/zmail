@@ -16,6 +16,7 @@ type SaveMailDraftRequest struct {
 	MailboxID uint   `json:"mailbox_id" binding:"required,min=1"`
 	To        string `json:"to" binding:"max=4000"`
 	Cc        string `json:"cc" binding:"max=4000"`
+	Bcc       string `json:"bcc" binding:"max=4000"`
 	Subject   string `json:"subject" binding:"max=998"`
 	Body      string `json:"body" binding:"max=100000"`
 	InReplyTo string `json:"in_reply_to" binding:"max=998"`
@@ -27,10 +28,12 @@ func (r SaveMailDraftRequest) input() MailDraftInput {
 
 // MailDraftResponse is one of the caller's drafts.
 type MailDraftResponse struct {
-	ID        uint      `json:"id"`
-	MailboxID uint      `json:"mailbox_id"`
-	To        string    `json:"to"`
-	Cc        string    `json:"cc"`
+	ID        uint   `json:"id"`
+	MailboxID uint   `json:"mailbox_id"`
+	To        string `json:"to"`
+	Cc        string `json:"cc"`
+	// Bcc is absent when empty.
+	Bcc       string    `json:"bcc,omitempty"`
 	Subject   string    `json:"subject"`
 	Body      string    `json:"body"`
 	InReplyTo string    `json:"in_reply_to"`
@@ -40,17 +43,19 @@ type MailDraftResponse struct {
 
 func toMailDraftResponse(draft domain.MailDraft) MailDraftResponse {
 	return MailDraftResponse{
-		ID: draft.ID, MailboxID: draft.MailboxID, To: draft.To, Cc: draft.Cc, Subject: draft.Subject,
+		ID: draft.ID, MailboxID: draft.MailboxID, To: draft.To, Cc: draft.Cc, Bcc: draft.Bcc, Subject: draft.Subject,
 		Body: draft.Body, InReplyTo: draft.InReplyTo, CreatedAt: draft.CreatedAt, UpdatedAt: draft.UpdatedAt,
 	}
 }
 
 // MailDraftSummaryResponse is one draft in the list: its body only as a short preview.
 type MailDraftSummaryResponse struct {
-	ID        uint      `json:"id"`
-	MailboxID uint      `json:"mailbox_id"`
-	To        string    `json:"to"`
-	Cc        string    `json:"cc"`
+	ID        uint   `json:"id"`
+	MailboxID uint   `json:"mailbox_id"`
+	To        string `json:"to"`
+	Cc        string `json:"cc"`
+	// Bcc is absent when empty.
+	Bcc       string    `json:"bcc,omitempty"`
 	Subject   string    `json:"subject"`
 	Preview   string    `json:"preview"`
 	InReplyTo string    `json:"in_reply_to"`
@@ -66,7 +71,7 @@ func toMailDraftSummaryResponse(draft domain.MailDraft) MailDraftSummaryResponse
 		preview = preview[:mailDraftPreviewLength]
 	}
 	return MailDraftSummaryResponse{
-		ID: draft.ID, MailboxID: draft.MailboxID, To: draft.To, Cc: draft.Cc, Subject: draft.Subject,
+		ID: draft.ID, MailboxID: draft.MailboxID, To: draft.To, Cc: draft.Cc, Bcc: draft.Bcc, Subject: draft.Subject,
 		Preview: string(preview), InReplyTo: draft.InReplyTo, CreatedAt: draft.CreatedAt, UpdatedAt: draft.UpdatedAt,
 	}
 }

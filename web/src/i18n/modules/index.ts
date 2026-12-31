@@ -11,6 +11,7 @@ import setting, { type SettingMessages } from './setting/en-US';
 import usage, { type UsageMessages } from './usage/en-US';
 import webhook, { type WebhookMessages } from './webhook/en-US';
 import settings, { type SettingsMessages } from './settings/en-US';
+import account, { type AccountMessages } from './account/en-US';
 import errors, { type ErrorsMessages } from './errors/en-US';
 import metadata, { type MetadataMessages } from './metadata/en-US';
 import test, { type TestMessages } from './test/en-US';
@@ -39,6 +40,7 @@ export const messages = {
   usage,
   webhook,
   settings,
+  account,
   errors,
   metadata,
   test,
@@ -68,6 +70,7 @@ export interface MessageSchema {
   usage: UsageMessages;
   webhook: WebhookMessages;
   settings: SettingsMessages;
+  account: AccountMessages;
   errors: ErrorsMessages;
   metadata: MetadataMessages;
   test: TestMessages;
@@ -92,6 +95,7 @@ interface ZhHansMessageSchema {
   usage: typeof import('./usage/zh-Hans').default;
   webhook: typeof import('./webhook/zh-Hans').default;
   settings: typeof import('./settings/zh-Hans').default;
+  account: typeof import('./account/zh-Hans').default;
   errors: typeof import('./errors/zh-Hans').default;
   metadata: typeof import('./metadata/zh-Hans').default;
   test: typeof import('./test/zh-Hans').default;

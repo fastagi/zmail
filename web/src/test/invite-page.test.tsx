@@ -48,7 +48,7 @@ describe('/invite landing page', () => {
     renderInvitePage();
 
     await waitFor(() => {
-      expect(nav.replace).toHaveBeenCalledWith('/console/organizations?accept=1');
+      expect(nav.replace).toHaveBeenCalledWith('/console/account/spaces?accept=1');
     });
     expect(takePendingInvitation()).toBe('oinv_secret.token');
     expect(window.location.hash).toBe('');
@@ -65,7 +65,7 @@ describe('/invite landing page', () => {
     renderInvitePage();
 
     expect(
-      await screen.findByText("You're invited to join an organization")
+      await screen.findByText("You're invited to join a team")
     ).toBeInTheDocument();
     expect(takePendingInvitation()).toBe('oinv_new_colleague');
     expect(window.location.hash).toBe('');
@@ -75,11 +75,11 @@ describe('/invite landing page', () => {
     const loginLink = screen.getByRole('link', { name: 'Sign in to join' });
     expect(registerLink).toHaveAttribute(
       'href',
-      '/register?returnUrl=%2Fconsole%2Forganizations%3Faccept%3D1'
+      '/register?returnUrl=%2Fconsole%2Faccount%2Fspaces%3Faccept%3D1'
     );
     expect(loginLink).toHaveAttribute(
       'href',
-      '/login?returnUrl=%2Fconsole%2Forganizations%3Faccept%3D1'
+      '/login?returnUrl=%2Fconsole%2Faccount%2Fspaces%3Faccept%3D1'
     );
   });
 
@@ -89,19 +89,19 @@ describe('/invite landing page', () => {
 
     renderInvitePage('zh-Hans');
 
-    expect(await screen.findByText('你收到了一份组织邀请')).toBeInTheDocument();
+    expect(await screen.findByText('你收到了一份团队邀请')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '还没有 Zmail 账号？请使用收到邀请的邮箱完成注册，注册后将自动引导你加入组织并进入企业邮箱。'
+        '还没有 Zmail 账号？请用收到邀请的邮箱注册，注册后会直接带你去接受邀请。'
       )
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '注册账号并加入' })).toHaveAttribute(
       'href',
-      '/register?returnUrl=%2Fconsole%2Forganizations%3Faccept%3D1'
+      '/register?returnUrl=%2Fconsole%2Faccount%2Fspaces%3Faccept%3D1'
     );
     expect(screen.getByRole('link', { name: '已有账号，登录并加入' })).toHaveAttribute(
       'href',
-      '/login?returnUrl=%2Fconsole%2Forganizations%3Faccept%3D1'
+      '/login?returnUrl=%2Fconsole%2Faccount%2Fspaces%3Faccept%3D1'
     );
   });
 

@@ -11,7 +11,11 @@ import type {
 } from '@/features/mailbox/external-mail-schemas';
 import { externalMailKeys } from '@/features/mailbox/hooks/use-external-mail';
 import { mailboxKeys } from '@/features/mailbox/hooks/mailbox-keys';
-import { navigateToProvider, rememberAuthorization } from '@/features/mailbox/utils/external-mail';
+import {
+  navigateToProvider,
+  rememberAuthorization,
+  type ExternalMailReturnTarget,
+} from '@/features/mailbox/utils/external-mail';
 import { ClientErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 
@@ -177,7 +181,10 @@ export function useDisconnectExternalMail(organizationId: number) {
  * `state`, and sends the browser to the provider. The returned mutation stays pending while the
  * browser leaves, so the control that started it stays disabled.
  */
-export function useBeginExternalAuthorization(organizationId: number) {
+export function useBeginExternalAuthorization(
+  organizationId: number,
+  { returnTo }: { returnTo?: ExternalMailReturnTarget } = {}
+) {
   const start = useStartExternalMailAuthorization(organizationId);
   const { reset } = start;
   // Back from the provider restores this page from the back-forward cache with the sign-in still
@@ -207,6 +214,7 @@ export function useBeginExternalAuthorization(organizationId: number) {
               provider: input.provider,
               backfillDays: input.kind === 'new' ? input.backfillDays : null,
               connectionId: input.kind === 'reconnect' ? input.connectionId : null,
+              ...(returnTo ? { returnTo } : {}),
             });
           }
           navigateToProvider(authorization.authorization_url);

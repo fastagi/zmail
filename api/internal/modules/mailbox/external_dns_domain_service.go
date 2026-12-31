@@ -7,9 +7,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
-
-	"golang.org/x/sync/errgroup"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/mailtransport"
@@ -32,6 +31,35 @@ func (s *service) cloudflareDomainsEnabled() bool {
 
 func (s *service) sesOwnDNSEnabled() bool {
 	return s.settings.SESOwnDNSEnabled && s.domains != nil && s.sesIdentity != nil && s.settings.SESRegion != ""
+}
+
+// defaultDNSMode is how a new domain is onboarded when the request names no mode: Cloudflare zones
+// when the instance has them, otherwise own DNS verified through SES. Empty keeps the Cloudflare
+// flow, which also answers ErrMailDomainsDisabled when neither mode is on.
+func (s *service) defaultDNSMode() domain.MailDomainDNSMode {
+	if !s.cloudflareDomainsEnabled() && s.sesOwnDNSEnabled() {
+		return domain.MailDomainDNSModeExternalDNSSES
+	}
+	return ""
+}
+
+// Custom domain onboarding modes reported to clients.
+const (
+	customDomainModeCloudflare = "cloudflare"
+	customDomainModeOwnDNS     = "own_dns"
+	customDomainModeNone       = "none"
+)
+
+// CustomDomainMode tells clients how ConnectMailDomainPort will onboard a new domain.
+func (s *service) CustomDomainMode() string {
+	switch {
+	case !s.CustomDomainsEnabled():
+		return customDomainModeNone
+	case s.defaultDNSMode() == domain.MailDomainDNSModeExternalDNSSES:
+		return customDomainModeOwnDNS
+	default:
+		return customDomainModeCloudflare
+	}
 }
 
 func (s *service) requireCloudflareDomains() error {
@@ -145,11 +173,11 @@ func (s *service) connectExternalDNSMailDomain(
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); err != nil {
-		return nil, err
+	if checkCrossOrgHierarchyErr := s.checkCrossOrgHierarchy(ctx, organizationID, name, apex); checkCrossOrgHierarchyErr != nil {
+		return nil, checkCrossOrgHierarchyErr
 	}
-	if err := s.enforcePendingExternalDNSCap(ctx, organizationID); err != nil {
-		return nil, err
+	if enforcePendingExternalDNSCApErr := s.enforcePendingExternalDNSCap(ctx, organizationID); enforcePendingExternalDNSCApErr != nil {
+		return nil, enforcePendingExternalDNSCApErr
 	}
 	existingClaims, err := s.domains.ListDomainsByName(ctx, name)
 	if err != nil {
@@ -584,15 +612,16 @@ func (s *service) cleanupSESIdentityIfUnused(ctx context.Context, domainName str
 	}
 }
 
-// enrichExternalDNSPreview fills own-DNS preview metadata (CNAME conflict, detected DNS provider,
-// existing SPF) and recognizes the SES inbound MX host when SESOwnDNSEnabled is true.
+// enrichExternalDNSPreview fills the preview's CNAME conflict, detected DNS provider and existing SPF
+// whenever public DNS can be asked, and recognizes the SES inbound MX host only when
+// SESOwnDNSEnabled is true.
 func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDomainPreview) {
-	if !s.settings.SESOwnDNSEnabled || s.publicDNS == nil {
+	if s.publicDNS == nil {
 		return
 	}
 	// Recompute SuggestedCapability treating our SES inbound MX as Zmail-managed too.
 	sesMX := sesInboundMXHost(s.settings.SESRegion)
-	if len(preview.ExistingMX) > 0 {
+	if s.settings.SESOwnDNSEnabled && len(preview.ExistingMX) > 0 {
 		suggested := domain.MailDomainSendReceive
 		for _, host := range preview.ExistingMX {
 			if !strings.HasSuffix(host, routingMXSuffix) && (sesMX == "" || !strings.EqualFold(host, sesMX)) {
@@ -608,8 +637,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 		provider    string
 		existingSPF string
 	)
-	var group errgroup.Group
-	group.Go(func() error {
+	var group sync.WaitGroup
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if cname, err := s.publicDNS.LookupCNAME(lookupCtx, preview.Name); err == nil {
@@ -618,9 +647,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 				hasCNAME = true
 			}
 		}
-		return nil
 	})
-	group.Go(func() error {
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if nsRecords, err := s.publicDNS.LookupNS(lookupCtx, preview.Apex); err == nil {
@@ -630,9 +658,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 			}
 			provider = detectDNSProvider(hosts)
 		}
-		return nil
 	})
-	group.Go(func() error {
+	group.Go(func() {
 		lookupCtx, cancel := context.WithTimeout(ctx, publicLookupTimeout)
 		defer cancel()
 		if txtRecords, err := s.publicDNS.LookupTXT(lookupCtx, preview.Name); err == nil {
@@ -644,9 +671,8 @@ func (s *service) enrichExternalDNSPreview(ctx context.Context, preview *MailDom
 				}
 			}
 		}
-		return nil
 	})
-	_ = group.Wait()
+	group.Wait()
 	preview.HasCNAMEConflict = hasCNAME
 	preview.DetectedDNSProvider = provider
 	preview.ExistingSPF = existingSPF
@@ -679,7 +705,9 @@ func (s *service) checkExternalDNSDomains(ctx context.Context, limit int) int {
 				}
 				now := s.now().UTC()
 				mailDomain.CheckedAt = &now
-				_, _ = s.domains.UpdatePendingDomain(ctx, mailDomain)
+				if _, updateErr := s.domains.UpdatePendingDomain(ctx, mailDomain); updateErr != nil {
+					slog.WarnContext(ctx, "pending own-DNS check time was not saved", slog.String("domain", mailDomain.Name))
+				}
 				slog.WarnContext(ctx, "pending own-DNS mail domain check failed",
 					slog.String("domain", mailDomain.Name), slog.String("error", checkErr.Error()))
 				continue

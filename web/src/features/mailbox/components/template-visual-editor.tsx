@@ -173,8 +173,8 @@ export function TemplateVisualEditor({
 
   return (
     <div className="space-y-4">
-      <fieldset className="space-y-2 rounded-md border p-3" disabled={disabled}>
-        <legend className="px-1 text-sm font-medium">{t('templates.visual.style')}</legend>
+      <fieldset className="space-y-2" disabled={disabled}>
+        <legend className="mb-2 text-sm font-medium">{t('templates.visual.style')}</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(Object.keys(settingKey) as (keyof DesignSettings)[]).map(key => (
             <ColorField
@@ -192,7 +192,7 @@ export function TemplateVisualEditor({
       <section aria-label={t('templates.visual.blocks')} className="space-y-2">
         <h3 className="text-sm font-medium">{t('templates.visual.blocks')}</h3>
         {design.blocks.length === 0 ? (
-          <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
+          <p className="border-y border-border-main py-4 text-sm text-text-muted">
             {t('templates.visual.empty')}
           </p>
         ) : (
@@ -208,14 +208,14 @@ export function TemplateVisualEditor({
                   key={block.id}
                   data-block-type={block.type}
                   className={cn(
-                    'rounded-md border bg-background',
-                    selected && 'border-primary ring-1 ring-primary/40'
+                    'rounded-md border border-border-main',
+                    selected && 'border-border-strong'
                   )}
                 >
                   <div className="flex items-center gap-1 p-1.5">
                     <button
                       type="button"
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left text-sm hover:bg-muted"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 py-1 text-left text-sm focus-ring hover:bg-row-hover"
                       aria-expanded={selected}
                       aria-label={[
                         summary ? `${name}: ${summary}` : name,

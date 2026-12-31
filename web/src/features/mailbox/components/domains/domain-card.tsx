@@ -2,21 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import {
-  ChevronDown,
-  Globe,
-  Inbox,
-  ListTree,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Star,
-  Trash2,
-  Wrench,
-} from 'lucide-react';
+import { ChevronDown, Inbox, Loader2, Plus, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,7 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { getMailZoneDnsRoute } from '@/constants/routes';
+import { RowMenu, StatusDot } from '@/features/mailbox/components/admin/parts';
 import { MailDomainTestChecklist } from '@/features/mailbox/components/mail-domain-test-checklist';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { MailZoneNameservers } from '@/features/mailbox/components/mail-zone-nameservers';
@@ -63,6 +53,7 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
   const headingId = `mail-domain-${domain.id}`;
   const detailsId = `${headingId}-details`;
   const zonePending = domain.zone?.status === 'pending';
+  const ownDNS = domain.dns_mode === 'external_dns_ses';
 
   const settingUp = domain.setting_up;
   const ready = verified && !settingUp;
@@ -108,36 +99,39 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
   };
 
   return (
-    <article
-      aria-labelledby={headingId}
-      className="rounded-md border"
-      data-domain={domain.name}
-      data-expanded={open}
-    >
-      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 p-3', open && 'border-b')}>
-        <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
-        <h3 id={headingId} className="min-w-0 font-semibold break-all">
-          {domain.name}
-        </h3>
-        {domain.default ? (
-          <Badge
-            variant="outline"
-            data-testid="mail-domain-default"
-            title={t('domain.defaultHint')}
-            className="gap-1 border-transparent bg-primary/10 text-primary"
-          >
-            <Star className="size-3" aria-hidden="true" />
-            {t('domain.defaultBadge')}
-          </Badge>
-        ) : null}
-        <Badge
-          variant="outline"
+    <article aria-labelledby={headingId} data-domain={domain.name} data-expanded={open}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">
+        <div className="min-w-0 flex-[1_1_240px]">
+          <h3 id={headingId} className="text-sm font-medium break-all text-text-main">
+            {domain.name}
+          </h3>
+          <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-text-muted">
+            {domain.default ? (
+              <span
+                data-testid="mail-domain-default"
+                title={t('domain.defaultHint')}
+                className="text-text-main"
+              >
+                {t('domain.defaultBadge')}
+              </span>
+            ) : null}
+            {domain.capability === 'send_only' ? (
+              <span>{t('domain.sendOnlyBadge')}</span>
+            ) : ready ? (
+              <span>{t('domain.capabilitySendReceive')}</span>
+            ) : null}
+            {domain.ses_connection_bound ? <span>{t('domain.sesBoundBadge')}</span> : null}
+            {domain.mailbox_count !== undefined ? (
+              <span>{t('domain.mailboxCount', { count: domain.mailbox_count })}</span>
+            ) : null}
+            {open && !ownDNS ? <span>{t('domain.zone', { zone: domain.zone_name })}</span> : null}
+          </p>
+        </div>
+        <StatusDot
+          tone={verified && !settingUp ? 'good' : 'waiting'}
+          pulse={settingUp}
           data-testid="mail-domain-status"
           data-state={domain.status}
-          className={cn(
-            'border-transparent',
-            verified ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'
-          )}
         >
           {t(
             settingUp
@@ -146,27 +140,8 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
                 ? 'domain.statusVerified'
                 : 'domain.statusPending'
           )}
-        </Badge>
-        {domain.capability === 'send_only' ? (
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {t('domain.sendOnlyBadge')}
-          </Badge>
-        ) : ready ? (
-          <Badge variant="outline" className="font-normal text-muted-foreground">
-            {t('domain.capabilitySendReceive')}
-          </Badge>
-        ) : null}
-        {domain.mailbox_count !== undefined ? (
-          <span className="text-xs text-muted-foreground">
-            {t('domain.mailboxCount', { count: domain.mailbox_count })}
-          </span>
-        ) : null}
-        {open ? (
-          <span className="text-xs text-muted-foreground">
-            {t('domain.zone', { zone: domain.zone_name })}
-          </span>
-        ) : null}
-        <div className="ml-auto flex flex-wrap gap-2">
+        </StatusDot>
+        <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
           {ready ? (
             <Button
               type="button"
@@ -185,16 +160,15 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
             </Button>
           ) : null}
           {open && domain.zone ? (
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="ghost">
               <Link
                 href={mailOrganizationHref(getMailZoneDnsRoute(domain.zone.id), organizationId)}
               >
-                <ListTree className="size-4" aria-hidden="true" />
                 {t('domain.dnsRecords')}
               </Link>
             </Button>
           ) : null}
-          {canManage && !zonePending ? (
+          {canManage && !zonePending && !ready ? (
             <>
               <Button
                 type="button"
@@ -214,7 +188,6 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
                   variant="outline"
                   loading={refresh.isPending && refresh.variables?.action === 'setups'}
                   disabled={busy}
-                  icon={<Wrench className="size-4" />}
                   onClick={() => void run('setups')}
                 >
                   {t('domain.setupAction')}
@@ -228,53 +201,58 @@ export function DomainCard({ domain, canManage }: { domain: MailDomain; canManag
               size="sm"
               variant="outline"
               icon={<Plus className="size-4" />}
+              aria-label={t('domain.createMailboxAction', { domain: domain.name })}
+              title={t('domain.createMailboxAction', { domain: domain.name })}
               onClick={() => setCreatingMailbox(true)}
             >
-              {t('domain.createMailboxAction', { domain: domain.name })}
-            </Button>
-          ) : null}
-          {ready && canManage && !domain.default ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              loading={setDefault.isPending}
-              disabled={busy}
-              icon={<Star className="size-4" />}
-              onClick={() => void makeDefault()}
-            >
-              {t('domain.makeDefaultAction')}
+              {t('domain.stepMailbox')}
             </Button>
           ) : null}
           {canManage ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
+            <RowMenu
+              label={t('admin.moreActions', { address: domain.name })}
+              loading={ready && busy}
               disabled={refresh.isPending || remove.isPending || setDefault.isPending}
-              icon={<Trash2 className="size-4" />}
-              onClick={() => setConfirmRemove(true)}
             >
-              {t('domain.removeAction')}
-            </Button>
+              {ready ? (
+                <DropdownMenuItem onSelect={() => void run('checks')}>
+                  <RefreshCw />
+                  {t('domain.checkAction')}
+                </DropdownMenuItem>
+              ) : null}
+              {ready && !domain.default ? (
+                <DropdownMenuItem onSelect={() => void makeDefault()}>
+                  <Star />
+                  {t('domain.makeDefaultAction')}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirmRemove(true)}>
+                <Trash2 />
+                {t('domain.removeAction')}
+              </DropdownMenuItem>
+            </RowMenu>
           ) : null}
         </div>
       </div>
       {!open && error ? (
-        <p role="alert" className="px-3 pb-3 text-sm text-error">
+        <p role="alert" className="pb-3 text-sm text-error">
           {error}
         </p>
       ) : null}
       {open ? (
-        <div id={detailsId} className="space-y-3 p-3">
-          <DomainSetupSteps current={zonePending ? 1 : ready ? 3 : 2} />
+        <div id={detailsId} className="space-y-4 pb-6">
+          {ownDNS ? (
+            <DomainSetupSteps ownDNS current={ready ? 3 : 1} />
+          ) : (
+            <DomainSetupSteps current={zonePending ? 1 : ready ? 3 : 2} />
+          )}
           {settingUp ? (
             <p className="flex items-start gap-2 text-sm text-muted-foreground" role="status">
               <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" aria-hidden="true" />
-              <span>{t('domain.settingUpHint')}</span>
+              <span className="max-w-[640px]">{t('domain.settingUpHint')}</span>
             </p>
           ) : !verified && !zonePending ? (
-            <p className="text-sm text-muted-foreground">{t('domain.pendingHint')}</p>
+            <p className="max-w-[640px] text-sm text-text-muted">{t('domain.pendingHint')}</p>
           ) : null}
           {domain.last_error && !settingUp ? (
             <DomainSetupError code={domain.last_error_code} detail={domain.last_error} />

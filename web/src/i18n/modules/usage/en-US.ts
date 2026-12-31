@@ -1,13 +1,11 @@
 const messages = {
-  title: 'Usage',
-  description: 'Review business usage and effective limits for the current UTC period.',
   user: {
     title: 'Personal usage',
     description: 'The finite metric catalog for the current account.',
   },
   organization: {
-    title: 'Organization usage',
-    description: 'The finite metric catalog for this organization, visible to managers only.',
+    title: 'Team usage',
+    description: 'What this team has used. Only owners and admins see this.',
   },
   columns: {
     metric: 'Metric',

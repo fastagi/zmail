@@ -343,7 +343,6 @@ def main() -> int:
         (
             "isWebFeatureEnabled('organization')",
             "organizationRouteIdSchema.safeParse",
-            "OrganizationOverview",
         ),
     )
     require_all(
@@ -351,13 +350,13 @@ def main() -> int:
         "web/src/app/(protected)/(console)/console/layout.tsx",
         (
             "lazy(async () =>",
-            "OrganizationSwitcher",
-            "ROUTES.CONSOLE.ORGANIZATIONS",
+            "useSpaces(isWebFeatureEnabled('organization'))",
+            "useEnsurePersonalSpace(chosen)",
         ),
     )
     require_all(
         failures,
-        "web/src/features/organization/components/organization-overview.tsx",
+        "web/src/features/organization/components/team-members.tsx",
         ("OrganizationMembers", "OrganizationInvitations", "TabsContent"),
     )
     require_all(

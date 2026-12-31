@@ -34,11 +34,14 @@ from the console shell.
 
 ## Delivered Workflow
 
-- `/console/organizations` lists memberships and creates organizations.
-- `/console/organizations/:id` is the selected organization URL and resolves the canonical
-  `Organization-Id` context before rendering settings.
-- The console switcher derives selection from that URL. It does not use `localStorage`, a global
-  Zustand store, a cookie, or a persisted current-organization field.
+- `/console/account/spaces` lists the personal space and teams, creates, joins, and leaves teams;
+  `/console/organizations` redirects there.
+- Members and invitations are at `/console/admin/members`, the team's name, settings, and ownership
+  at `/console/admin/settings`. `/console/organizations/:id` redirects there, so older links work.
+- The selected organization URL carries `?org=`. Without it the console uses this tab's last space,
+  then the person's "Open Zmail in" choice, then the last space used in any tab, all kept in browser
+  storage as an ID only and checked against the caller's list. A personal space (`kind: personal`)
+  is opened on first use through `PUT /v1/organizations/personal`.
 - Owners and administrators can rename. Members receive a read-only profile; the Go API remains the
   authorization boundary for every write.
 - Every member can view the PII-minimized member directory. Owners can change `admin`/`member`

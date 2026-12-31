@@ -33,7 +33,7 @@ describe('Button composition contract', () => {
 
     expect(container.firstElementChild).toBe(link);
     expect(link).toHaveAttribute('data-slot', 'button');
-    expect(link).toHaveClass('inline-flex', 'px-4', 'contract-marker');
+    expect(link).toHaveClass('inline-flex', 'px-3.5', 'contract-marker');
   });
 
   it('keeps leading and trailing content inside the composed link hit area', () => {

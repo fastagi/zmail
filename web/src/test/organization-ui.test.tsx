@@ -3,10 +3,10 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AcceptOrganizationInvitationDialog } from '@/features/organization/components/accept-organization-invitation-dialog';
-import { OrganizationDirectory } from '@/features/organization/components/organization-directory';
 import { OrganizationMembers } from '@/features/organization/components/organization-members';
-import { OrganizationOverview } from '@/features/organization/components/organization-overview';
-import { ApiErrorCode, ClientErrorCode } from '@/http/codes';
+import { TeamMembers } from '@/features/organization/components/team-members';
+import { TeamSettings } from '@/features/organization/components/team-settings';
+import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { messages } from '@/i18n/modules';
 import zhHansOrganization from '@/i18n/modules/organization/zh-Hans';
@@ -170,51 +170,6 @@ describe('organization browser workflow', () => {
     }
   });
 
-  it('renders organization identity, immutable slug, and role from the validated page', () => {
-    state.organizations.data = {
-      items: [
-        {
-          id: 42,
-          name: 'Acme Europe',
-          slug: 'acme-europe',
-          role: 'owner',
-          created_at: '2026-07-15T10:00:00Z',
-          updated_at: '2026-07-15T10:00:00Z',
-        },
-      ],
-      meta: { total: 1 },
-    };
-
-    renderWithMessages(<OrganizationDirectory />);
-
-    expect(screen.getByRole('heading', { name: 'Organizations' })).toBeInTheDocument();
-    expect(screen.getByText('Acme Europe')).toBeInTheDocument();
-    expect(screen.getAllByText('acme-europe')).toHaveLength(2);
-    expect(screen.getByText('Owner')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Acme Europe' })).toHaveAttribute(
-      'href',
-      '/console/organizations/42'
-    );
-    expect(screen.getByRole('link', { name: 'Acme Europe' })).toHaveAttribute(
-      'href',
-      '/console/organizations/42'
-    );
-  });
-
-  it('uses local copy for malformed successful responses', () => {
-    state.organizations.error = new ApiError(
-      'raw parser detail',
-      ClientErrorCode.INVALID_RESPONSE
-    );
-
-    renderWithMessages(<OrganizationDirectory />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'The organization service returned data this client cannot recognize.'
-    );
-    expect(screen.queryByText('raw parser detail')).not.toBeInTheDocument();
-  });
-
   it('keeps a member organization profile read-only', () => {
     state.context.data = {
       organization_id: 42,
@@ -225,10 +180,10 @@ describe('organization browser workflow', () => {
       role: 'member',
     };
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamSettings organizationId={42} />);
 
-    expect(screen.getByLabelText('Organization name')).toBeDisabled();
-    expect(screen.getByLabelText('Organization slug')).toBeDisabled();
+    expect(screen.getByLabelText('Team name')).toBeDisabled();
+    expect(screen.getByLabelText('Team address')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByText('Context verified')).not.toBeInTheDocument();
   });
@@ -242,9 +197,9 @@ describe('organization browser workflow', () => {
       user_id: 17,
       role: 'owner',
     };
-    const view = renderWithMessages(<OrganizationOverview organizationId={42} />);
+    const view = renderWithMessages(<TeamSettings organizationId={42} />);
 
-    expect(screen.getByLabelText('Organization name')).toHaveValue('Acme Europe');
+    expect(screen.getByLabelText('Team name')).toHaveValue('Acme Europe');
 
     state.context.data = {
       organization_id: 43,
@@ -254,9 +209,9 @@ describe('organization browser workflow', () => {
       user_id: 17,
       role: 'admin',
     };
-    view.rerender(withMessages(<OrganizationOverview organizationId={43} />));
+    view.rerender(withMessages(<TeamSettings organizationId={43} />));
 
-    expect(screen.getByLabelText('Organization name')).toHaveValue('Acme Americas');
+    expect(screen.getByLabelText('Team name')).toHaveValue('Acme Americas');
   });
 
   it('associates server field ownership with the organization name control', () => {
@@ -276,19 +231,18 @@ describe('organization browser workflow', () => {
       { name: ['raw field detail'] }
     );
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamSettings organizationId={42} />);
 
-    const name = screen.getByLabelText('Organization name');
+    const name = screen.getByLabelText('Team name');
     expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('Enter an organization name between 2 and 100 characters')).toBeInTheDocument();
+    expect(screen.getByText('Enter a team name between 2 and 100 characters')).toBeInTheDocument();
     expect(screen.queryByText('raw backend validation detail')).not.toBeInTheDocument();
     fireEvent.change(name, { target: { value: 'Acme Global' } });
     expect(state.update.reset).toHaveBeenCalledTimes(1);
   });
 
   it('submits a trimmed invitation token without placing it in a URL', () => {
-    state.organizations.data = { items: [], meta: { total: 0 } };
-    renderWithMessages(<OrganizationDirectory />);
+    renderWithMessages(<AcceptOrganizationInvitationDialog />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
     const token = screen.getByLabelText('One-time token');
@@ -308,10 +262,10 @@ describe('organization browser workflow', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByLabelText('One-time token')).not.toBeInTheDocument();
     expect(
-      within(dialog).getByText('Your invitation is ready. Click below to join the organization.')
+      within(dialog).getByText('Your invitation is ready. Click below to join the team.')
     ).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Join organization' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Join team' }));
     expect(state.accept.mutate).toHaveBeenCalledWith(
       { token: 'oinv_link_secret' },
       expect.objectContaining({ onSuccess: expect.any(Function) })
@@ -347,9 +301,9 @@ describe('organization browser workflow', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByLabelText('一次性 token')).not.toBeInTheDocument();
     expect(
-      within(dialog).getByText('邀请凭证已就绪，点击下方按钮立即加入组织。')
+      within(dialog).getByText('邀请凭证已就绪，点击下方按钮立即加入团队。')
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '确认加入组织' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '确认加入团队' })).toBeInTheDocument();
   });
 
   it('renders the PII-minimized member directory and owner controls', () => {
@@ -362,7 +316,7 @@ describe('organization browser workflow', () => {
       meta: { total: 2 },
     };
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Members');
 
     expect(screen.getByText('@alex')).toBeInTheDocument();
@@ -371,7 +325,7 @@ describe('organization browser workflow', () => {
     expect(screen.getByRole('button', { name: 'Actions: alex' })).toBeInTheDocument();
   });
 
-  it('shows a detail line, such as mailbox addresses, under each member', () => {
+  it('shows the mailbox addresses of each member', () => {
     state.context.data = organizationContext('owner');
     state.members.data = {
       items: [memberView({ id: 92, user_id: 18, username: 'alex', role: 'member' })],
@@ -380,7 +334,7 @@ describe('organization browser workflow', () => {
     renderWithMessages(
       <OrganizationMembers
         context={organizationContext('owner')}
-        memberDetail={member => <span>{`mailbox of ${member.user_id}`}</span>}
+        memberMailboxes={member => <span>{`mailbox of ${member.user_id}`}</span>}
       />
     );
     expect(screen.getByText('@alex')).toBeInTheDocument();
@@ -406,7 +360,7 @@ describe('organization browser workflow', () => {
         meta: { total: 2 },
       };
 
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Members');
 
       const alexRow = screen.getByText('@alex').closest('tr') as HTMLElement;
@@ -436,7 +390,7 @@ describe('organization browser workflow', () => {
         ],
         meta: { total: 2 },
       };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Members');
     }
 
@@ -505,7 +459,7 @@ describe('organization browser workflow', () => {
         ],
         meta: { total: 1 },
       };
-      renderWithMessages(<OrganizationOverview organizationId={42} />, 'zh-Hans');
+      renderWithMessages(<TeamMembers organizationId={42} />, 'zh-Hans');
       activateTab('成员');
       expect(screen.getAllByText('开发者 · fast-ui.com').length).toBeGreaterThan(0);
     });
@@ -516,26 +470,20 @@ describe('organization browser workflow', () => {
         items: [memberView({ id: 92, features: grants })],
         meta: { total: 1 },
       };
-      renderWithMessages(<OrganizationOverview organizationId={42} />, 'zh-Hans');
+      renderWithMessages(<TeamMembers organizationId={42} />, 'zh-Hans');
       activateTab('成员');
       expect(screen.getAllByRole('button', { name: 'Alex 的群发' }).length).toBeGreaterThan(0);
     });
   });
 
-  it('forgets the organization after the user leaves it (#114)', () => {
+  it('forgets the team after the user leaves it (#114)', () => {
     state.forgetOrganization.mockReset();
-    state.context.data = organizationContext('member');
-    state.members.data = {
-      items: [memberView({ id: 91, user_id: 17, username: 'me', role: 'member' })],
-      meta: { total: 1 },
-    };
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
-    activateTab('Members');
+    state.context.data = organizationContext('admin');
+    renderWithMessages(<TeamSettings organizationId={42} />);
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions: me' }), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Leave organization' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave team' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave organization' })
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave team' })
     );
 
     expect(state.removeMember.mutate).toHaveBeenCalledWith(91, expect.any(Object));
@@ -543,6 +491,48 @@ describe('organization browser workflow', () => {
     const options = state.removeMember.mutate.mock.calls[0]?.[1] as { onSuccess: () => void };
     act(() => options.onSuccess());
     expect(state.forgetOrganization).toHaveBeenCalledWith(42);
+  });
+
+  it('lets the owner hand the team to another member, and not leave it', async () => {
+    state.context.data = organizationContext('owner');
+    state.members.data = {
+      items: [
+        memberView({ id: 91, user_id: 17, username: 'owner', nickname: 'Olga', role: 'owner' }),
+        memberView({ id: 92, role: 'member' }),
+      ],
+      meta: { total: 2 },
+    };
+    renderWithMessages(<TeamSettings organizationId={42} />);
+    expect(screen.queryByRole('button', { name: 'Leave team' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Transfer ownership' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'New owner' }));
+    expect(screen.queryByRole('option', { name: 'Olga' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('option', { name: 'Alex' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer ownership' }));
+    expect(state.transferOwnership.mutate).toHaveBeenCalledWith(
+      { new_owner_member_id: 92 },
+      expect.any(Object)
+    );
+  });
+
+  it('removes a member after a confirmation', () => {
+    state.context.data = organizationContext('admin');
+    state.members.data = {
+      items: [memberView({ id: 92, role: 'member' }), memberView({ id: 93, username: 'boss', role: 'admin' })],
+      meta: { total: 2 },
+    };
+    renderWithMessages(<TeamMembers organizationId={42} />);
+    // An admin removes members, not other admins.
+    expect(screen.queryByRole('button', { name: 'Actions: boss' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions: alex' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove member' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove member' })
+    );
+    expect(state.removeMember.mutate).toHaveBeenCalledWith(92, expect.any(Object));
   });
 
   it('shows token-free invitation history only to organization managers', () => {
@@ -565,13 +555,13 @@ describe('organization browser workflow', () => {
       meta: { total: 1 },
     };
 
-    const view = renderWithMessages(<OrganizationOverview organizationId={42} />);
+    const view = renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Invitations');
     expect(screen.getByText('new.member@example.com')).toBeInTheDocument();
     expect(screen.queryByText(/oinv_/)).not.toBeInTheDocument();
 
     state.context.data = organizationContext('member');
-    view.rerender(withMessages(<OrganizationOverview organizationId={42} />));
+    view.rerender(withMessages(<TeamMembers organizationId={42} />));
     expect(screen.queryByRole('tab', { name: 'Invitations' })).not.toBeInTheDocument();
   });
 
@@ -595,7 +585,7 @@ describe('organization browser workflow', () => {
       meta: { total: 1 },
     };
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Invitations');
     expect(screen.getByText('Email not sent')).toBeInTheDocument();
 
@@ -618,7 +608,7 @@ describe('organization browser workflow', () => {
           })
       );
 
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       const button = screen.getByRole('button', { name: 'Resend the invitation to again@example.com' });
       fireEvent.click(button);
@@ -645,7 +635,7 @@ describe('organization browser workflow', () => {
         )
     );
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Invitations');
     const button = screen.getByRole('button', { name: 'Resend the invitation to limited@example.com' });
     fireEvent.click(button);
@@ -659,9 +649,9 @@ describe('organization browser workflow', () => {
   it('invites a member as a developer', () => {
     state.context.data = organizationContext('owner');
     state.invitations.data = { items: [], meta: { total: 0 } };
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Invitations');
-    fireEvent.click(screen.getByRole('button', { name: 'Invite member' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'dev@example.com' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Developer' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
@@ -701,9 +691,9 @@ describe('organization browser workflow', () => {
         })
     );
 
-    renderWithMessages(<OrganizationOverview organizationId={42} />);
+    renderWithMessages(<TeamMembers organizationId={42} />);
     activateTab('Invitations');
-    fireEvent.click(screen.getByRole('button', { name: 'Invite member' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'colleague@example.com' },
     });
@@ -758,7 +748,7 @@ describe('organization browser workflow', () => {
             ...(invitationUrl ? { invitation_url: invitationUrl } : {}),
           })
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Invite member' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
       fireEvent.change(screen.getByLabelText('Email'), {
         target: { value: 'linked@example.com' },
       });
@@ -768,7 +758,7 @@ describe('organization browser workflow', () => {
     it('offers Copy invitation link right after creating an invitation', async () => {
       state.context.data = organizationContext('admin');
       state.invitations.data = { items: [], meta: { total: 0 } };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       inviteWithLink();
 
@@ -793,7 +783,7 @@ describe('organization browser workflow', () => {
     it('closes as before when the response carries no link', async () => {
       state.context.data = organizationContext('admin');
       state.invitations.data = { items: [], meta: { total: 0 } };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       inviteWithLink(null);
 
@@ -812,7 +802,7 @@ describe('organization browser workflow', () => {
             invitation_url: link,
           })
       );
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       fireEvent.click(screen.getByRole('button', { name: 'Resend the invitation to again@example.com' }));
 
@@ -832,7 +822,7 @@ describe('organization browser workflow', () => {
       clipboard.writeText.mockRejectedValue(new Error('NotAllowedError'));
       state.context.data = organizationContext('admin');
       state.invitations.data = { items: [], meta: { total: 0 } };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       inviteWithLink();
 
@@ -856,7 +846,7 @@ describe('organization browser workflow', () => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
       state.context.data = organizationContext('admin');
       state.invitations.data = { items: [], meta: { total: 0 } };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
       inviteWithLink();
 
@@ -876,7 +866,7 @@ describe('organization browser workflow', () => {
         ],
         meta: { total: 2 },
       };
-      renderWithMessages(<OrganizationOverview organizationId={42} />);
+      renderWithMessages(<TeamMembers organizationId={42} />);
       activateTab('Invitations');
 
       // A sent or failed email means a mailer is configured, so a resend replaces the link; whether
@@ -906,7 +896,7 @@ describe('organization browser workflow', () => {
             invitation_url: link,
           })
       );
-      renderWithMessages(<OrganizationOverview organizationId={42} />, 'zh-Hans');
+      renderWithMessages(<TeamMembers organizationId={42} />, 'zh-Hans');
       activateTab('邀请');
       expect(
         screen.getByText('重发会生成新链接，旧链接随即失效。')
@@ -974,7 +964,7 @@ function memberView(overrides: Record<string, unknown>) {
 }
 
 function activateTab(name: string) {
-  const tab = screen.getByRole('tab', { name });
+  const tab = screen.getByRole('tab', { name: new RegExp(`^${name}`, 'u') });
   fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
   fireEvent.click(tab);
 }

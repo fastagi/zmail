@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AdminShell } from '@/features/mailbox/components/admin/admin-shell';
-import { ExternalConnectionsAdmin } from '@/features/mailbox/components/admin/external-connections-admin';
+import { ExternalConnections } from '@/features/mailbox/components/admin/external-connections-admin';
+import { MailOrganizationBoundary } from '@/features/mailbox/components/mail-organization';
 import type { ExternalMailDirectoryEntry } from '@/features/mailbox/external-mail-schemas';
 import { mailboxKeys } from '@/features/mailbox/hooks/mailbox-keys';
+import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
 import { ApiErrorCode } from '@/http/codes';
 import { ApiError } from '@/http/request';
 import { messages } from '@/i18n/modules';
@@ -15,7 +16,7 @@ import zhNav from '@/i18n/modules/nav/zh-Hans';
 
 const state = vi.hoisted(() => ({
   role: 'owner',
-  pathname: '/console/admin/external-connections',
+  pathname: '/console/admin/mailboxes',
   notFound: vi.fn(),
 }));
 const service = vi.hoisted(() => ({ directory: vi.fn(), forceDisconnect: vi.fn() }));
@@ -45,8 +46,9 @@ vi.mock('@/features/organization/hooks/use-organizations', () => {
     }),
   };
 });
-vi.mock('@/features/mailbox/services/external-mail-service', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/mailbox/services/external-mail-service')>()),
+// The hooks import the service lazily, so the mock must not wait for the real module: an import that
+// arrives while it loads would get the real service.
+vi.mock('@/features/mailbox/services/external-mail-service', () => ({
   externalMailService: service,
 }));
 
@@ -57,7 +59,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   state.role = 'owner';
-  state.pathname = '/console/admin/external-connections';
+  state.pathname = '/console/admin/mailboxes';
   state.notFound.mockReset();
   service.directory.mockReset();
   service.forceDisconnect.mockReset();
@@ -65,26 +67,19 @@ beforeEach(() => {
   toast.error.mockReset();
 });
 
-describe('external connections admin page', () => {
-  it('is reachable from the admin navigation by owners and admins only', () => {
-    for (const role of ['owner', 'admin']) {
-      state.role = role;
-      const { unmount } = renderWith(<AdminShell>content</AdminShell>);
-      const link = screen.getByRole('link', { name: 'External connections' });
-      expect(link).toHaveAttribute('href', '/console/admin/external-connections?org=1');
-      expect(link).toHaveAttribute('aria-current', 'page');
-      unmount();
-    }
-    expect(state.notFound).not.toHaveBeenCalled();
+/** The section as the Mailboxes page renders it, inside the team's boundary. */
+function Section() {
+  return (
+    <MailOrganizationBoundary scope={useMailOrganization()}>
+      {() => <ExternalConnections />}
+    </MailOrganizationBoundary>
+  );
+}
 
-    state.role = 'member';
-    renderWith(<AdminShell>content</AdminShell>);
-    expect(state.notFound).toHaveBeenCalled();
-  });
-
+describe('external connections on the mailboxes page', () => {
   it('lists masked connections with a privacy note and never message data', async () => {
     service.directory.mockResolvedValue(page([entry({ id: 3 }), entry({ id: 2, owner_display_name: null, owner_user_id: null, status: 'revoked', last_synced_at: null })], null));
-    renderWith(<ExternalConnectionsAdmin />);
+    renderWith(<Section />);
 
     expect(
       await screen.findByText(
@@ -134,12 +129,12 @@ describe('external connections admin page', () => {
       )
     );
     service.forceDisconnect.mockResolvedValue(undefined);
-    renderWith(<ExternalConnectionsAdmin />);
+    renderWith(<Section />);
     await screen.findByRole('table');
     const row = rowOf(7);
     expect(row).toHaveTextContent('support@team.example');
     expect(row).toHaveTextContent('Team mailbox');
-    expect(row).toHaveTextContent('Organization');
+    expect(row).toHaveTextContent('Team');
     expect(row).not.toHaveTextContent('Former member');
     fireEvent.click(within(row).getByRole('button', { name: 'Disconnect support@team.example' }));
     expect(screen.getByRole('group')).toHaveAccessibleDescription(
@@ -151,7 +146,7 @@ describe('external connections admin page', () => {
     service.directory.mockImplementation(async (_organizationId: number, cursor?: string) =>
       cursor === 'c2' ? page([entry({ id: 1 })], null) : page([entry({ id: 3 }), entry({ id: 2 })], 'c2')
     );
-    renderWith(<ExternalConnectionsAdmin />);
+    renderWith(<Section />);
     const pager = await screen.findByRole('navigation', { name: 'Pages' });
     const previous = within(pager).getByRole('button', { name: 'Previous' });
     const next = within(pager).getByRole('button', { name: 'Next' });
@@ -172,7 +167,7 @@ describe('external connections admin page', () => {
     service.directory.mockResolvedValue(page([entry({ id: 3 })], null));
     service.forceDisconnect.mockResolvedValue(undefined);
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    renderWith(<ExternalConnectionsAdmin />);
+    renderWith(<Section />);
     await screen.findByRole('table');
 
     const trigger = within(rowOf(3)).getByRole('button', { name: 'Disconnect st***@gmail.com' });
@@ -203,7 +198,7 @@ describe('external connections admin page', () => {
     service.forceDisconnect.mockRejectedValueOnce(
       new ApiError('boom', ApiErrorCode.COMMON_INTERNAL, 500)
     );
-    renderWith(<ExternalConnectionsAdmin />);
+    renderWith(<Section />);
     await screen.findByRole('table');
     fireEvent.click(within(rowOf(3)).getByRole('button', { name: /Disconnect/u }));
     fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Disconnect' }));
@@ -223,9 +218,9 @@ describe('external connections admin page', () => {
 
   it('shows the empty state and renders in Simplified Chinese', async () => {
     service.directory.mockResolvedValue(page([], null));
-    renderWith(<ExternalConnectionsAdmin />, 'zh-Hans');
+    renderWith(<Section />, 'zh-Hans');
     expect(await screen.findByText('暂无外部连接')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '外部邮箱连接' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '已连接的外部账号' })).toBeInTheDocument();
   });
 });
 

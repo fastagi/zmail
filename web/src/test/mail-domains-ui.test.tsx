@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { preselectedDomain } from '@/features/mailbox/components/create-mailbox-form';
 import { MailDnsRecordsPage } from '@/features/mailbox/components/mail-dns-records';
 import { MailDomainStatus } from '@/features/mailbox/components/mail-domain-status';
+import { zoneFileSnippet } from '@/features/mailbox/components/domains/domain-records';
 import { ApiErrorCode } from '@/http/codes';
 import request, { ApiError } from '@/http/request';
 import { messages } from '@/i18n/modules';
@@ -82,6 +83,11 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
   useDeleteDnsRecord: () => state.deleteRecord,
 }));
 
+/** Opens the menu at the end of a domain's row. */
+function openRowMenu(row: HTMLElement) {
+  fireEvent.pointerDown(within(row).getByRole('button', { name: /^More actions for/u }));
+}
+
 describe('organization mail domains', () => {
   beforeEach(() => {
     vi.spyOn(request, 'get').mockResolvedValue({ connection: null });
@@ -139,6 +145,81 @@ describe('organization mail domains', () => {
       within(rows[2]!).getByText('Found instead: v=spf1 include:other.test -all')
     ).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Set up again' })).toBeInTheDocument();
+  });
+
+  it('copies every record still to add as one zone file snippet', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    state.mailDomains.data = [
+      {
+        ...pendingDomain(),
+        records: [
+          ...pendingDomain().records,
+          {
+            purpose: 'sending',
+            type: 'TXT',
+            name: 'long._domainkey.news.example.org',
+            content: `v=DKIM1; p=${'a'.repeat(300)}`,
+            status: 'missing',
+          },
+        ],
+      },
+    ];
+    renderPage();
+
+    const card = screen.getByRole('article', { name: 'news.example.org' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Copy the 3 records to add' }));
+
+    // The MX is already in place; a TXT value over 255 characters is split into DNS strings.
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        [
+          'cf2024-1._domainkey.news.example.org. 3600 IN TXT "v=DKIM1; p=abc"',
+          'news.example.org. 3600 IN TXT "v=spf1 include:_spf.mx.cloudflare.net ~all"',
+          `long._domainkey.news.example.org. 3600 IN TXT "v=DKIM1; p=${'a'.repeat(244)}" "${'a'.repeat(56)}"`,
+          '',
+        ].join('\n')
+      )
+    );
+    expect(within(card).getByRole('button', { name: 'Copied 3 records' })).toBeInTheDocument();
+  });
+
+  it('writes MX targets as absolute names and escapes quotes in TXT values', () => {
+    expect(
+      zoneFileSnippet([
+        {
+          purpose: 'receiving',
+          type: 'MX',
+          name: 'news.example.org',
+          content: 'route1.mx.cloudflare.net',
+          priority: 10,
+          status: 'missing',
+        },
+        {
+          purpose: 'dmarc',
+          type: 'TXT',
+          name: '_dmarc.news.example.org',
+          content: 'a"b\\c',
+          status: 'missing',
+        },
+      ])
+    ).toBe(
+      'news.example.org. 3600 IN MX 10 route1.mx.cloudflare.net.\n' +
+        '_dmarc.news.example.org. 3600 IN TXT "a\\"b\\\\c"\n'
+    );
+  });
+
+  it('offers no bulk copy once every record is in place', () => {
+    state.mailDomains.data = [
+      {
+        ...pendingDomain(),
+        records: pendingDomain().records.map(record => ({ ...record, status: 'ok' })),
+      },
+    ];
+    renderPage();
+
+    const card = screen.getByRole('article', { name: 'news.example.org' });
+    expect(within(card).queryByRole('button', { name: /^Copy the \d+ records/u })).toBeNull();
   });
 
   it('explains a failed setup step in plain words and keeps the provider text as details', () => {
@@ -252,7 +333,12 @@ describe('organization mail domains', () => {
     expect(
       within(help).getByText('Receiving (MX): mail sent to @news.example.org arrives in Zmail.')
     ).toBeInTheDocument();
-    expect(within(help).getByText(/proves mail really comes from your domain/u)).toBeVisible();
+    const proof = within(help).getByText(/proves mail really comes from your domain/u);
+    // The explanation is folded under one line until it is asked for.
+    expect(proof).not.toBeVisible();
+    fireEvent.click(proof.closest('details')!.querySelector('summary')!);
+    proof.closest('details')!.open = true;
+    expect(proof).toBeVisible();
     // Only the purposes this domain has records for: it has no DMARC record.
     expect(within(help).queryByText(/pretends to be from your domain/u)).toBeNull();
   });
@@ -366,7 +452,8 @@ describe('organization mail domains', () => {
       expect(toast.message).toHaveBeenCalledWith('Some records are not in place yet')
     );
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Remove' }));
+    openRowMenu(card);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Remove news.example.org');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -486,7 +573,9 @@ describe('organization mail domains', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Connect' }).closest('form')!);
 
     expect(
-      await screen.findByText('Review the choice above, then press Connect again.')
+      await screen.findByText(
+        /Another service receives mail for this domain, so “Send only” is chosen/u
+      )
     ).toBeInTheDocument();
     expect(state.connect.mutateAsync).not.toHaveBeenCalled();
   });
@@ -646,7 +735,9 @@ describe('organization mail domains', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create a mailbox @example.org' }));
     const dialog = await screen.findByRole('dialog', { name: 'New mailbox @example.org' });
-    expect(within(dialog).getByRole('combobox', { name: 'Domain' })).toHaveValue('example.org');
+    expect(within(dialog).getByRole('combobox', { name: 'Domain' })).toHaveTextContent(
+      'example.org'
+    );
   });
 
   it('reloads the mailbox domains when the verified domain is not among them yet', async () => {
@@ -703,7 +794,8 @@ describe('organization mail domains', () => {
       'href',
       '/console/admin/domains/9/dns?org=1'
     );
-    fireEvent.click(within(zone).getByRole('button', { name: 'Remove from Zmail' }));
+    openRowMenu(zone);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove from Zmail' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from Zmail' }));
 
@@ -749,7 +841,7 @@ describe('organization mail domains', () => {
   it('links back to the domains of the same organization', () => {
     renderDnsPage();
 
-    expect(screen.getByRole('link', { name: 'Back to domains' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Domains and sending' })).toHaveAttribute(
       'href',
       '/console/admin/domains?org=1'
     );
@@ -803,7 +895,7 @@ describe('organization mail domains', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add record' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Type'), { target: { value: 'MX' } });
+    chooseOption(within(dialog).getByLabelText('Type'), 'MX');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '@' } });
     fireEvent.change(within(dialog).getByLabelText('Mail server'), {
       target: { value: 'mx.example.net' },
@@ -870,7 +962,7 @@ describe('organization mail domains', () => {
     );
   });
 
-  it('folds a verified domain into one row and shows its DNS records on request', () => {
+  it('folds a verified domain into one row and shows its DNS records on request', async () => {
     state.mailDomains.data = [
       verifiedDomain(11, 'fast-ui.com', { mailbox_count: 3, default: true }),
       verifiedDomain(12, 'shu.ie', { capability: 'send_only', mailbox_count: 1 }),
@@ -881,11 +973,14 @@ describe('organization mail domains', () => {
     expect(within(card).getByTestId('mail-domain-status')).toHaveTextContent('Verified');
     expect(within(card).getByText('Send and receive')).toBeInTheDocument();
     expect(within(card).getByText('3 mailboxes')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Check DNS' })).toBeInTheDocument();
     expect(
       within(card).getByRole('button', { name: 'Create a mailbox @fast-ui.com' })
     ).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    openRowMenu(card);
+    expect(await screen.findByRole('menuitem', { name: 'Check DNS' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     // The record table and the test checklist stay folded away.
     expect(within(card).queryByRole('table')).not.toBeInTheDocument();
     expect(within(card).queryByText('Test your domain')).not.toBeInTheDocument();
@@ -940,7 +1035,7 @@ describe('organization mail domains', () => {
     const add = screen.getByRole('button', { name: 'Add domain' });
     expect(add).toBeDisabled();
     expect(add).toHaveAccessibleDescription(
-      'An organization can connect up to 10 domains. Remove one to add another.'
+      'A team can connect up to 10 domains. Remove one to add another.'
     );
   });
 
@@ -954,26 +1049,35 @@ describe('organization mail domains', () => {
 
     const current = screen.getByRole('article', { name: 'fast-ui.com' });
     expect(within(current).getByText('Default')).toBeInTheDocument();
-    expect(within(current).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    openRowMenu(current);
+    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Make default' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     const other = screen.getByRole('article', { name: 'shu.ie' });
-    fireEvent.click(within(other).getByRole('button', { name: 'Make default' }));
+    openRowMenu(other);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Make default' }));
 
     await waitFor(() => expect(state.setDefault.mutateAsync).toHaveBeenCalledWith(12));
     expect(toast.success).toHaveBeenCalledWith('New mailboxes now use @shu.ie by default');
   });
 
-  it('offers no default choice to members or for a pending domain', () => {
+  it('offers no default choice to members or for a pending domain', async () => {
     state.mailDomains.data = [verifiedDomain(12, 'shu.ie'), pendingDomain()];
     const owner = renderPage();
     const pending = screen.getByRole('article', { name: 'news.example.org' });
-    expect(within(pending).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    openRowMenu(pending);
+    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Make default' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     // A pending domain stays open with its records.
     expect(within(pending).getAllByRole('row').length).toBeGreaterThan(1);
     owner.unmount();
 
     state.organizations.data = page([organization('member')]);
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More actions for/u })).toBeNull();
   });
 
   it('explains how to turn the feature on and loads nothing while it is off', () => {
@@ -1006,6 +1110,12 @@ describe('new mailbox domain', () => {
 });
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/** Opens a shadcn Select from its trigger and picks the option with this name. */
+function chooseOption(trigger: HTMLElement, optionName: string) {
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('option', { name: optionName }));
+}
 
 function pageTree() {
   return (

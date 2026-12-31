@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -19,12 +19,13 @@ import {
   useRelativeTimeFormat,
 } from '@/features/mailbox/components/mail-shared';
 import { useMailDateTimeFormat } from '@/features/mailbox/components/mail-time';
-import { MailAttachmentList } from '@/features/mailbox/components/mail-attachments';
 import { MessageActions } from '@/features/mailbox/components/message-actions';
 import { useMailMessage } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
+
+const MailAttachmentList = lazy(() => import('@/features/mailbox/components/mail-attachment-list'));
 
 type ContentTab = 'preview' | 'text' | 'html';
 
@@ -117,8 +118,8 @@ export function EmailDetail({
         />
       </div>
 
-      <div className="space-y-4 rounded-md border p-4">
-        <h2 className="text-lg font-semibold break-words">
+      <div className="space-y-4 border-t border-border-main pt-4">
+        <h2 className="text-[22px] leading-7 font-medium tracking-[-0.03em] break-words">
           {message.subject || t('list.noSubject')}
         </h2>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
@@ -163,20 +164,20 @@ export function EmailDetail({
 
         {message.direction === 'outbound' ? (
           <section aria-labelledby={deliveryHeadingId} className="space-y-2">
-            <h3 id={deliveryHeadingId} className="text-sm font-medium">
+            <h3 id={deliveryHeadingId} className="label-mono text-text-muted">
               {t('emails.delivery')}
             </h3>
             {message.events.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('emails.deliveryEmpty')}</p>
             ) : (
-              <ol className="divide-y rounded-md border text-sm">
+              <ol className="divide-y divide-dashed divide-border-main border-y border-border-main text-sm">
                 {message.events.map((event, index) => {
                   const occurred = new Date(event.occurred_at);
                   return (
                     // Events are append-only and listed oldest first, so the position is stable.
                     <li
                       key={index}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
                     >
                       <MailEventBadge type={event.type} label={t(mailEventKey[event.type])} />
                       {event.recipient ? (
@@ -190,7 +191,7 @@ export function EmailDetail({
                       <time
                         dateTime={event.occurred_at}
                         title={formatter.format(occurred)}
-                        className="ml-auto text-xs whitespace-nowrap text-muted-foreground"
+                        className="label-mono ml-auto whitespace-nowrap text-text-muted"
                       >
                         {relativeTime(relative, occurred.getTime(), now)}
                       </time>
@@ -202,7 +203,11 @@ export function EmailDetail({
           </section>
         ) : null}
 
-        <MailAttachmentList message={message} />
+        {message.attachments.length > 0 ? (
+          <Suspense fallback={null}>
+            <MailAttachmentList message={message} />
+          </Suspense>
+        ) : null}
 
         <Tabs value={tab} onValueChange={value => setChosenTab(value as ContentTab)}>
           <TabsList aria-label={t('emails.tabs')}>
@@ -236,7 +241,7 @@ export function EmailDetail({
               <pre
                 aria-label={t('emails.htmlSource')}
                 tabIndex={0}
-                className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap focus-ring"
+                className="max-h-96 overflow-auto border-y border-border-main bg-well p-3 font-mono text-xs break-all whitespace-pre-wrap focus-ring"
               >
                 {message.html_body}
               </pre>

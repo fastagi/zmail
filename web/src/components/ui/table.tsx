@@ -43,7 +43,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("[&_tr]:border-b [&_tr]:border-solid [&_tr]:border-border-main [&_tr]:hover:bg-transparent", className)}
       {...props}
     />
   )
@@ -64,7 +64,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "bg-muted/50 border-t font-medium [&>tr]:last:border-b-0",
+        "border-t border-border-main font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}
@@ -77,7 +77,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors",
+        "hover:bg-row-hover data-[state=selected]:bg-row-selected border-b border-dashed border-border-main transition-colors duration-150",
         className
       )}
       {...props}
@@ -90,7 +90,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap *:[[role=checkbox]]:translate-y-[2px] [&:has([role=checkbox])]:pr-0",
+        "label-mono h-9 px-3 text-left align-middle font-normal text-text-muted whitespace-nowrap *:[[role=checkbox]]:translate-y-[2px] [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -103,7 +103,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap *:[[role=checkbox]]:translate-y-[2px] [&:has([role=checkbox])]:pr-0",
+        "px-3 py-2.5 align-middle whitespace-nowrap *:[[role=checkbox]]:translate-y-[2px] [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

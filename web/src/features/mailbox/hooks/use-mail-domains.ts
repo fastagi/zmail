@@ -15,10 +15,19 @@ import type {
 /** How often a domain whose setup runs is read again. */
 const setupRefreshMs = 3_000;
 /**
- * While a managed zone waits for its registrar's name servers, the API looks at it every few
- * minutes; reading the list once a minute shows the change soon after without asking Cloudflare.
+ * While a managed zone waits for its registrar's name servers, or an own-DNS domain for its
+ * records, the API looks at it every few minutes; reading the list once a minute shows the change
+ * soon after without asking the provider.
  */
-const zoneRefreshMs = 60_000;
+const waitingRefreshMs = 60_000;
+
+/** Whether the API's background worker checks the domain until it verifies. */
+export function isCheckedInBackground(domain: MailDomain): boolean {
+  return (
+    domain.zone?.status === 'pending' ||
+    (domain.dns_mode === 'external_dns_ses' && domain.status === 'pending')
+  );
+}
 
 export function useMailboxDomains(organizationId: number) {
   return useQuery({
@@ -36,12 +45,13 @@ export function useMailDomains(organizationId: number, enabled: boolean) {
     queryKey: mailboxKeys.mailDomains(organizationId),
     queryFn: () => mailboxService.mailDomains(organizationId),
     enabled: enabled && validId(organizationId),
-    // A setup runs in the background on the API, and a pending zone activates there; follow both.
+    // A setup runs in the background on the API, and a pending zone or own-DNS domain
+    // is checked there; follow them all.
     refetchInterval: query =>
       query.state.data?.some(domain => domain.setting_up)
         ? setupRefreshMs
-        : query.state.data?.some(domain => domain.zone?.status === 'pending')
-          ? zoneRefreshMs
+        : query.state.data?.some(isCheckedInBackground)
+          ? waitingRefreshMs
           : false,
     meta: LOCAL_ERROR_HANDLING_META,
   });
@@ -102,6 +112,17 @@ export function useRemoveMailDomain(organizationId: number) {
 export function usePreviewMailDomain(organizationId: number) {
   return useMutation({
     mutationFn: (name: string) => mailboxService.previewMailDomain(organizationId, name),
+    meta: LOCAL_ERROR_HANDLING_META,
+  });
+}
+
+/** What public DNS says about a connected domain now; read again only when asked to. */
+export function useMailDomainPreview(organizationId: number, name: string) {
+  return useQuery({
+    queryKey: mailboxKeys.mailDomainPreview(organizationId, name),
+    queryFn: () => mailboxService.previewMailDomain(organizationId, name),
+    enabled: validId(organizationId) && name !== '',
+    staleTime: 60_000,
     meta: LOCAL_ERROR_HANDLING_META,
   });
 }

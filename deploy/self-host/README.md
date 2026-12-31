@@ -14,9 +14,23 @@ console. A reverse proxy on the host terminates TLS.
    ```
 
    It writes `.env` (mode 0600) with random secrets and `postgres-tls/` with the database
-   certificate. Set `MAILBOX_DOMAIN` in `.env`. For the default Cloudflare sender, also set
-   `MAILBOX_CLOUDFLARE_ACCOUNT_ID` and `MAILBOX_CLOUDFLARE_API_TOKEN` with Email Sending permission.
-   For an Amazon SES sender, see [Amazon SES outbound](#amazon-ses-outbound).
+   certificate. On a terminal it also asks for the mail domain, the outbound provider
+   (`cloudflare` or `ses`), and that provider's credentials (a Cloudflare account ID and an API
+   token with Email Sending permission, or an AWS Region and access key), and writes them to
+   `.env`; secrets are typed without echo. `--mail-domain <domain>` and `--provider <name>` answer
+   the first two up front, `--no-prompt` asks nothing, and an empty answer leaves the value to
+   set in `.env` later. For an Amazon SES sender, see
+   [Amazon SES outbound](#amazon-ses-outbound). Then check it:
+
+   ```bash
+   ./check-env.sh
+   ```
+
+   It reads `.env` without contacting anything and lists what would stop the stack from starting
+   or leave a feature half on: placeholders left in, a provider without its credentials, a
+   Compose profile without what it needs, secrets that are too short. `FAIL` lines must be fixed;
+   `warn` lines start but probably do not do what was meant. Run it again after every change to
+   `.env`.
 3. Build and start:
 
    ```bash
@@ -42,12 +56,94 @@ console. A reverse proxy on the host terminates TLS.
    ./smoke.sh https://zmail.example.com
    ```
 
+7. Once the [mail edge](#mail-edge) is in place and the account has a mailbox, prove that mail
+   really goes out and comes back:
+
+   ```bash
+   ./mail-check.sh owner@example.com
+   ```
+
 ## Mail Edge
 
 Inbound mail and delivery events arrive from the Cloudflare Email Worker in
 [`deploy/cloudflare/email-worker`](../cloudflare/email-worker/README.md). Set its secret
 `MAILBOX_INBOUND_SECRET` to the value in `.env`, and its `MAILBOX_INBOUND_URL` to
 `https://<host>/v1/inbound-mail-messages`.
+
+## Checking Real Mail
+
+`smoke.sh` checks the instance's HTTP surface and sends nothing. `mail-check.sh` signs in as an
+account (the password is asked for, or read from `--password-file`), sends one message from one of
+its mailboxes to that mailbox's own address, and waits up to 180 seconds for it to arrive. The
+message leaves through the outbound provider and returns through the domain's MX and the Email
+Worker, so a pass covers both directions:
+
+```text
+ok    signed in as owner@example.com
+ok    using owner@mail.example.com in "Acme"
+ok    outbound: the provider accepted the message (HTTP 201)
+ok    inbound: the message came back after 9 s
+all checks passed
+```
+
+A failure names the half that broke and what to look at. `--mailbox <address>` picks the mailbox,
+`--organization <id, slug, or name>` the organization, and `--timeout <seconds>` the wait. The
+sent and received copies stay in the mailbox, and the send counts against the organization's
+daily limit. Run it after the install, after every upgrade, and after changing the provider, the
+Worker, or DNS. While a `mail-gateway` service is running it also checks the mail app ports
+(below). `--gateway-only` checks just those ports and needs no account or password, and
+`--mail-host <host>` (or `--imap-host` and `--smtp-host`) names the host when it is not
+`ZMAIL_MAIL_HOST`:
+
+```bash
+./mail-check.sh --gateway-only --imap-host imap.example.com --smtp-host smtp.example.com
+```
+
+## Mail Apps
+
+Members can read and send their Zmail mail from Outlook, Apple Mail, Thunderbird, and phone mail
+apps through the `mail-gateway` service: IMAP on 993, SMTP on 465 (TLS) and 587 (STARTTLS). They
+sign in with a mail client password made under **Account → Apps** in the console, never with
+their account password. It is off by default. To turn it on:
+
+1. Pick the host name mail apps will use. `init-env.sh` sets `ZMAIL_MAIL_HOST` to the console's
+   host; change it in `.env` to use another name (for example `mail.example.com`), and point that
+   name at this server.
+2. Set `MAIL_APP_PASSWORD_PEPPER` in `.env` (`init-env.sh` leaves a generated one commented out;
+   on an older `.env` add one with `openssl rand -hex 32`). It keys the hash of every mail client
+   password: back it up with `.env` and never change it afterwards.
+3. Install a certificate that covers `ZMAIL_MAIL_HOST`. The gateway terminates TLS itself, so the
+   reverse proxy's certificate is not used automatically:
+
+   ```bash
+   sudo ./install-mail-cert.sh <fullchain.pem> <privkey.pem>
+   ```
+
+   The script checks that the pair matches and covers the host, and copies it into `mail-tls/`
+   for the gateway's unprivileged user. Run it again after every renewal (a certbot
+   `--deploy-hook`, or a weekly cron job); the gateway picks the new pair up within a minute
+   without a restart. When `ZMAIL_MAIL_HOST` is the console's host, Caddy already holds a
+   certificate for it under its data directory
+   (`certificates/acme-v02.api.letsencrypt.org-directory/<host>/<host>.crt` and `.key`).
+4. Open TCP 993, 465, and 587 on the server's firewall. Unlike the API and the console, these
+   ports are published on every interface. `ZMAIL_IMAP_PORT`, `ZMAIL_SMTPS_PORT`, and
+   `ZMAIL_SUBMISSION_PORT` change them, and the console shows members the same values.
+5. Add `mail-gateway` to `COMPOSE_PROFILES` in `.env` (comma-separated with other profiles, for
+   example `COMPOSE_PROFILES=mail-gateway,backup`) and apply:
+
+   ```bash
+   docker compose up -d --wait
+   ./mail-check.sh owner@example.com
+   ```
+
+   `mail-check.sh` now also verifies that each port answers with a certificate valid for
+   `ZMAIL_MAIL_HOST`.
+
+Mail a member sends from an app goes through the same outbound provider, send limits, and audit
+as the console. An owner or admin can switch mail app access off for the organization or grant it
+per member. `ZMAIL_GATEWAY_MEMORY` (default `512m`) and `ZMAIL_GATEWAY_MAX_CONNECTIONS` (default
+`1000`) size the service. See `MAIL_GATEWAY_*` in
+[`api/docs/CONFIGURATION.md`](../../api/docs/CONFIGURATION.md).
 
 ## Amazon SES Outbound
 
@@ -242,6 +338,24 @@ nothing and can only read and write rows.
 
 ```bash
 git pull
-docker compose build
-docker compose up -d --wait
+sudo ./upgrade.sh
 ```
+
+`upgrade.sh` checks `.env` (`check-env.sh`), takes a backup (`backup.sh`), keeps the running
+images as `:previous`, builds, starts (the `migrate` job runs first), and then runs `smoke.sh`
+and, while the mail gateway runs, the mail app port check. It stops at the first step that fails
+and says whether the running instance was touched. Nothing is changed before the backup has
+succeeded.
+
+If the new version misbehaves:
+
+```bash
+sudo ./upgrade.sh --rollback
+```
+
+That restarts on the `:previous` images without building. It does not undo database migrations:
+the previous version then runs on the newer schema, which works when a migration only added
+things. When it does not, restore the backup taken at the start of the upgrade (see
+[Backups](#backups)). Each upgrade replaces `:previous` with whatever was running, so roll back
+before trying a failed upgrade again. Afterwards run `./mail-check.sh <account email>` to prove that mail still
+goes out and comes back.

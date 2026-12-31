@@ -16,7 +16,7 @@ function oneOf<T extends string>(allowed: readonly T[], value: string | null, fa
 /**
  * The console's tab and key mode, kept in `?tab=` and `?mode=` so a reload or a shared link shows
  * the same view. Unknown values, and tabs not in `tabs` (such as Webhooks while the webhook
- * feature is off), fall back to the quick start in live mode; other query parameters, such as the
+ * feature is off), fall back to the first tab in live mode; other query parameters, such as the
  * organization, are kept.
  */
 export function useDeveloperTab(tabs: readonly DeveloperTab[] = DEVELOPER_TABS): {
@@ -32,7 +32,7 @@ export function useDeveloperTab(tabs: readonly DeveloperTab[] = DEVELOPER_TABS):
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tab = oneOf(tabs, searchParams.get('tab'), 'start');
+  const tab = oneOf(tabs, searchParams.get('tab'), tabs[0] ?? 'start');
   const mode = oneOf(DEVELOPER_MODES, searchParams.get('mode'), 'live');
 
   const update = (patch: Readonly<Record<string, string | null>>) => {

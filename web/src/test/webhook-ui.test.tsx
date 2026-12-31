@@ -133,6 +133,21 @@ describe('webhook management workflow', () => {
     });
   });
 
+  it('keeps typed endpoint input when Escape lands, and closes an untouched form', () => {
+    state.eventTypes.data = ['mail.message.sent'];
+    renderWithMessages(<WebhookManagement organizationId={7} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create endpoint' }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create endpoint' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mail events' } });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Mail events');
+  });
+
   it('keeps the endpoint form a bounded flex column so a long event list scrolls inside the dialog', () => {
     state.eventTypes.data = Array.from({ length: 40 }, (_, index) => `mail.event.${index}`);
     renderWithMessages(<WebhookManagement organizationId={7} />);

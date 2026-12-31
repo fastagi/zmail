@@ -1,5 +1,5 @@
 import { readStoredMailboxId } from '@/features/mailbox/components/mailbox-params';
-import type { InboxRoleFilter } from '@/features/mailbox/components/inbox-sidebar';
+import type { InboxRoleFilter } from '@/features/mailbox/components/inbox-mailbox-picker';
 import type { MailOrganizationScope } from '@/features/mailbox/hooks/use-mail-organization';
 import {
   INBOX_ASSIGNMENTS,

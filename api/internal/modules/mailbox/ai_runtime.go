@@ -11,8 +11,7 @@ import (
 // AI_ENABLED is true or AI_TRIAGE_PROVIDER names a live AI provider with credentials configured.
 // Returns (nil, "", "") when no live AI provider is configured so callers fall back deterministically.
 func newMailboxAIGenerator(settings Settings) (triage.TextGenerator, string, string) {
-	provider := ""
-	model := ""
+	var provider, model string
 	switch {
 	case settings.AI.Enabled:
 		provider = strings.ToLower(strings.TrimSpace(settings.AI.DefaultProvider))

@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  MAIL_SUBJECT_MAX_LENGTH,
-  MAIL_TEMPLATE_NAME_MAX_LENGTH,
-} from '@/features/mailbox/schemas';
+import { MAIL_SUBJECT_MAX_LENGTH, MAIL_TEMPLATE_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailTemplate, MailTemplateInput } from '@/features/mailbox/types';
 import {
   emptyDesign,
@@ -12,8 +9,7 @@ import {
   renderDesignText,
   type TemplateDesign,
 } from '@/features/mailbox/utils/template-design';
-import type { StarterPhrases, TemplateStarter } from '@/features/mailbox/utils/template-starters';
-import { useT } from '@/i18n';
+import { freeTemplateName } from '@/features/mailbox/utils/template-gallery/apply-brand';
 
 export interface Draft {
   name: string;
@@ -23,6 +19,31 @@ export interface Draft {
   samples: Record<string, string>;
   /** The visual design the bodies are rendered from; null in the HTML editor. */
   design: TemplateDesign | null;
+}
+
+/** A library template on its way into the editor. Nothing of it is saved yet. */
+export interface LibraryStart {
+  name: string;
+  subject: string;
+  samples: Record<string, string>;
+  design: TemplateDesign;
+  /** Whether it is written for many people at once, so a broadcast is a next step. */
+  broadcast: boolean;
+}
+
+/** The unsaved draft of a library template, under a name the team does not use yet. */
+export function draftFromLibrary(start: LibraryStart, takenNames: readonly string[]): Draft {
+  return withDesign(
+    {
+      name: freeTemplateName(start.name, takenNames, MAIL_TEMPLATE_NAME_MAX_LENGTH),
+      subject: start.subject,
+      html: '',
+      text: '',
+      samples: { ...start.samples },
+      design: null,
+    },
+    start.design
+  );
 }
 
 /** A new template starts in the visual editor; a stored one opens the way it was written. */
@@ -63,35 +84,6 @@ export function inputOf(draft: Draft, variables: readonly string[]): MailTemplat
     design: draft.design,
   };
 }
-
-export function useStarterPhrases(): StarterPhrases {
-  const t = useT('mailbox');
-  return {
-    welcomeSubject: t('templates.starters.welcomeSubject'),
-    welcomeHeading: t('templates.starters.welcomeHeading'),
-    welcomeBody: t('templates.starters.welcomeBody'),
-    welcomeButton: t('templates.starters.welcomeButton'),
-    welcomeFooter: t('templates.starters.welcomeFooter'),
-    greeting: t('templates.starters.greeting'),
-    notificationButton: t('templates.starters.notificationButton'),
-    newsletterKicker: t('templates.starters.newsletterKicker'),
-    newsletterButton: t('templates.starters.newsletterButton'),
-    newsletterFooter: t('templates.starters.newsletterFooter'),
-    sampleFirstName: t('templates.starters.sampleFirstName'),
-    sampleCompany: t('templates.starters.sampleCompany'),
-    sampleTitle: t('templates.starters.sampleTitle'),
-    sampleMessage: t('templates.starters.sampleMessage'),
-    sampleIssueTitle: t('templates.starters.sampleIssueTitle'),
-    sampleIntro: t('templates.starters.sampleIntro'),
-  };
-}
-
-export const starterKey = {
-  blank: 'templates.starterBlank',
-  welcome: 'templates.starterWelcome',
-  notification: 'templates.starterNotification',
-  newsletter: 'templates.starterNewsletter',
-} as const satisfies Record<TemplateStarter, string>;
 
 function sameSamples(
   left: Readonly<Record<string, string>>,

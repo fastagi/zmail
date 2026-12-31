@@ -42,6 +42,7 @@ describe('client i18n message boundaries', () => {
       // The first-run team setup card renders on the console home and inbox.
       console: ['auth', 'nav', 'console', 'organization'],
       settings: ['settings'],
+      account: ['account', 'settings'],
       organization: ['organization'],
       permission: ['permission'],
       notification: ['notification'],
@@ -50,8 +51,9 @@ describe('client i18n message boundaries', () => {
       usage: ['usage'],
       webhook: ['webhook'],
       i18nTest: ['test'],
-      // The developer console reuses the mailbox copy for template errors and shared states.
-      developer: ['developer', 'mailbox'],
+      // The developer console reuses the mailbox copy for template errors and shared states, and
+      // the settings copy for its API keys tab.
+      developer: ['developer', 'mailbox', 'settings'],
     });
   });
 
@@ -79,18 +81,17 @@ describe('client i18n message boundaries', () => {
       </NextIntlClientProvider>
     );
 
-    expect(screen.getByText('Save / Sign In')).toBeInTheDocument();
+    expect(screen.getByText('Save / Sign in')).toBeInTheDocument();
   });
 
   it('wires each client message scope at its owning route boundary', () => {
     const rootLayout = readSource('app/layout.tsx');
     const authLayout = readSource('app/(auth)/layout.tsx');
     const consoleLayout = readSource('app/(protected)/(console)/layout.tsx');
-    const organizationLayout = readSource(
-      'app/(protected)/(console)/console/organizations/layout.tsx'
-    );
-    const settingsLayout = readSource('app/(protected)/(console)/console/settings/layout.tsx');
-    const usageLayout = readSource('app/(protected)/(console)/console/usage/layout.tsx');
+    const adminLayout = readSource('app/(protected)/(console)/console/admin/layout.tsx');
+    const accountLayout = readSource('app/(protected)/(console)/console/account/layout.tsx');
+    // Usage is part of the overview, so the home page provides its namespace.
+    const overviewPage = readSource('app/(protected)/(console)/console/page.tsx');
     const i18nTestLayout = readSource('app/(protected)/(devtools)/i18n-test/layout.tsx');
 
     expect(rootLayout).toContain('CLIENT_MESSAGE_NAMESPACES.global');
@@ -99,14 +100,14 @@ describe('client i18n message boundaries', () => {
     expect(consoleLayout).toContain('CLIENT_MESSAGE_NAMESPACES.console');
     expect(consoleLayout).toContain('CLIENT_MESSAGE_NAMESPACES.notification');
     expect(consoleLayout).toContain('CLIENT_MESSAGE_NAMESPACES.asset');
-    expect(settingsLayout).toContain('CLIENT_MESSAGE_NAMESPACES.settings');
-    expect(settingsLayout).toContain('CLIENT_MESSAGE_NAMESPACES.setting');
-    expect(organizationLayout).toContain('CLIENT_MESSAGE_NAMESPACES.organization');
-    expect(organizationLayout).toContain('CLIENT_MESSAGE_NAMESPACES.setting');
-    expect(organizationLayout).toContain('CLIENT_MESSAGE_NAMESPACES.usage');
-    expect(organizationLayout).toContain('CLIENT_MESSAGE_NAMESPACES.webhook');
-    expect(organizationLayout).toContain('CLIENT_MESSAGE_NAMESPACES.mailbox');
-    expect(usageLayout).toContain('CLIENT_MESSAGE_NAMESPACES.usage');
+    expect(accountLayout).toContain('CLIENT_MESSAGE_NAMESPACES.account');
+    expect(accountLayout).toContain('CLIENT_MESSAGE_NAMESPACES.setting');
+    expect(adminLayout).toContain('CLIENT_MESSAGE_NAMESPACES.organization');
+    expect(adminLayout).toContain('CLIENT_MESSAGE_NAMESPACES.setting');
+    expect(adminLayout).toContain('CLIENT_MESSAGE_NAMESPACES.usage');
+    expect(adminLayout).toContain('CLIENT_MESSAGE_NAMESPACES.permission');
+    expect(adminLayout).toContain('CLIENT_MESSAGE_NAMESPACES.mailbox');
+    expect(overviewPage).toContain('CLIENT_MESSAGE_NAMESPACES.usage');
     expect(i18nTestLayout).toContain('CLIENT_MESSAGE_NAMESPACES.i18nTest');
   });
 

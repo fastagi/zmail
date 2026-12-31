@@ -6,8 +6,8 @@ const member = { email: 'user@example.com', password: 'secret', nickname: 'Regul
 async function signIn(page: Page, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(member.email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('a member signs in through the API adapter, sees live account data, and signs out', async ({
@@ -15,11 +15,12 @@ test('a member signs in through the API adapter, sees live account data, and sig
 }) => {
   await signIn(page, member.password);
   // The dev server compiles the console on its first request, which can outlast the default wait.
-  await expect(page).toHaveURL(/\/console$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/console(?:[/?]|$)/, { timeout: 20_000 });
 
   // The nickname comes from the Go API through the server-owned adapter, not from mock state.
-  await page.getByRole('banner').getByRole('button', { name: 'Profile', exact: true }).click();
-  await expect(page.getByText(member.nickname)).toBeVisible();
+  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  await expect(profile).toContainText(member.nickname);
+  await profile.click();
 
   await page.getByRole('menuitem').filter({ hasText: 'Sign Out' }).click();
   await expect(page).toHaveURL(/\/login/);

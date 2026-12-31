@@ -1,8 +1,7 @@
 'use client';
 
-import { CircleCheck, CircleDot, UserRound } from 'lucide-react';
+import { CircleCheck, UserRound } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -18,6 +17,7 @@ import {
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useOrganizationMembers } from '@/features/organization';
 import { useT } from '@/i18n';
+import { cn } from '@/utils';
 
 const unassigned = 'none';
 
@@ -58,9 +58,18 @@ export function ThreadAssignment({
     <div
       role="group"
       aria-label={t('assignment.label')}
-      className="flex flex-wrap items-center gap-2 rounded-[8px] border border-border bg-muted/40 px-3 py-2 text-sm"
+      // After the mailbox label the group draws its own leading dot, so none dangles while loading.
+      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-text-muted [&:not(:first-child)]:before:text-border-strong [&:not(:first-child)]:before:content-['·']"
     >
-      <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {/* Status, assignee and the one action read as a line of text, separated by dots. */}
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={cn('size-1.5 rounded-full', closed ? 'bg-success' : 'bg-brand')}
+        />
+        {t(closed ? 'assignment.closed' : 'assignment.open')}
+      </span>
+      <MetaDot />
       <Select
         value={current === null ? unassigned : String(current)}
         disabled={!canSend || busy}
@@ -71,7 +80,13 @@ export function ThreadAssignment({
           })
         }
       >
-        <SelectTrigger size="sm" aria-label={t('assignment.assignee')} className="min-w-40">
+        <SelectTrigger
+          size="sm"
+          variant="ghost"
+          aria-label={t('assignment.assignee')}
+          className="-mx-1 h-6 min-w-0 gap-1 rounded-md px-1 text-[12.5px] text-text-muted hover:text-text-main data-[size=sm]:h-6 [&_svg]:size-3"
+        >
+          <UserRound aria-hidden="true" />
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -86,27 +101,21 @@ export function ThreadAssignment({
           ))}
         </SelectContent>
       </Select>
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
-        {closed ? (
-          <CircleCheck className="size-4" aria-hidden="true" />
-        ) : (
-          <CircleDot className="size-4" aria-hidden="true" />
-        )}
-        {t(closed ? 'assignment.closed' : 'assignment.open')}
-      </span>
       {canSend ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          disabled={busy}
-          onClick={() =>
-            save.mutate({ assignee_user_id: current, status: closed ? 'open' : 'closed' })
-          }
-        >
-          {t(closed ? 'assignment.reopen' : 'assignment.close')}
-        </Button>
+        <>
+          <MetaDot />
+          <button
+            type="button"
+            disabled={busy}
+            className="-mx-1 inline-flex h-6 items-center gap-1 rounded-md px-1 font-medium text-text-subtle transition-colors focus-ring hover:bg-nav-hover hover:text-text-main disabled:opacity-50"
+            onClick={() =>
+              save.mutate({ assignee_user_id: current, status: closed ? 'open' : 'closed' })
+            }
+          >
+            {closed ? null : <CircleCheck className="size-3.5" aria-hidden="true" />}
+            {t(closed ? 'assignment.reopen' : 'assignment.close')}
+          </button>
+        </>
       ) : null}
       {save.isError ? (
         <p role="alert" className="w-full text-error">
@@ -114,5 +123,14 @@ export function ThreadAssignment({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The separator between the items of the line under the subject. */
+function MetaDot() {
+  return (
+    <span aria-hidden="true" className="text-border-strong">
+      ·
+    </span>
   );
 }

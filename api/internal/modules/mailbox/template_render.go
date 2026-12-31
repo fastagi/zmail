@@ -102,10 +102,6 @@ func (p *parsedTemplate) render(values map[string]string) renderedTemplate {
 	return p.inner.Render(values)
 }
 
-func sortedKeys(set map[string]struct{}) []string {
-	return broadcast.SortedKeys(set)
-}
-
 func cleanTemplateValues(values map[string]string) (map[string]string, bool) {
 	return broadcast.CleanTemplateValues(values)
 }

@@ -26,8 +26,8 @@ type fakeRetryAfterErr struct {
 	after time.Duration
 }
 
-func (e fakeRetryAfterErr) Error() string                   { return e.err.Error() }
-func (e fakeRetryAfterErr) Unwrap() error                   { return e.err }
+func (e fakeRetryAfterErr) Error() string                     { return e.err.Error() }
+func (e fakeRetryAfterErr) Unwrap() error                     { return e.err }
 func (e fakeRetryAfterErr) RetryAfterDuration() time.Duration { return e.after }
 
 func (f *fakeAgentGrantPort) IssueAgentGrantPort(_ context.Context, viewer domain.OrganizationContext, mailboxID uint, input domain.IssueMailAgentGrantInput) (*domain.MailAgentGrant, error) {

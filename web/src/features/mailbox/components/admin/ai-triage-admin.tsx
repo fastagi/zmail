@@ -1,31 +1,35 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { AlertCircle, Info, ShieldAlert } from 'lucide-react';
+import { AlertCircle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageNote, PageSection, SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { AdminPage } from '@/features/mailbox/components/admin/admin-page';
 import {
-  MailOrganizationBoundary,
   MailPageHeader,
   OrganizationLostState,
   useMailOrganizationId,
 } from '@/features/mailbox/components/mail-organization';
 import { ErrorAlert, useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
-import { useMailOrganization } from '@/features/mailbox/hooks/use-mail-organization';
+import { mayToggleMailboxTriage } from '@/features/mailbox/components/mailbox-triage-switch';
+import { useMailboxes } from '@/features/mailbox/hooks/use-mailbox';
 import {
   useMailTriageSetting,
   useSaveMailTriageSetting,
+  useSetMailboxTriage,
 } from '@/features/mailbox/hooks/use-mail-triage';
 import {
   MAIL_TRIAGE_DAILY_CAP_MAX,
   type MailTriageSetting,
 } from '@/features/mailbox/triage-schemas';
+import type { Mailbox } from '@/features/mailbox/types';
 import {
   isOrganizationLost,
   resolveMailboxErrorKey,
@@ -40,16 +44,18 @@ import { useT } from '@/i18n';
  */
 export function AiTriageAdmin() {
   const t = useT('mailbox');
-  const scope = useMailOrganization();
   return (
-    <div className="space-y-5">
-      <MailPageHeader
-        title={t('triageAdmin.title')}
-        description={t('triageAdmin.description')}
-        scope={scope}
-      />
-      <MailOrganizationBoundary scope={scope}>{() => <TriageSettings />}</MailOrganizationBoundary>
-    </div>
+    <AdminPage title={t('triageAdmin.title')} description={t('triageAdmin.description')}>
+      {() => (
+        <>
+          <MailPageHeader
+            title={t('triageAdmin.title')}
+            description={t('triageAdmin.description')}
+          />
+          <TriageSettings />
+        </>
+      )}
+    </AdminPage>
   );
 }
 
@@ -79,7 +85,18 @@ function TriageSettings() {
     );
   }
   // Remount after a save so the form starts again from the stored switches.
-  return <TriageForm key={setting.data.updated_at ?? 'defaults'} setting={setting.data} />;
+  return (
+    <>
+      <TriageForm key={setting.data.updated_at ?? 'defaults'} setting={setting.data} />
+      {setting.data.enabled ? <TriageMailboxes /> : null}
+      <PageNote>
+        <div role="note">
+          <span className="font-medium text-text-main">{t('triageAdmin.dataNoticeTitle')}. </span>
+          {t('triageAdmin.dataNotice')}
+        </div>
+      </PageNote>
+    </>
+  );
 }
 
 /** The cap as typed, or null when it is not a whole number in range. */
@@ -127,7 +144,7 @@ function TriageForm({ setting }: { setting: MailTriageSetting }) {
   };
 
   return (
-    <form className="max-w-2xl space-y-5" onSubmit={event => void submit(event)} noValidate>
+    <form className="space-y-4" onSubmit={event => void submit(event)} noValidate>
       {failure ? (
         <Alert variant="destructive" role="alert">
           <AlertCircle className="size-4" aria-hidden="true" />
@@ -137,72 +154,65 @@ function TriageForm({ setting }: { setting: MailTriageSetting }) {
         </Alert>
       ) : null}
 
-      <section className="flex items-start justify-between gap-4 rounded-md border p-4">
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor={ids.enabled}>{t('triageAdmin.enabled')}</Label>
-          <p id={ids.enabledHint} className="text-sm text-muted-foreground">
-            {t('triageAdmin.enabledHint')}
-          </p>
-        </div>
-        <Switch
-          id={ids.enabled}
-          aria-describedby={ids.enabledHint}
-          checked={enabled}
-          disabled={save.isPending}
-          onCheckedChange={setEnabled}
-        />
-      </section>
-
-      <section className="space-y-2 rounded-md border p-4">
-        <Label htmlFor={ids.cap}>{t('triageAdmin.cap')}</Label>
-        <Input
-          id={ids.cap}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={MAIL_TRIAGE_DAILY_CAP_MAX}
-          step={1}
-          className="max-w-40"
-          value={capText}
-          disabled={save.isPending}
-          aria-invalid={cap === null}
-          aria-describedby={cap === null ? `${ids.capHint} ${ids.capError}` : ids.capHint}
-          onChange={event => setCapText(event.target.value)}
-        />
-        <p id={ids.capHint} className="text-sm text-muted-foreground">
-          {t('triageAdmin.capHint', { instance: setting.instance_daily_cap })}
-        </p>
-        {cap === null ? (
-          <p id={ids.capError} className="text-sm text-error">
-            {t('triageAdmin.capInvalid', { max: MAIL_TRIAGE_DAILY_CAP_MAX })}
-          </p>
-        ) : null}
-      </section>
-
-      <section className="flex items-start justify-between gap-4 rounded-md border p-4">
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor={ids.drafts}>{t('triageAdmin.drafts')}</Label>
-          <p id={ids.draftsHint} className="text-sm text-muted-foreground">
-            {t('triageAdmin.draftsHint')}
-          </p>
-        </div>
-        <Switch
-          id={ids.drafts}
-          aria-describedby={ids.draftsHint}
-          checked={draftEnabled}
-          disabled={save.isPending}
-          onCheckedChange={setDraftEnabled}
-        />
-      </section>
-
-      <Alert role="note">
-        <Info className="size-4" aria-hidden="true" />
-        <AlertTitle>{t('triageAdmin.dataNoticeTitle')}</AlertTitle>
-        <AlertDescription>{t('triageAdmin.dataNotice')}</AlertDescription>
-      </Alert>
+      <div>
+        <SettingRow
+          title={<Label htmlFor={ids.enabled}>{t('triageAdmin.enabled')}</Label>}
+          description={<span id={ids.enabledHint}>{t('triageAdmin.enabledHint')}</span>}
+        >
+          <Switch
+            id={ids.enabled}
+            aria-describedby={ids.enabledHint}
+            checked={enabled}
+            disabled={save.isPending}
+            onCheckedChange={setEnabled}
+          />
+        </SettingRow>
+        <SettingRow
+          title={<Label htmlFor={ids.drafts}>{t('triageAdmin.drafts')}</Label>}
+          description={<span id={ids.draftsHint}>{t('triageAdmin.draftsHint')}</span>}
+        >
+          <Switch
+            id={ids.drafts}
+            aria-describedby={ids.draftsHint}
+            checked={draftEnabled}
+            disabled={save.isPending}
+            onCheckedChange={setDraftEnabled}
+          />
+        </SettingRow>
+        <SettingRow
+          title={<Label htmlFor={ids.cap}>{t('triageAdmin.cap')}</Label>}
+          description={
+            <>
+              <span id={ids.capHint}>
+                {t('triageAdmin.capHint', { instance: setting.instance_daily_cap })}
+              </span>
+              {cap === null ? (
+                <span id={ids.capError} className="mt-1 block text-error">
+                  {t('triageAdmin.capInvalid', { max: MAIL_TRIAGE_DAILY_CAP_MAX })}
+                </span>
+              ) : null}
+            </>
+          }
+        >
+          <Input
+            id={ids.cap}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAIL_TRIAGE_DAILY_CAP_MAX}
+            step={1}
+            className="w-32"
+            value={capText}
+            disabled={save.isPending}
+            aria-invalid={cap === null}
+            aria-describedby={cap === null ? `${ids.capHint} ${ids.capError}` : ids.capHint}
+            onChange={event => setCapText(event.target.value)}
+          />
+        </SettingRow>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-text-muted">
           {setting.updated_at === null
             ? t('triageAdmin.neverSaved')
             : t('triageAdmin.updatedAt', {
@@ -214,5 +224,64 @@ function TriageForm({ setting }: { setting: MailTriageSetting }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Which mailboxes are sorted, with a switch on those the caller may change. A colleague's own
+ * mailbox is theirs to decide, so it is not listed.
+ */
+function TriageMailboxes() {
+  const t = useT('mailbox');
+  const organizationId = useMailOrganizationId();
+  const mailboxes = useMailboxes(organizationId);
+  const items = mailboxes.data?.filter(mayToggleMailboxTriage) ?? [];
+
+  return (
+    <PageSection
+      title={t('triageAdmin.mailboxesTitle')}
+      description={t('triageAdmin.mailboxesDescription')}
+    >
+      {mailboxes.isPending ? (
+        <Skeleton className="h-24 w-full" aria-hidden="true" />
+      ) : mailboxes.error ? (
+        <ErrorAlert
+          message={t(resolveMailboxErrorKey(mailboxes.error))}
+          retryLabel={t('actions.retry')}
+          onRetry={() => void mailboxes.refetch()}
+        />
+      ) : items.length === 0 ? (
+        <p className="text-sm text-text-muted">{t('triageAdmin.noMailboxes')}</p>
+      ) : (
+        <div>
+          {items.map(mailbox => (
+            <TriageMailboxRow key={mailbox.id} mailbox={mailbox} />
+          ))}
+        </div>
+      )}
+    </PageSection>
+  );
+}
+
+function TriageMailboxRow({ mailbox }: { mailbox: Mailbox }) {
+  const t = useT('mailbox');
+  const setTriage = useSetMailboxTriage(useMailOrganizationId(), mailbox.id);
+  const change = async (enabled: boolean) => {
+    try {
+      await setTriage.mutateAsync(enabled);
+      toast.success(t(enabled ? 'messages.triageOn' : 'messages.triageOff'));
+    } catch (error) {
+      toast.error(t(resolveMailboxErrorKey(error)));
+    }
+  };
+  return (
+    <SettingRow title={mailbox.address} description={mailbox.display_name || undefined}>
+      <Switch
+        aria-label={t('triageAdmin.mailboxSwitch', { address: mailbox.address })}
+        checked={mailbox.ai_triage_enabled ?? false}
+        disabled={setTriage.isPending}
+        onCheckedChange={enabled => void change(enabled)}
+      />
+    </SettingRow>
   );
 }

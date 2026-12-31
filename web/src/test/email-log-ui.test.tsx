@@ -216,7 +216,7 @@ afterEach(() => {
 });
 
 describe('emails console', () => {
-  it('totals the last seven days and labels every bar of the chart', () => {
+  it('totals the last seven days', () => {
     renderLog();
 
     expect(state.statsCalls.at(-1)).toBe(7);
@@ -226,23 +226,6 @@ describe('emails console', () => {
     expect(figure('Sent')).toBe('8');
     expect(figure('Failed')).toBe('3');
     expect(figure('Received')).toBe('8');
-
-    const chart = within(stats).getByRole('group', { name: 'Emails per day over the last 7 days' });
-    const bars = within(chart).getAllByRole('img');
-    expect(bars.map(bar => bar.getAttribute('aria-label'))).toEqual([
-      'Nov 10: 0 sent, 0 failed, 0 received',
-      'Nov 11: 4 sent, 0 failed, 1 received',
-      'Nov 12: 0 sent, 0 failed, 0 received',
-      'Nov 13: 1 sent, 2 failed, 0 received',
-      'Nov 14: 0 sent, 0 failed, 5 received',
-      'Nov 15: 0 sent, 0 failed, 0 received',
-      'Nov 16: 3 sent, 1 failed, 2 received',
-    ]);
-    // The busiest count fills the chart; an empty count draws nothing.
-    const heights = [...bars[4].querySelectorAll('span[style]')].map(
-      bar => (bar as HTMLElement).style.height
-    );
-    expect(heights).toEqual(['0px', '0px', '100%']);
   });
 
   it('shows a retryable error when the statistics cannot be loaded', () => {
@@ -278,8 +261,8 @@ describe('emails console', () => {
     });
     expect(window.location.search).toBe('?org=1&direction=outbound&status=failed&mailbox=2');
 
-    chooseOption(screen.getByLabelText('Status'), 'All statuses');
-    chooseOption(screen.getByLabelText('Direction'), 'All directions');
+    chooseOption(screen.getByLabelText('Status'), 'Any status');
+    chooseOption(screen.getByLabelText('Direction'), 'Sent and received');
     chooseOption(screen.getByLabelText('Mailbox'), 'All mailboxes');
     expect(state.logCalls.at(-1)).toEqual({ filters: {}, page: 1 });
     expect(window.location.search).toBe('?org=1');
@@ -289,8 +272,8 @@ describe('emails console', () => {
     renderLog();
     const options = (label: string) => readOptions(screen.getByLabelText(label));
 
-    expect(options('Direction')).toEqual(['All directions', 'Received', 'Sent']);
-    expect(options('Status')).toEqual(['All statuses', 'Received', 'Queued', 'Sent', 'Failed']);
+    expect(options('Direction')).toEqual(['Sent and received', 'Received', 'Sent']);
+    expect(options('Status')).toEqual(['Any status', 'Received', 'Queued', 'Sent', 'Failed']);
     expect(options('Mailbox')).toEqual([
       'All mailboxes',
       'hello@mail.example.com',
@@ -367,7 +350,6 @@ describe('emails console', () => {
     window.history.replaceState(null, '', '/console/emails?org=2&status=failed');
     renderLog({ status: 'failed', page: 1 });
 
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Globex');
     expect(new Set(state.organizationIds)).toEqual(new Set([2]));
     expect(window.location.search).toBe('?org=2&status=failed');
 
@@ -378,8 +360,8 @@ describe('emails console', () => {
     fireEvent.change(screen.getByLabelText('Search emails'), { target: { value: 'invoice' } });
     act(() => void vi.advanceTimersByTime(300));
     expect(window.location.search).toBe('?org=2&direction=inbound&status=failed&q=invoice');
-    chooseOption(screen.getByLabelText('Status'), 'All statuses');
-    chooseOption(screen.getByLabelText('Direction'), 'All directions');
+    chooseOption(screen.getByLabelText('Status'), 'Any status');
+    chooseOption(screen.getByLabelText('Direction'), 'Sent and received');
     fireEvent.change(screen.getByLabelText('Search emails'), { target: { value: '' } });
     act(() => void vi.advanceTimersByTime(300));
     expect(window.location.search).toBe('?org=2');
@@ -398,20 +380,19 @@ describe('emails console', () => {
     expect(state.logCalls.at(-1)).toEqual({ filters: { status: 'failed', mailboxId: 2 }, page: 3 });
 
     state.organizationIds = [];
-    chooseOption(screen.getByLabelText('Organization'), 'Globex');
+    // The sidebar's space switcher changes the address.
+    act(() => navigation.replace('/console/emails?org=2'));
 
-    expect(navigation.replace).toHaveBeenCalledWith('/console/emails?org=2', { scroll: false });
     expect(state.logCalls.at(-1)).toEqual({ filters: {}, page: 1 });
-    expect(screen.getByLabelText('Status')).toHaveTextContent('All statuses');
+    expect(screen.getByLabelText('Status')).toHaveTextContent('Any status');
     expect(window.location.search).toBe('?org=2');
     expect(new Set(state.organizationIds)).toEqual(new Set([2]));
   });
 
-  it('names the only organization as text and writes the fallback into the URL', () => {
+  it('writes the fallback organization into the URL and shows no picker of its own', () => {
     renderLog();
 
-    expect(screen.getByTestId('mail-organization-name')).toHaveTextContent('Acme');
-    expect(screen.queryByLabelText('Organization')).toBeNull();
+    expect(screen.queryByLabelText('Team')).toBeNull();
     expect(window.location.search).toBe('?org=1');
     expect(new Set(state.organizationIds)).toEqual(new Set([1]));
   });
@@ -424,7 +405,6 @@ describe('emails console', () => {
     window.history.replaceState(null, '', '/console/emails?org=9&status=failed&page=3');
     renderLog({ status: 'failed', page: 3 });
 
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Acme');
     expect(window.location.search).toBe('?org=4&status=failed&page=3');
     expect(state.logCalls.at(-1)).toEqual({ filters: { status: 'failed' }, page: 3 });
     expect(new Set(state.organizationIds)).toEqual(new Set([4]));
@@ -434,9 +414,9 @@ describe('emails console', () => {
     state.organizations.data = page([]);
     renderLog({ status: 'failed', page: 2 });
 
-    expect(screen.getByRole('heading', { name: 'Emails' })).toBeInTheDocument();
-    expect(screen.getByText('No organization yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to organizations' })).toHaveAttribute(
+    expect(screen.getByRole('heading', { name: 'Delivery log' })).toBeInTheDocument();
+    expect(screen.getByText('No team yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to teams' })).toHaveAttribute(
       'href',
       '/console/organizations'
     );
@@ -449,14 +429,14 @@ describe('emails console', () => {
     state.organizations.data = undefined;
     state.organizations.isPending = true;
     const view = renderLog();
-    expect(screen.getByRole('heading', { name: 'Emails' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Delivery log' })).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
     view.unmount();
 
     state.organizations.isPending = false;
     state.organizations.error = new ApiError('boom', ApiErrorCode.COMMON_SERVICE_UNAVAILABLE);
     renderLog();
-    expect(screen.getByText('Your organizations could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText('Your teams could not be loaded.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.organizations.refetch).toHaveBeenCalled();
     expect(state.organizationIds).toEqual([]);
@@ -468,8 +448,8 @@ describe('emails console', () => {
     state.mailboxes.error = new ApiError('gone', ApiErrorCode.ORGANIZATION_NOT_FOUND, 404);
     renderLog();
 
-    expect(screen.getByText('No access to this organization')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to organizations' })).toHaveAttribute(
+    expect(screen.getByText('No access to this team')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to teams' })).toHaveAttribute(
       'href',
       '/console/organizations'
     );
@@ -496,7 +476,7 @@ describe('emails console', () => {
       within(rows[0])
         .getAllByRole('columnheader')
         .map(cell => cell.textContent)
-    ).toEqual(['To / From', 'Status', 'Subject', 'Mailbox', 'Sent / Received']);
+    ).toEqual(['To or from', 'Subject', 'Mailbox', 'Status', 'Time']);
     expect(rows).toHaveLength(5);
 
     // Inbound rows show the sender; an unread one is marked.
@@ -557,7 +537,7 @@ describe('emails console', () => {
     ]);
     renderLog();
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    const badge = (row: HTMLElement) => row.querySelector('[data-slot="badge"]');
+    const badge = (row: HTMLElement) => row.querySelector('[data-status]');
 
     expect(rows.map(row => badge(row)?.textContent)).toEqual([
       'Bounced',
@@ -579,12 +559,13 @@ describe('emails console', () => {
       null,
       null,
     ]);
-    // Tones: destructive, success, warning, neutral.
-    expect(badge(rows[0])).toHaveClass('bg-error-subtle', 'text-error');
-    expect(badge(rows[1])).toHaveClass('bg-success-subtle', 'text-success');
-    expect(badge(rows[2])).toHaveClass('bg-warning-subtle', 'text-warning');
-    expect(badge(rows[3])).toHaveClass('bg-muted', 'text-muted-foreground');
-    expect(badge(rows[4])).toHaveClass('bg-error-subtle', 'text-error');
+    // The dot repeats the word: bad, good, waiting, quiet.
+    const dot = (row: HTMLElement) => badge(row)?.querySelector('[aria-hidden="true"]');
+    expect(dot(rows[0])).toHaveClass('bg-error');
+    expect(dot(rows[1])).toHaveClass('bg-success');
+    expect(dot(rows[2])).toHaveClass('bg-warning');
+    expect(dot(rows[3])).toHaveClass('bg-border-strong');
+    expect(dot(rows[4])).toHaveClass('bg-error');
 
     expect(badge(rows[6])).toHaveAttribute('data-status', 'failed');
     expect(within(rows[6]).getByText('provider.rejected')).toBeInTheDocument();
@@ -1017,7 +998,7 @@ describe('emails console', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Reply' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('To')).toHaveValue('bob@example.com');
-    expect(within(dialog).getByLabelText('Cc (optional)')).toHaveValue(
+    expect(within(dialog).getByLabelText('Cc')).toHaveValue(
       'carol@example.com, dave@example.com'
     );
     expect(within(dialog).getByLabelText('Subject')).toHaveValue('Re: Team sync');
@@ -1062,7 +1043,7 @@ describe('emails console', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Forward message' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('To')).toHaveValue('');
-    expect(within(dialog).getByLabelText('Cc (optional)')).toHaveValue('');
+    expect(within(dialog).queryByLabelText('Cc')).toBeNull();
     expect(within(dialog).getByLabelText('Subject')).toHaveValue('Fwd: Bounced offer');
 
     const bodyField = within(dialog).getByLabelText('Message') as HTMLTextAreaElement;
@@ -1154,10 +1135,7 @@ describe('emails console', () => {
     expect(within(dialog).getByRole('heading', { name: 'New message' })).toBeInTheDocument();
     const from = within(dialog).getByLabelText('From');
     expect(from).toHaveAttribute('role', 'combobox');
-    expect(readOptions(from)).toEqual([
-      'hello@mail.example.com',
-      'sales@mail.example.com',
-    ]);
+    expect(readOptions(from)).toEqual(['hello@mail.example.com', 'sales@mail.example.com']);
     expect(from).toHaveTextContent('hello@mail.example.com');
     expect(state.sendCalls.at(-1)).toBe(1);
 
@@ -1208,18 +1186,17 @@ describe('mail domain console', () => {
     state.domains.data = [domain({ provider: 'cloudflare', inbound_enabled: true })];
     renderDomain();
 
-    expect(screen.getByRole('heading', { name: 'mail.example.com' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^mail\.example\.com/u })).toBeInTheDocument();
     const provider = screen.getByTestId('mail-domain-provider');
     expect(provider).toHaveTextContent('Delivering');
     expect(provider).toHaveAttribute('data-state', 'on');
     const inbound = screen.getByTestId('mail-domain-inbound');
     expect(inbound).toHaveTextContent('Receiving');
     expect(inbound).toHaveAttribute('data-state', 'on');
-    expect(screen.getByRole('heading', { name: 'Domain' })).toBeInTheDocument();
-    expect(screen.getByTestId('mail-organization-name')).toHaveTextContent('Acme');
+    expect(screen.getByRole('heading', { name: 'Domains and sending' })).toBeInTheDocument();
     // The limits are those of the organization.
-    expect(screen.getByText('50 per organization')).toBeInTheDocument();
-    expect(screen.getByText('200 messages per organization in any 24 hours')).toBeInTheDocument();
+    expect(screen.getByText('50 per team')).toBeInTheDocument();
+    expect(screen.getByText('200 messages per team in any 24 hours')).toBeInTheDocument();
     expect(new Set(state.organizationIds)).toEqual(new Set([1]));
     expect(screen.getByText(/team addresses end in @mail\.example\.com/u)).toBeInTheDocument();
   });
@@ -1261,7 +1238,7 @@ describe('mail domain console', () => {
   it('points developers to the developer center for sending with the API', () => {
     renderDomain();
 
-    expect(screen.getByRole('heading', { name: 'Send from your own systems' })).toBeVisible();
+    expect(screen.getByText('Send from your own systems')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open developer center' })).toHaveAttribute(
       'href',
       '/console/developers'
@@ -1291,21 +1268,20 @@ describe('mail domain console', () => {
     ]);
     window.history.replaceState(null, '', '/console/admin/domains?org=2');
     const view = renderDomain();
-    expect(screen.getByLabelText('Organization')).toHaveTextContent('Globex');
     expect(new Set(state.organizationIds)).toEqual(new Set([2]));
     view.unmount();
 
     state.domains.data = undefined;
     state.domains.error = new ApiError('gone', ApiErrorCode.ORGANIZATION_NOT_FOUND, 404);
     const lost = renderDomain();
-    expect(screen.getByText('No access to this organization')).toBeInTheDocument();
+    expect(screen.getByText('No access to this team')).toBeInTheDocument();
     lost.unmount();
 
     state.organizations.data = page([]);
     state.organizationIds = [];
     renderDomain();
-    expect(screen.getByText('No organization yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to organizations' })).toHaveAttribute(
+    expect(screen.getByText('No team yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to teams' })).toHaveAttribute(
       'href',
       '/console/organizations'
     );

@@ -44,7 +44,9 @@ RUN corepack enable pnpm && pnpm run build
 # Materialize a runtime root without development package managers. The scratch
 # copy prevents removed npm/Corepack/Yarn files from surviving in older layers.
 FROM base AS runtime-root
-RUN rm -rf /usr/local/lib/node_modules /usr/local/include \
+# Install Alpine security fixes before removing apk from the runtime.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
+    && rm -rf /usr/local/lib/node_modules /usr/local/include \
         /usr/local/share/doc /usr/local/share/man /opt/yarn-* \
     && rm -f /usr/local/bin/corepack /usr/local/bin/npm /usr/local/bin/npx \
         /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn \

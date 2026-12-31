@@ -189,6 +189,26 @@ func TestMembersReadAndSendTheirMailboxes(t *testing.T) {
 	}
 }
 
+// TestSendTakesBlindCopies: bcc of the request reaches the provider apart from to and cc.
+func TestSendTakesBlindCopies(t *testing.T) {
+	fixture := newHandlerFixture(t, membership(domain.OrganizationRoleMember))
+	if _, err := fixture.service.CreateMailbox(t.Context(), as(7), sharedWithHandlerUser("helpdesk")); err != nil {
+		t.Fatalf("CreateMailbox: %v", err)
+	}
+	var request SendMailMessageRequest
+	raw := `{"to":["bob@example.com"],"bcc":["boss@example.com"],"subject":"Hi","text":"Body"}`
+	if err := json.Unmarshal([]byte(raw), &request); err != nil || len(request.input("").Bcc) != 1 {
+		t.Fatalf("send input = %+v, %v; want one blind copy", request.input(""), err)
+	}
+	if sent, body := fixture.do(http.MethodPost, "/mailboxes/1/messages", raw); sent.Code != http.StatusCreated {
+		t.Fatalf("send = %d %v", sent.Code, body)
+	}
+	if bad, body := fixture.do(http.MethodPost, "/mailboxes/1/messages",
+		`{"to":["bob@example.com"],"bcc":["nobody"],"subject":"Hi","text":"Body"}`); bad.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("send with a wrong bcc = %d %v; want 422", bad.Code, body)
+	}
+}
+
 func TestSendAtTheLimitAnswers202Queued(t *testing.T) {
 	fixture := newHandlerFixture(t, membership(domain.OrganizationRoleMember))
 	if _, err := fixture.service.CreateMailbox(t.Context(), as(7), sharedWithHandlerUser("helpdesk")); err != nil {

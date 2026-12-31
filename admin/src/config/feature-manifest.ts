@@ -23,6 +23,10 @@ export const featureManifest = {
     kind: 'optional',
     routes: ['/console/backups'],
   },
+  mailProviders: {
+    kind: 'optional',
+    routes: ['/console/mail-providers'],
+  },
   appSettings: {
     kind: 'optional',
     routes: ['/console/settings'],

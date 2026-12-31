@@ -200,7 +200,7 @@ function ImportBody({ onClose }: { onClose: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 flex-1 basis-60 space-y-2">
           <Label htmlFor={fileId}>{t('admin.importDialog.file')}</Label>
           <Input
             id={fileId}
@@ -224,10 +224,12 @@ function ImportBody({ onClose }: { onClose: () => void }) {
         <p role="status" className="text-sm text-muted-foreground">
           {progress
             ? isZh
-              ? `正在导入 ${progress.completed} / ${progress.total}…`
+              ? `\u6b63\u5728\u5bfc\u5165 ${progress.completed} / ${progress.total}…`
               : `Importing ${progress.completed} / ${progress.total}…`
             : t(
-                step.kind === 'preview' ? 'admin.importDialog.creating' : 'admin.importDialog.checking'
+                step.kind === 'preview'
+                  ? 'admin.importDialog.creating'
+                  : 'admin.importDialog.checking'
               )}
         </p>
       ) : null}
@@ -250,13 +252,13 @@ function ImportBody({ onClose }: { onClose: () => void }) {
       {step.kind === 'preview' && step.defaultedMembersCount > 0 && currentUserEmail ? (
         <p className="text-xs text-muted-foreground">
           {isZh
-            ? `未填写成员的 ${step.defaultedMembersCount} 行已默认设为当前管理员（${currentUserEmail}:manage）。`
+            ? `\u672a\u586b\u5199\u6210\u5458\u7684 ${step.defaultedMembersCount} \u884c\u5df2\u9ed8\u8ba4\u8bbe\u4e3a\u5f53\u524d\u7ba1\u7406\u5458\uff08${currentUserEmail}:manage\uff09\u3002`
             : `${step.defaultedMembersCount} ${step.defaultedMembersCount === 1 ? 'row' : 'rows'} with empty members defaulted to ${currentUserEmail}:manage.`}
         </p>
       ) : null}
 
       {failedRows.length > 0 ? (
-        <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+        <ul className="max-h-64 divide-y divide-dashed divide-border-main overflow-y-auto border-y border-border-main text-sm">
           {failedRows.map(row => (
             <li key={row.row} className="space-y-0.5 px-3 py-2">
               <p className="font-medium">

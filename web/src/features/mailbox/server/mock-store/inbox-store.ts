@@ -352,6 +352,8 @@ function inInboxView(
       return (
         message.starred && message.placement !== 'archive' && message.placement !== 'trash' && !snoozed
       );
+    case 'archive':
+      return message.direction === 'inbound' && message.placement === 'archive';
     case 'snoozed':
       return message.placement !== 'trash' && snoozed;
     default:

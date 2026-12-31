@@ -5,17 +5,10 @@ import { AlertCircle, Ban, Copy, KeyRound, Plus, RotateCw } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 
+import { PageSection } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Dialog,
   DialogBody,
@@ -48,7 +41,10 @@ import {
   useCreateApiKey,
   useRevokeApiKey,
 } from '@/features/api-key/hooks/use-api-keys';
-import { API_KEY_PLACEHOLDER, SendQuickStart } from '@/features/api-key/components/send-quick-start';
+import {
+  API_KEY_PLACEHOLDER,
+  SendQuickStart,
+} from '@/features/api-key/components/send-quick-start';
 import { useSendReadiness } from '@/features/api-key/hooks/use-send-readiness';
 import {
   useRestrictionDomains,
@@ -152,9 +148,7 @@ export function ApiKeyPanel() {
       scopes: API_KEY_SCOPES.filter(scope => chosenScopes.includes(scope)),
       ...(expiresAtValue ? { expires_at: expiresAtValue } : {}),
       ...(organizationId > 0 ? { organization_id: organizationId } : {}),
-      ...(organizationId > 0 && chosenDomains.length > 0
-        ? { sending_domains: chosenDomains }
-        : {}),
+      ...(organizationId > 0 && chosenDomains.length > 0 ? { sending_domains: chosenDomains } : {}),
     };
     const parsed = createApiKeySchema.safeParse(candidate);
     if (!parsed.success) {
@@ -196,139 +190,144 @@ export function ApiKeyPanel() {
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('title')}</CardTitle>
-          <CardDescription>{t('description')}</CardDescription>
-          <CardAction>
-            <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>
+    <div className="space-y-10">
+      <PageSection
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <Button icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>
+            {t('create')}
+          </Button>
+        }
+      >
+        {apiKeys.isPending ? (
+          <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
+            {t('loading')}
+          </div>
+        ) : apiKeys.isError ? (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" />
+            <AlertTitle>{t('loadErrorTitle')}</AlertTitle>
+            <AlertDescription className="flex items-center justify-between gap-4">
+              <span>{t('loadError')}</span>
+              <Button
+                size="xs"
+                variant="outline"
+                icon={<RotateCw className="size-3" />}
+                onClick={() => apiKeys.refetch()}
+              >
+                {t('retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : apiKeys.data.items.length === 0 ? (
+          <div className="flex min-h-40 flex-col items-center justify-center gap-3 border border-dashed border-border-main p-6 text-center">
+            <KeyRound className="size-7 text-muted-foreground" />
+            <div>
+              <p className="text-sm font-medium">{t('emptyTitle')}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t('emptyDescription')}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              icon={<Plus className="size-4" />}
+              onClick={() => setCreateOpen(true)}
+            >
               {t('create')}
             </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          {apiKeys.isPending ? (
-            <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
-              {t('loading')}
-            </div>
-          ) : apiKeys.isError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertTitle>{t('loadErrorTitle')}</AlertTitle>
-              <AlertDescription className="flex items-center justify-between gap-4">
-                <span>{t('loadError')}</span>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  icon={<RotateCw className="size-3" />}
-                  onClick={() => apiKeys.refetch()}
-                >
-                  {t('retry')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : apiKeys.data.items.length === 0 ? (
-            <div className="flex min-h-40 flex-col items-center justify-center gap-3 border border-dashed p-6 text-center">
-              <KeyRound className="size-7 text-muted-foreground" />
-              <div>
-                <p className="text-sm font-medium">{t('emptyTitle')}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t('emptyDescription')}</p>
-              </div>
-              <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>
-                {t('create')}
-              </Button>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader className="hidden sm:table-header-group">
-                <TableRow>
-                  <TableHead>{t('columns.name')}</TableHead>
-                  <TableHead>{t('columns.scopes')}</TableHead>
-                  <TableHead>{t('columns.status')}</TableHead>
-                  <TableHead>{t('columns.lastUsed')}</TableHead>
-                  <TableHead className="text-right">{t('columns.actions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {apiKeys.data.items.map(apiKey => {
-                  const status = apiKeyStatus(apiKey);
-                  return (
-                    <TableRow
-                      key={apiKey.id}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 py-2 sm:table-row sm:py-0"
-                    >
-                      <TableCell className="min-w-0 whitespace-normal sm:whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{apiKey.name}</span>
-                          <Badge variant={apiKey.mode === 'test' ? 'secondary' : 'outline'}>
-                            {t(`mode.${apiKey.mode}`)}
-                          </Badge>
-                        </div>
-                        <code className="text-xs text-muted-foreground">{apiKey.key_prefix}</code>
-                        <KeyRestriction apiKey={apiKey} organizations={restrictionOrganizations} />
-                      </TableCell>
-                      <TableCell className="col-span-2 sm:col-span-1">
-                        <div className="flex max-w-72 flex-wrap gap-1">
-                          {apiKey.scopes.length ? (
-                            apiKey.scopes.map(scope => (
-                              <Badge key={scope} variant="outline">
-                                {scope}
-                              </Badge>
-                            ))
-                          ) : (
-                            <span className="text-muted-foreground">{t('noScopes')}</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="col-span-2 sm:col-span-1">
-                        <span className="mr-2 text-muted-foreground sm:hidden">
-                          {t('columns.status')}
-                        </span>
-                        <Badge variant={status === 'revoked' ? 'destructive' : 'outline'}>
-                          {t(`status.${status}`)}
+          </div>
+        ) : (
+          <Table>
+            <TableHeader className="hidden sm:table-header-group">
+              <TableRow>
+                <TableHead>{t('columns.name')}</TableHead>
+                <TableHead>{t('columns.scopes')}</TableHead>
+                <TableHead>{t('columns.status')}</TableHead>
+                <TableHead>{t('columns.lastUsed')}</TableHead>
+                <TableHead className="text-right">{t('columns.actions')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {apiKeys.data.items.map(apiKey => {
+                const status = apiKeyStatus(apiKey);
+                return (
+                  <TableRow
+                    key={apiKey.id}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 py-2 sm:table-row sm:py-0"
+                  >
+                    <TableCell className="min-w-0 whitespace-normal sm:whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{apiKey.name}</span>
+                        <Badge variant={apiKey.mode === 'test' ? 'secondary' : 'outline'}>
+                          {t(`mode.${apiKey.mode}`)}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="col-span-2 text-muted-foreground sm:col-span-1">
-                        <span className="mr-2 sm:hidden">{t('columns.lastUsed')}</span>
-                        {apiKey.last_used_at
-                          ? dateFormatter.format(new Date(apiKey.last_used_at))
-                          : t('neverUsed')}
-                      </TableCell>
-                      <TableCell className="col-start-2 row-start-1 text-right">
-                        <Button
-                          isIcon
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t('revokeLabel', { name: apiKey.name })}
-                          title={t('revoke')}
-                          disabled={status === 'revoked'}
-                          onClick={() => setRevokeTarget(apiKey)}
-                        >
-                          <Ban className="size-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                      </div>
+                      <code className="text-xs text-muted-foreground">{apiKey.key_prefix}</code>
+                      <KeyRestriction apiKey={apiKey} organizations={restrictionOrganizations} />
+                    </TableCell>
+                    <TableCell className="col-span-2 sm:col-span-1">
+                      <div className="flex max-w-72 flex-wrap gap-1">
+                        {apiKey.scopes.length ? (
+                          apiKey.scopes.map(scope => (
+                            <Badge key={scope} variant="outline">
+                              {scope}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">{t('noScopes')}</span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="col-span-2 sm:col-span-1">
+                      <span className="mr-2 text-muted-foreground sm:hidden">
+                        {t('columns.status')}
+                      </span>
+                      <Badge
+                        variant={
+                          status === 'active'
+                            ? 'success'
+                            : status === 'expired'
+                              ? 'warning'
+                              : 'secondary'
+                        }
+                      >
+                        {t(`status.${status}`)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="col-span-2 text-muted-foreground sm:col-span-1">
+                      <span className="mr-2 sm:hidden">{t('columns.lastUsed')}</span>
+                      {apiKey.last_used_at
+                        ? dateFormatter.format(new Date(apiKey.last_used_at))
+                        : t('neverUsed')}
+                    </TableCell>
+                    <TableCell className="col-start-2 row-start-1 text-right">
+                      <Button
+                        isIcon
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('revokeLabel', { name: apiKey.name })}
+                        title={t('revoke')}
+                        disabled={status === 'revoked'}
+                        onClick={() => setRevokeTarget(apiKey)}
+                      >
+                        <Ban className="size-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </PageSection>
 
       {readiness.status === 'unavailable' || readiness.status === 'error' ? null : (
-        <Card className="mt-5">
-          <CardHeader>
-            <CardTitle>{t('quickStart.title')}</CardTitle>
-            <CardDescription>
-              {t('quickStart.description', { placeholder: API_KEY_PLACEHOLDER })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SendQuickStart readiness={readiness} idPrefix="quick-start" />
-          </CardContent>
-        </Card>
+        <PageSection
+          title={t('quickStart.title')}
+          description={t('quickStart.description', { placeholder: API_KEY_PLACEHOLDER })}
+        >
+          <SendQuickStart readiness={readiness} idPrefix="quick-start" />
+        </PageSection>
       )}
 
       <Dialog
@@ -369,7 +368,7 @@ export function ApiKeyPanel() {
                 {canSend(created.api_key.scopes) && createdReadiness.status !== 'unavailable' ? (
                   <section className="space-y-3 border-t pt-4">
                     <div className="space-y-1">
-                      <h3 className="text-sm font-semibold">{t('quickStart.title')}</h3>
+                      <h3 className="text-sm font-medium">{t('quickStart.title')}</h3>
                       <p className="text-sm text-muted-foreground">
                         {t('quickStart.secretDescription')}
                       </p>
@@ -427,7 +426,7 @@ export function ApiKeyPanel() {
                     {API_KEY_PURPOSES.map(option => (
                       <label
                         key={option}
-                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 has-[:checked]:border-primary/50 has-[:checked]:bg-primary/5"
+                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-row-hover has-[:checked]:border-text-main"
                       >
                         <input
                           type="radio"
@@ -476,7 +475,7 @@ export function ApiKeyPanel() {
                         return (
                           <label
                             key={scope}
-                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5"
+                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-row-hover has-[[data-state=checked]]:border-text-main"
                           >
                             <Checkbox
                               checked={checked}
@@ -570,7 +569,7 @@ export function ApiKeyPanel() {
                               {offeredDomains.map(item => (
                                 <label
                                   key={item}
-                                  className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5"
+                                  className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-row-hover has-[[data-state=checked]]:border-text-main"
                                 >
                                   <Checkbox
                                     checked={sendingDomains.includes(item)}
@@ -598,7 +597,7 @@ export function ApiKeyPanel() {
                     {API_KEY_EXPIRY_CHOICES.map(option => (
                       <label
                         key={option}
-                        className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/50 has-[:checked]:bg-primary/5"
+                        className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-row-hover has-[:checked]:border-text-main"
                       >
                         <input
                           type="radio"
@@ -668,7 +667,7 @@ export function ApiKeyPanel() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

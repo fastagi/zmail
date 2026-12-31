@@ -8,6 +8,131 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Added
 
+- **AI reading and writing help.** `POST /v1/mailboxes/:mailbox_id/messages/:message_id/summaries`
+  summarizes a thread up to a message with what it asks of the reader and, for members who may send,
+  up to three quick replies; `.../translations` translates one message; and
+  `POST /v1/mailboxes/:mailbox_id/text-rewrites` makes text being written shorter, more formal,
+  friendlier, corrected, translated, or rewritten by an instruction. They need the organization's AI
+  triage switch (rewrites also its drafts switch), share its daily AI cap, see masked mail only, and
+  store nothing. AI triage reasons are now written in the language of the email.
+  In the Web inbox, an open message shows an AI summary card (asks with due dates, feedback, and
+  quick replies that open the reply window), offers a translation when the mail is in another
+  language than the reader's, and the inline reply box gains an AI rewrite menu with undo.
+  With nothing open, the reading pane shows "Today": counts and lists of mail that needs a reply
+  (longest waiting first, with the AI's reason), mail with a deadline (nearest first), and a line
+  on mail that is only for information with "mark all read", plus a box that opens Ask.
+  Mail in another language is now translated as soon as it opens, and a quick reply picked from
+  the summary goes into the reply box in the sender's language.
+- **DNS host instructions in the company mail setup.** The records step names where the domain's DNS
+  is managed (Alibaba Cloud, Tencent Cloud DNSPod, Huawei Cloud, West.cn, Cloudflare, GoDaddy, or
+  Namecheap), lets the reader pick another, and writes each record the way that console wants it:
+  Huawei Cloud leaves the host of the domain itself empty and puts the MX priority in the value. It
+  adds that host's reminders, such as the default resolution line or turning off Cloudflare's proxy,
+  a link to its help page, and the same in the text passed on to a colleague.
+- **DNS facts in domain previews.** `POST /v1/mail-domain-previews` answers `detected_dns_provider`,
+  `existing_spf`, and `has_cname_conflict` in every domain mode, and domain records carry
+  `relative_name`. Huawei Cloud's current name servers, DNSPod's `dnsv*.com`, and West.cn are now
+  recognized. Clients with strict response checks must accept the new optional fields.
+- **Demo inbox for local development:** with `MOCK_DEMO_INBOX=true`, the development mock gives an organization's first mailbox six labelled demo messages, some already read, one starred and one with a CSV attachment, so the inbox can be checked against the design without a real API.
+- **Personal space.** Every account has one space of its own, separate from its teams:
+  organizations carry `kind` (`personal` or `team`) and `PUT /v1/organizations/personal` opens the
+  caller's, creating it on first use. Nobody can be invited to it, it cannot be transferred, it does
+  not count against the team limit, and it closes with the account (`ORGANIZATION.PERSONAL_SPACE`).
+  The migration marks existing unshared "Personal" organizations.
+- **Archive view.** `GET /v1/inbox-messages` takes `view=archive`: archived inbound mail of every mailbox
+  the caller reads.
+- **Pricing page.** `/pricing` says what Zmail costs today, and the home page compares the hosted
+  service with running it yourself.
+- **Public templates page.** `/templates` shows the built-in templates to everyone, with a page for each
+  one and a link into the console's library that survives signing in.
+- **Saved replies.** The quick reply in the inbox offers built-in replies and the team's templates, and
+  asks before sending one with details still to fill in.
+- **Template library.** The templates page offers ready-made emails in English and Chinese, replacing
+  the three starters. Seven are for mail an app sends, such as codes and receipts, and open on the
+  developer page with their variables declared. A team sets its name, logo, button color, and address once
+  per browser, previews a template on a desktop, on a phone, and in the dark, and starts an unsaved
+  copy in the editor. A saved template opens straight in a new broadcast or copies as an API example,
+  and a test send goes to the signed-in person by default.
+- **Company mail setup.** `/console/admin/setup` takes a team from its domain to the first answered
+  email: it finds where the setup stands from server data, so any owner or admin can carry on, checks
+  DNS while the page is open, reads a pasted list of people, and tests with a real email. The DNS
+  instructions can be passed on as plain text. The team overview and the Domains page lead to it.
+  A domain whose mail arrives elsewhere starts as send-only; a separate step moves incoming mail
+  once it has a mailbox, the old MX records are saved, and the domain name is typed to confirm.
+
+### Changed
+
+- **Console navigation.** One sidebar with a space switcher replaces the header, the Simple/Full
+  toggle, the organization menu, and the admin area's second sidebar. Personal holds the caller's
+  mail and accounts; a team holds its overview, inbox, delivery log, outreach, and, for owners and
+  admins, its management pages; account settings have a menu of their own. Old addresses redirect.
+- **Inbox.** The inbox no longer brings its own sidebar: its title opens the views, and a button
+  beside it picks the mailboxes.
+
+### Fixed
+
+- **Broadcasts for members.** A member with the broadcasts grant can now send, schedule, pause,
+  resume, and cancel in the Web, as the API already allowed, from any mailbox they may send from.
+  Without the templates grant the editor offers a saved template instead of writing in place, which
+  failed on saving.
+- **Own-DNS domains in the Web.** Connecting a domain whose DNS stays at the organization's own host
+  no longer shows an error after it succeeded: the Web now reads the ownership (`verification`)
+  record and `relative_name` the API lists, and the contract documents both. A pending one now
+  refreshes by itself, and its propagation and changed-record states are explained.
+
+## v0.28.1 — 2026-12-16
+
+### Security
+
+- **vite advisory GHSA-p4f5-76q4-ffq7.** Web's test toolchain moves from vite 7.3.7 to 7.3.8 and
+  the Admin Console's build moves from vite 8.3.4 to 8.3.7, both pinned through the
+  `pnpm-workspace.yaml` overrides, so the release dependency scan passes. No runtime or API change.
+  The v0.28.0 tag was never published: its release run stopped on this advisory.
+
+## v0.28.0 — 2026-12-16
+
+### Added
+
+- **Amazon SES account status.** The SES card on the Admin Console's Mail providers page shows
+  whether the instance's SES account is still in the sandbox (with a hint to request production
+  access), whether SES paused sending, the enforcement status, and the 24-hour quota usage and
+  send rate, read live from SESv2 `GetAccount`. `GET /v1/operator/mail-providers/ses-account`
+  (`operator:manage`, 10 second limit, provider refusals reported as `outcome`). No migration.
+- **Own domains on an instance without Cloudflare.** With `MAILBOX_SES_OWN_DNS_ENABLED`, connecting a
+  domain from the Web now uses own-DNS mode: the organization adds the listed records at its own DNS
+  host and Amazon SES verifies them. The domain page drops the Cloudflare name-server steps and the
+  "connect your own Cloudflare account" option there, and the Cloudflare connection routes answer
+  `404 MAILBOX.DOMAINS_DISABLED`. `GET /v1/mailbox-domains` items gain `custom_domain_mode` and mail
+  domains gain `dns_mode`.
+- **Organization-owned Amazon SES connection.** An organization owner or admin can connect the
+  organization's own Amazon SES account (long-term access key, region, optional configuration set)
+  on the Domains page. Zmail verifies the keys with SESv2 before storing them encrypted, shows
+  only the masked key and the account's sending, sandbox, and quota status, and lets them bind
+  domains whose SES identity is verified for sending. A bound domain sends only through that
+  account, ignoring the outbound provider policy, with no fallback. New routes are under
+  `/v1/mail-ses-connection` (contract: `contracts/mail/DOMAINS.md`), and mail domains gain
+  `ses_connection_bound`. Migration `2027_01_08_090000_add_mail_ses_connections` adds the
+  `mail_ses_connections` table and `mail_domains.ses_connection_id`.
+- **Mail provider status and test sends.** The Admin Console's Mail providers page shows which
+  outbound providers the instance configured (Cloudflare, Amazon SES), the default transport, and
+  the non-secret SES settings, and sends one test message through a chosen provider, showing the
+  provider message ID or its rejection code with a setup hint. The organization outbound-provider
+  control warns when the chosen policy cannot send. `GET /v1/operator/mail-providers` and
+  `POST /v1/operator/mail-providers/test-sends` (`operator:manage`, 5 test sends per operator per
+  minute, audited without addresses). No migration.
+- **SES delivery event setup and recent events.** The Amazon SES card on the Mail providers page
+  lists the steps to wire SES events through Amazon SNS (topic, HTTPS subscription to the callback
+  URL derived from `APP_URL` with copy buttons, configuration-set event destination,
+  `MAILBOX_SES_CONFIGURATION_SET` and `MAILBOX_SES_SNS_TOPIC_ARN`) while they are not wired, and the
+  last 20 stored SES delivery events (time, type, detail tokens, SES message ID, no recipients) once
+  they are. `GET /v1/operator/mail-providers` adds `sns_callback_path` and `sns_callback_url`; new
+  `GET /v1/operator/mail-providers/ses-events` (`operator:manage`). No migration.
+- **SES sender identity check.** Before a test send, the Mail providers page checks whether Amazon
+  SES can send from the From address (default `noreply@<sending domain>`): the email or domain
+  identity (parent domains included) in the configured region, its verification, DKIM signing, and
+  MAIL FROM status, each with the fix and the DNS records to publish.
+  `POST /v1/operator/mail-providers/ses-identity-checks` (`operator:manage`, 5 checks per operator
+  per minute, read-only SESv2 `GetEmailIdentity`, audited without addresses). No migration.
 - **Sign in with Google.** "Continue with Google" on the sign-in and sign-up pages (OAuth 2.0
   authorization code with state, nonce, and PKCE; ID token checked against Google's keys). A new
   Google user gets an account with the verified Google email, an existing account with that email is
@@ -71,7 +196,15 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   25 MiB, Amazon SES 40 MB encoded) is kept as `failed` and answers the new
   `413 MAILBOX.MESSAGE_TOO_LARGE`. Large bodies are admitted against
   `MAILBOX_LARGE_BODY_BUDGET_MB` (default 64). Migration
-  `2026_12_31_100000_raise_mail_size_limits`; see `UPGRADING.md` for memory and proxy settings.
+  `2027_01_13_090000_raise_mail_size_limits`; see `UPGRADING.md` for memory and proxy settings.
+- **The Web console in an AffectUI-inspired visual language.** Monochrome ink-on-white panels on a
+  grey tray, Inter with tight tracking, a dark gradient primary button (a light one in dark mode), a
+  0.97 press scale, and a 2px blue focus outline. Depth has three levels: content inside the white
+  panel is flat (spacing, a light well, or a 1px divider), panels and fields carry one 7% hairline,
+  and only menus, popovers, dialogs, and tooltips cast a shadow. The console home gains a ⌘K page
+  palette, `G`-then-letter shortcuts, and a stepped setup guide; the inbox reader shows status,
+  assignee, and mailbox on one line, and the inline reply is one box with Send, Draft with AI, and
+  the ⌘↵ hint. Web only: no API or contract change and no migration.
 - **Deleting a message moves it to the trash.** `DELETE /v1/mailboxes/{mailbox_id}/messages/{message_id}`
   trashes a message (needs `send`); only a message already in the trash is deleted for good (needs
   `organize`), as is everything in the trash on `POST .../trash-purges`.
@@ -88,6 +221,14 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
   background: `POST /v1/mail-domains` and `/setups` return at once with `setting_up: true`, and the
   console reads the domain again every 3 seconds until the records appear. Before, the console's
   5-second upstream timeout cancelled the setup halfway.
+
+### Security
+
+- Go 1.26.12 replaces Go 1.26.11 (`api/go.mod` and the digest-pinned API builder image), closing
+  five standard-library advisories (GO-2026-7037, -7039, -7049, -7051, -7052); `golang.org/x/net`
+  0.64.0 closes GO-2026-7052 there too, and `golang.org/x/crypto` moves to 0.60.0 with it.
+- `semver` 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6), pinned by pnpm overrides in the Web, Admin
+  Console and desktop lockfiles.
 
 ### Added (earlier)
 

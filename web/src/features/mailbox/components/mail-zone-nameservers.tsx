@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { getMailZoneDnsRoute } from '@/constants/routes';
+import { Disclosure } from '@/features/mailbox/components/admin/parts';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import { CopyButton } from '@/features/mailbox/components/mail-shared';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
@@ -70,36 +71,21 @@ export function MailZoneNameservers({
 }) {
   const t = useT('mailbox');
   const name = { zone: zone.name };
-  const open = matchingRegistrar(zone.original_name_servers);
 
   return (
-    <div className="space-y-4 rounded-md border bg-muted/30 p-3">
+    <div className="space-y-5">
       <div className="space-y-1">
-        <h4 className="text-sm font-semibold">{t('domain.nameserversTitle', name)}</h4>
-        <p className="text-sm text-muted-foreground">{t('domain.nameserversDescription', name)}</p>
+        <h4 className="text-sm font-medium text-text-main">{t('domain.nameserversTitle', name)}</h4>
+        <p className="text-sm text-text-muted">{t('domain.nameserversDescription', name)}</p>
       </div>
-      <ul aria-label={t('domain.nameserversLabel')} className="space-y-1">
-        {zone.name_servers.map(server => (
-          <li
-            key={server}
-            className="flex w-fit max-w-full items-center gap-1 rounded-md border bg-background px-2 py-1 font-mono text-sm"
-          >
-            <span className="min-w-0 break-all">{server}</span>
-            <CopyButton
-              value={server}
-              label={t('domain.copyNameServer', { server })}
-              copiedLabel={t('domain.copied')}
-            />
-          </li>
-        ))}
-      </ul>
+      <NameServerList servers={zone.name_servers} />
       <div className="space-y-1">
         <h5 id={`mail-zone-${zone.id}-next`} className="text-sm font-medium">
           {t('domain.nameserversNextTitle')}
         </h5>
         <ol
           aria-labelledby={`mail-zone-${zone.id}-next`}
-          className="list-decimal space-y-0.5 pl-5 text-sm text-muted-foreground"
+          className="list-decimal space-y-0.5 pl-5 text-[13px] text-text-muted marker:font-mono marker:text-xs"
         >
           <li>{t('domain.nameserversNext1')}</li>
           <li>{t('domain.nameserversNext2')}</li>
@@ -132,30 +118,73 @@ export function MailZoneNameservers({
         </div>
       ) : null}
 
-      <div className="space-y-2">
-        <h5 className="text-sm font-medium">{t('domain.registrarsTitle')}</h5>
-        <div className="divide-y rounded-md border bg-background">
-          {registrars.map(registrar => (
-            <details key={registrar.key} open={registrar.key === open} className="group px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium focus-ring">
-                {t(`domain.registrar${registrar.key}`)}
-              </summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>{t(`domain.registrar${registrar.key}Step1`)}</li>
-                <li>{t(`domain.registrar${registrar.key}Step2`, name)}</li>
-                <li>{t(`domain.registrar${registrar.key}Step3`)}</li>
-              </ol>
-            </details>
-          ))}
-        </div>
-      </div>
+      <RegistrarGuides zone={zone} />
 
       <ImportedRecords zone={zone} />
     </div>
   );
 }
 
-function ImportedRecords({ zone }: { zone: MailZone }) {
+/** The two name servers to set at the registrar, each with a copy button. */
+export function NameServerList({ servers }: { servers: readonly string[] }) {
+  const t = useT('mailbox');
+  return (
+    <ul
+      aria-label={t('domain.nameserversLabel')}
+      className="grid max-w-[640px] divide-y divide-border-main rounded-md border border-border-main sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+    >
+      {servers.map(server => (
+        <li
+          key={server}
+          className="flex min-w-0 items-center justify-between gap-2 px-3 py-2 font-mono text-[13px]"
+        >
+          <span className="min-w-0 break-all">{server}</span>
+          <CopyButton
+            value={server}
+            label={t('domain.copyNameServer', { server })}
+            copiedLabel={t('domain.copied')}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How to change name servers at each registrar; the domain's own one starts open. */
+export function RegistrarGuides({ zone }: { zone: MailZone }) {
+  const t = useT('mailbox');
+  const name = { zone: zone.name };
+  const open = matchingRegistrar(zone.original_name_servers);
+  return (
+    <Disclosure
+      summary={t('domain.registrarsTitle')}
+      open={open !== null}
+      className="border-t border-border-main"
+    >
+      <div>
+        {registrars.map(registrar => (
+          <details
+            key={registrar.key}
+            open={registrar.key === open}
+            className="border-b border-dashed border-border-main py-2"
+          >
+            <summary className="cursor-pointer text-[13px] text-text-main focus-ring">
+              {t(`domain.registrar${registrar.key}`)}
+            </summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] text-text-muted marker:font-mono marker:text-xs">
+              <li>{t(`domain.registrar${registrar.key}Step1`)}</li>
+              <li>{t(`domain.registrar${registrar.key}Step2`, name)}</li>
+              <li>{t(`domain.registrar${registrar.key}Step3`)}</li>
+            </ol>
+          </details>
+        ))}
+      </div>
+    </Disclosure>
+  );
+}
+
+/** What Cloudflare copied from the domain's DNS before the name servers change. */
+export function ImportedRecords({ zone }: { zone: MailZone }) {
   const t = useT('mailbox');
   const organizationId = useMailOrganizationId();
   const records = useListDnsRecords(organizationId, zone.id);
@@ -184,7 +213,7 @@ function ImportedRecords({ zone }: { zone: MailZone }) {
         <p className="text-sm text-muted-foreground">{t('domain.importedEmpty')}</p>
       ) : (
         <>
-          <Table aria-labelledby={titleId} className="bg-background">
+          <Table aria-labelledby={titleId}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('dns.type')}</TableHead>
@@ -195,7 +224,7 @@ function ImportedRecords({ zone }: { zone: MailZone }) {
             <TableBody>
               {shown.map(record => (
                 <TableRow key={record.id}>
-                  <TableCell className="font-mono text-xs">{record.type}</TableCell>
+                  <TableCell className="font-mono text-xs text-text-muted">{record.type}</TableCell>
                   <TableCell className="max-w-56 font-mono text-xs break-all whitespace-normal">
                     {record.name}
                   </TableCell>

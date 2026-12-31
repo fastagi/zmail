@@ -140,7 +140,7 @@ describe('developer access grant', () => {
     renderToggles({ context: owner, member: member(), mutation: mutation() });
     fireEvent.click(screen.getByRole('button', { name: 'Alex 的开发者' }));
 
-    expect(screen.getByText(/组织还没有验证通过的自有域名/)).toBeInTheDocument();
+    expect(screen.getByText(/团队还没有验证通过的自有域名/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '开通' })).toBeDisabled();
   });
 

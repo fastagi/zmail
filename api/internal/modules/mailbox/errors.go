@@ -9,10 +9,10 @@ import (
 
 // Domain errors owned by the mailbox starter.
 var (
-	ErrMailboxNotFound        = errors.New("mailbox not found")
-	ErrMailboxAddressTaken    = errors.New("mailbox address is already taken")
-	ErrMailboxAddressInvalid  = errors.New("mailbox address is invalid")
-	ErrMailboxAddressReserved = errors.New("mailbox address is reserved")
+	ErrMailboxNotFound           = errors.New("mailbox not found")
+	ErrMailboxAddressTaken       = errors.New("mailbox address is already taken")
+	ErrMailboxAddressInvalid     = errors.New("mailbox address is invalid")
+	ErrMailboxAddressReserved    = errors.New("mailbox address is reserved")
 	ErrMailboxLimitReached       = errors.New("mailbox limit reached")
 	ErrPublicMailboxLimitReached = errors.New("public mailbox limit reached")
 	ErrPublicMailboxRateLimited  = errors.New("too many public mailbox requests")
@@ -46,8 +46,8 @@ var (
 	// ErrMailAppPasswordAttemptsLimited means too many failed credential checks in the window.
 	ErrMailAppPasswordAttemptsLimited = errors.New("too many mail client password attempts")
 	// ErrTransactionalMessageNotFound means no transactional message matched the lookup.
-	ErrTransactionalMessageNotFound = domain.ErrTransactionalMessageNotFound
-	ErrMailMessageInvalid           = domain.ErrMailMessageInvalid
+	ErrTransactionalMessageNotFound    = domain.ErrTransactionalMessageNotFound
+	ErrMailMessageInvalid              = domain.ErrMailMessageInvalid
 	ErrMailSendLimitReached            = errors.New("mail send limit reached")
 	ErrMailSendingPaused               = errors.New("mail sending paused by bounce or complaint rate")
 	ErrMailDeliveryFailed              = errors.New("mail delivery failed")
@@ -77,14 +77,14 @@ var (
 	// ErrMailTemplateKindMismatch means a send named a template of the wrong kind, such as a
 	// transactional template in a mailbox send or a broadcast.
 	ErrMailTemplateKindMismatch  = errors.New("mail template kind does not fit this send")
-	ErrMailContactNotFound      = domain.ErrMailContactNotFound
-	ErrMailContactExists        = domain.ErrMailContactExists
-	ErrMailContactInvalid       = domain.ErrMailContactInvalid
-	ErrMailContactLimitReached  = domain.ErrMailContactLimitReached
-	ErrMailContactListNotFound  = domain.ErrMailContactListNotFound
-	ErrMailContactListNameTaken = domain.ErrMailContactListNameTaken
-	ErrMailContactListLimit     = domain.ErrMailContactListLimit
-	ErrMailContactImportInvalid = domain.ErrMailContactImportInvalid
+	ErrMailContactNotFound       = domain.ErrMailContactNotFound
+	ErrMailContactExists         = domain.ErrMailContactExists
+	ErrMailContactInvalid        = domain.ErrMailContactInvalid
+	ErrMailContactLimitReached   = domain.ErrMailContactLimitReached
+	ErrMailContactListNotFound   = domain.ErrMailContactListNotFound
+	ErrMailContactListNameTaken  = domain.ErrMailContactListNameTaken
+	ErrMailContactListLimit      = domain.ErrMailContactListLimit
+	ErrMailContactImportInvalid  = domain.ErrMailContactImportInvalid
 	ErrMailBroadcastNotFound     = domain.ErrMailBroadcastNotFound
 	ErrMailBroadcastInvalid      = domain.ErrMailBroadcastInvalid
 	ErrMailBroadcastNotEditable  = domain.ErrMailBroadcastNotEditable
@@ -121,6 +121,15 @@ var (
 	ErrMailDNSRecordInvalid   = errors.New("DNS record is invalid")
 	ErrMailDNSRecordLocked    = errors.New("DNS record is used by Zmail mail")
 	ErrMailDNSRecordRejected  = errors.New("the DNS provider rejected the record")
+	// Organization Amazon SES connection errors.
+	ErrMailSESConnectionNotFound       = errors.New("organization SES connection not found")
+	ErrMailSESConnectionInUse          = errors.New("organization SES connection still has bound domains")
+	ErrMailSESCredentialsRejected      = errors.New("credentials rejected by Amazon SES")
+	ErrMailSESConfigurationSetNotFound = errors.New("configuration set not found in Amazon SES")
+	ErrMailSESIdentityNotVerified      = errors.New("sending identity is not verified in Amazon SES")
+	ErrMailSESProviderFailed           = errors.New("could not reach Amazon SES")
+	ErrMailSESConnectionRateLimited    = errors.New("too many Amazon SES connection checks")
+	ErrMailSESConnectionInvalid        = errors.New("invalid Amazon SES connection input")
 )
 
 // Access errors that answer with an existing public code.

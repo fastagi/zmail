@@ -22,6 +22,13 @@ make dev
 delivers nothing, so no Cloudflare account is needed. Sign in to the Web application and open
 **Mailboxes**.
 
+To see the reader with real mail, create a mailbox (for example `hello@mail.localhost`) and deliver
+a demo set to it: a sign-in code, an invoice with attachments, a meeting invite, a newsletter, and a long thread.
+
+```bash
+node scripts/dev-demo-mail.mjs hello@mail.localhost
+```
+
 ## Send From A Backend Service
 
 Create an API key with the `mail:send` scope, use a sender mailbox the key owner has permission to send from,
@@ -158,7 +165,7 @@ Tenant self-service stays in `web/`.
 ### Requirements
 
 - Docker with Compose v2 (only PostgreSQL runs in a container)
-- Go 1.26.11 or newer
+- Go 1.26.12 or newer
 - Node.js 22.12 or newer with Corepack
 
 Or open the repository in a dev container or GitHub Codespaces; [`.devcontainer`](.devcontainer)

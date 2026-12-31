@@ -31,7 +31,10 @@ export function ComposeErrorAlert({
   const t = useT('mailbox');
 
   return (
-    <Alert variant="destructive">
+    <Alert
+      variant="destructive"
+      className="max-h-40 shrink-0 overflow-y-auto rounded-none border-b border-border-main px-4 py-2.5 [&>svg]:top-3"
+    >
       <AlertCircle className="size-4" aria-hidden="true" />
       <AlertDescription>
         {t(errorKey)}

@@ -32,7 +32,7 @@ describe('LinkifiedText', () => {
   });
 
   it('keeps Chinese punctuation after a link out of it', () => {
-    expect(splitLinks('见 https://a.example/x，谢谢')).toEqual([
+    expect(splitLinks('\u89c1 https://a.example/x\uff0c\u8c22\u8c22')).toEqual([
       { text: '见 ' },
       { text: 'https://a.example/x', href: 'https://a.example/x' },
       { text: '，谢谢' },

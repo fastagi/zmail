@@ -110,6 +110,15 @@ describe('developer webhooks tab', () => {
     );
   });
 
+  it('offers owners and admins every event, as this is the only webhooks page', () => {
+    renderWithMessages(<DeveloperWebhooksTab organizationId={1} canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create endpoint' }));
+    const offered = within(screen.getByRole('dialog'))
+      .getAllByRole('checkbox')
+      .map(box => box.id.replace('webhook-event-', ''));
+    expect(offered).toEqual(['mail.message.sent', 'webhook.test', ...EMAIL_EVENTS]);
+  });
+
   it('renders with the namespaces the developer layout selects when the webhook feature is on', () => {
     const missing: string[] = [];
     const selected = selectMessageNamespaces(messages, [

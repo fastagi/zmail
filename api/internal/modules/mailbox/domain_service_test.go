@@ -885,8 +885,8 @@ func TestMailboxesOnAnOrganizationDomainGetARoutingRule(t *testing.T) {
 		t.Fatalf("mailbox = %+v, rules = %v", mailbox, fixture.zones.rules)
 	}
 	// Shared-domain mailboxes are claimed via ClaimPublicMailbox and keep relying on operator routing.
-	if _, err := fixture.service.CreateMailbox(ctx, as(7), sharedInput("team", "", "")); !errors.Is(err, ErrMailDomainNotVerified) {
-		t.Fatalf("CreateMailbox on shared domain = %v; want ErrMailDomainNotVerified", err)
+	if _, createMailboxErr := fixture.service.CreateMailbox(ctx, as(7), sharedInput("team", "", "")); !errors.Is(createMailboxErr, ErrMailDomainNotVerified) {
+		t.Fatalf("CreateMailbox on shared domain = %v; want ErrMailDomainNotVerified", createMailboxErr)
 	}
 	shared, err := fixture.service.ClaimPublicMailbox(ctx, as(7), ClaimPublicMailboxInput{LocalPart: "alex"})
 	if err != nil || shared.RoutingRuleID != "" || shared.Address != "alex@mail.example" {

@@ -9,10 +9,10 @@ import (
 
 // MailAIChatRequest is the HTTP request body for POST /v1/mail-ai-chat.
 type MailAIChatRequest struct {
-	Message       string                    `json:"message"`
-	History       []MailAIChatTurn          `json:"history"`
-	MailboxID     *uint                     `json:"mailbox_id"`
-	ConfirmAction *MailAIChatConfirmInput   `json:"confirm_action"`
+	Message       string                  `json:"message"`
+	History       []MailAIChatTurn        `json:"history"`
+	MailboxID     *uint                   `json:"mailbox_id"`
+	ConfirmAction *MailAIChatConfirmInput `json:"confirm_action"`
 }
 
 // MailAIChat handles conversational mailbox Q&A, citation search, draft proposals, and confirmed batch actions.
@@ -25,12 +25,7 @@ func (h *Handler) MailAIChat(c *gin.Context) {
 	if !httphandler.BindJSON(c, &req) {
 		return
 	}
-	result, err := h.service.MailAIChat(c.Request.Context(), viewer, MailAIChatInput{
-		Message:       req.Message,
-		History:       req.History,
-		MailboxID:     req.MailboxID,
-		ConfirmAction: req.ConfirmAction,
-	})
+	result, err := h.service.MailAIChat(c.Request.Context(), viewer, MailAIChatInput(req))
 	if err != nil {
 		respondOrganizeError(c, "Failed to process AI mail chat", err)
 		return

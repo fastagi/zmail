@@ -13,6 +13,7 @@ import { X } from 'lucide-react';
 
 import { FormControlError, useFormControlA11y } from '@/components/ui/form-control';
 import { normalizeRecipient } from '@/features/mailbox/schemas';
+import type { RecipientSuggestion } from '@/features/mailbox/utils/recipient-suggestions';
 import { cn } from '@/utils';
 
 export interface RecipientChipsInputProps {
@@ -28,6 +29,9 @@ export interface RecipientChipsInputProps {
   className?: string;
   removeLabel: (address: string) => string;
   invalidChipLabel?: (address: string) => string;
+  /** People matching the typed text, offered below the field; Enter or Tab takes the first. */
+  suggest?: (query: string, taken: readonly string[]) => RecipientSuggestion[];
+  suggestionsLabel?: string;
 }
 
 const DELIMITER_RE = /[,;\r\n]+/u;
@@ -60,7 +64,7 @@ function joinRecipients(chips: readonly string[], draftText: string): string {
 }
 
 /**
- * Gmail-style recipient field that commits addresses into removable pill chips on Enter, comma,
+ * Gmail-style recipient field that commits addresses into removable chips on Enter, comma,
  * semicolon, Tab, blur, or multi-address paste, while keeping the full comma-joined value synced
  * via `onChange` so typing an address and submitting immediately works without pressing Enter.
  */
@@ -79,6 +83,8 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
       className,
       removeLabel,
       invalidChipLabel,
+      suggest,
+      suggestionsLabel,
     },
     forwardedRef
   ) {
@@ -86,6 +92,10 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
     const [chips, setChips] = useState<string[]>([]);
     const [draftText, setDraftText] = useState<string>(value);
     const [syncedValue, setSyncedValue] = useState<string>(value);
+    const [focused, setFocused] = useState(false);
+    const [activeIndex, setActiveIndex] = useState(0);
+    const [dismissed, setDismissed] = useState(false);
+    const listId = `${id}-suggestions`;
 
     // Sync external value resets (e.g. switching draft or clearing from parent).
     if (value !== syncedValue) {
@@ -123,8 +133,21 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
       emit(appendUniqueChips(chips, tokens), '');
     };
 
+    const matches = suggest && focused && !dismissed && !disabled ? suggest(draftText, chips) : [];
+    // An address already written in full needs no list over the next field.
+    const complete =
+      matches.length === 1 && matches[0]?.address.toLowerCase() === draftText.trim().toLowerCase();
+    const suggestions = complete ? [] : matches;
+    const active = suggestions.length > 0 ? Math.min(activeIndex, suggestions.length - 1) : -1;
+    const pick = (person: RecipientSuggestion) => {
+      emit(appendUniqueChips(chips, [person.address]), '');
+      setActiveIndex(0);
+    };
+
     const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
       const next = event.target.value;
+      setActiveIndex(0);
+      setDismissed(false);
       // Soft keyboards and programmatic trailing-delimiter edits commit immediately.
       if ((next.endsWith(',') || next.endsWith(';')) && splitTokens(next).length > 0) {
         commitTokens(next);
@@ -139,6 +162,26 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
       // Let Cmd/Ctrl+Enter bubble up to the compose form's send shortcut.
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
         return;
+      }
+
+      if (active >= 0) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          setActiveIndex((active + step + suggestions.length) % suggestions.length);
+          return;
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setDismissed(true);
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          pick(suggestions[active]!);
+          return;
+        }
       }
 
       if (event.key === 'Enter' || event.key === ',' || event.key === ';') {
@@ -169,6 +212,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
     };
 
     const handleBlur = () => {
+      setFocused(false);
       if (draftText.trim() !== '') {
         commitTokens(draftText);
       }
@@ -183,7 +227,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
     };
 
     return (
-      <div className="flex w-full flex-col gap-0.5">
+      <div className="relative flex w-full flex-col gap-0.5">
         <div
           data-slot="recipient-chips-input"
           onClick={event => {
@@ -192,9 +236,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
             innerRef.current?.focus();
           }}
           className={cn(
-            'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm shadow-xs transition-all hover:border-border-strong focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 dark:bg-input/10',
-            controlA11y.isInvalid &&
-              'border-destructive focus-within:border-destructive focus-within:ring-destructive/20',
+            'flex min-h-10 w-full flex-wrap items-center gap-1 py-1.5 text-[13.5px]',
             disabled && 'cursor-not-allowed opacity-50',
             className
           )}
@@ -208,19 +250,17 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
                 data-invalid={invalid ? 'true' : undefined}
                 title={invalid ? invalidChipLabel?.(address) : address}
                 className={cn(
-                  'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                  invalid
-                    ? 'border-destructive/50 bg-destructive/10 text-destructive'
-                    : 'border-border/60 bg-secondary text-secondary-foreground'
+                  'inline-flex h-6 max-w-full items-center rounded-sm border pl-2 text-[12.5px] leading-none',
+                  invalid ? 'border-destructive text-error' : 'border-border-main text-text-main'
                 )}
               >
-                <span className="truncate">{address}</span>
+                <span className="truncate leading-4">{address}</span>
                 <button
                   type="button"
                   disabled={disabled}
                   aria-label={removeLabel(address)}
                   onClick={() => removeChip(index)}
-                  className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 transition-opacity hover:bg-foreground/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none"
+                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:text-text-main focus-ring disabled:pointer-events-none"
                 >
                   <X className="size-3" aria-hidden="true" />
                 </button>
@@ -243,11 +283,53 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             onBlur={handleBlur}
-            className="h-6 min-w-[140px] flex-1 resize-none overflow-hidden bg-transparent py-0.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            onFocus={() => setFocused(true)}
+            {...(suggest
+              ? {
+                  role: 'combobox',
+                  'aria-autocomplete': 'list' as const,
+                  'aria-expanded': active >= 0,
+                  'aria-controls': listId,
+                  'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
+                }
+              : {})}
+            className="field-sizing-content max-h-24 min-h-6 min-w-24 flex-1 resize-none overflow-x-hidden overflow-y-auto bg-transparent py-0.5 text-base leading-5 text-text-main outline-none placeholder:text-text-muted disabled:cursor-not-allowed md:text-[13.5px]"
           />
         </div>
+        {active >= 0 ? (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={suggestionsLabel}
+            className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl bg-popover py-1 text-sm shadow-popover"
+          >
+            {suggestions.map((person, index) => (
+              <li
+                key={person.address}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                // Keeps focus in the field, so its blur does not commit the half-typed text first.
+                onMouseDown={event => {
+                  event.preventDefault();
+                  pick(person);
+                }}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={cn(
+                  'flex cursor-pointer items-baseline gap-2 px-2.5 py-1.5',
+                  index === active && 'bg-row-selected'
+                )}
+              >
+                {person.name ? <span className="truncate font-medium">{person.name}</span> : null}
+                <span className="truncate text-text-muted">{person.address}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {errorText ? (
-          <FormControlError id={controlA11y.errorId}>{errorText}</FormControlError>
+          <FormControlError id={controlA11y.errorId} className="mt-0 pb-2 font-normal">
+            {errorText}
+          </FormControlError>
         ) : null}
       </div>
     );

@@ -100,7 +100,7 @@ export function MailboxSwitcher({
           aria-label={
             selected ? t('switcher.label', { address: selected.address }) : t('switcher.none')
           }
-          className="flex w-full items-center gap-2.5 rounded-lg border bg-background px-2.5 py-2 text-left shadow-xs transition-colors focus-ring hover:bg-accent"
+          className="flex w-full items-center gap-2.5 rounded-md border border-border-main px-2.5 py-2 text-left focus-ring hover:bg-row-hover"
         >
           {selected ? <MailboxAvatar mailbox={selected} /> : null}
           <span className="min-w-0 flex-1">
@@ -116,7 +116,7 @@ export function MailboxSwitcher({
           {otherUnread > 0 ? (
             <span
               aria-label={t('switcher.otherUnread', { count: otherUnread })}
-              className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] leading-none font-medium text-primary-foreground"
+              className="label-mono shrink-0 text-brand"
             >
               {cappedCount(otherUnread)}
             </span>
@@ -145,7 +145,7 @@ export function MailboxSwitcher({
           ) : null}
           {groups.map(group => (
             <section key={group.key}>
-              <h3 className="px-2.5 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
+              <h3 className="label-mono px-2.5 pt-1 pb-0.5 text-text-muted">
                 {group.title}
               </h3>
               <ul aria-label={group.title} className="space-y-0.5">
@@ -157,8 +157,8 @@ export function MailboxSwitcher({
                         type="button"
                         aria-current={current ? 'true' : undefined}
                         className={cn(
-                          'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left focus-ring hover:bg-accent',
-                          current && 'bg-accent'
+                          'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left focus-ring hover:bg-row-hover',
+                          current && 'bg-row-selected'
                         )}
                         onClick={() => {
                           setOpen(false);
@@ -184,7 +184,7 @@ export function MailboxSwitcher({
                         {mailbox.unread_count > 0 ? (
                           <span
                             aria-label={t('mailboxes.unreadCount', { count: mailbox.unread_count })}
-                            className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
+                            className="label-mono shrink-0 text-brand"
                           >
                             {cappedCount(mailbox.unread_count)}
                           </span>
@@ -205,7 +205,7 @@ export function MailboxSwitcher({
           <div className="mt-1.5 border-t pt-1.5">
             <button
               type="button"
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm focus-ring hover:bg-accent"
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm focus-ring hover:bg-row-hover"
               onClick={() => {
                 setOpen(false);
                 onManage();

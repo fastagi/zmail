@@ -12,38 +12,38 @@ export function humanizeToken(raw: string): string {
 
 // Tuple: [regex tested against `${action} ${resource} ${path}`, zh-Hans title, en-US title]
 const ACTION_RULES: readonly (readonly [RegExp, string, string])[] = [
-  [/auth\/login|\blogin\b/, '用户登录', 'User login'],
-  [/auth\/logout|\blogout\b/, '退出登录', 'User logout'],
-  [/auth\/register|\bregister\b/, '用户注册', 'User registration'],
-  [/auth\/refresh|\brefresh\b/, '刷新登录会话', 'Refresh auth session'],
-  [/password/, '修改账号密码', 'Change password'],
-  [/grant.*operator|operator.*grant/, '授予平台管理员权限', 'Grant platform operator access'],
-  [/revoke.*operator|operator.*revoke/, '撤销平台管理员权限', 'Revoke platform operator access'],
-  [/disable.*user|user.*disable/, '停用用户账号', 'Disable user account'],
-  [/enable.*user|user.*enable/, '启用用户账号', 'Enable user account'],
-  [/invit/, '邀请组织成员', 'Invite organization member'],
-  [/suspend.*org|org.*suspend/, '暂停组织服务', 'Suspend organization'],
-  [/resume.*org|org.*resume/, '恢复组织服务', 'Resume organization'],
-  [/quota.*org|org.*quota/, '调整组织发送配额', 'Update organization quota'],
+  [/auth\/login|\blogin\b/, '\u7528\u6237\u767b\u5f55', 'User login'],
+  [/auth\/logout|\blogout\b/, '\u9000\u51fa\u767b\u5f55', 'User logout'],
+  [/auth\/register|\bregister\b/, '\u7528\u6237\u6ce8\u518c', 'User registration'],
+  [/auth\/refresh|\brefresh\b/, '\u5237\u65b0\u767b\u5f55\u4f1a\u8bdd', 'Refresh auth session'],
+  [/password/, '\u4fee\u6539\u8d26\u53f7\u5bc6\u7801', 'Change password'],
+  [/grant.*operator|operator.*grant/, '\u6388\u4e88\u5e73\u53f0\u7ba1\u7406\u5458\u6743\u9650', 'Grant platform operator access'],
+  [/revoke.*operator|operator.*revoke/, '\u64a4\u9500\u5e73\u53f0\u7ba1\u7406\u5458\u6743\u9650', 'Revoke platform operator access'],
+  [/disable.*user|user.*disable/, '\u505c\u7528\u7528\u6237\u8d26\u53f7', 'Disable user account'],
+  [/enable.*user|user.*enable/, '\u542f\u7528\u7528\u6237\u8d26\u53f7', 'Enable user account'],
+  [/invit/, '\u9080\u8bf7\u7ec4\u7ec7\u6210\u5458', 'Invite organization member'],
+  [/suspend.*org|org.*suspend/, '\u6682\u505c\u7ec4\u7ec7\u670d\u52a1', 'Suspend organization'],
+  [/resume.*org|org.*resume/, '\u6062\u590d\u7ec4\u7ec7\u670d\u52a1', 'Resume organization'],
+  [/quota.*org|org.*quota/, '\u8c03\u6574\u7ec4\u7ec7\u53d1\u9001\u914d\u989d', 'Update organization quota'],
   [
     /set[-_]outbound[-_]provider|outbound[-_]provider/,
-    '修改组织发信通道策略',
+    '\u4fee\u6539\u7ec4\u7ec7\u53d1\u4fe1\u901a\u9053\u7b56\u7565',
     'Update organization outbound provider',
   ],
-  [/external[-_]mail/, '外部邮箱同步配置', 'External mail sync configuration'],
-  [/mailbox/, '邮箱配置变更', 'Mailbox configuration'],
-  [/broadcast/, '邮件群发', 'Email broadcast'],
-  [/transactional|\bemails?\b|email\.send/, '发送事务邮件', 'Send transactional email'],
-  [/domain/, '域名与 DNS 配置', 'Domain & DNS configuration'],
-  [/api[-_]key/, 'API 密钥管理', 'API key management'],
-  [/contact/, '联系人管理', 'Contacts management'],
-  [/replay.*webhook|webhook.*replay/, '重放 Webhook 消息', 'Replay webhook delivery'],
-  [/webhook/, 'Webhook 配置变更', 'Webhook configuration'],
-  [/template/, '邮件模板管理', 'Email template management'],
-  [/suppression/, '抑制名单变更', 'Suppression list update'],
-  [/setting/, '应用设置变更', 'App setting update'],
-  [/organization/, '组织配置变更', 'Organization update'],
-  [/\busers?\b/, '用户账号变更', 'User account update'],
+  [/external[-_]mail/, '\u5916\u90e8\u90ae\u7bb1\u540c\u6b65\u914d\u7f6e', 'External mail sync configuration'],
+  [/mailbox/, '\u90ae\u7bb1\u914d\u7f6e\u53d8\u66f4', 'Mailbox configuration'],
+  [/broadcast/, '\u90ae\u4ef6\u7fa4\u53d1', 'Email broadcast'],
+  [/transactional|\bemails?\b|email\.send/, '\u53d1\u9001\u4e8b\u52a1\u90ae\u4ef6', 'Send transactional email'],
+  [/domain/, '\u57df\u540d\u4e0e DNS \u914d\u7f6e', 'Domain & DNS configuration'],
+  [/api[-_]key/, 'API \u5bc6\u94a5\u7ba1\u7406', 'API key management'],
+  [/contact/, '\u8054\u7cfb\u4eba\u7ba1\u7406', 'Contacts management'],
+  [/replay.*webhook|webhook.*replay/, '\u91cd\u653e Webhook \u6d88\u606f', 'Replay webhook delivery'],
+  [/webhook/, 'Webhook \u914d\u7f6e\u53d8\u66f4', 'Webhook configuration'],
+  [/template/, '\u90ae\u4ef6\u6a21\u677f\u7ba1\u7406', 'Email template management'],
+  [/suppression/, '\u6291\u5236\u540d\u5355\u53d8\u66f4', 'Suppression list update'],
+  [/setting/, '\u5e94\u7528\u8bbe\u7f6e\u53d8\u66f4', 'App setting update'],
+  [/organization/, '\u7ec4\u7ec7\u914d\u7f6e\u53d8\u66f4', 'Organization update'],
+  [/\busers?\b/, '\u7528\u6237\u8d26\u53f7\u53d8\u66f4', 'User account update'],
 ];
 
 export function formatAuditTitle(
@@ -66,18 +66,18 @@ export function formatAuditTitle(
 }
 
 const HTTP_STATUS_MEANINGS: Record<number, readonly [string, string]> = {
-  400: ['参数错误', 'Bad Request'],
-  401: ['未授权', 'Unauthorized'],
-  403: ['无权限', 'Forbidden'],
-  404: ['未找到', 'Not Found'],
-  409: ['冲突', 'Conflict'],
-  413: ['请求过大', 'Payload Too Large'],
-  422: ['校验失败', 'Unprocessable'],
-  429: ['限流', 'Rate Limited'],
-  500: ['异常', 'Server Error'],
-  502: ['网关错误', 'Bad Gateway'],
-  503: ['服务不可用', 'Unavailable'],
-  504: ['网关超时', 'Timeout'],
+  400: ['\u53c2\u6570\u9519\u8bef', 'Bad Request'],
+  401: ['\u672a\u6388\u6743', 'Unauthorized'],
+  403: ['\u65e0\u6743\u9650', 'Forbidden'],
+  404: ['\u672a\u627e\u5230', 'Not Found'],
+  409: ['\u51b2\u7a81', 'Conflict'],
+  413: ['\u8bf7\u6c42\u8fc7\u5927', 'Payload Too Large'],
+  422: ['\u6821\u9a8c\u5931\u8d25', 'Unprocessable'],
+  429: ['\u9650\u6d41', 'Rate Limited'],
+  500: ['\u5f02\u5e38', 'Server Error'],
+  502: ['\u7f51\u5173\u9519\u8bef', 'Bad Gateway'],
+  503: ['\u670d\u52a1\u4e0d\u53ef\u7528', 'Unavailable'],
+  504: ['\u7f51\u5173\u8d85\u65f6', 'Timeout'],
 };
 
 export function formatHttpStatus(
@@ -98,10 +98,10 @@ export function formatHttpStatus(
     return { label: `${statusCode} ${zh ? meaning[0] : meaning[1]}`, tone };
   }
   if (statusCode >= 500) {
-    return { label: `${statusCode} ${zh ? '服务异常' : 'Server Error'}`, tone };
+    return { label: `${statusCode} ${zh ? '\u670d\u52a1\u5f02\u5e38' : 'Server Error'}`, tone };
   }
   if (statusCode >= 400) {
-    return { label: `${statusCode} ${zh ? '请求异常' : 'Client Error'}`, tone };
+    return { label: `${statusCode} ${zh ? '\u8bf7\u6c42\u5f02\u5e38' : 'Client Error'}`, tone };
   }
   return { label: String(statusCode), tone };
 }
@@ -135,14 +135,14 @@ export function formatRelativeTime(
   if (Number.isNaN(date.getTime())) return isoString;
   const diff = Math.floor((now.getTime() - date.getTime()) / 1000);
   const zh = isZh(locale);
-  if (diff < 60 && diff >= -30) return zh ? '刚刚' : 'Just now';
+  if (diff < 60 && diff >= -30) return zh ? '\u521a\u521a' : 'Just now';
   if (diff < 0) return date.toISOString();
   const units: readonly [number, string, string][] = [
-    [31536000, '年前', 'y ago'],
-    [2592000, '个月前', 'mo ago'],
-    [86400, '天前', 'd ago'],
-    [3600, '小时前', 'h ago'],
-    [60, '分钟前', 'm ago'],
+    [31536000, '\u5e74\u524d', 'y ago'],
+    [2592000, '\u4e2a\u6708\u524d', 'mo ago'],
+    [86400, '\u5929\u524d', 'd ago'],
+    [3600, '\u5c0f\u65f6\u524d', 'h ago'],
+    [60, '\u5206\u949f\u524d', 'm ago'],
   ];
   for (const [secs, zhUnit, enUnit] of units) {
     if (diff >= secs) {
@@ -150,7 +150,7 @@ export function formatRelativeTime(
       return zh ? `${value} ${zhUnit}` : `${value}${enUnit}`;
     }
   }
-  return zh ? '刚刚' : 'Just now';
+  return zh ? '\u521a\u521a' : 'Just now';
 }
 
 export function buildDebugSummary({

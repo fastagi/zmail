@@ -1,11 +1,7 @@
 const messages = {
-  user: {
-    title: 'Personal preferences',
-    description: 'Locale and time zone for the current account.',
-  },
   organization: {
-    title: 'Organization preferences',
-    description: 'Locale defaults for this organization.',
+    title: 'Team preferences',
+    description: 'The default language for this team.',
   },
   fields: {
     locale: 'Locale',

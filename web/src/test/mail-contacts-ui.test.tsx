@@ -95,11 +95,15 @@ describe('mail contacts console', () => {
     expect(screen.getByText('1 to 2 of 2')).toBeInTheDocument();
   });
 
-  it('filters by list, status, and search, starting again at page 1', () => {
+  it('filters by list, status, and search, starting again at page 1', async () => {
     renderContacts();
     fireEvent.click(screen.getByRole('button', { name: /VIP/u }));
     expect(state.contactCalls.at(-1)).toEqual({ filters: { listId: 7 }, page: 1 });
-    expect(screen.getByRole('button', { name: 'Rename list' })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More actions for VIP' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename list' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete list' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
     chooseOption(screen.getByLabelText('Status'), 'Unsubscribed');
     expect(state.contactCalls.at(-1)?.filters).toEqual({ listId: 7, status: 'unsubscribed' });
@@ -226,7 +230,10 @@ describe('mail contacts console', () => {
 
   it('chunks large CSV imports on the client, shows progress, and aggregates results', async () => {
     const header = 'email,first_name';
-    const dataRows = Array.from({ length: 650 }, (_, index) => `user${index}@example.com,User${index}`);
+    const dataRows = Array.from(
+      { length: 650 },
+      (_, index) => `user${index}@example.com,User${index}`
+    );
     const bigCsv = `${header}\n${dataRows.join('\n')}\n`;
 
     state.importContacts.mutateAsync
@@ -279,7 +286,9 @@ describe('mail contacts console', () => {
   it('downloads a sample CSV file from the import dialog', async () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(() => 'blob:contacts-sample');
+    const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(
+      () => 'blob:contacts-sample'
+    );
     const revokeObjectURL = vi.fn<(url: string) => void>();
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,

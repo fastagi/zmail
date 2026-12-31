@@ -20,6 +20,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useMailOrganization: () => state.scope,
+  mailOrganizationHref: (path: string, id: number) => `${path}?org=${id}`,
 }));
 vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
   useMailboxes: () => ({ data: state.mailboxes }),
@@ -73,7 +74,7 @@ function connected(overrides: Record<string, unknown>) {
   };
 }
 
-describe('setup guide on the console home', () => {
+describe('setup guide on the team overview', () => {
   beforeEach(() => {
     window.localStorage.clear();
     state.scope = ready();
@@ -109,19 +110,11 @@ describe('setup guide on the console home', () => {
     expect(domain).toHaveAttribute('data-state', 'current');
     expect(within(domain).getByRole('link', { name: 'Connect domain' })).toHaveAttribute(
       'href',
-      '/console/admin/domains'
+      '/console/admin/setup?org=4'
     );
     expect(screen.getByText('1 of 4 done')).toBeInTheDocument();
-  });
-
-  it('lets an individual skip the domain and remembers it', () => {
-    renderChecklist();
-
-    fireEvent.click(screen.getByRole('button', { name: /use @send\.zmail\.im/u }));
-
-    expect(step(/company domain/u)).toHaveAttribute('data-state', 'skipped');
-    expect(step(/Create your mailbox/u)).toHaveAttribute('data-state', 'current');
-    expect(screen.getByText('2 of 4 done')).toBeInTheDocument();
+    // A team is not sent to the shared domain, where its own address could not be used.
+    expect(within(domain).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows a pending zone as in progress with what is left', () => {
@@ -149,7 +142,7 @@ describe('setup guide on the console home', () => {
     expect(mailbox).toHaveAttribute('data-state', 'current');
     expect(within(mailbox).getByRole('link', { name: /@acme\.com/u })).toHaveAttribute(
       'href',
-      '/console/mailboxes?org=4&new=mailbox&type=personal'
+      '/console/admin/setup?org=4'
     );
   });
 
@@ -170,8 +163,23 @@ describe('setup guide on the console home', () => {
     expect(within(invite).getByText('1 colleague has no mailbox yet')).toBeInTheDocument();
     expect(within(invite).getByRole('link', { name: 'See who joined' })).toHaveAttribute(
       'href',
-      '/console/organizations/4?tab=invitations'
+      '/console/admin/members?org=4'
     );
+  });
+
+  it('can be hidden once the team has a mailbox, and stays hidden', () => {
+    const view = renderChecklist();
+    expect(screen.queryByRole('button', { name: 'Hide' })).not.toBeInTheDocument();
+    view.unmount();
+
+    state.mailboxes = [{ id: 1, type: 'personal', owner_user_id: 1 }];
+    const started = renderChecklist();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(screen.queryByRole('list', { name: /Set up/u })).not.toBeInTheDocument();
+    started.unmount();
+
+    renderChecklist();
+    expect(screen.queryByRole('list', { name: /Set up/u })).not.toBeInTheDocument();
   });
 
   it('steps aside once everyone has a mailbox on the team domain', () => {

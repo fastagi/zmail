@@ -16,7 +16,8 @@ export default async function ProtectedLayout({
   return (
     <AuthenticatedProviders bootstrap={bootstrap}>
       <AuthGuard>{children}</AuthGuard>
-      <Toaster richColors position="top-right" />
+      {/* Below the 64px console header, so a toast never covers its notification and account controls. */}
+      <Toaster richColors position="top-right" offset={{ top: 72 }} />
     </AuthenticatedProviders>
   );
 }

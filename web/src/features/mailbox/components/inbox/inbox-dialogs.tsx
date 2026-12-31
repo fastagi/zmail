@@ -4,23 +4,18 @@ import { lazy, Suspense, useEffect, useState, type RefObject } from 'react';
 import { Settings2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import type { PaletteCommand } from '@/features/mailbox/components/command-palette';
 import type { ComposeDraft } from '@/features/mailbox/components/compose-drafts';
 import type { ExternalConnectPreset } from '@/features/mailbox/components/external-connect-dialog';
 import type { BriefingMessageSelection } from '@/features/mailbox/components/inbox-briefing-dialog';
 import type { ReadyScope } from '@/features/mailbox/components/inbox/inbox-url';
-import { InboxListHeaderSkeleton, InboxListSkeleton } from '@/features/mailbox/components/inbox-list';
 import {
-  InboxSidebar,
-  visibleRoles,
-  type InboxRoleFilter,
-  type InboxSidebarExternal,
-  type InboxSidebarPublicMailbox,
-} from '@/features/mailbox/components/inbox-sidebar';
+  InboxListHeaderSkeleton,
+  InboxListSkeleton,
+} from '@/features/mailbox/components/inbox-list';
+import { visibleRoles } from '@/features/mailbox/components/inbox-picker-groups';
 import type { PublicMailboxOptions } from '@/features/mailbox/services/public-mailbox-service';
 import {
-  MailOrganizationName,
   MailPageHeader,
   mailPageClassName,
   useMailOrganizationId,
@@ -33,7 +28,7 @@ import type {
 import type { MailDraftSummary } from '@/features/mailbox/draft-schemas';
 import { useMailShortcuts, type MailShortcut } from '@/features/mailbox/hooks/use-mail-shortcuts';
 import { useMailboxDomains } from '@/features/mailbox/hooks/use-mailbox';
-import type { InboxCounts, InboxView, MailRole, Mailbox } from '@/features/mailbox/types';
+import type { MailRole, Mailbox } from '@/features/mailbox/types';
 import { canComposeFrom } from '@/features/mailbox/utils/connected-mailbox';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -57,14 +52,6 @@ export const ComposeDialog = lazy(async () => ({
 }));
 const CommandPalette = lazy(async () => ({
   default: (await import('@/features/mailbox/components/command-palette')).CommandPalette,
-}));
-// The sidebar sheet of narrow screens loads when first opened.
-const Sheet = lazy(async () => ({ default: (await import('@/components/ui/sheet')).Sheet }));
-const SheetContent = lazy(async () => ({
-  default: (await import('@/components/ui/sheet')).SheetContent,
-}));
-const SheetTitle = lazy(async () => ({
-  default: (await import('@/components/ui/sheet')).SheetTitle,
 }));
 // External mailboxes: the connect and manage dialogs load when opened.
 const ExternalConnectDialog = lazy(async () => ({
@@ -97,24 +84,6 @@ export interface ActiveDraft {
   draft: ComposeDraft;
   /** The mailboxes a new message may be sent from; replies keep their own. */
   fromOptions?: readonly Mailbox[];
-}
-
-export interface InboxSidebarSharedProps {
-  external: InboxSidebarExternal;
-  sort: string;
-  onSort: (value: string) => void;
-  counts: InboxCounts | undefined;
-  mailboxes: Mailbox[];
-  roles: MailRole[] | undefined;
-  canManage: boolean;
-  view: InboxView;
-  box: number | null;
-  role: InboxRoleFilter | null;
-  onManageRoles: () => void;
-  onShortcuts: () => void;
-  onBriefing?: () => void;
-  drafts: { count: number | undefined; onOpen: () => void } | null;
-  publicMailbox?: InboxSidebarPublicMailbox | null;
 }
 
 /** A state of the page with nothing to list, in the console's ordinary frame and header. */
@@ -208,21 +177,12 @@ export function ExternalMailboxDialogs({
 }
 
 export function InboxOverlayDialogs({
-  scope,
   organizationId,
   timeZone,
   canManage,
   mailboxes,
   roleList,
   sendable,
-  sidebarSheet,
-  sidebarOpen,
-  onSidebarOpenChange,
-  sidebarProps,
-  onView,
-  onBox,
-  onRole,
-  compose,
   helpMounted,
   helpOpen,
   onHelpOpenChange,
@@ -244,6 +204,8 @@ export function InboxOverlayDialogs({
   draft,
   onCloseDraft,
   onReopenDraft,
+  onCompose,
+  onBox,
   claimPublicMounted = false,
   claimPublicOpen = false,
   onClaimPublicOpenChange,
@@ -258,21 +220,12 @@ export function InboxOverlayDialogs({
   onOpenBotSettings,
   onSelectAiMessage,
 }: {
-  scope: ReadyScope;
   organizationId: number;
   timeZone: string;
   canManage: boolean;
   mailboxes: Mailbox[];
   roleList: MailRole[];
   sendable: Mailbox[];
-  sidebarSheet: boolean;
-  sidebarOpen: boolean;
-  onSidebarOpenChange: (open: boolean) => void;
-  sidebarProps: InboxSidebarSharedProps;
-  onView: (view: InboxView) => void;
-  onBox: (mailboxId: number) => void;
-  onRole: (role: InboxRoleFilter) => void;
-  compose: (() => void) | null;
   helpMounted: boolean;
   helpOpen: boolean;
   onHelpOpenChange: (open: boolean) => void;
@@ -294,6 +247,8 @@ export function InboxOverlayDialogs({
   draft: ActiveDraft | null;
   onCloseDraft: () => void;
   onReopenDraft: (value: ActiveDraft) => () => void;
+  onCompose: (() => void) | null;
+  onBox: (mailboxId: number) => void;
   claimPublicMounted?: boolean;
   claimPublicOpen?: boolean;
   onClaimPublicOpenChange?: (open: boolean) => void;
@@ -308,39 +263,9 @@ export function InboxOverlayDialogs({
   onOpenBotSettings?: () => void;
   onSelectAiMessage?: (selection: BriefingMessageSelection) => void;
 }) {
-  const t = useT('mailbox');
-  /** In the sheet, every choice also closes it. */
-  const closing =
-    <A extends unknown[]>(action: (...args: A) => void) =>
-    (...args: A) => {
-      onSidebarOpenChange(false);
-      action(...args);
-    };
 
   return (
     <>
-      {sidebarSheet ? (
-        <Suspense fallback={null}>
-          <Sheet open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
-            <SheetContent
-              side="left"
-              closeLabel={t('actions.close')}
-              className="w-[280px] gap-0 overflow-y-auto bg-bg-canvas px-3 pt-12 pb-3.5 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
-            >
-              <SheetTitle className="sr-only">{t('inbox.groups.label')}</SheetTitle>
-              <InboxSidebar
-                {...sidebarProps}
-                organization={<MailOrganizationName scope={scope} compact />}
-                onView={closing(onView)}
-                onBox={closing(onBox)}
-                onRole={closing(onRole)}
-                onCompose={compose ? closing(compose) : null}
-              />
-            </SheetContent>
-          </Sheet>
-        </Suspense>
-      ) : null}
-
       {helpMounted ? (
         <Suspense fallback={null}>
           <ShortcutHelpDialog
@@ -362,7 +287,7 @@ export function InboxOverlayDialogs({
             mailboxes={mailboxes}
             roles={visibleRoles(mailboxes, roleList, canManage)}
             canManage={canManage}
-            canCompose={compose !== null}
+            canCompose={onCompose !== null}
             onCommand={runCommand}
           />
         </Suspense>
@@ -409,7 +334,10 @@ export function InboxOverlayDialogs({
         </Suspense>
       ) : null}
 
-      {claimPublicMounted && publicMailboxOptions && onClaimPublicOpenChange && onPublicMailboxClaimed ? (
+      {claimPublicMounted &&
+      publicMailboxOptions &&
+      onClaimPublicOpenChange &&
+      onPublicMailboxClaimed ? (
         <Suspense fallback={null}>
           <ClaimPublicMailboxDialog
             open={claimPublicOpen}
@@ -545,13 +473,13 @@ export function ManageMailboxesFlow({
   );
 }
 
-/** The reading pane while its code loads: the 52px bar over the article column. */
+/** The reading pane while its code loads: the 48px bar over the article column. */
 export function ReaderSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col" aria-hidden="true">
-      <div className="h-[52px] shrink-0 border-b border-border-subtle" />
-      <div className="py-[34px]">
-        <ReaderArticleSkeleton className="mx-auto w-full max-w-[640px] space-y-4 px-5 sm:px-7" />
+      <div className="h-12 shrink-0 border-b border-border-main" />
+      <div className="py-7">
+        <ReaderArticleSkeleton className="w-full max-w-[760px] space-y-4 px-5 sm:px-7" />
       </div>
     </div>
   );
@@ -560,16 +488,12 @@ export function ReaderSkeleton() {
 /** The three panes while the mailboxes load, at their finished sizes. */
 export function InboxSkeleton() {
   return (
-    <div className="flex h-full min-h-0 bg-bg-canvas" aria-hidden="true" data-inbox-skeleton="">
-      <div className="hidden w-14 flex-none flex-col gap-2 px-2 pt-[18px] md:flex lg:w-[248px] lg:px-3">
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-40 w-full" />
-      </div>
-      <div className="my-2.5 ml-2.5 flex-1 overflow-hidden rounded-[14px] border border-border-main bg-bg-surface max-lg:mr-2.5 md:ml-0 lg:w-[380px] lg:flex-none lg:rounded-r-none lg:border-y-0 xl:w-[470px]">
+    <div className="flex h-full min-h-0 bg-bg-surface" aria-hidden="true" data-inbox-skeleton="">
+      <div className="flex-1 overflow-hidden lg:w-[380px] lg:flex-none xl:w-[420px]">
         <InboxListHeaderSkeleton />
         <InboxListSkeleton />
       </div>
-      <div className="my-2.5 mr-2.5 hidden flex-1 rounded-r-[14px] border border-l-0 border-border-main bg-bg-surface lg:block" />
+      <div className="hidden flex-1 border-l border-border-main lg:block" />
     </div>
   );
 }

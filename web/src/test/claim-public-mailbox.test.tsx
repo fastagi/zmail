@@ -14,10 +14,6 @@ import {
   type PublicMailboxAvailability,
   type PublicMailboxOptions,
 } from '@/features/mailbox/services/public-mailbox-service';
-import {
-  DEFAULT_WORKSPACE_MODE,
-  useWorkspaceModeStore,
-} from '@/features/mailbox/stores/workspace-mode';
 import type { Mailbox } from '@/features/mailbox/types';
 import { TeamSetupCard } from '@/features/organization/components/team-setup-card';
 import { ApiErrorCode } from '@/http/codes';
@@ -51,6 +47,7 @@ vi.mock('sonner', () => ({ toast: toastMock }));
 
 vi.mock('@/features/organization/hooks/use-organizations', () => ({
   useCreateOrganization: () => orgMutationState,
+  useEnsurePersonalOrganization: () => orgMutationState,
 }));
 
 function baseOptions(overrides: Partial<PublicMailboxOptions> = {}): PublicMailboxOptions {
@@ -151,12 +148,10 @@ describe('public mailbox claiming UI', () => {
     orgMutationState.mutate.mockReset();
     orgMutationState.mutateAsync.mockReset();
     orgMutationState.reset.mockReset();
-    useWorkspaceModeStore.getState().setMode(DEFAULT_WORKSPACE_MODE);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    useWorkspaceModeStore.getState().setMode(DEFAULT_WORKSPACE_MODE);
   });
 
   it('sanitizes user email prefix and extracts suggested local parts', () => {
@@ -231,7 +226,7 @@ describe('public mailbox claiming UI', () => {
     expect(availabilitySpy).toHaveBeenCalledWith('takenname01', 'zmail.im');
   });
 
-  it('creates Personal org then claims and navigates to inbox during onboarding', async () => {
+  it('opens the personal space, then claims and navigates to inbox during onboarding', async () => {
     vi.spyOn(publicMailboxService, 'availability').mockResolvedValue({
       address: 'alice.chen@zmail.im',
       local_part: 'alice.chen',
@@ -257,7 +252,7 @@ describe('public mailbox claiming UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Claim & open inbox' }));
 
     await waitFor(() => {
-      expect(orgMutationState.mutateAsync).toHaveBeenCalledWith({ name: 'Personal' });
+      expect(orgMutationState.mutateAsync).toHaveBeenCalledTimes(1);
       expect(claimSpy).toHaveBeenCalledWith(19, {
         local_part: 'alice.chen',
         domain: 'zmail.im',
@@ -265,7 +260,6 @@ describe('public mailbox claiming UI', () => {
       });
     });
 
-    expect(useWorkspaceModeStore.getState().mode).toBe('personal');
     expect(toastMock.success).toHaveBeenCalledWith('Claimed alice.chen@zmail.im');
     expect(nav.push).toHaveBeenCalledWith('/console/mailboxes?org=19');
   });

@@ -15,6 +15,7 @@ type MailDraftInput struct {
 	MailboxID uint
 	To        string
 	Cc        string
+	Bcc       string
 	Subject   string
 	Body      string
 	InReplyTo string
@@ -93,13 +94,14 @@ func (s *service) DeleteMailDraft(ctx context.Context, viewer domain.Organizatio
 func (s *service) checkedDraft(ctx context.Context, viewer domain.OrganizationContext, input MailDraftInput) (domain.MailDraft, error) {
 	draft := domain.MailDraft{
 		OrganizationID: viewer.OrganizationID, UserID: viewer.UserID,
-		To: normalizeDraftLine(input.To), Cc: normalizeDraftLine(input.Cc),
+		To: normalizeDraftLine(input.To), Cc: normalizeDraftLine(input.Cc), Bcc: normalizeDraftLine(input.Bcc),
 		Subject: input.Subject, Body: strings.ReplaceAll(strings.ReplaceAll(input.Body, "\r\n", "\n"), "\r", "\n"),
 		InReplyTo: strings.TrimSpace(input.InReplyTo), UpdatedAt: s.now().UTC(),
 	}
 	invalid := &ValidationError{}
 	checkDraftField(invalid, "to", draft.To, domain.MailDraftRecipientsMaxLength, false)
 	checkDraftField(invalid, "cc", draft.Cc, domain.MailDraftRecipientsMaxLength, false)
+	checkDraftField(invalid, "bcc", draft.Bcc, domain.MailDraftRecipientsMaxLength, false)
 	checkDraftField(invalid, "subject", draft.Subject, domain.MailDraftSubjectMaxLength, false)
 	checkDraftField(invalid, "body", draft.Body, domain.MailDraftBodyMaxLength, true)
 	checkDraftField(invalid, "in_reply_to", draft.InReplyTo, domain.MailDraftInReplyToMaxLength, false)

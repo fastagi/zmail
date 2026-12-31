@@ -193,4 +193,3 @@ func TestRenderTemplateNeutralizesUnsafeURLAttributeSchemes(t *testing.T) {
 		t.Fatalf("good spaced/unquoted HTML = %q; want %q", goodSpaced.HTML, wantGoodSpaced)
 	}
 }
-

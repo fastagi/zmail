@@ -15,5 +15,11 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 			Name("mailboxes.messages.triage.update").WhereNumber("mailbox_id").WhereNumber("message_id")
 		auth.POST("/mailboxes/:mailbox_id/messages/:message_id/reply-drafts", h.CreateReplyDraft).
 			Name("mailboxes.messages.reply_drafts.store").WhereNumber("mailbox_id").WhereNumber("message_id")
+		auth.POST("/mailboxes/:mailbox_id/messages/:message_id/summaries", h.CreateMessageSummary).
+			Name("mailboxes.messages.summaries.store").WhereNumber("mailbox_id").WhereNumber("message_id")
+		auth.POST("/mailboxes/:mailbox_id/messages/:message_id/translations", h.CreateMessageTranslation).
+			Name("mailboxes.messages.translations.store").WhereNumber("mailbox_id").WhereNumber("message_id")
+		auth.POST("/mailboxes/:mailbox_id/text-rewrites", h.CreateTextRewrite).
+			Name("mailboxes.text_rewrites.store").WhereNumber("mailbox_id")
 	})
 }

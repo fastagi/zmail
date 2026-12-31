@@ -27,8 +27,8 @@ describe('extractMagicLoginLink', () => {
   it('extracts Chinese sign-in links from HTML', () => {
     const html = `
       <p>点击下方按钮立即登录您的账号：</p>
-      <a href="https://app.example.com/auth/callback?token=xyz789">立即登录</a>
-      <a href="https://app.example.com/unsubscribe">退订邮件</a>
+      <a href="https://app.example.com/auth/callback?token=xyz789">\u7acb\u5373\u767b\u5f55</a>
+      <a href="https://app.example.com/unsubscribe">\u9000\u8ba2\u90ae\u4ef6</a>
     `;
 
     expect(extractMagicLoginLink(html, null)).toEqual({

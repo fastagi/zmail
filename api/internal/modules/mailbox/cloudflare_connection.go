@@ -82,10 +82,21 @@ func (s *service) connection(ctx context.Context, org uint, id string) (*Cloudfl
 	}
 	return store.findConnection(ctx, org, id)
 }
+
+// GetCloudflareConnection, CloudflareZones, BindCloudflare, and CheckCloudflareAccess serve the
+// organization's own Cloudflare account, which only an instance with Cloudflare domains offers. An
+// SES-only instance answers ErrMailDomainsDisabled so the Web hides the option. Sending through an
+// already bound domain does not go through these.
 func (s *service) GetCloudflareConnection(ctx context.Context, org uint) (*CloudflareConnection, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
+	}
 	return s.connection(ctx, org, "")
 }
 func (s *service) CloudflareZones(ctx context.Context, token string) ([]mailtransport.AccessibleZone, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return nil, err
+	}
 	return mailtransport.NewCloudflareDomains(config.MailboxConfig{CloudflareAPIToken: token}).AccessibleZones(ctx)
 }
 func (s *service) BindCloudflare(ctx context.Context, org uint, token, zoneID string) (*CloudflareConnection, string, error) {
@@ -216,13 +227,25 @@ func (s *service) sendWithConnection(ctx context.Context, org uint, message mail
 	}
 	primary := s.transport
 	primaryIsDefault := true
-	if policy != domain.OutboundProviderPolicySES && s.domains != nil {
+	if s.domains != nil {
 		_, name, _ := strings.Cut(message.FromAddress, "@")
 		d, err := s.domains.FindDomainByName(ctx, name)
 		if err != nil && !errors.Is(err, ErrMailDomainNotFound) {
 			return mailtransport.Result{}, err
 		}
-		if d != nil && d.CloudflareConnectionID != nil {
+		// A domain bound to its organization's own Amazon SES account sends through it alone,
+		// whatever the outbound policy: no failover, no rotation, never platform credentials.
+		if d != nil && d.SESConnectionID != nil {
+			if org != d.OrganizationID {
+				return mailtransport.Result{}, ErrMailDomainsDisabled
+			}
+			transport, err := s.organizationSESTransport(ctx, d)
+			if err != nil {
+				return mailtransport.Result{}, err
+			}
+			return transport.Send(ctx, message)
+		}
+		if policy != domain.OutboundProviderPolicySES && d != nil && d.CloudflareConnectionID != nil {
 			if org != d.OrganizationID {
 				return mailtransport.Result{}, ErrMailDomainsDisabled
 			}
@@ -290,6 +313,9 @@ func prepareReceiving(ctx context.Context, provider mailtransport.DomainProvider
 }
 
 func (s *service) CheckCloudflareAccess(ctx context.Context, org uint, id string) (mailtransport.CloudflareAccessChecks, error) {
+	if err := s.requireCloudflareDomains(); err != nil {
+		return mailtransport.CloudflareAccessChecks{}, err
+	}
 	row, err := s.connection(ctx, org, id)
 	if err != nil {
 		return mailtransport.CloudflareAccessChecks{}, err

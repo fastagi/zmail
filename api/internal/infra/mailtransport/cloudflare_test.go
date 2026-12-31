@@ -108,12 +108,12 @@ func TestCloudflareMapsProviderFailures(t *testing.T) {
 
 func TestCloudflareFailoverEligibilityThroughSend(t *testing.T) {
 	cases := []struct {
-		name             string
-		status           int
-		body             string
-		wantPermanent    bool
-		wantRateLimited  bool
-		wantFailover     bool
+		name            string
+		status          int
+		body            string
+		wantPermanent   bool
+		wantRateLimited bool
+		wantFailover    bool
 	}{
 		{
 			name:            "400 with quota word in rejection never fails over",

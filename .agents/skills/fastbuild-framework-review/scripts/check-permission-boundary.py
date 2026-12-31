@@ -185,7 +185,7 @@ def main() -> int:
     )
     require_all(
         failures,
-        "web/src/features/organization/components/organization-overview.tsx",
+        "web/src/features/organization/components/team-members.tsx",
         (
             "isWebFeatureEnabled('permission')",
             "PermissionManagement",

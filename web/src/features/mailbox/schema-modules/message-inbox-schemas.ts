@@ -1,4 +1,14 @@
-import { array, boolean, iso, literal, nullable, optional, strictObject, string, union } from 'zod/mini';
+import {
+  array,
+  boolean,
+  iso,
+  literal,
+  nullable,
+  optional,
+  strictObject,
+  string,
+  union,
+} from 'zod/mini';
 
 import {
   cursorPageMetaSchema,
@@ -167,7 +177,7 @@ export const mailLogPageEnvelopeSchema = strictObject({
   links: pageLinksSchema,
 });
 
-export const INBOX_VIEWS = ['all', 'today', 'pending', 'snoozed', 'sent'] as const;
+export const INBOX_VIEWS = ['all', 'today', 'pending', 'snoozed', 'sent', 'archive'] as const;
 /** Shared-conversation assignment filters of the unified inbox; see `contracts/MAILBOXES.md`. */
 export const INBOX_ASSIGNMENTS = ['mine', 'unassigned', 'closed'] as const;
 /** The longest `tz` the unified inbox accepts. */
@@ -263,6 +273,7 @@ export const mailDayStatsListSchema = array(mailDayStatsSchema);
 export const sendMailMessageSchema = strictObject({
   to: array(string()),
   cc: optional(array(string())),
+  bcc: optional(array(string())),
   // Absent when `template` supplies the subject and bodies.
   subject: optional(string()),
   text: optional(string()),
@@ -358,6 +369,7 @@ export function normalizeRecipient(raw: string): string | null {
 export interface NormalizedMailMessage {
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   text: string;
   html: string;
@@ -367,6 +379,7 @@ export interface NormalizedMailMessage {
 interface MailMessageDraft {
   to: readonly string[];
   cc?: readonly string[];
+  bcc?: readonly string[];
   subject: string;
   text?: string;
   html?: string;
@@ -374,30 +387,34 @@ interface MailMessageDraft {
 }
 
 /**
- * The contract's recipient rules alone: 1 to 50 bare addresses across `to` and `cc` after
- * duplicates are removed. Used when a template supplies the subject and body.
+ * The contract's recipient rules alone: 1 to 50 bare addresses across `to`, `cc`, and `bcc`
+ * after duplicates are removed. Used when a template supplies the subject and body.
  */
 export function normalizeRecipientLists(
   rawTo: readonly string[],
-  rawCc: readonly string[] = []
-): { to: string[]; cc: string[] } | null {
+  rawCc: readonly string[] = [],
+  rawBcc: readonly string[] = []
+): { to: string[]; cc: string[]; bcc: string[] } | null {
   const seen = new Set<string>();
   const to = uniqueRecipients(rawTo, seen);
   if (to === null || to.length === 0) return null;
   const cc = uniqueRecipients(rawCc, seen);
-  if (cc === null || to.length + cc.length > MAIL_MAX_RECIPIENTS) return null;
-  return { to, cc };
+  if (cc === null) return null;
+  // A blind copy also in `to` or `cc` is already delivered there.
+  const bcc = uniqueRecipients(rawBcc, seen);
+  if (bcc === null || to.length + cc.length + bcc.length > MAIL_MAX_RECIPIENTS) return null;
+  return { to, cc, bcc };
 }
 
 /**
- * Applies the contract's send rules: 1 to 50 bare recipients across `to` and `cc` after
- * duplicates are removed, a single-line subject, at least one body, and an optional Message-ID.
+ * Applies the contract's send rules: 1 to 50 bare recipients across `to`, `cc`, and
+ * `bcc` after duplicates are removed, a single-line subject, at least one body, and an optional Message-ID.
  * Returns null for a message the API would answer with `MAILBOX.MESSAGE_INVALID`.
  */
 export function normalizeMailMessage(draft: MailMessageDraft): NormalizedMailMessage | null {
-  const recipients = normalizeRecipientLists(draft.to, draft.cc ?? []);
+  const recipients = normalizeRecipientLists(draft.to, draft.cc ?? [], draft.bcc ?? []);
   if (recipients === null) return null;
-  const { to, cc } = recipients;
+  const { to, cc, bcc } = recipients;
 
   const subject = draft.subject.trim();
   if (
@@ -414,7 +431,7 @@ export function normalizeMailMessage(draft: MailMessageDraft): NormalizedMailMes
 
   const inReplyTo = normalizeMessageId(draft.in_reply_to ?? '');
   if (inReplyTo === null) return null;
-  return { to, cc, subject, text, html, in_reply_to: inReplyTo };
+  return { to, cc, bcc, subject, text, html, in_reply_to: inReplyTo };
 }
 
 /** Splits a recipient field on commas and line breaks, dropping blanks. */

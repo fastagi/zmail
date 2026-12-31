@@ -16,12 +16,12 @@ import { cn } from "@/utils"
 import { FormControlError, useFormControlA11y } from "./form-control"
 
 const inputVariants = cva(
-  "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-lg px-3 py-1 text-base shadow-xs transition-all file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-50 md:text-sm input-depth focus-border",
+  "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-md px-3 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-55 md:text-[13.5px] focus-border",
   {
     variants: {
       variant: {
-        outline: "border border-border bg-background hover:border-border-strong focus-visible:border-primary dark:bg-input/10",
-        filled: "border border-transparent bg-muted/30 hover:bg-muted/50 focus-visible:bg-background focus-visible:border-primary focus-visible:shadow-sm",
+        outline: "affect-field border bg-bg-surface placeholder:text-text-faint",
+        filled: "border border-transparent bg-bg-subtle hover:bg-row-selected focus-visible:bg-bg-surface focus-visible:shadow-field-focus aria-invalid:shadow-[0_0_0_1px_var(--destructive)]",
       },
       error: {
         true: "border-destructive focus-visible:border-destructive text-error placeholder:text-muted-foreground",
@@ -116,7 +116,7 @@ function SearchInput({ className, ...props }: InputProps) {
     <Input
       type="search"
       leftIcon={<SearchIcon className="size-4" />}
-      className={cn("rounded-full", className)}
+      className={className}
       {...props}
     />
   )
@@ -197,7 +197,7 @@ function ColorPicker({
       <div
         data-slot="color-picker"
         className={cn(
-          "relative flex h-9 w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-1 shadow-xs transition-all hover:border-border-strong cursor-pointer input-depth focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20",
+          "affect-field relative flex h-9 w-full items-center gap-3 rounded-md border bg-bg-surface px-3 py-1 cursor-pointer",
           disabled && "opacity-50 cursor-not-allowed",
           controlA11y.isInvalid && "border-destructive focus-within:border-destructive",
           className
@@ -220,10 +220,10 @@ function ColorPicker({
         />
         <div
           aria-hidden="true"
-          className="size-5 rounded-full border border-border-strong/20 shadow-sm shrink-0"
+          className="size-5 shrink-0 rounded-sm border border-border-strong"
           style={{ backgroundColor: color }}
         />
-        <span aria-hidden="true" className="text-sm font-medium font-mono uppercase tracking-wider text-foreground/80 first-letter:uppercase">
+        <span aria-hidden="true" className="label-mono text-text-subtle">
           {color}
         </span>
       </div>

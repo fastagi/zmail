@@ -79,6 +79,14 @@ func (r *fakeRepository) CountMembershipsForUser(ctx context.Context, userID uin
 	return r.countFn(ctx, userID)
 }
 
+func (r *fakeRepository) EnsurePersonal(context.Context, *domain.Organization) (*domain.OrganizationMembership, bool, error) {
+	return nil, false, nil
+}
+
+func (r *fakeRepository) ClosePersonal(context.Context, uint, time.Time) (*domain.OrganizationMembership, error) {
+	return nil, nil
+}
+
 func TestServiceCreateBuildsOwnerMembership(t *testing.T) {
 	now := time.Date(2026, time.July, 14, 20, 0, 0, 0, time.UTC)
 	repo := &fakeRepository{

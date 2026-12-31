@@ -130,9 +130,11 @@ type TransferOrganizationOwnershipRequest struct {
 
 // OrganizationResponse is a membership-scoped organization view.
 type OrganizationResponse struct {
-	ID       uint                    `json:"id"`
-	Name     string                  `json:"name"`
-	Slug     string                  `json:"slug"`
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Kind is team or personal.
+	Kind     domain.OrganizationKind `json:"kind"`
 	Role     domain.OrganizationRole `json:"role"`
 	Features MemberFeaturesResponse  `json:"features"`
 	// DeveloperScope is null unless the member holds a developer grant.
@@ -303,12 +305,20 @@ func toResponse(membership *domain.OrganizationMembership) *OrganizationResponse
 		ID:             organization.ID,
 		Name:           organization.Name,
 		Slug:           organization.Slug,
+		Kind:           organizationKind(organization.Kind),
 		Role:           membership.Role,
 		Features:       toMemberFeaturesResponse(membership.Role, membership.Features),
 		DeveloperScope: toDeveloperScopeResponse(membership.Role, membership.DeveloperGrant),
 		CreatedAt:      organization.CreatedAt,
 		UpdatedAt:      organization.UpdatedAt,
 	}
+}
+
+func organizationKind(kind domain.OrganizationKind) domain.OrganizationKind {
+	if kind == "" {
+		return domain.OrganizationKindTeam
+	}
+	return kind
 }
 
 func toContextResponse(resolved domain.OrganizationContext) *OrganizationContextResponse {

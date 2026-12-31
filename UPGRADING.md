@@ -13,7 +13,7 @@ entries in order.
 
 ## Unreleased — 25 MiB attachments and 40 MiB inbound mail
 
-### Medium — Migration `2026_12_31_100000_raise_mail_size_limits`, API memory, deploy the API first
+### Medium — Migration `2027_01_13_090000_raise_mail_size_limits`, API memory, deploy the API first
 
 A message now carries up to 25 MiB of attachments (was 4 MiB), inbound raw mail and mail app
 submissions up to 40 MiB (were 5 MiB and 8 MiB). The send routes accept a 36 MiB body whatever
@@ -42,6 +42,43 @@ submissions up to 40 MiB (were 5 MiB and 8 MiB). The send routes accept a 36 MiB
   old API refuses with `422 MAILBOX.MESSAGE_INVALID` or `413 COMMON.REQUEST_TOO_LARGE`.
 - **Database size.** Mail bytes stay in PostgreSQL, so backups grow with them. Moving them to
   object storage is the recorded follow-up in `docs/plans/large-attachments.plan.md`.
+
+## Unreleased — Personal and team spaces
+
+### Medium — Console navigation and settings addresses
+
+Run the migrations, then deploy the API before the Web; an older Web keeps working with the new API.
+
+- `organizations.kind` is `team` unless the row is a personal space. Code that creates organizations
+  needs no change; code that invites, transfers, or deletes must expect
+  `409 ORGANIZATION.PERSONAL_SPACE`.
+- Console menu items live in `console/_components/console-nav-items.ts`. Items installed by plugins
+  stay in the `web.console.nav` slot of `console/layout.tsx` and show in a team's main menu.
+- `OrganizationSwitcher`, `WorkspaceModeToggle`, and `useIsPersonalMode()` are gone. Use
+  `SpaceSwitcher`, and `useIsPersonalSpace()` or `useMailOrganization().organization.personal`.
+- `/console/settings`, `/console/organizations`, and `/console/usage` redirect to the account, team,
+  and overview pages.
+
+## Unreleased — Web console visual language
+
+### Low — Theme tokens, depth utilities, and primitive variants
+
+The Web half moved to an AffectUI-inspired, ink-on-white look. The API, the contracts, and the mock
+BFF are unchanged and there is no migration. A fork that customizes `web/src/themes/` or styles its
+own components with the depth utilities should review:
+
+- Depth has three levels. `--aff-card` (`shadow-card`) is one 7% hairline (`--edge-card`; a 7% white
+  edge in dark mode), `--aff-field`, `--aff-field-hover`, and `--aff-field-focus` are single 9%,
+  14%, and 45% edges with no focus glow, and only `--aff-popover`, `--aff-dialog`, and the new
+  `--aff-tooltip` cast a shadow. Do not nest one `shadow-card` surface in another; group content in
+  a panel with spacing, `bg-well`, or a `bg-divider` rule.
+- New tokens and utilities: `--aff-pill` (`shadow-pill`, for a selected nav item or segmented tab),
+  `shadow-hairline`, `--well` (`bg-well`), `--divider` (`bg-divider`), `--btn-primary-edge-hover`,
+  and `.affect-outline` for outline buttons. `--btn-primary-shadow` is one 1px drop.
+- The `--edge-*` tokens are translucent (`rgb(0 0 0 / …)`) instead of solid hex, so an edge reads
+  the same on any surface.
+- New variants: `ghost` on `SelectTrigger` and on `Textarea`. `Alert` uses `bg-well` by default and
+  `bg-error-subtle` for `destructive`.
 
 ## Unreleased — Resuming a test wave paused during its wait
 

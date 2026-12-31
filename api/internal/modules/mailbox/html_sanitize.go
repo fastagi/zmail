@@ -40,18 +40,18 @@ var globalMailHTMLAttrs = map[string]struct{}{
 }
 
 var tagMailHTMLAttrs = map[string]map[string]struct{}{
-	"a":          {"name": {}, "rel": {}, "target": {}},
-	"col":        {"span": {}},
-	"colgroup":   {"span": {}},
-	"font":       {"face": {}, "size": {}},
-	"img":        {"alt": {}, "border": {}, "hspace": {}, "vspace": {}},
-	"li":         {"value": {}},
-	"ol":         {"reversed": {}, "start": {}, "type": {}},
-	"table":      {"border": {}, "cellpadding": {}, "cellspacing": {}, "summary": {}},
-	"td":         {"colspan": {}, "headers": {}, "nowrap": {}, "rowspan": {}, "scope": {}},
-	"th":         {"colspan": {}, "headers": {}, "nowrap": {}, "rowspan": {}, "scope": {}},
-	"time":       {"datetime": {}},
-	"tr":         {"nowrap": {}},
+	"a":        {"name": {}, "rel": {}, "target": {}},
+	"col":      {"span": {}},
+	"colgroup": {"span": {}},
+	"font":     {"face": {}, "size": {}},
+	"img":      {"alt": {}, "border": {}, "hspace": {}, "vspace": {}},
+	"li":       {"value": {}},
+	"ol":       {"reversed": {}, "start": {}, "type": {}},
+	"table":    {"border": {}, "cellpadding": {}, "cellspacing": {}, "summary": {}},
+	"td":       {"colspan": {}, "headers": {}, "nowrap": {}, "rowspan": {}, "scope": {}},
+	"th":       {"colspan": {}, "headers": {}, "nowrap": {}, "rowspan": {}, "scope": {}},
+	"time":     {"datetime": {}},
+	"tr":       {"nowrap": {}},
 }
 
 var allowedMailDataImgPrefixes = []string{

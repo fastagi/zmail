@@ -69,7 +69,9 @@ describe('developer console browser route boundary', () => {
     }
   });
 
-  describe('mock backend', () => {
+  // Each test re-imports the whole mock backend after vi.resetModules, which can exceed the 5 s
+  // default on a cold transform cache.
+  describe('mock backend', { timeout: 20_000 }, () => {
     beforeEach(() => {
       process.env.MOCK_BFF_ENABLED = 'true';
       getSessionUser.mockResolvedValue(mockUser('demo-admin'));

@@ -68,7 +68,7 @@ const TEST_ACCOUNTS: DesktopAccountConfig[] = [
 describe('On-device OTP extractor & auto-clearing clipboard guard', () => {
   it('extracts Chinese and English 4–8 digit OTPs and magic links accurately', () => {
     assert.deepEqual(
-      extractVerificationCode('【Zmail】安全提醒', '您好（2026 版），您的登录验证码：849206，5分钟内有效。'),
+      extractVerificationCode('\u3010Zmail\u3011\u5b89\u5168\u63d0\u9192', '\u60a8\u597d\uff082026 \u7248\uff09\uff0c\u60a8\u7684\u767b\u5f55\u9a8c\u8bc1\u7801\uff1a849206\uff0c5\u5206\u949f\u5185\u6709\u6548\u3002'),
       { code: '849206', kind: 'otp' }
     );
     assert.deepEqual(
@@ -104,9 +104,9 @@ describe('On-device OTP extractor & auto-clearing clipboard guard', () => {
 
   it('finds newest unread OTP and auto-clears clipboard after timeout only if unchanged', () => {
     const latest = findLatestUnreadOtp([
-      msg({ id: 1, accountId: 'acct-personal', subject: '验证码 112233', createdAt: '2026-11-27T08:00:00Z' }),
-      msg({ id: 2, accountId: 'acct-personal', subject: '登录验证码：998877', createdAt: '2026-11-27T09:00:00Z' }),
-      msg({ id: 3, accountId: 'acct-personal', subject: '验证码 556677', read: true, createdAt: '2026-11-27T10:00:00Z' }),
+      msg({ id: 1, accountId: 'acct-personal', subject: '\u9a8c\u8bc1\u7801 112233', createdAt: '2026-11-27T08:00:00Z' }),
+      msg({ id: 2, accountId: 'acct-personal', subject: '\u767b\u5f55\u9a8c\u8bc1\u7801\uff1a998877', createdAt: '2026-11-27T09:00:00Z' }),
+      msg({ id: 3, accountId: 'acct-personal', subject: '\u9a8c\u8bc1\u7801 556677', read: true, createdAt: '2026-11-27T10:00:00Z' }),
     ]);
     assert.equal(latest?.code, '998877');
 
@@ -210,17 +210,17 @@ describe('Local Chief-of-Staff Briefing & Offline AI Mail Chat Copilot', () => {
   });
 
   it('answers cross-account queries with citations, reply drafts, and dry-run bulk archive previews', () => {
-    const billReply = runLocalAiMailChat('查 Cloudflare 账单', sampleMessages, TEST_ACCOUNTS);
+    const billReply = runLocalAiMailChat('\u67e5 Cloudflare \u8d26\u5355', sampleMessages, TEST_ACCOUNTS);
     assert.equal(billReply.source, 'local');
     assert.ok(billReply.answer.includes('$148.00'));
     assert.equal(billReply.citations[0]?.messageId, '102');
 
-    const urgentReply = runLocalAiMailChat('今天有哪些重要邮件？帮我起草回复', sampleMessages, TEST_ACCOUNTS);
+    const urgentReply = runLocalAiMailChat('\u4eca\u5929\u6709\u54ea\u4e9b\u91cd\u8981\u90ae\u4ef6\uff1f\u5e2e\u6211\u8d77\u8349\u56de\u590d', sampleMessages, TEST_ACCOUNTS);
     assert.ok(urgentReply.citations.some((c) => c.messageId === '101'));
     assert.ok(urgentReply.replyDraftSuggestion);
     assert.equal(urgentReply.replyDraftSuggestion?.fromEmail, 'alex@zmail.im');
 
-    const archiveReply = runLocalAiMailChat('预览批量归档订阅通知', sampleMessages, TEST_ACCOUNTS);
+    const archiveReply = runLocalAiMailChat('\u9884\u89c8\u6279\u91cf\u5f52\u6863\u8ba2\u9605\u901a\u77e5', sampleMessages, TEST_ACCOUNTS);
     assert.equal(archiveReply.archivePreview?.dryRun, true);
     assert.deepEqual(archiveReply.archivePreview?.messageIds, ['103']);
     assert.equal(sampleMessages[2]?.placement, 'default', 'dry-run must not mutate messages');

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"slices"
@@ -227,8 +228,8 @@ func (s *service) UpdateMailBotSettings(
 			next.Timezone = tz
 		}
 	}
-	if err := invalid.orNil(); err != nil {
-		return domain.MailBotSettings{}, err
+	if orNilErr := invalid.orNil(); orNilErr != nil {
+		return domain.MailBotSettings{}, orNilErr
 	}
 
 	saved, err := store.SaveMailBotSettings(ctx, next, s.now().UTC())
@@ -260,8 +261,8 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 		invalid.add("kind", "must be briefing or new_mail")
 		return MailBotTestResult{}, invalid
 	}
-	if err := s.takeBotTest(ctx, viewer); err != nil {
-		return MailBotTestResult{}, err
+	if takeBotTestErr := s.takeBotTest(ctx, viewer); takeBotTestErr != nil {
+		return MailBotTestResult{}, takeBotTestErr
 	}
 
 	settings, err := store.FindMailBotSettings(ctx, viewer.OrganizationID, viewer.UserID)
@@ -309,7 +310,9 @@ func (s *service) TestMailBotSettings(ctx context.Context, viewer domain.Organiz
 
 	if normalizedKind == "briefing" {
 		settings.LastBriefSentAt = &now
-		_, _ = store.SaveMailBotSettings(ctx, settings, now)
+		if _, saveErr := store.SaveMailBotSettings(ctx, settings, now); saveErr != nil {
+			slog.WarnContext(ctx, "could not record delivery of the mail bot test briefing")
+		}
 	}
 	return MailBotTestResult{Delivered: true, PreviewCard: preview}, nil
 }
@@ -331,8 +334,8 @@ func (s *service) latestReadableInboundForTest(ctx context.Context, viewer domai
 		Direction:   domain.MailDirectionInbound,
 		FromName:    "Zmail Chief of Staff",
 		FromAddress: "copilot@" + s.Domain(),
-		Subject:     "飞书推送连通性测试",
-		TextBody:    "恭喜！Zmail 飞书机器人已成功连接，重要邮件与早晚简报将按您的免打扰规则送达。",
+		Subject:     "\u98de\u4e66\u63a8\u9001\u8fde\u901a\u6027\u6d4b\u8bd5",
+		TextBody:    "\u606d\u559c\uff01Zmail \u98de\u4e66\u673a\u5668\u4eba\u5df2\u6210\u529f\u8fde\u63a5\uff0c\u91cd\u8981\u90ae\u4ef6\u4e0e\u65e9\u665a\u7b80\u62a5\u5c06\u6309\u60a8\u7684\u514d\u6253\u6270\u89c4\u5219\u9001\u8fbe\u3002",
 	}
 }
 

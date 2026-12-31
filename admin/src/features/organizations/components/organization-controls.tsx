@@ -1,4 +1,4 @@
-import { CircleCheck, Ban, Gauge } from 'lucide-react';
+import { CircleCheck, Ban, Gauge, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -21,6 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { isOperatorFeatureEnabled } from '@/config/env';
+import { useOperatorMailProviders } from '@/features/mail-providers/hooks/use-mail-providers';
+import { missingProvidersForPolicy } from '@/features/mail-providers/types';
 import { useOrganizationControl } from '@/features/organizations/hooks/use-organizations';
 import { parseSendLimit } from '@/features/organizations/send-limit';
 import {
@@ -72,6 +75,10 @@ export function OrganizationControls({ organization }: { organization: OperatorO
   const parsedLimit = parseSendLimit(limit);
   const limitUnchanged = parsedLimit === organization.daily_send_limit;
   const policyUnchanged = policy === organization.outbound_provider_policy;
+  const mailProviders = useOperatorMailProviders({ enabled: isOperatorFeatureEnabled('mailbox') });
+  const unconfiguredProviders = mailProviders.data
+    ? missingProvidersForPolicy(policy, mailProviders.data)
+    : [];
 
   const closeDialog = () => {
     setConfirming(false);
@@ -253,6 +260,16 @@ export function OrganizationControls({ organization }: { organization: OperatorO
           <p id={providerHintId} className="text-xs text-muted-foreground">
             {t('organizations.controls.providerHint')}
           </p>
+          {unconfiguredProviders.length > 0 ? (
+            <p role="status" className="flex items-start gap-1.5 text-xs text-warning-strong">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {t('organizations.controls.providerNotConfigured', {
+                providers: unconfiguredProviders
+                  .map((name) => t(`mailProviders.providers.${name}`))
+                  .join(', '),
+              })}
+            </p>
+          ) : null}
           {providerControl.isError ? (
             <p role="alert" className="text-xs text-destructive">
               {t(controlErrorKey(providerControl.error))}

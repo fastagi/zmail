@@ -626,3 +626,68 @@ async function forwardCloudflareManagement(
     organizationId: String(target.organizationId),
   });
 }
+
+type SESConnectionAction = 'status' | 'connect' | 'check' | 'disconnect' | 'bind' | 'unbind';
+
+/**
+ * The organization's own Amazon SES connection. Fixed upstream paths only; the credentials in a
+ * connect body go to the Go API and are never stored or echoed by this adapter.
+ */
+export async function getSESConnectionRoute(request: Request) {
+  const target = await resolveMailboxReadRoute(request);
+  return forwardSESConnection(request, target, 'status');
+}
+
+export async function changeSESConnectionRoute(
+  request: Request,
+  action: Exclude<SESConnectionAction, 'status'>,
+  rawDomainId?: string
+) {
+  const target = await resolveMailboxMutationRoute(request);
+  return forwardSESConnection(request, target, action, rawDomainId);
+}
+
+const sesConnectionMethods: Record<SESConnectionAction, 'GET' | 'PUT' | 'POST' | 'DELETE'> = {
+  status: 'GET',
+  connect: 'PUT',
+  check: 'POST',
+  disconnect: 'DELETE',
+  bind: 'PUT',
+  unbind: 'DELETE',
+};
+
+async function forwardSESConnection(
+  request: Request,
+  target: MailboxTarget,
+  action: SESConnectionAction,
+  rawDomainId?: string
+) {
+  if (!target.available) return target.response;
+  if (!mayManageMailboxes(target)) return forbidden();
+  if (target.backend !== 'go-api')
+    return failure(
+      503,
+      ApiErrorCode.COMMON_SERVICE_UNAVAILABLE,
+      'Amazon SES connections require the API backend.'
+    );
+  let path = 'mail-ses-connection';
+  if (action === 'check') path += '/checks';
+  if (action === 'bind' || action === 'unbind') {
+    const domainId = parseRouteId(rawDomainId ?? '');
+    if (!domainId.ok) return domainId.response;
+    path += '/domains/' + domainId.value;
+  }
+  let body;
+  if (action === 'connect') {
+    const parsed = await jsonObject(request, 2048);
+    if (!parsed.ok) return parsed.response;
+    body = parsed.value;
+  }
+  return forwardAuthenticatedGoApi(request, {
+    method: sesConnectionMethods[action],
+    path,
+    body,
+    accessToken: target.accessToken,
+    organizationId: String(target.organizationId),
+  });
+}

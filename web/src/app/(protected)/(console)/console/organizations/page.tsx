@@ -1,9 +1,15 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { isWebFeatureEnabled } from '@/config/features';
-import { OrganizationDirectory } from '@/features/organization/components/organization-directory';
+import { ROUTES } from '@/constants/routes';
 
-export default function OrganizationsPage() {
+interface OrganizationsPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The list of teams is the Spaces page now; `accept=1`, from an invitation link, goes along. */
+export default async function OrganizationsPage({ searchParams }: OrganizationsPageProps) {
   if (!isWebFeatureEnabled('organization')) notFound();
-  return <OrganizationDirectory />;
+  const { accept } = await searchParams;
+  redirect(`${ROUTES.CONSOLE.ACCOUNT_SPACES}${accept === '1' ? '?accept=1' : ''}`);
 }

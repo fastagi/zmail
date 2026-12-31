@@ -7,10 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  MAIL_DOMAIN_MAX_PER_ORGANIZATION,
-  MAIL_DOMAIN_NAME_MAX_LENGTH,
-} from '@/features/mailbox/schemas';
+import { MAIL_DOMAIN_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailDomainCapability } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -21,11 +18,14 @@ export { connectDomainErrorKey } from './use-connect-domain-form';
 
 export function ConnectDomainForm({
   another,
+  ownDNS = false,
   formRef,
   inputRef,
 }: {
   /** The organization already has a domain, so this one is another. */
   another: boolean;
+  /** The instance has no Cloudflare: the domain's records go to the organization's own DNS host. */
+  ownDNS?: boolean;
   formRef: RefObject<HTMLFormElement | null>;
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
@@ -48,7 +48,9 @@ export function ConnectDomainForm({
     {
       value: 'send_receive',
       label: t('domain.capabilitySendReceive'),
-      hint: t('domain.capabilitySendReceiveHint'),
+      hint: t(
+        ownDNS ? 'domain.capabilitySendReceiveHintOwnDNS' : 'domain.capabilitySendReceiveHint'
+      ),
     },
     {
       value: 'send_only',
@@ -60,21 +62,16 @@ export function ConnectDomainForm({
   return (
     <form
       ref={formRef}
-      className="scroll-mt-4 space-y-3 rounded-md border bg-muted/20 p-4"
+      className="scroll-mt-4 space-y-4 border-y border-border-main py-5"
       aria-labelledby="mail-domain-connect-title"
       onSubmit={submit}
     >
-      <div className="space-y-1">
-        <h3 id="mail-domain-connect-title" className="font-semibold">
-          {t(another ? 'domain.connectAnotherTitle' : 'domain.connectTitle')}
-        </h3>
-        {another ? (
-          <p className="text-xs text-muted-foreground">
-            {t('domain.connectAnotherHint', { max: MAIL_DOMAIN_MAX_PER_ORGANIZATION })}
-          </p>
-        ) : null}
-        <p className="text-xs text-muted-foreground">{t('domain.connectWhen')}</p>
-      </div>
+      <h3
+        id="mail-domain-connect-title"
+        className="text-[15px] font-medium tracking-[-0.015em] text-text-main"
+      >
+        {t(another ? 'domain.connectAnotherTitle' : 'domain.connectTitle')}
+      </h3>
       <div className="space-y-2">
         <Label htmlFor="mail-domain-name-input">{t('domain.connectLabel')}</Label>
         <div className="flex flex-wrap items-center gap-2">
@@ -95,23 +92,23 @@ export function ConnectDomainForm({
               if (value !== '') void lookUp(value);
             }}
           />
-          <Button type="submit" size="sm" loading={busy} icon={<Plus className="size-4" />}>
+          <Button type="submit" loading={busy} icon={<Plus className="size-4" />}>
             {t('domain.connectAction')}
           </Button>
         </div>
-        <p id="mail-domain-name-hint" className="text-xs text-muted-foreground">
-          {t('domain.connectHint')}
+        <p id="mail-domain-name-hint" className="max-w-[640px] text-[13px] text-text-muted">
+          {t(ownDNS ? 'domain.connectWhenOwnDNS' : 'domain.connectWhen')}
         </p>
       </div>
       <fieldset className="space-y-2" disabled={busy}>
         <legend className="text-sm font-medium">{t('domain.capabilityLabel')}</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid max-w-[640px] divide-y divide-border-main rounded-md border border-border-main sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           {capabilities.map(option => (
             <label
               key={option.value}
               className={cn(
-                'flex max-w-xs min-w-56 flex-1 cursor-pointer gap-2 rounded-md border p-2.5 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
-                capability === option.value && 'border-primary bg-primary/5'
+                'flex cursor-pointer gap-2.5 p-3 text-sm transition-colors hover:bg-row-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand',
+                capability === option.value && 'bg-row-selected hover:bg-row-selected'
               )}
             >
               <input
@@ -135,7 +132,7 @@ export function ConnectDomainForm({
       {current && current.suggested_capability === 'send_only' ? (
         <Alert
           data-testid="mail-domain-subdomain-hint"
-          className="border-warning/40 bg-warning-subtle text-warning"
+          className="border border-warning/40 bg-transparent text-warning"
         >
           <AlertDescription className="break-words">
             {t('domain.subdomainHint', {
@@ -147,7 +144,7 @@ export function ConnectDomainForm({
         </Alert>
       ) : null}
       {confirming ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm font-medium">
           {t('domain.capabilityConfirm')}
         </p>
       ) : null}

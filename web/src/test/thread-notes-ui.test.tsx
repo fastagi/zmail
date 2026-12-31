@@ -73,14 +73,30 @@ describe('thread notes', () => {
     state.notes = [];
   });
 
-  it('says there are no notes and adds one', () => {
+  it('folds to an entry line with no notes, then opens the composer and adds one', () => {
     renderWithIntl(<ThreadNotes mailboxId={4} threadId={9} canSend />);
-    expect(screen.getByText('No notes yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add an internal note' }));
+    const textbox = screen.getByRole('textbox');
+    expect(textbox).toHaveFocus();
     const add = screen.getByRole('button', { name: 'Add note' });
     expect(add).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '  Call them  ' } });
     fireEvent.click(add);
     expect(state.add).toHaveBeenCalledWith('Call them', expect.anything());
+  });
+
+  it('folds an empty composer back on Escape and hides empty notes from a viewer', () => {
+    const { unmount } = renderWithIntl(<ThreadNotes mailboxId={4} threadId={9} canSend />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add an internal note' }));
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add an internal note' })).toBeInTheDocument();
+    unmount();
+    const { container } = renderWithIntl(
+      <ThreadNotes mailboxId={4} threadId={9} canSend={false} />
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('lets only the author delete a note and names a deleted author', () => {

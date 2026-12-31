@@ -240,10 +240,10 @@ func (r *scheduleSnoozeRepo) DeleteFolder(context.Context, uint, uint) error { r
 func (r *scheduleSnoozeRepo) ListFolders(context.Context, uint) ([]*domain.MailFolder, error) {
 	return nil, nil
 }
-func (r *scheduleSnoozeRepo) CountFolders(context.Context, uint) (int64, error)      { return 0, nil }
+func (r *scheduleSnoozeRepo) CountFolders(context.Context, uint) (int64, error)         { return 0, nil }
 func (r *scheduleSnoozeRepo) CreateLabel(context.Context, *domain.MailLabel, int) error { return nil }
-func (r *scheduleSnoozeRepo) UpdateLabel(context.Context, *domain.MailLabel) error   { return nil }
-func (r *scheduleSnoozeRepo) DeleteLabel(context.Context, uint, uint) error          { return nil }
+func (r *scheduleSnoozeRepo) UpdateLabel(context.Context, *domain.MailLabel) error      { return nil }
+func (r *scheduleSnoozeRepo) DeleteLabel(context.Context, uint, uint) error             { return nil }
 func (r *scheduleSnoozeRepo) ListLabels(context.Context, uint) ([]*domain.MailLabel, error) {
 	return nil, nil
 }
@@ -501,8 +501,8 @@ func TestScheduleSendHTTPAndWorkerDispatch(t *testing.T) {
 
 	// Before scheduled_at, the worker does not send the scheduled message.
 	before := len(scene.transport.sent)
-	if dispatched, err := scene.svc.DispatchQueuedSends(ctx, 25); err != nil || dispatched != 0 {
-		t.Fatalf("DispatchQueuedSends before due = %d, %v; want 0", dispatched, err)
+	if dispatched, dispatchQueuedSendsErr := scene.svc.DispatchQueuedSends(ctx, 25); dispatchQueuedSendsErr != nil || dispatched != 0 {
+		t.Fatalf("DispatchQueuedSends before due = %d, %v; want 0", dispatched, dispatchQueuedSendsErr)
 	}
 
 	// Schedule a second email and move it to Trash to cancel it.
@@ -517,8 +517,8 @@ func TestScheduleSendHTTPAndWorkerDispatch(t *testing.T) {
 		t.Fatalf("schedule second message: %v", err)
 	}
 	trash := domain.MailPlacementTrash
-	if _, err := scene.svc.UpdateMessage(ctx, scene.viewer, scene.mailbox.ID, canceled.ID, MessageUpdate{Placement: &trash}); err != nil {
-		t.Fatalf("trash scheduled message: %v", err)
+	if _, updateMessageErr := scene.svc.UpdateMessage(ctx, scene.viewer, scene.mailbox.ID, canceled.ID, MessageUpdate{Placement: &trash}); updateMessageErr != nil {
+		t.Fatalf("trash scheduled message: %v", updateMessageErr)
 	}
 	storedCanceled := scene.repo.messages[canceled.ID]
 	if storedCanceled.Status != domain.MailStatusFailed || storedCanceled.FailureCode != failureSendCanceled ||
@@ -619,11 +619,11 @@ func TestSnoozeValidationHideListAndWake(t *testing.T) {
 	}
 
 	// Batch clear_snooze clears snooze on msgB after batch snoozing it.
-	if updated, err := scene.svc.UpdateMessages(ctx, scene.viewer, scene.mailbox.ID, []uint{msgB.ID}, MessageUpdate{SnoozedUntil: &validUntil}); err != nil || updated != 1 {
-		t.Fatalf("batch snooze = %d, %v", updated, err)
+	if updated, updateMessagesErr := scene.svc.UpdateMessages(ctx, scene.viewer, scene.mailbox.ID, []uint{msgB.ID}, MessageUpdate{SnoozedUntil: &validUntil}); updateMessagesErr != nil || updated != 1 {
+		t.Fatalf("batch snooze = %d, %v", updated, updateMessagesErr)
 	}
-	if updated, err := scene.svc.UpdateMessages(ctx, scene.viewer, scene.mailbox.ID, []uint{msgB.ID}, MessageUpdate{ClearSnooze: boolPtr(true)}); err != nil || updated != 1 {
-		t.Fatalf("batch clear_snooze = %d, %v", updated, err)
+	if updated, updateMessagesErr2 := scene.svc.UpdateMessages(ctx, scene.viewer, scene.mailbox.ID, []uint{msgB.ID}, MessageUpdate{ClearSnooze: boolPtr(true)}); updateMessagesErr2 != nil || updated != 1 {
+		t.Fatalf("batch clear_snooze = %d, %v", updated, updateMessagesErr2)
 	}
 	if scene.repo.messages[msgB.ID].SnoozedUntil != nil {
 		t.Fatalf("msgB snoozed_until still set after clear_snooze")
@@ -689,8 +689,8 @@ func TestPostgresScheduleSendAndSnoozeRoundTrip(t *testing.T) {
 
 	// 2. Snooze an inbound inbox message, verify it hides from Inbox & unread counts, appears in
 	// snoozed view, and wakes up unread once its deadline passes.
-	if _, err := f.service.SetMessageRead(ctx, f.b, f.team.ID, f.teamMessage.ID, true); err != nil {
-		t.Fatalf("SetMessageRead: %v", err)
+	if _, setMessageReadErr := f.service.SetMessageRead(ctx, f.b, f.team.ID, f.teamMessage.ID, true); setMessageReadErr != nil {
+		t.Fatalf("SetMessageRead: %v", setMessageReadErr)
 	}
 	snoozeUntil := f.clock.Add(time.Hour)
 	updated, err := f.service.UpdateMessage(ctx, f.b, f.team.ID, f.teamMessage.ID, MessageUpdate{SnoozedUntil: &snoozeUntil})

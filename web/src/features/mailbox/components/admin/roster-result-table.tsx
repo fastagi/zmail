@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { MailCheck } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   Table,
@@ -13,14 +12,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getOrganizationRoute } from '@/constants/routes';
+import { ROUTES } from '@/constants/routes';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   canEditPrefix,
   isTaken,
   needsAttention,
   noteTone,
   rowNote,
-  statusVariant,
+  statusTone,
 } from '@/features/mailbox/components/admin/roster-import-helpers';
 import { useMemberWelcomeSetting } from '@/features/mailbox/hooks/use-member-welcome';
 import type { MemberImportRowInput, MemberImportRowResult } from '@/features/mailbox/types';
@@ -53,7 +53,7 @@ export function WelcomePreviewNote({
           : t('admin.rosterImport.welcomePreviewOff')}
       </span>
       <Link
-        href={`${getOrganizationRoute(organizationId)}?tab=invitations`}
+        href={`${ROUTES.CONSOLE.ADMIN_MEMBERS}?org=${organizationId}&tab=invitations`}
         className="font-medium text-foreground underline underline-offset-4"
         onClick={onNavigate}
       >
@@ -100,16 +100,13 @@ export function RosterResultTable({
   const statusBadge = (row: MemberImportRowResult) => {
     const taken = isTaken(row);
     return (
-      <Badge
-        variant={taken ? 'outline' : statusVariant(row.status)}
-        className={cn(taken && 'border-warning/40 bg-warning-subtle text-warning')}
-      >
+      <StatusDot tone={taken ? 'waiting' : statusTone(row.status)}>
         {t(taken ? 'admin.rosterImport.status.taken' : `admin.rosterImport.status.${row.status}`)}
-      </Badge>
+      </StatusDot>
     );
   };
   return (
-    <div className="max-h-80 overflow-auto rounded-md border">
+    <div className="max-h-80 overflow-auto border-y border-border-main">
       <Table>
         <TableHeader>
           <TableRow>

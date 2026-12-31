@@ -237,14 +237,10 @@ describe('mailbox Agent tab', () => {
     expect(within(rows[0]!).getByText(/^Expires /u)).toBeInTheDocument();
     expect(within(rows[0]!).getByRole('button', { name: 'Revoke Support agent' })).toBeEnabled();
 
-    expect(
-      within(rows[1]!).getByText('Expired', { selector: '[data-slot="badge"]' })
-    ).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Expired')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Whole mailbox')).toBeInTheDocument();
     expect(within(rows[1]!).queryByRole('button', { name: /^Revoke/u })).not.toBeInTheDocument();
-    expect(
-      within(rows[2]!).getByText('Revoked', { selector: '[data-slot="badge"]' })
-    ).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('Revoked')).toBeInTheDocument();
     expect(
       within(rows[2]!).getByText(/The key owner was removed from the mailbox/u)
     ).toBeInTheDocument();
@@ -355,7 +351,7 @@ describe('mailbox Agent tab', () => {
     expect(await within(dialog).findByText(/You have no live API key/u)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open API keys' })).toHaveAttribute(
       'href',
-      '/console/settings'
+      '/console/developers?tab=api-keys'
     );
     expect(within(dialog).getByRole('button', { name: 'Authorize' })).toBeDisabled();
   });

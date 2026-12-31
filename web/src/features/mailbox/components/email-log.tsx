@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ArrowDownLeft, ArrowUpRight, Inbox, Search, Send, SearchX } from 'lucide-react';
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import {
   emptyDraft,
   forwardDraft,
@@ -36,14 +37,15 @@ import { EmailDetail } from '@/features/mailbox/components/email-detail';
 import {
   MailOrganizationBoundary,
   MailPageHeader,
+  mailPageClassName,
   OrganizationLostState,
   useMailOrganizationId,
 } from '@/features/mailbox/components/mail-organization';
 import {
   EmptyState,
   ErrorAlert,
-  MailStatusBadge,
   mailBadgeKey,
+  shownMailEvent,
   mailStatusKey,
   relativeTime,
   useDateTimeFormat,
@@ -59,11 +61,9 @@ import {
 import {
   mailOrganizationHref,
   useMailOrganization,
-  type MailOrganizationScope,
 } from '@/features/mailbox/hooks/use-mail-organization';
 import { MAIL_LOG_QUERY_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type {
-  MailDayStats,
   MailDirection,
   MailLogEntry,
   MailMessage,
@@ -97,51 +97,35 @@ interface Composition {
 }
 
 /**
- * Emails console: every message across the chosen organization's mailboxes, with a week of
- * counts, filters kept in the URL, and the message detail. The API stays the authority for
+ * The delivery log: every message across the team's mailboxes, with a week of counts, filters kept
+ * in the URL, and the message detail. The API stays the authority for
  * membership and filtering; this component only chooses what to ask for.
  */
 export function EmailLog({ initialView }: { initialView: EmailLogView }) {
   const t = useT('mailbox');
   const scope = useMailOrganization();
-  // The filters in the URL belong to the organization the page opened with.
+  const organizationId = scope.status === 'ready' ? scope.organization.id : null;
+  // The filters in the URL belong to the team the page opened with; another one starts afresh.
+  const [openedWith, setOpenedWith] = useState<number | null>(null);
   const [switched, setSwitched] = useState(false);
-  const header: MailOrganizationScope =
-    scope.status === 'ready'
-      ? {
-          ...scope,
-          select: organizationId => {
-            setSwitched(true);
-            scope.select(organizationId);
-          },
-        }
-      : scope;
+  if (organizationId !== null && openedWith === null) setOpenedWith(organizationId);
+  else if (!switched && organizationId !== null && organizationId !== openedWith) {
+    setSwitched(true);
+  }
 
   return (
-    <div className="space-y-6">
+    <div className={mailPageClassName}>
       {scope.status === 'ready' ? null : (
-        <MailPageHeader
-          title={t('emails.title')}
-          description={t('emails.description')}
-          scope={scope}
-        />
+        <MailPageHeader title={t('emails.title')} description={t('emails.description')} />
       )}
       <MailOrganizationBoundary scope={scope}>
-        {() => (
-          <EmailLogContent scope={header} initialView={switched ? { page: 1 } : initialView} />
-        )}
+        {() => <EmailLogContent initialView={switched ? { page: 1 } : initialView} />}
       </MailOrganizationBoundary>
     </div>
   );
 }
 
-function EmailLogContent({
-  scope,
-  initialView,
-}: {
-  scope: MailOrganizationScope;
-  initialView: EmailLogView;
-}) {
+function EmailLogContent({ initialView }: { initialView: EmailLogView }) {
   const t = useT('mailbox');
   const formatter = useDateTimeFormat();
   const organizationId = useMailOrganizationId();
@@ -267,12 +251,7 @@ function EmailLogContent({
 
   return (
     <>
-      <MailPageHeader title={t('emails.title')} description={t('emails.description')} scope={scope}>
-        <Button asChild variant="outline">
-          <Link href={mailOrganizationHref(ROUTES.CONSOLE.MAIL_BROADCASTS, organizationId)}>
-            {t('broadcasts.title')}
-          </Link>
-        </Button>
+      <MailPageHeader title={t('emails.title')} description={t('emails.description')}>
         <Button
           type="button"
           icon={<Send className="size-4" />}
@@ -309,7 +288,7 @@ function EmailLogContent({
             aria-label={t('emails.filters')}
             className="flex flex-wrap items-center gap-2"
           >
-            <div className="relative min-w-48 flex-1">
+            <div className="relative w-full sm:w-[340px]">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -330,8 +309,7 @@ function EmailLogContent({
               value={view.direction ?? ALL_FILTER}
               onValueChange={value =>
                 filter({
-                  direction:
-                    value === ALL_FILTER ? undefined : (value as MailDirection),
+                  direction: value === ALL_FILTER ? undefined : (value as MailDirection),
                 })
               }
             >
@@ -409,16 +387,12 @@ function EmailLogContent({
   );
 }
 
+/** The week in three numbers; the overview draws them day by day. */
 function EmailStats() {
   const t = useT('mailbox');
-  const locale = useLocale();
   const stats = useMailStats(useMailOrganizationId(), MAIL_STATS_DAYS);
-  const dayFormat = useMemo(
-    () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }),
-    [locale]
-  );
 
-  if (stats.isPending) return <Skeleton className="h-28 w-full" aria-hidden="true" />;
+  if (stats.isPending) return <Skeleton className="h-24 w-full" aria-hidden="true" />;
   if (stats.error || !stats.data) {
     return (
       <ErrorAlert
@@ -432,80 +406,49 @@ function EmailStats() {
   const days = stats.data;
   const total = (key: 'sent' | 'failed' | 'received') =>
     days.reduce((sum, day) => sum + day[key], 0);
-  const peak = Math.max(1, ...days.map(day => Math.max(day.sent, day.failed, day.received)));
 
   return (
-    <section
-      aria-labelledby="email-stats-title"
-      className="grid gap-4 rounded-md border p-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end"
-    >
-      <div>
-        <h2 id="email-stats-title" className="text-sm font-medium text-muted-foreground">
-          {t('emails.statsTitle')}
-        </h2>
-        <dl className="mt-2 flex gap-6">
-          <StatFigure label={t('emails.statusSent')} value={total('sent')} tone="bg-success" />
-          <StatFigure label={t('emails.statusFailed')} value={total('failed')} tone="bg-error" />
-          <StatFigure label={t('emails.statusReceived')} value={total('received')} tone="bg-info" />
-        </dl>
-      </div>
-      <div
-        role="group"
-        aria-label={t('emails.statsChart')}
-        className="flex h-24 items-stretch gap-1 lg:justify-self-end"
-      >
-        {days.map(day => {
-          const label = t('emails.statsDay', {
-            day: dayFormat.format(new Date(`${day.day}T00:00:00Z`)),
-            sent: day.sent,
-            failed: day.failed,
-            received: day.received,
-          });
-          return <DayBars key={day.day} day={day} peak={peak} label={label} />;
-        })}
-      </div>
+    <section aria-labelledby="email-stats-title">
+      <h2 id="email-stats-title" className="label-mono text-text-muted">
+        {t('emails.statsTitle')}
+      </h2>
+      <dl className="mt-2 grid grid-cols-3 divide-x divide-border-main rounded-lg border border-border-main">
+        <StatFigure label={t('emails.statusSent')} value={total('sent')} />
+        <StatFigure label={t('emails.statusFailed')} value={total('failed')} />
+        <StatFigure label={t('emails.statusReceived')} value={total('received')} />
+      </dl>
     </section>
   );
 }
 
-function StatFigure({ label, value, tone }: { label: string; value: number; tone: string }) {
+/** An entry's delivery as a dot and a word: the latest event once there is one, else its status. */
+function EntryStatus({ entry }: { entry: MailLogEntry }) {
+  const t = useT('mailbox');
+  const event = shownMailEvent(entry);
+  const state = event ?? entry.status;
+  const tone: StatusTone =
+    state === 'sent' || state === 'delivered'
+      ? 'good'
+      : state === 'queued' || state === 'deferred'
+        ? 'waiting'
+        : state === 'received' || state === 'accepted'
+          ? 'quiet'
+          : 'bad';
   return (
-    <div>
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className={cn('size-2 rounded-full', tone)} aria-hidden="true" />
-        {label}
-      </dt>
-      <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</dd>
-    </div>
+    <StatusDot tone={tone} data-status={entry.status} data-event={event ?? undefined}>
+      {t(mailBadgeKey(entry))}
+    </StatusDot>
   );
 }
 
-/** One day: sent, failed, and received side by side, scaled to the busiest count of the week. */
-function DayBars({ day, peak, label }: { day: MailDayStats; peak: number; label: string }) {
-  const bars = [
-    { count: day.sent, tone: 'bg-success' },
-    { count: day.failed, tone: 'bg-error' },
-    { count: day.received, tone: 'bg-info' },
-  ];
+function StatFigure({ label, value }: { label: string; value: number }) {
+  const locale = useLocale();
   return (
-    <div
-      role="img"
-      aria-label={label}
-      title={label}
-      className="flex w-9 flex-col justify-end gap-1 rounded-sm px-1 hover:bg-muted/60"
-    >
-      <div className="flex min-h-0 flex-1 items-end gap-0.5 border-b">
-        {bars.map(bar => (
-          <span
-            key={bar.tone}
-            className={cn('flex-1 rounded-t-xs', bar.tone)}
-            style={{ height: bar.count === 0 ? 0 : `${Math.max(6, (bar.count / peak) * 100)}%` }}
-          />
-        ))}
-      </div>
-      <span className="text-center text-[10px] leading-none text-muted-foreground tabular-nums">
-        {day.day.slice(8)}
-      </span>
+    <div className="min-w-0 px-4 py-3">
+      <dt className="text-[13px] text-text-subtle">{label}</dt>
+      <dd className="mt-1 text-2xl font-medium tracking-[-0.03em] text-text-main tabular-nums">
+        {new Intl.NumberFormat(locale).format(value)}
+      </dd>
     </div>
   );
 }
@@ -586,16 +529,16 @@ function EmailTable({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-md border">
+    <div className="space-y-4">
+      <div>
         <Table>
           <TableCaption className="sr-only">{t('emails.caption')}</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>{t('emails.counterpart')}</TableHead>
+              <TableHead className="max-sm:hidden">{t('emails.subject')}</TableHead>
+              <TableHead className="max-xl:hidden">{t('emails.mailbox')}</TableHead>
               <TableHead>{t('emails.status')}</TableHead>
-              <TableHead>{t('emails.subject')}</TableHead>
-              <TableHead>{t('emails.mailbox')}</TableHead>
               <TableHead className="text-right">{t('emails.time')}</TableHead>
             </TableRow>
           </TableHeader>
@@ -609,9 +552,9 @@ function EmailTable({
                 <TableRow
                   key={entry.id}
                   data-unread={unread ? 'true' : undefined}
-                  className={cn('relative', unread && 'bg-primary/5')}
+                  className="relative"
                 >
-                  <TableCell className="max-w-64">
+                  <TableCell className="max-w-64 max-sm:max-w-36">
                     {/* The button's overlay makes the whole row its click target. */}
                     <button
                       type="button"
@@ -620,15 +563,12 @@ function EmailTable({
                     >
                       <span
                         className={cn(
-                          'size-2 shrink-0 rounded-full',
-                          unread ? 'bg-primary' : 'bg-transparent'
+                          'size-1.5 shrink-0 rounded-full',
+                          unread ? 'bg-brand' : 'bg-transparent'
                         )}
                         aria-hidden="true"
                       />
-                      <Direction
-                        className={cn('size-4 shrink-0', inbound ? 'text-info' : 'text-success')}
-                        aria-hidden="true"
-                      />
+                      <Direction className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
                       <span className="sr-only">
                         {t(inbound ? 'emails.inbound' : 'emails.outbound')}
                       </span>
@@ -638,25 +578,27 @@ function EmailTable({
                       {unread ? <span className="sr-only">{t('list.unread')}</span> : null}
                     </button>
                   </TableCell>
+                  <TableCell
+                    className={cn('max-w-72 truncate max-sm:hidden', unread && 'font-semibold')}
+                  >
+                    <AttachmentIndicator count={entry.attachment_count} />{' '}
+                    {entry.subject || t('list.noSubject')}
+                  </TableCell>
+                  <TableCell className="max-w-56 truncate text-text-muted max-xl:hidden">
+                    {entry.mailbox_address}
+                  </TableCell>
                   <TableCell>
                     <span
                       className="flex flex-col items-start gap-0.5"
                       title={entry.failure_code || undefined}
                     >
-                      <MailStatusBadge message={entry} label={t(mailBadgeKey(entry))} />
+                      <EntryStatus entry={entry} />
                       {entry.status === 'failed' && entry.failure_code ? (
                         <code className="max-w-40 truncate text-xs text-muted-foreground">
                           {entry.failure_code}
                         </code>
                       ) : null}
                     </span>
-                  </TableCell>
-                  <TableCell className={cn('max-w-72 truncate', unread && 'font-medium')}>
-                    <AttachmentIndicator count={entry.attachment_count} />{' '}
-                    {entry.subject || t('list.noSubject')}
-                  </TableCell>
-                  <TableCell className="max-w-56 truncate text-muted-foreground">
-                    {entry.mailbox_address}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap text-muted-foreground">
                     <time dateTime={entry.created_at} title={absolute.format(created)}>

@@ -4,6 +4,11 @@ Part of the [Mailbox Contract](../MAILBOXES.md). Defines mailboxes, access contr
 
 ## Mailboxes
 
+Public mailbox discovery uses `GET /v1/public-mailbox/options` and
+`GET /v1/public-mailbox/availability?local_part=&domain=`. Both require a user session and work
+before organization selection. `POST /v1/public-mailbox/claim` also requires the organization
+context and manager scope, and creates a personal mailbox under the configured claim limits.
+
 `POST /v1/mailboxes`:
 
 ```json
@@ -112,6 +117,10 @@ touch mailboxes: the organization starter already refuses to delete an account t
 to an organization.
 
 ## Access
+
+`POST /v1/mailboxes/{mailbox_id}/pending-members` queues a shared mailbox grant for an invited
+email address. It uses the mailbox's organization and management scope. The grant remains pending
+until the matching user joins the organization.
 
 A mailbox has two independent dimensions. Its `type` says who may use it, and its `origin` says
 where its mail comes from:
@@ -732,6 +741,7 @@ a mailbox's navigation:
 {
   "to": ["bob@example.com"],
   "cc": [],
+  "bcc": [],
   "subject": "Hello",
   "text": "Plain body",
   "html": "<p>HTML body</p>",
@@ -742,8 +752,10 @@ a mailbox's navigation:
 }
 ```
 
-- `to` has 1 to 50 bare addresses; `to` and `cc` together have at most 50 after duplicates are
-  removed. Addresses are lowercased. Display-name forms are rejected.
+- `to` has 1 to 50 bare addresses; `to`, `cc`, and `bcc` together have at most 50 after duplicates
+  are removed. Addresses are lowercased. Display-name forms are rejected.
+- `bcc` is optional: blind copies are delivered without being shown to any recipient. An address
+  also in `to` or `cc` is dropped from `bcc`. Only the member who sent the message reads them back.
 - `subject` is required, at most 998 characters, with no line breaks. Characters are Unicode code
   points counted after trimming and before encoding, so a CJK character and an ASCII letter count one each. RFC 5322's
   998 is a limit on the octets of a header line, and a non-ASCII subject is sent RFC 2047 encoded
@@ -899,6 +911,13 @@ neither. `received` counts inbound messages. Only mailboxes the caller may `view
 
 ### Unified Inbox
 
+The organization-scoped `GET /v1/mail-briefing` summarizes readable mailboxes for a 1–168 hour
+window (24 hours by default). `POST /v1/mail-ai-chat` also limits searches and actions to the
+viewer's mailbox grants. Batch writes require explicit confirmation of a preview. Members can
+read or update their own bot preferences with `GET` or `PUT /v1/mail-bot-settings` and preview a
+test card with `POST /v1/mail-bot-settings/test`. Settings responses return masked webhook values
+and credential presence flags.
+
 `GET /v1/inbox-messages` lists the caller's mail across every mailbox of the organization they have
 `view` on, in one cursor-paged list. Owners and admins read nothing more through it than through the
 mailboxes themselves, and a [mail role](#mail-roles) never widens it. Sealed messages and the trash
@@ -910,6 +929,8 @@ never appear.
 | `today` | `inbound` | Any except `trash` | `created_at` is in today (see below) | No |
 | `pending` | Both | Any except `archive` and `trash` | The caller starred it | No |
 | `sent` | `outbound` | `default` | | Allowed |
+| `snoozed` | Both | Any except `trash` | Its snooze has not ended | No |
+| `archive` | `inbound` | `archive` | | No |
 
 `all` and `sent` are every mailbox's Inbox and Sent. `today` is what arrived today, read or not,
 including mail archived or filed since; mail moved to the trash leaves it. `pending` is the caller's
@@ -917,7 +938,7 @@ own stars.
 
 | Query | Meaning |
 |---|---|
-| `view` | `all`, `today`, `pending`, or `sent` |
+| `view` | `all`, `today`, `pending`, `snoozed`, `sent`, or `archive` |
 | `role_id` | A positive mail role id, or `none` for mailboxes without a role. A role the caller cannot see matches nothing. |
 | `mailbox_id` | One mailbox. A mailbox the caller may not read, or another organization's, matches nothing. |
 | `unread` | `true` or `false`, as in the single-mailbox list; outbound messages are always read |
@@ -1034,15 +1055,16 @@ clients place it in what is written, where the writer can still change it.
 A draft is a message a member saved without sending; only its writer sees it, and an organization
 member keeps at most 200 (`409 MAILBOX.DRAFT_LIMIT_REACHED` beyond that). `GET /v1/mail-drafts`
 lists the caller's drafts in the organization, the latest change first, as
-`{ "id", "mailbox_id", "to", "cc", "subject", "preview", "in_reply_to", "created_at", "updated_at" }`,
+`{ "id", "mailbox_id", "to", "cc", "bcc", "subject", "preview", "in_reply_to", "created_at", "updated_at" }`,
 where `preview` is at most the first 200 characters of the body on one line.
 `GET /v1/mail-drafts/:draft_id` returns one draft with its whole `body` in place of `preview`.
 `POST` saves a new one and `PUT /v1/mail-drafts/:draft_id` replaces all of one with
-`{ "mailbox_id", "to", "cc", "subject", "body", "in_reply_to" }`. `mailbox_id` is the sender and
-needs `send` (`403`; `404 MAILBOX.NOT_FOUND` without any access). `to` and `cc` are kept as
+`{ "mailbox_id", "to", "cc", "bcc", "subject", "body", "in_reply_to" }`; a response leaves `bcc` out
+when it is empty. `mailbox_id` is the sender and
+needs `send` (`403`; `404 MAILBOX.NOT_FOUND` without any access). `to`, `cc`, and `bcc` are kept as
 written, one line each (a line break between addresses becomes `,`), and checked only when the
 message is sent; `body` line breaks become `\n`.
-Limits are 4000 characters for `to` and `cc`, 998 for `subject` and `in_reply_to`, and 100000 for
+Limits are 4000 characters for each of `to`, `cc`, and `bcc`, 998 for `subject` and `in_reply_to`, and 100000 for
 `body`, with no control characters other than tabs and body line breaks
 (`422 COMMON.VALIDATION_FAILED`). Another member's draft, or a deleted one, is
 `404 MAILBOX.DRAFT_NOT_FOUND`. Concurrent saves never take a member past 200. Deleting a mailbox deletes its drafts. Attachments stay in the

@@ -23,8 +23,9 @@ export function SiteLanguageSelect({ label }: { label: string }) {
     >
       <SelectTrigger
         size="sm"
+        variant="ghost"
         aria-label={label}
-        className="border-border/60 bg-bg-surface text-sm"
+        className="text-[13px]"
       >
         <SelectValue />
       </SelectTrigger>

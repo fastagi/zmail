@@ -1,10 +1,23 @@
-import type { MemberImportResult, MemberImportRowResult } from '@/features/mailbox/types';
+import type {
+  MemberImportFeatures,
+  MemberImportResult,
+  MemberImportRowResult,
+} from '@/features/mailbox/types';
 import { importRowErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { ApiErrorCode } from '@/http/codes';
 import type { useT } from '@/i18n';
 
 export type MailboxT = ReturnType<typeof useT<'mailbox'>>;
 
+/** New members get contacts, templates, and mail apps, as an ordinary invitation does. */
+export const DEFAULT_MEMBER_FEATURES: MemberImportFeatures = {
+  broadcasts: false,
+  contacts: true,
+  templates: true,
+  api_keys: false,
+  mail_clients: true,
+  developer: false,
+};
 /** Row codes a different mailbox prefix fixes; the row can take a new one inline. */
 const PREFIX_ERROR_CODES: readonly string[] = [
   ApiErrorCode.MAILBOX_IMPORT_DUPLICATE_ROW,
@@ -40,16 +53,14 @@ export function noteTone(row: MemberImportRowResult) {
   return isTaken(row) ? 'text-warning' : 'text-muted-foreground';
 }
 
-export function statusVariant(status: MemberImportRowResult['status']) {
+export function statusTone(status: MemberImportRowResult['status']) {
   switch (status) {
     case 'failed':
-      return 'destructive' as const;
+      return 'bad' as const;
     case 'skipped':
-      return 'outline' as const;
-    case 'valid':
-      return 'secondary' as const;
+      return 'quiet' as const;
     default:
-      return 'default' as const;
+      return 'good' as const;
   }
 }
 

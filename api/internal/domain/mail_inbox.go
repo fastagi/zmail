@@ -20,12 +20,14 @@ const (
 	InboxViewSent InboxView = "sent"
 	// InboxViewSnoozed is mail outside the trash whose snooze window is still in the future.
 	InboxViewSnoozed InboxView = "snoozed"
+	// InboxViewArchive is inbound mail the viewer's mailboxes archived.
+	InboxViewArchive InboxView = "archive"
 )
 
 // Valid reports whether the view is a known value.
 func (v InboxView) Valid() bool {
 	switch v {
-	case InboxViewAll, InboxViewToday, InboxViewPending, InboxViewSent, InboxViewSnoozed:
+	case InboxViewAll, InboxViewToday, InboxViewPending, InboxViewSent, InboxViewSnoozed, InboxViewArchive:
 		return true
 	}
 	return false

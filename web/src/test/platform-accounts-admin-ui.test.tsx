@@ -190,8 +190,7 @@ describe('platform account admin', () => {
     await waitFor(() =>
       expect(cells.map(cell => cell.textContent)).toEqual(
         expect.arrayContaining([
-          'Medium',
-          '@acme',
+          'Medium@acme',
           'Design',
           'design@mail.example.com',
           'operator',
@@ -199,7 +198,7 @@ describe('platform account admin', () => {
         ])
       )
     );
-    expect(screen.getByRole('columnheader', { name: 'Registration mailbox' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Registered with' })).toBeInTheDocument();
     expect(ledger.list).toHaveBeenCalledWith(1, {}, { page: 1, perPage: 15 });
   });
 
@@ -243,7 +242,7 @@ describe('platform account admin', () => {
   it('creates an account in the drawer', async () => {
     ledger.create.mockResolvedValue(account({ id: 20 }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add account' }));
     const drawer = await screen.findByRole('dialog', { name: 'New platform account' });
     fireEvent.change(within(drawer).getByLabelText('Platform'), { target: { value: ' Behance ' } });
     fireEvent.change(within(drawer).getByLabelText('Handle'), { target: { value: 'acme' } });
@@ -270,7 +269,7 @@ describe('platform account admin', () => {
 
   it('requires a platform and a handle before saving', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add account' }));
     const drawer = await screen.findByRole('dialog', { name: 'New platform account' });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
     expect(
@@ -285,7 +284,7 @@ describe('platform account admin', () => {
       new ApiError('taken', ApiErrorCode.MAILBOX_PLATFORM_ACCOUNT_TAKEN, 409)
     );
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add account' }));
     const drawer = await screen.findByRole('dialog', { name: 'New platform account' });
     fireEvent.change(within(drawer).getByLabelText('Platform'), { target: { value: 'Medium' } });
     fireEvent.change(within(drawer).getByLabelText('Handle'), { target: { value: '@acme' } });

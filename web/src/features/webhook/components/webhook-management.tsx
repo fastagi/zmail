@@ -19,10 +19,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PageSection } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { dialogDismissGuard } from '@/components/common/dialog-dismiss-guard';
 import {
   Dialog,
   DialogBody,
@@ -57,6 +59,7 @@ import {
   useWebhookEndpoints,
   useWebhookEventTypes,
 } from '@/features/webhook/hooks/use-webhooks';
+import { useEventTypeSelection } from '@/features/webhook/hooks/use-event-type-selection';
 import { webhookEndpointInputSchema } from '@/features/webhook/schemas';
 import type {
   WebhookAttempt,
@@ -125,25 +128,21 @@ export function WebhookManagement({
   };
 
   return (
-    <div className="space-y-10 py-6">
-      <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Webhook className="size-4 text-muted-foreground" aria-hidden="true" />
-            {t('title')}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          icon={<Plus className="size-4" />}
-          disabled={eventTypes.isError || (Boolean(eventTypePrefix) && eventTypes.isPending)}
-          onClick={() => setEditor('create')}
-        >
-          {t('actions.create')}
-        </Button>
-      </header>
+    <div className="space-y-10">
+      <PageSection
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <Button
+            type="button"
+            icon={<Plus className="size-4" />}
+            disabled={eventTypes.isError || (Boolean(eventTypePrefix) && eventTypes.isPending)}
+            onClick={() => setEditor('create')}
+          >
+            {t('actions.create')}
+          </Button>
+        }
+      />
 
       <section aria-labelledby="webhook-endpoints-heading">
         <SectionHeading
@@ -415,23 +414,13 @@ function EndpointDialog({
   const t = useT('webhook');
   const [name, setName] = useState(endpoint?.name ?? '');
   const [url, setUrl] = useState(endpoint?.url ?? '');
-  // null means the user has not chosen yet: a new endpoint then subscribes to every event type,
-  // and an existing endpoint keeps exactly the subscriptions it has.
-  const [chosen, setChosen] = useState<readonly string[] | null>(endpoint?.event_types ?? null);
-  const selected = chosen ?? eventTypes;
-  // A subscription the catalog no longer lists stays visible so saving cannot drop it silently.
-  const listed = [...eventTypes, ...selected.filter(eventType => !eventTypes.includes(eventType))];
-  const toggle = (eventType: string, checked: boolean) =>
-    setChosen(
-      checked
-        ? listed.filter(candidate => candidate === eventType || selected.includes(candidate))
-        : selected.filter(candidate => candidate !== eventType)
-    );
+  const { selected, listed, toggle, changed } = useEventTypeSelection(endpoint, eventTypes);
   const [formError, setFormError] = useState<string>();
   const create = useCreateWebhookEndpoint(organizationId);
   const update = useUpdateWebhookEndpoint(organizationId);
   const mutationError = create.error ?? update.error;
   const pending = create.isPending || update.isPending;
+  const dirty = changed || name !== (endpoint?.name ?? '') || url !== (endpoint?.url ?? '');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -463,7 +452,7 @@ function EndpointDialog({
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent>
+      <DialogContent {...dialogDismissGuard(dirty || pending)}>
         <DialogHeader>
           <DialogTitle>{t(endpoint ? 'form.editTitle' : 'form.createTitle')}</DialogTitle>
           <DialogDescription>{t('form.description')}</DialogDescription>
@@ -792,7 +781,7 @@ function SectionHeading({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h3 id={id} className="text-sm font-semibold">
+        <h3 id={id} className="text-sm font-medium">
           {title}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
@@ -876,7 +865,7 @@ function Pagination({
 function EndpointStatus({ status }: { status: WebhookEndpoint['status'] }) {
   const t = useT('webhook');
   return (
-    <Badge variant={status === 'active' ? 'outline' : 'secondary'}>
+    <Badge variant={status === 'active' ? 'success' : 'secondary'}>
       {t(status === 'active' ? 'endpointStatus.active' : 'endpointStatus.disabled')}
     </Badge>
   );
@@ -912,7 +901,7 @@ function AttemptOutcome({ attempt }: { attempt: WebhookAttempt }) {
         : t('outcome.failed');
   return (
     <div className="space-y-1">
-      <Badge variant={attempt.outcome === 'failed' ? 'destructive' : 'outline'}>{label}</Badge>
+      <Badge variant={attempt.outcome === 'failed' ? 'danger' : 'success'}>{label}</Badge>
       {attempt.http_status ? (
         <div className="font-mono text-xs">HTTP {attempt.http_status}</div>
       ) : null}
@@ -961,7 +950,7 @@ function EmptyState({
   description: string;
 }) {
   return (
-    <div className="flex min-h-36 flex-col items-center justify-center gap-3 border border-dashed p-6 text-center">
+    <div className="flex min-h-36 flex-col items-center justify-center gap-3 border border-dashed border-border-main p-6 text-center">
       <div className="text-muted-foreground" aria-hidden="true">
         {icon}
       </div>

@@ -6,13 +6,19 @@
 
 | Metric                        |  Budget |
 | ----------------------------- | ------: |
-| Total JavaScript gzip         | 300 KiB |
+| Total JavaScript gzip         | 340 KiB |
 | Largest JavaScript chunk gzip | 180 KiB |
 | Total CSS gzip                |  50 KiB |
 
 The build also fails when source maps or a server bundle appear. Budget changes
 must include before/after production measurements and a clear user-facing
 reason.
+
+The operator mail-provider console adds provider status, SES diagnostics, and
+test sends in a separate route chunk. With these panels, the production build
+measured 346,334 bytes of gzipped JavaScript in CI and 346,187 bytes locally
+against the previous 343,040-byte budget. The route remains lazy-loaded and the
+largest-chunk limit still applies.
 
 ## Implementation Rules
 

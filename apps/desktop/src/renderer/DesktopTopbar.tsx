@@ -43,7 +43,7 @@ export function DesktopTopbar({
             className={surface === 'inbox' ? 'surface-tab active' : 'surface-tab'}
             onClick={() => onChangeSurface('inbox')}
           >
-            收件箱 ({totalUnread})
+            {'\u6536\u4ef6\u7bb1 ('}{totalUnread})
           </button>
           <button
             type="button"
@@ -52,7 +52,7 @@ export function DesktopTopbar({
             className={surface === 'briefing' ? 'surface-tab active' : 'surface-tab'}
             onClick={() => onChangeSurface('briefing')}
           >
-            今日参谋汇报 ({actionRequiredCount})
+            {'\u4eca\u65e5\u53c2\u8c0b\u6c47\u62a5 ('}{actionRequiredCount})
           </button>
         </div>
         <span className="status-pill">{syncStatus}</span>
@@ -62,7 +62,7 @@ export function DesktopTopbar({
       <div className="desktop-actions">
         {latestOtp && (
           <button type="button" className="otp-pill-btn" onClick={() => onCopyOtp(latestOtp)}>
-            🔑 复制最新验证码 · {latestOtp.code}
+            {'🔑 \u590d\u5236\u6700\u65b0\u9a8c\u8bc1\u7801 ·'} {latestOtp.code}
           </button>
         )}
         <button type="button" className="btn-secondary" onClick={onOpenSpotlight}>
@@ -73,7 +73,7 @@ export function DesktopTopbar({
           className={copilotOpen ? 'btn-primary' : 'btn-secondary'}
           onClick={onToggleCopilot}
         >
-          ✨ AI 参谋 (⌘J)
+          {'✨ AI \u53c2\u8c0b (⌘J)'}
         </button>
         <button type="button" className="btn-secondary" onClick={onOpenConnect}>
           + Connect

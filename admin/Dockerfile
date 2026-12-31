@@ -28,8 +28,8 @@ RUN corepack enable pnpm && pnpm run build
 # scanners can still inventory the installed OS packages.
 FROM docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine3.24-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime-root
 USER 0
-# The base tag lags Alpine security fixes for musl and zlib; take them before apk is removed.
-RUN apk upgrade --no-cache musl musl-utils zlib \
+# Install Alpine security fixes before removing apk from the runtime.
+RUN apk upgrade --no-cache musl musl-utils zlib busybox busybox-binsh ssl_client libcrypto3 libssl3 \
     && rm -rf /sbin/apk /etc/apk /usr/share/apk /var/cache/apk \
         /etc/nginx/conf.d /usr/share/nginx/html/* \
         /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh \

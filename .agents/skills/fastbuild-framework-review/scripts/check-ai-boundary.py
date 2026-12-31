@@ -47,8 +47,30 @@ def main() -> int:
             'env.Get("AI_DEFAULT_MODEL", "")',
             'env.GetInt("AI_MAX_INPUT_BYTES", DefaultAIMaxInputBytes)',
             "validateAIConfig(cfg.AI, isProd)",
-            "OPENAI_BASE_URL must use https in production",
         ),
+    )
+    require_all(
+        failures,
+        "api/internal/infra/config/ai.go",
+        (
+            "func validateAIConfig(aiConfig AIConfig, production bool) error {",
+            'validateSelectedAIProvider(provider, aiConfig, production, "AI_DEFAULT_PROVIDER")',
+        ),
+    )
+    # Provider endpoint validation is shared by AI_DEFAULT_PROVIDER and AI_TRIAGE_PROVIDER.
+    require_all(
+        failures,
+        "api/internal/infra/config/ai_triage.go",
+        (
+            'keyEnv, urlEnv = "OPENAI_API_KEY", "OPENAI_BASE_URL"',
+            'if production && endpoint.Scheme != "https" {',
+            'return fmt.Errorf("%s must use https in production", urlEnv)',
+        ),
+    )
+    require_all(
+        failures,
+        "api/internal/infra/config/ai_config_test.go",
+        ('wantError: "OPENAI_BASE_URL must use https in production"',),
     )
     require_all(
         failures,

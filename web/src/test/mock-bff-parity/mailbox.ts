@@ -9,6 +9,7 @@ import { expect } from 'vitest';
 export async function runServiceParity(context: { organizationId: number }): Promise<void> {
   const { organizationId } = context;
   const { mailboxService } = await import('@/features/mailbox/services/mailbox-service');
+  const { mailCampaignService } = await import('@/features/mailbox/services/mail-campaign-service');
   const { mockMailboxStore } = await import('@/features/mailbox/server/mock-mailbox-store');
   mockMailboxStore.reset();
 
@@ -314,7 +315,7 @@ export async function runServiceParity(context: { organizationId: number }): Pro
   const { mockTransactionalStore } =
     await import('@/features/developer/server/mock-transactional-store');
   mockTransactionalStore.reset();
-  await mailboxService.saveTemplate(organizationId, {
+  await mailCampaignService.saveTemplate(organizationId, {
     name: 'Sign-up code',
     subject: 'Code {{code}}',
     text: 'Your code is {{code}}.',

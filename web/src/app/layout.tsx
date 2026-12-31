@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Inter, Newsreader, Noto_Serif_SC } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Newsreader, Noto_Serif_SC } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { cn } from "@/utils";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { Analytics } from "@/components/analytics";
 import { env } from "@/config/env";
+import { PALETTE_INIT_SCRIPT } from "@/config/palettes";
 import { CLIENT_MESSAGE_NAMESPACES } from "@/i18n/client-message-namespaces";
 import { selectMessageNamespaces } from "@/i18n/message-selection";
 import { getT } from "@/i18n/server";
@@ -24,6 +25,14 @@ const newsreader = Newsreader({
   subsets: ["latin"],
   axes: ["opsz"],
   variable: "--font-newsreader",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  preload: false,
+  variable: "--font-plex-mono",
   display: "swap",
 });
 
@@ -64,10 +73,17 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={cn(inter.variable, newsreader.variable, notoSerifSC.variable)}
+      className={cn(
+        inter.variable,
+        newsreader.variable,
+        notoSerifSC.variable,
+        plexMono.variable
+      )}
       suppressHydrationWarning
     >
       <body className={cn("min-h-screen font-sans antialiased")}>
+        {/* Runs before the first paint, so a saved colour theme never flashes the default. */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
         <NextIntlClientProvider messages={clientMessages}>
           <ThemeProvider
             attribute="class"

@@ -66,3 +66,94 @@ function parseRoster(text: string): string[][] {
   }
   return parseCsv(source);
 }
+
+/** One person of a pasted list. `key` stays the same while the line does, to hold its edits. */
+export interface PastedRosterRow extends MemberImportRowInput {
+  key: string;
+}
+
+export type PastedRosterResult =
+  | { ok: true; rows: PastedRosterRow[] }
+  | { ok: false; error: 'empty' | 'too_many_rows' };
+
+/**
+ * Reads a pasted list of people, one per line: name, current email, new address, with commas or
+ * tabs between. Only the email is needed. A list with a header line is read as the roster file.
+ * An address on `domain` is the new address when the line has another one; alone, it stays as the
+ * contact for the form to question. Without a new address, the current email's name is used.
+ */
+export function readPastedRoster(text: string, domain: string): PastedRosterResult {
+  const lines = parsePasted(text).filter(row => row.some(cell => cell.trim() !== ''));
+  const first = lines[0];
+  if (!first) return { ok: false, error: 'empty' };
+  const hasHeader = first.some(cell =>
+    (rosterHeaders.email as readonly string[]).includes(cell.trim().toLowerCase())
+  );
+  let people: MemberImportRowInput[];
+  if (hasHeader) {
+    const read = readRosterRows(text);
+    if (!read.ok) return { ok: false, error: read.error === 'too_many_rows' ? read.error : 'empty' };
+    people = read.rows;
+  } else {
+    if (lines.length > MEMBER_IMPORT_MAX_ROWS) return { ok: false, error: 'too_many_rows' };
+    people = lines.map(cells => readPerson(cells, domain));
+  }
+  const seen = new Map<string, number>();
+  return {
+    ok: true,
+    rows: people.map(person => {
+      const line = [person.name, person.email, person.mailbox].join('\t');
+      const count = seen.get(line) ?? 0;
+      seen.set(line, count + 1);
+      return {
+        ...person,
+        mailbox: mailboxName(person.mailbox || person.email, domain),
+        key: `${line}\t${count}`,
+      };
+    }),
+  };
+}
+
+/** Whether the address is on the domain being set up, where the person cannot read mail yet. */
+export function isOnDomain(address: string, domain: string): boolean {
+  return address.trim().toLowerCase().endsWith(`@${domain}`);
+}
+
+/** The part before @, without a `+tag`; a whole address on another domain is left for the API. */
+function mailboxName(value: string, domain: string): string {
+  const address = value.trim().toLowerCase();
+  if (!address.includes('@')) return address;
+  return address.replace(`@${domain}`, '').replace(/@.*$/u, '').replace(/\+.*$/u, '');
+}
+
+function readPerson(cells: string[], domain: string): MemberImportRowInput {
+  // Mail programs copy people as "Name <address>".
+  const parts = cells.flatMap(cell => {
+    const match = /^(.*)<([^<>\s]+@[^<>\s]+)>\s*$/u.exec(cell);
+    return (match ? [match[1] ?? '', match[2] ?? ''] : [cell]).map(part => part.trim());
+  });
+  const addresses = parts.flatMap((part, index) => (part.includes('@') ? [index] : []));
+  const contact = addresses.find(index => !isOnDomain(parts[index] ?? '', domain)) ?? addresses[0];
+  if (contact === undefined) {
+    return { email: '', name: parts[0] ?? '', role: '', mailbox: parts[2] ?? '' };
+  }
+  const own = addresses.find(index => index !== contact && isOnDomain(parts[index] ?? '', domain));
+  const after = parts.slice(contact + 1).find(part => part !== '');
+  const name = parts.slice(0, contact).find(part => part !== '' && !part.includes('@'));
+  return {
+    email: parts[contact] ?? '',
+    name: name ?? '',
+    role: '',
+    mailbox: (own === undefined ? after : parts[own]) ?? '',
+  };
+}
+
+/** Lines of a pasted list may mix tabs and commas, the full-width comma included. */
+function parsePasted(text: string): string[][] {
+  const source = text.startsWith('\ufeff') ? text.slice(1) : text;
+  return source
+    .split(/\r\n|\r|\n/u)
+    .flatMap(line =>
+      line.includes('\t') ? [line.split('\t')] : parseCsv(line.replace(/\uff0c/gu, ','))
+    );
+}

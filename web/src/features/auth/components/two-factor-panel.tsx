@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { AlertCircle, Copy, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -125,7 +126,8 @@ export function TwoFactorPanel() {
     </div>
   );
 
-  let body: React.ReactNode;
+  let body: React.ReactNode = null;
+  const canStart = status.data?.available && !status.data.enabled && !enrollment && !recoveryCodes;
   if (status.isPending) {
     body = <Skeleton className="h-16 w-full" aria-hidden="true" />;
   } else if (status.isError) {
@@ -137,7 +139,7 @@ export function TwoFactorPanel() {
     );
   } else if (recoveryCodes) {
     body = (
-      <div className="space-y-3 rounded-lg border border-border p-4">
+      <div className="space-y-3">
         <h3 className="font-medium">{t('settings.security.twoFactor.recoveryTitle')}</h3>
         <p className="text-sm text-text-muted">
           {t('settings.security.twoFactor.recoveryDescription')}
@@ -259,49 +261,46 @@ export function TwoFactorPanel() {
         </form>
       </div>
     );
-  } else {
+  } else if (codeError) {
     body = (
-      <div className="space-y-2">
-        <Button
-          type="button"
-          icon={<ShieldCheck className="size-4" />}
-          loading={start.isPending}
-          onClick={() => start.mutate()}
-        >
-          {t('settings.security.twoFactor.start')}
-        </Button>
-        {codeError ? (
-          <p role="alert" className="text-sm text-error">
-            {t(codeError)}
-          </p>
-        ) : null}
-      </div>
+      <p role="alert" className="text-sm text-error">
+        {t(codeError)}
+      </p>
     );
   }
 
   return (
-    <section
-      aria-labelledby="security-two-factor-title"
-      className="max-w-xl space-y-4 border-t border-border py-6"
-    >
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <h2 id="security-two-factor-title" className="text-lg font-semibold">
+    <section aria-label={t('settings.security.twoFactor.title')}>
+      <SettingRow
+        title={
+          <span className="flex flex-wrap items-center gap-2">
             {t('settings.security.twoFactor.title')}
-          </h2>
-          {status.data?.available || status.data?.enabled ? (
-            <Badge variant={status.data.enabled ? 'default' : 'secondary'}>
-              {t(
-                status.data.enabled
-                  ? 'settings.security.twoFactor.on'
-                  : 'settings.security.twoFactor.off'
-              )}
-            </Badge>
-          ) : null}
-        </div>
-        <p className="text-sm text-text-muted">{t('settings.security.twoFactor.description')}</p>
-      </div>
-      {body}
+            {status.data?.available || status.data?.enabled ? (
+              <Badge variant={status.data.enabled ? 'success' : 'secondary'}>
+                {t(
+                  status.data.enabled
+                    ? 'settings.security.twoFactor.on'
+                    : 'settings.security.twoFactor.off'
+                )}
+              </Badge>
+            ) : null}
+          </span>
+        }
+        description={t('settings.security.twoFactor.description')}
+      >
+        {canStart ? (
+          <Button
+            type="button"
+            variant="outline"
+            icon={<ShieldCheck className="size-4" />}
+            loading={start.isPending}
+            onClick={() => start.mutate()}
+          >
+            {t('settings.security.twoFactor.start')}
+          </Button>
+        ) : null}
+      </SettingRow>
+      {body ? <div className="max-w-xl border-b border-divider py-5">{body}</div> : null}
     </section>
   );
 }

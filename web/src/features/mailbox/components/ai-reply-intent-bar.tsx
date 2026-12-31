@@ -4,7 +4,6 @@ import { useState, type KeyboardEvent } from 'react';
 import { Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX,
   MAIL_REPLY_DRAFT_TONES,
@@ -17,8 +16,8 @@ import { cn } from '@/utils';
 const QUICK_INTENT_TONES: readonly MailReplyDraftTone[] = MAIL_REPLY_DRAFT_TONES;
 
 /**
- * Compact AI reply intent pills (`礼貌确认` / `委婉拒绝` / `追问细节` / `英文回复` / `精炼回复`) plus an
- * optional 1-line custom instruction field, shared by `InboxTriagePanel` and `InlineQuickReply`.
+ * Compact AI reply intents (polite confirm / polite decline / ask for details / reply in English /
+ * concise reply) on one line with an optional custom instruction, shared by `InboxTriagePanel` and `InlineQuickReply`.
  */
 export function AiReplyIntentBar({
   disabled = false,
@@ -61,16 +60,19 @@ export function AiReplyIntentBar({
   };
 
   return (
-    <div className={cn('space-y-2', className)} data-ai-reply-intents="">
+    <div
+      className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', className)}
+      data-ai-reply-intents=""
+    >
       <div
         role="group"
         aria-label={t('triage.draft.intentsLabel')}
-        className="flex flex-wrap items-center gap-1.5"
+        className="relative flex flex-wrap items-center gap-1 pl-5"
       >
-        <span className="inline-flex items-center gap-1 pr-0.5 text-[11px] font-medium text-text-muted">
-          <Sparkles className="size-3 text-brand" aria-hidden="true" />
-          {t('triage.draft.aiAssist')}
-        </span>
+        <Sparkles
+          className="absolute top-1.75 left-0 size-3.5 text-brand max-sm:top-3.25"
+          aria-hidden="true"
+        />
         {QUICK_INTENT_TONES.map(tone => {
           const isActive = activeTone === tone;
           return (
@@ -81,10 +83,10 @@ export function AiReplyIntentBar({
               aria-pressed={isActive}
               onClick={() => triggerTone(tone)}
               className={cn(
-                'inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50',
+                'inline-flex h-7 cursor-pointer items-center rounded-sm px-2 text-xs focus-ring disabled:pointer-events-none disabled:opacity-50 max-sm:h-10',
                 isActive
-                  ? 'border-brand/40 bg-brand/10 text-brand'
-                  : 'border-border-subtle bg-bg-canvas text-text-subtle hover:border-border-main hover:bg-nav-hover hover:text-text-main'
+                  ? 'bg-block text-block-ink'
+                  : 'text-text-subtle hover:bg-tray hover:text-text-main'
               )}
             >
               {t(`triage.draft.tones.${tone}`)}
@@ -94,25 +96,19 @@ export function AiReplyIntentBar({
       </div>
 
       {showInstructionInput ? (
-        <div className="flex items-center gap-1.5">
-          <Input
+        <div className="flex min-w-48 flex-1 items-center gap-1.5">
+          <input
             value={instructions}
             maxLength={MAIL_REPLY_DRAFT_INSTRUCTIONS_MAX}
             disabled={disabled}
             aria-label={t('triage.draft.instructionAria')}
             placeholder={t('triage.draft.instructionPlaceholder')}
-            className="h-7 flex-1 text-xs"
+            className="h-7 w-full min-w-0 flex-1 border-b border-transparent bg-transparent text-base text-text-main transition-colors duration-150 outline-none placeholder:text-text-muted focus:border-text-main disabled:cursor-not-allowed disabled:opacity-50 max-sm:h-10 md:text-xs"
             onChange={event => setInstructions(event.target.value)}
             onKeyDown={handleKeyDown}
           />
           {instructions.trim() !== '' ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="secondary"
-              disabled={disabled}
-              onClick={triggerCustom}
-            >
+            <Button type="button" size="xs" disabled={disabled} onClick={triggerCustom}>
               {t('triage.draft.applyWithInstruction')}
             </Button>
           ) : null}

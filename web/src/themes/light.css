@@ -15,7 +15,7 @@
   --popover-foreground: var(--text-main);
 
   --primary: var(--text-main);
-  --primary-foreground: var(--paper-0);
+  --primary-foreground: var(--block-ink);
 
   --secondary: var(--nav-selected);
   --secondary-foreground: var(--text-main);
@@ -33,50 +33,22 @@
   --input: var(--border-main);
   --ring: var(--brand-main);
 
-  /* --- Semantic Design Tokens --- */
-
-  /* Surfaces & Backgrounds */
-  --bg-canvas: var(--paper-50);
-  --bg-surface: var(--paper-0);
-  --bg-subtle: var(--paper-50);
+  /* --- Semantic Design Tokens; surfaces, text, borders and brand live in palettes.css --- */
 
   --surface-1: var(--bg-canvas);
   --surface-2: var(--bg-surface);
   --surface-3: var(--bg-subtle);
 
-  /* Interactive rows, navigation, avatars */
-  --row-hover: var(--paper-100);
-  --row-selected: var(--paper-150);
-  --nav-hover: var(--paper-200);
-  --nav-selected: var(--paper-300);
-  --avatar-bg: var(--paper-250);
-
-  /* Text & Foregrounds */
-  --text-main: var(--ink-900);
-  --text-subtle: var(--ink-700);
-  --text-muted: var(--ink-500);
-  /* Timestamps and counts are small text: 4.5:1 on every surface and selected row (WCAG 1.4.3). */
-  --text-faint: var(--ink-550);
-  --text-on-brand: var(--paper-0);
-
-  /* Borders & Dividers */
-  --border-main: var(--paper-400);
-  --border-subtle: var(--paper-150);
-  --border-strong: var(--paper-500);
-
-  /* Brand / Primary */
-  --brand-main: var(--indigo-600);
-  --brand-subtle: var(--indigo-50);
-  --brand-strong: var(--indigo-700);
+  --text-on-brand: var(--aui-0);
 
   /* State Colors */
-  --success: var(--green-700);
+  --success: var(--success-800);
   --success-subtle: oklch(from var(--success) l c h / 0.1);
 
-  --warning: var(--rust-600);
+  --warning: var(--warning-800);
   --warning-subtle: oklch(from var(--warning) l c h / 0.1);
 
-  --error: var(--red-500);
+  --error: var(--danger-700);
   --error-subtle: oklch(from var(--error) l c h / 0.1);
 
   --info: var(--sky-700);
@@ -86,13 +58,40 @@
   --highlight-subtle: oklch(from var(--highlight) l c h / 0.1);
 
   /* Others */
-  --radius: 0.625rem;
-  --shadow-color: oklch(0.2 0.01 95);
+  --shadow-color: oklch(0.2 0 0);
+
+  /* Depth: hairlines inside the page; a shadow only on floating layers. */
+  --focus-ring: oklch(from var(--brand-main) l c h / 0.8);
+  --edge-card: var(--border-main);
+  --edge-card-hover: var(--border-strong);
+  --edge-field: var(--border-main);
+  --edge-field-hover: var(--border-strong);
+  --edge-field-focus: var(--text-main);
+  --divider: var(--border-subtle);
+  --well: var(--bg-subtle);
+  --tray: var(--bg-subtle);
+  --tray-strong: var(--border-main);
+  --scrim: rgb(0 0 0 / 0.18);
+  --aff-card: 0 0 0 1px var(--edge-card);
+  --aff-card-hover: 0 0 0 1px var(--edge-card-hover);
+  --aff-field: 0 0 0 1px var(--edge-field);
+  --aff-field-hover: 0 0 0 1px var(--edge-field-hover);
+  --aff-field-focus: 0 0 0 1px var(--edge-field-focus);
+  --aff-pill: none;
+  --aff-popover: 0 0 0 1px var(--border-strong), 0 8px 24px -12px rgb(0 0 0 / 0.16);
+  --aff-dialog: 0 0 0 1px var(--border-strong), 0 20px 48px -20px rgb(0 0 0 / 0.24);
+  --aff-tooltip: 0 6px 16px -4px rgb(0 0 0 / 0.25);
+  --btn-primary-fill: linear-gradient(var(--block), var(--block));
+  --btn-primary-fill-hover: linear-gradient(color-mix(in oklab, var(--block), var(--block-ink) 14%), color-mix(in oklab, var(--block), var(--block-ink) 14%));
+  --btn-primary-edge: var(--btn-primary-fill);
+  --btn-primary-edge-hover: var(--btn-primary-fill-hover);
+  --btn-primary-ink: var(--block-ink);
+  --btn-primary-shadow: none;
 
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--indigo-700);
+  --primary-deeper: var(--brand-strong);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.1);
   --secondary-deeper: var(--border-main);

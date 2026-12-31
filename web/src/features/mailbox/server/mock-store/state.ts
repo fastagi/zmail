@@ -1,3 +1,4 @@
+import { serverEnv } from '@/config/server-env';
 import { MAIL_TRASH_RETENTION_DAYS, MAILBOX_MAX_MEMBERS } from '@/features/mailbox/schemas';
 import type {
   MailMessage,
@@ -39,6 +40,7 @@ const defaultDependencies: MockMailboxStoreDependencies = {
     mockOrganizationStore.membershipIdOf(organizationId, userId),
   memberEmails: organizationId => mockOrganizationStore.memberEmails(organizationId),
   rosterInviter: mockOrganizationStore,
+  demoInbox: serverEnv.MOCK_DEMO_INBOX,
 };
 
 /**
@@ -273,7 +275,9 @@ export class MockMailboxState {
       message.direction === 'outbound' ||
       (state.reads.get(message.id)?.has(viewer.userId) ?? false);
     const starred = state.stars.get(message.id)?.has(viewer.userId) ?? false;
-    return { ...message, read, starred };
+    const { bcc, ...rest } = message;
+    const own = bcc && state.blindCopySenders.get(message.id) === viewer.userId;
+    return { ...rest, ...(own ? { bcc } : {}), read, starred };
   }
 
   view(

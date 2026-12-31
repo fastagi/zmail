@@ -80,6 +80,8 @@ export interface MailboxState {
   messages: Map<number, MailMessage>;
   /** Who read each inbound message, by user id. */
   reads: Map<number, Set<number>>;
+  /** Who sent each message with blind copies; nobody else reads them. */
+  blindCopySenders: Map<number, number>;
   /** Who starred each message, by user id. */
   stars: Map<number, Set<number>>;
   folders: Map<number, MailFolder>;
@@ -191,6 +193,8 @@ export interface MockMailboxStoreDependencies {
   memberEmails: (organizationId: number) => Map<number, string>;
   /** The organization half of a roster import: pending invitations and new ones. */
   rosterInviter: MockRosterInviter;
+  /** An organization's first mailbox gets a used-looking demo inbox instead of the welcome message. */
+  demoInbox: boolean;
 }
 
 /** One directory page as the route validated its query. */

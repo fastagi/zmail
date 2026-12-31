@@ -75,7 +75,7 @@ export function ManageMailboxesDialog({
 
         <section className="space-y-2" aria-labelledby="manage-mailboxes-list">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 id="manage-mailboxes-list" className="text-sm font-semibold">
+            <h3 id="manage-mailboxes-list" className="text-sm font-medium">
               {t('mailboxes.title')}
             </h3>
             {domain ? (
@@ -87,9 +87,12 @@ export function ManageMailboxesDialog({
           {mailboxes.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('mailboxes.empty')}</p>
           ) : (
-            <ul className="divide-y rounded-md border" aria-labelledby="manage-mailboxes-list">
+            <ul
+              className="divide-y divide-dashed divide-border-main border-y border-border-main"
+              aria-labelledby="manage-mailboxes-list"
+            >
               {mailboxes.map(mailbox => (
-                <li key={mailbox.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <li key={mailbox.id} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium">{mailbox.address}</span>

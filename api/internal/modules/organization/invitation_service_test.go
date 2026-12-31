@@ -14,6 +14,14 @@ import (
 	"github.com/fastagi/zmail/api/internal/domain"
 )
 
+func (*invitationRepositoryStub) EnsurePersonal(context.Context, *domain.Organization) (*domain.OrganizationMembership, bool, error) {
+	return nil, false, nil
+}
+
+func (*invitationRepositoryStub) ClosePersonal(context.Context, uint, time.Time) (*domain.OrganizationMembership, error) {
+	return nil, nil
+}
+
 type invitationRepositoryStub struct {
 	findFn             func(context.Context, uint, uint) (*domain.OrganizationMembership, error)
 	createInvitationFn func(context.Context, *domain.OrganizationInvitation, time.Time) error

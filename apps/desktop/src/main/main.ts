@@ -191,7 +191,7 @@ export async function bootstrapDesktopApp(): Promise<void> {
       if (hit && hit.kind === 'otp') {
         notifiedOtpKeys.add(key);
         const n = new Notification({
-          title: `验证码 ${maskVerificationCode(hit.code)} · 点击复制`,
+          title: `\u9a8c\u8bc1\u7801 ${maskVerificationCode(hit.code)} · \u70b9\u51fb\u590d\u5236`,
           body: msg.subject,
           silent: false,
         });

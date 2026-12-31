@@ -179,9 +179,11 @@ interface ToolbarItem {
 }
 
 export function ComposeFormatToolbar({
+  id,
   disabled,
   onFormat,
 }: {
+  id?: string;
   disabled: boolean;
   onFormat: (action: ComposeFormatAction) => void;
 }) {
@@ -192,56 +194,57 @@ export function ComposeFormatToolbar({
     {
       action: 'bold',
       icon: Bold,
-      label: isZh ? '加粗' : 'Bold',
-      tooltip: isZh ? '加粗 (⌘B)' : 'Bold (⌘B)',
+      label: isZh ? '\u52a0\u7c97' : 'Bold',
+      tooltip: isZh ? '\u52a0\u7c97 (⌘B)' : 'Bold (⌘B)',
     },
     {
       action: 'italic',
       icon: Italic,
-      label: isZh ? '斜体' : 'Italic',
-      tooltip: isZh ? '斜体 (⌘I)' : 'Italic (⌘I)',
+      label: isZh ? '\u659c\u4f53' : 'Italic',
+      tooltip: isZh ? '\u659c\u4f53 (⌘I)' : 'Italic (⌘I)',
     },
     {
       action: 'list',
       icon: List,
-      label: isZh ? '无序列表' : 'Bulleted list',
-      tooltip: isZh ? '无序列表' : 'Bulleted list',
+      label: isZh ? '\u65e0\u5e8f\u5217\u8868' : 'Bulleted list',
+      tooltip: isZh ? '\u65e0\u5e8f\u5217\u8868' : 'Bulleted list',
       dividerBefore: true,
     },
     {
       action: 'quote',
       icon: Quote,
-      label: isZh ? '引用' : 'Quote',
-      tooltip: isZh ? '引用' : 'Quote',
+      label: isZh ? '\u5f15\u7528' : 'Quote',
+      tooltip: isZh ? '\u5f15\u7528' : 'Quote',
     },
     {
       action: 'link',
       icon: Link2,
-      label: isZh ? '链接' : 'Link',
-      tooltip: isZh ? '插入链接' : 'Insert link',
+      label: isZh ? '\u94fe\u63a5' : 'Link',
+      tooltip: isZh ? '\u63d2\u5165\u94fe\u63a5' : 'Insert link',
       dividerBefore: true,
     },
     {
       action: 'code',
       icon: Code,
-      label: isZh ? '代码' : 'Code',
-      tooltip: isZh ? '行内代码' : 'Code',
+      label: isZh ? '\u4ee3\u7801' : 'Code',
+      tooltip: isZh ? '\u884c\u5185\u4ee3\u7801' : 'Code',
     },
   ];
 
   return (
     <div
+      id={id}
       role="toolbar"
-      aria-label={isZh ? '文本格式' : 'Formatting'}
+      aria-label={isZh ? '\u6587\u672c\u683c\u5f0f' : 'Formatting'}
       data-compose-format-toolbar="true"
-      className="flex flex-wrap items-center gap-0.5 rounded-md border border-border/70 bg-muted/30 px-1 py-0.5"
+      className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-dashed border-border-main px-3 py-1"
     >
       {items.map(item => {
         const Icon = item.icon;
         return (
           <span key={item.action} className="inline-flex items-center">
             {item.dividerBefore ? (
-              <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border/70" />
+              <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border-main" />
             ) : null}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -250,6 +253,7 @@ export function ComposeFormatToolbar({
                   size="xs"
                   variant="ghost"
                   isIcon
+                  className="max-sm:size-10"
                   disabled={disabled}
                   aria-label={item.label}
                   icon={<Icon className="size-3.5" aria-hidden="true" />}

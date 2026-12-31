@@ -161,7 +161,7 @@ export function MessageRows({
   return (
     <div className="space-y-3">
       {stale}
-      <ul className="divide-y rounded-md border">
+      <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
         {items.map(row => {
           const unread = rowUnread(row);
           const starred = rowStarred(row);
@@ -174,8 +174,12 @@ export function MessageRows({
             <li
               key={row.id}
               className={cn(
-                'group relative flex items-start gap-1 py-1 pr-1 pl-3 transition-colors duration-150 hover:bg-accent/40',
-                current ? 'bg-accent' : selected.has(row.id) && 'bg-accent/50'
+                'group relative flex items-start gap-1 py-1 pr-1 pl-3',
+                selected.has(row.id)
+                  ? 'bg-brand-subtle'
+                  : current
+                    ? 'bg-row-selected'
+                    : 'hover:bg-row-hover'
               )}
             >
               <Checkbox
@@ -207,13 +211,13 @@ export function MessageRows({
                 type="button"
                 data-row-id={row.id}
                 aria-current={current ? 'true' : undefined}
-                className="flex min-w-0 flex-1 items-start gap-3 rounded-md px-2 py-2 text-left focus-ring hover:bg-accent/70 active:bg-accent"
+                className="flex min-w-0 flex-1 items-start gap-3 px-2 py-2 text-left focus-ring"
                 onClick={() => onOpen(row)}
               >
                 <span
                   className={cn(
-                    'mt-1.5 size-2 shrink-0 rounded-full',
-                    unread ? 'bg-primary ring-2 ring-primary/20' : 'bg-transparent'
+                    'mt-[7px] size-1.5 shrink-0 rounded-full',
+                    unread ? 'bg-brand' : 'bg-transparent'
                   )}
                   aria-hidden="true"
                 />
@@ -227,7 +231,7 @@ export function MessageRows({
                     {row.thread && row.thread.message_count > 1 ? (
                       <span
                         aria-label={t('list.threadCount', { count: row.thread.message_count })}
-                        className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                        className="label-mono shrink-0 text-text-muted"
                       >
                         {row.thread.message_count}
                       </span>
@@ -257,7 +261,7 @@ export function MessageRows({
                       {rowLabels.map(label => (
                         <span
                           key={label.id}
-                          className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground"
+                          className="inline-flex items-center gap-1 rounded-sm border border-border-main px-1.5 py-0.5 text-[11px] leading-none text-text-muted"
                         >
                           <LabelDot color={label.color} className="size-2" />
                           {label.name}
@@ -268,12 +272,12 @@ export function MessageRows({
                 </span>
                 <time
                   dateTime={row.created_at}
-                  className="shrink-0 text-xs text-muted-foreground group-focus-within:opacity-0 group-hover:opacity-0"
+                  className="label-mono normal-case! shrink-0 text-text-muted group-focus-within:opacity-0 group-hover:opacity-0"
                 >
                   {formatter.format(new Date(row.created_at))}
                 </time>
               </button>
-              <span className="absolute top-2 right-2 flex gap-0.5 rounded-md bg-background/95 opacity-0 shadow-xs transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+              <span className="absolute top-2 right-2 flex gap-0.5 rounded-md border border-border-main bg-bg-surface opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 {mailbox.access.send && !inTrash && (view.kind !== 'archive' || q) ? (
                   <QuickAction
                     label={t('list.archiveRow', { subject })}
@@ -314,7 +318,7 @@ export function MessageRows({
           >
             {t('list.previous')}
           </Button>
-          <span className="text-sm text-muted-foreground">
+          <span className="label-mono text-text-muted">
             {t('list.page', { page: meta.current_page, total: meta.last_page })}
           </span>
           <Button

@@ -1,24 +1,36 @@
 'use client';
 
 import { useId } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   ArrowLeft,
   Code2,
+  Copy,
   LayoutTemplate,
+  Megaphone,
+  MoreHorizontal,
   Save,
   Send,
   Trash2,
 } from 'lucide-react';
 
+import { PageHeader, PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { ROUTES } from '@/constants/routes';
 import { ErrorAlert } from '@/features/mailbox/components/mail-shared';
+import { BROADCAST_TEMPLATE_PARAM } from '@/features/mailbox/components/broadcasts/broadcast-params';
 import { TemplateVisualEditor } from '@/features/mailbox/components/template-visual-editor';
 import {
   DeleteTemplateDialog,
@@ -26,17 +38,17 @@ import {
   SwitchModeDialog,
   TemplateTestDialog,
 } from '@/features/mailbox/components/templates/template-dialogs';
-import { starterKey } from '@/features/mailbox/components/templates/template-draft';
+import type { LibraryStart } from '@/features/mailbox/components/templates/template-draft';
 import { TemplatePreview } from '@/features/mailbox/components/templates/template-preview';
 import { useTemplateEditor } from '@/features/mailbox/components/templates/use-template-editor';
-import { useMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
 import {
-  MAIL_SUBJECT_MAX_LENGTH,
-  MAIL_TEMPLATE_NAME_MAX_LENGTH,
-} from '@/features/mailbox/schemas';
+  mailOrganizationHref,
+  type MailOrganization,
+} from '@/features/mailbox/hooks/use-mail-organization';
+import { useMailTemplate } from '@/features/mailbox/hooks/use-mail-templates';
+import { MAIL_SUBJECT_MAX_LENGTH, MAIL_TEMPLATE_NAME_MAX_LENGTH } from '@/features/mailbox/schemas';
 import type { MailTemplate } from '@/features/mailbox/types';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
-import { templateStarters } from '@/features/mailbox/utils/template-starters';
 import { useT } from '@/i18n';
 
 /** Placeholder forms shown as examples; they are template syntax, not interface copy. */
@@ -45,13 +57,15 @@ const fallbackExample = '{{first_name|there}}';
 
 export function LoadedTemplateEditor({
   templateId,
+  organization,
   onBack,
 }: {
   templateId: number;
+  organization: MailOrganization;
   onBack: () => void;
 }) {
   const t = useT('mailbox');
-  const template = useMailTemplate(useMailOrganizationId(), templateId);
+  const template = useMailTemplate(organization.id, templateId);
   if (template.isPending) return <Skeleton className="h-96 w-full" aria-hidden="true" />;
   if (template.error || !template.data) {
     return (
@@ -65,7 +79,7 @@ export function LoadedTemplateEditor({
       </div>
     );
   }
-  return <TemplateEditor template={template.data} onBack={onBack} />;
+  return <TemplateEditor template={template.data} organization={organization} onBack={onBack} />;
 }
 
 function BackButton({ onBack }: { onBack: () => void }) {
@@ -75,6 +89,7 @@ function BackButton({ onBack }: { onBack: () => void }) {
       type="button"
       size="sm"
       variant="ghost"
+      className="-ml-2 w-fit text-text-subtle"
       icon={<ArrowLeft className="size-4" />}
       onClick={onBack}
     >
@@ -85,25 +100,78 @@ function BackButton({ onBack }: { onBack: () => void }) {
 
 export function TemplateEditor({
   template,
+  start = null,
+  organization,
   onBack,
   onSaved,
 }: {
   template: MailTemplate | null;
+  /** The library template a new one starts from. */
+  start?: LibraryStart | null;
+  organization: MailOrganization;
   onBack: () => void;
   onSaved?: (templateId: number) => void;
 }) {
   const t = useT('mailbox');
-  const editor = useTemplateEditor({ template, onBack, onSaved });
-  const ids = { name: useId(), subject: useId(), html: useId(), text: useId(), textHint: useId() };
+  const editor = useTemplateEditor({ template, start, onBack, onSaved });
+  const canBroadcast =
+    editor.savedId !== null &&
+    !editor.dirty &&
+    organization.features.broadcasts &&
+    start?.broadcast !== false;
+  const ids = {
+    name: useId(),
+    subject: useId(),
+    html: useId(),
+    text: useId(),
+    textHint: useId(),
+    form: useId(),
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-6">
+      <div className="space-y-2">
         <BackButton onBack={editor.requestBack} />
-        <div className="flex flex-wrap gap-2">
+        <PageHeader
+          title={
+            editor.savedId === null
+              ? (start && editor.draft.name.trim()) || t('templates.new')
+              : editor.saved.name
+          }
+          description={t(
+            editor.savedId === null || editor.dirty
+              ? 'templates.stateUnsaved'
+              : 'templates.stateSaved'
+          )}
+        >
+          {editor.savedId !== null ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={editor.saving}
+                  icon={<MoreHorizontal className="size-4" />}
+                >
+                  {t('templates.more')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {organization.features.api_keys && !editor.dirty ? (
+                  <DropdownMenuItem onSelect={() => void editor.copyApiExample()}>
+                    <Copy className="size-4" aria-hidden="true" />
+                    {t('templates.copyApiExample')}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem variant="destructive" onSelect={() => editor.setDeleting(true)}>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  {t('templates.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={editor.saving}
             icon={<Send className="size-4" />}
@@ -111,44 +179,38 @@ export function TemplateEditor({
           >
             {t('templates.test')}
           </Button>
-          {editor.savedId !== null ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={editor.saving}
-              icon={<Trash2 className="size-4" />}
-              onClick={() => editor.setDeleting(true)}
-            >
-              {t('templates.delete')}
+          {canBroadcast ? (
+            <Button asChild variant="outline" icon={<Megaphone className="size-4" />}>
+              <Link
+                href={`${mailOrganizationHref(ROUTES.CONSOLE.MAIL_BROADCASTS, organization.id)}&${BROADCAST_TEMPLATE_PARAM}=${editor.savedId}`}
+              >
+                {t('templates.useInBroadcast')}
+              </Link>
             </Button>
           ) : null}
-        </div>
+          <Button
+            type="submit"
+            form={ids.form}
+            loading={editor.saving}
+            disabled={!editor.dirty && editor.savedId !== null}
+            icon={<Save className="size-4" />}
+          >
+            {t('templates.save')}
+          </Button>
+        </PageHeader>
       </div>
-
-      {editor.savedId === null ? (
-        <div
-          role="group"
-          aria-label={t('templates.startFrom')}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-sm text-muted-foreground">{t('templates.startFrom')}</span>
-          {templateStarters.map(starter => (
-            <Button
-              key={starter}
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => editor.applyStarter(starter)}
-            >
-              {t(starterKey[starter])}
-            </Button>
-          ))}
-        </div>
+      {editor.errorKey ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertDescription>{t(editor.errorKey)}</AlertDescription>
+        </Alert>
+      ) : null}
+      {start && editor.savedId === null ? (
+        <PageNote>{t('templates.startedFrom', { name: start.name })}</PageNote>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form onSubmit={editor.submit} className="min-w-0 space-y-4">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+        <form id={ids.form} onSubmit={editor.submit} className="min-w-0 space-y-5">
           <div className="space-y-2">
             <Label htmlFor={ids.name}>{t('templates.name')}</Label>
             <Input
@@ -174,12 +236,13 @@ export function TemplateEditor({
           <div
             role="group"
             aria-label={t('templates.visual.mode')}
-            className="inline-flex rounded-md border p-0.5"
+            className="inline-flex divide-x divide-border-main overflow-hidden rounded-md border border-border-main"
           >
             <Button
               type="button"
               size="xs"
-              variant={editor.visual ? 'secondary' : 'ghost'}
+              variant={editor.visual ? 'default' : 'ghost'}
+              className="rounded-none"
               aria-pressed={editor.visual}
               icon={<LayoutTemplate className="size-3.5" />}
               disabled={editor.saving}
@@ -190,7 +253,8 @@ export function TemplateEditor({
             <Button
               type="button"
               size="xs"
-              variant={editor.visual ? 'ghost' : 'secondary'}
+              variant={editor.visual ? 'ghost' : 'default'}
+              className="rounded-none"
               aria-pressed={!editor.visual}
               icon={<Code2 className="size-3.5" />}
               disabled={editor.saving}
@@ -240,7 +304,7 @@ export function TemplateEditor({
             </>
           )}
 
-          <section className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
+          <section className="space-y-2 border-t border-border-main pt-5 text-[13px] leading-[19px]">
             <h3 className="font-medium">{t('templates.syntaxTitle')}</h3>
             <p>
               <code className="font-mono text-xs">{valueExample}</code> {t('templates.syntaxValue')}
@@ -258,36 +322,16 @@ export function TemplateEditor({
             disabled={editor.saving}
             onChange={samples => editor.update({ samples })}
           />
-
-          {editor.errorKey ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertDescription>{t(editor.errorKey)}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              loading={editor.saving}
-              disabled={!editor.dirty && editor.savedId !== null}
-              icon={<Save className="size-4" />}
-            >
-              {t('templates.save')}
-            </Button>
-          </div>
         </form>
 
-        <TemplatePreview
-          rendered={editor.rendered}
-          tab={editor.tab}
-          onTabChange={editor.setTab}
-        />
+        <TemplatePreview rendered={editor.rendered} tab={editor.tab} onTabChange={editor.setTab} />
       </div>
 
       {editor.testing ? (
         <TemplateTestDialog
           templateId={editor.savedId}
           unsaved={editor.dirty && editor.savedId !== null}
+          canManage={organization.canManage}
           onClose={() => editor.setTesting(false)}
         />
       ) : null}
@@ -295,9 +339,12 @@ export function TemplateEditor({
         <DiscardChangesDialog
           onConfirm={() => {
             editor.setDiscarding(false);
-            onBack();
+            editor.leave(onBack);
           }}
-          onClose={() => editor.setDiscarding(false)}
+          onClose={() => {
+            editor.setDiscarding(false);
+            editor.stay();
+          }}
         />
       ) : null}
       {editor.switching ? (
@@ -337,8 +384,8 @@ function SampleValues({
   const baseId = useId();
   if (!variables) return null;
   return (
-    <fieldset className="space-y-2" aria-describedby={hintId}>
-      <legend className="text-sm font-medium">{t('templates.samples')}</legend>
+    <fieldset className="space-y-2 border-t border-border-main pt-5" aria-describedby={hintId}>
+      <legend className="float-left w-full text-sm font-medium">{t('templates.samples')}</legend>
       <p id={hintId} className="text-xs text-muted-foreground">
         {t('templates.samplesHint')}
       </p>

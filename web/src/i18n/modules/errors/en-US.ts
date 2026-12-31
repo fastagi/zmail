@@ -1,6 +1,8 @@
 // Errors translations - English (US)
 const messages = {
   notFound: 'Page not found',
+  notFoundDescription: 'The link may be mistyped, or the page has moved.',
+  backHome: 'Back to home',
   serverError: 'Server error',
   networkError: 'Network error, please check your connection',
   rateLimited: 'Too many attempts, please try again later',

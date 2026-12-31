@@ -466,7 +466,7 @@ function AccountHistory({
   const [pages, setPages] = useState(1);
   return (
     <section aria-label={t('platformAccounts.history.title')} className="space-y-3 border-t pt-4">
-      <h3 className="text-sm font-semibold">{t('platformAccounts.history.title')}</h3>
+      <h3 className="text-sm font-medium">{t('platformAccounts.history.title')}</h3>
       <ol className="space-y-3">
         {Array.from({ length: pages }, (_, index) => (
           <HistoryPage

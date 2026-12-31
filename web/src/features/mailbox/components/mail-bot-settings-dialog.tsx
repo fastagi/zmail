@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Bot, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -27,6 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   MAIL_BOT_FILTER_MODES,
   type MailBotFilterMode,
@@ -39,6 +39,15 @@ import {
   useTestMailBotSettings,
 } from '@/features/mailbox/hooks/use-ai-copilot';
 import { useT } from '@/i18n';
+
+/** The viewer's IANA time zone, when the browser reports one. */
+function viewerZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Feishu & Secretary Bot configuration dialog (`GET/PUT /api/mail-bot-settings` +
@@ -92,7 +101,8 @@ export function MailBotSettingsDialog({
     setDndEnabled(data.dnd_enabled);
     setDndStart(data.dnd_start);
     setDndEnd(data.dnd_end);
-    setTimezone(data.timezone);
+    // Until settings are first saved, the stored zone is only the server default: use the viewer's.
+    setTimezone(data.updated_at ? data.timezone : (viewerZone() ?? data.timezone));
     setMorningBriefTime(data.morning_brief_time);
     setEveningBriefTime(data.evening_brief_time);
   }, [open, settingsQuery.data]);
@@ -157,9 +167,9 @@ export function MailBotSettingsDialog({
         <DialogBody className="space-y-4 py-1">
           {settingsQuery.isPending && !current ? (
             <div className="space-y-3">
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-44 w-full rounded-xl" />
-              <Skeleton className="h-40 w-full rounded-xl" />
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-44 w-full rounded-lg" />
+              <Skeleton className="h-40 w-full rounded-lg" />
             </div>
           ) : settingsQuery.isError && !current ? (
             <ErrorAlert
@@ -169,31 +179,25 @@ export function MailBotSettingsDialog({
             />
           ) : (
             <>
-              <div className="flex items-start justify-between gap-4 rounded-xl border border-border-main bg-bg-surface p-3.5">
+              <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <Label htmlFor={`${idPrefix}-enabled`} className="text-sm font-medium">
                     {t('botSettings.enabledLabel')}
                   </Label>
                   <p className="text-xs text-text-muted">{t('botSettings.enabledHint')}</p>
                 </div>
-                <Switch
-                  id={`${idPrefix}-enabled`}
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                />
+                <Switch id={`${idPrefix}-enabled`} checked={enabled} onCheckedChange={setEnabled} />
               </div>
 
-              <div className="space-y-3 rounded-xl border border-border-subtle p-3.5">
+              <div className="space-y-3 border-t border-border-main pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold tracking-wide text-text-main uppercase">
-                    {t('botSettings.feishuSection')}
-                  </p>
+                  <p className="label-mono text-text-muted">{t('botSettings.feishuSection')}</p>
                   {current?.feishu_webhook_configured && !clearFeishuWebhook ? (
-                    <Badge variant="secondary" className="text-[11px]">
+                    <StatusDot tone="good">
                       {t('botSettings.webhookConfigured', {
                         masked: current.feishu_webhook_masked || '••••',
                       })}
-                    </Badge>
+                    </StatusDot>
                   ) : null}
                 </div>
 
@@ -223,7 +227,10 @@ export function MailBotSettingsDialog({
                       checked={clearFeishuWebhook}
                       onCheckedChange={checked => setClearFeishuWebhook(checked === true)}
                     />
-                    <Label htmlFor={`${idPrefix}-clear-webhook`} className="text-xs text-text-muted">
+                    <Label
+                      htmlFor={`${idPrefix}-clear-webhook`}
+                      className="text-xs text-text-muted"
+                    >
                       {t('botSettings.clearWebhook')}
                     </Label>
                   </div>
@@ -272,10 +279,8 @@ export function MailBotSettingsDialog({
                 </div>
               </div>
 
-              <div className="space-y-3 rounded-xl border border-border-subtle p-3.5">
-                <p className="text-xs font-semibold tracking-wide text-text-main uppercase">
-                  {t('botSettings.scheduleSection')}
-                </p>
+              <div className="space-y-3 border-t border-border-main pt-4">
+                <p className="label-mono text-text-muted">{t('botSettings.scheduleSection')}</p>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
@@ -360,11 +365,11 @@ export function MailBotSettingsDialog({
                       {t('botSettings.whatsappLabel')}
                     </Label>
                     {current?.has_whatsapp_webhook && !clearWhatsappWebhook ? (
-                      <Badge variant="secondary" className="text-[11px]">
+                      <StatusDot tone="good">
                         {t('botSettings.webhookConfigured', {
                           masked: current.whatsapp_webhook_masked || '••••',
                         })}
-                      </Badge>
+                      </StatusDot>
                     ) : null}
                   </div>
                   <Input
@@ -413,12 +418,7 @@ export function MailBotSettingsDialog({
             {testMutation.isPending ? t('botSettings.sendingTest') : t('botSettings.sendTest')}
           </Button>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
               {t('actions.cancel')}
             </Button>
             <Button

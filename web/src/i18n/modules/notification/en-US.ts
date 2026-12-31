@@ -21,8 +21,6 @@ const messages = {
   readError: 'The notification read state could not be updated.',
   markAllError: 'Notifications could not be marked as read.',
   push: {
-    sectionTitle: 'Notifications',
-    sectionDescription: 'Choose how Zmail tells you about new mail.',
     deviceTitle: 'New-mail alerts on this device',
     deviceDescription:
       'Show a system notification on this device when new mail arrives, even when Zmail is in the background.',

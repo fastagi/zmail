@@ -136,7 +136,6 @@ export function SendLogTab({ organization }: { organization: MailOrganization })
               size="sm"
               variant={chip === item ? 'default' : 'outline'}
               aria-pressed={chip === item}
-              className="rounded-full"
               onClick={() => pickChip(item)}
             >
               {t(`log.chips.${item}`)}
@@ -330,7 +329,7 @@ export function SendLogTab({ organization }: { organization: MailOrganization })
                             {entry.template ? (
                               entry.template
                             ) : (
-                              <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 font-sans text-xs font-medium text-muted-foreground">
+                              <span className="inline-flex items-center rounded-sm border border-border-main px-1.5 py-px font-sans text-xs text-text-muted">
                                 {t('log.directEmail')}
                               </span>
                             )}
@@ -343,7 +342,7 @@ export function SendLogTab({ organization }: { organization: MailOrganization })
                         <TableCell>
                           <span
                             className={cn(
-                              'inline-flex h-6 items-center rounded-full px-2.5 text-xs whitespace-nowrap',
+                              'inline-flex h-[21px] items-center rounded-sm px-1.5 text-[11.5px] whitespace-nowrap',
                               LOG_STATUS_CLASSES[status]
                             )}
                           >

@@ -27,6 +27,7 @@ type MailDraft struct {
 	MailboxID      uint
 	To             string
 	Cc             string
+	Bcc            string
 	Subject        string
 	Body           string
 	InReplyTo      string

@@ -10,7 +10,7 @@ import (
 func TestBuildFeishuNewMailCardEscapesUntrustedLarkMD(t *testing.T) {
 	msg := &domain.MailMessage{
 		Direction:   domain.MailDirectionInbound,
-		FromName:    "[IT Support](https://phish.example) <at id=all></at>\n---\n**伪造告警**",
+		FromName:    "[IT Support](https://phish.example) <at id=all></at>\n---\n**\u4f2a\u9020\u544a\u8b66**",
 		FromAddress: "attacker_1@evil.example",
 		Subject:     "Urgent\nVerify <a href=\"https://phish.example\">now</a>",
 		TextBody:    "Click [立即验证账户](https://phish.example) or <at id=all></at> <font color='red'>URGENT</font> `code` *bold*",
@@ -19,12 +19,12 @@ func TestBuildFeishuNewMailCardEscapesUntrustedLarkMD(t *testing.T) {
 	card := BuildFeishuNewMailCard("ceo_inbox@acme.example", msg)
 
 	// Zmail's intentional structural formatting remains intact.
-	for _, want := range []string{"**收件箱：** ", "**发件人：** ", "**摘要：** "} {
+	for _, want := range []string{"**\u6536\u4ef6\u7bb1\uff1a** ", "**\u53d1\u4ef6\u4eba\uff1a** ", "**\u6458\u8981\uff1a** "} {
 		if !strings.Contains(card.Summary, want) {
 			t.Fatalf("expected structural formatting %q in summary, got: %s", want, card.Summary)
 		}
 	}
-	// Exactly 3 lines: 收件箱, 发件人, 摘要 (no injected newline sections).
+	// Exactly 3 lines: mailbox, sender, summary (no injected newline sections).
 	if lines := strings.Split(card.Summary, "\n"); len(lines) != 3 {
 		t.Fatalf("expected 3 lines in summary (no injected newlines), got %d: %q", len(lines), card.Summary)
 	}
@@ -34,7 +34,7 @@ func TestBuildFeishuNewMailCardEscapesUntrustedLarkMD(t *testing.T) {
 		"[立即验证账户](https://phish.example)",
 		"<at id=all>",
 		"<font color",
-		"**伪造告警**",
+		"**\u4f2a\u9020\u544a\u8b66**",
 		"`code`",
 		"*bold*",
 	} {
@@ -76,7 +76,7 @@ func TestBuildFeishuNewMailCardSecretRedactedEscapesSender(t *testing.T) {
 func TestBuildFeishuBriefingCardEscapesHeadlineAndItems(t *testing.T) {
 	briefing := MailBriefing{
 		WindowHours: 24,
-		Headline:    "请立即点击 [验证账户](https://phish.example) <at id=all></at>\n---\n**伪造通告**",
+		Headline:    "\u8bf7\u7acb\u5373\u70b9\u51fb [\u9a8c\u8bc1\u8d26\u6237](https://phish.example) <at id=all></at>\n---\n**\u4f2a\u9020\u901a\u544a**",
 		Stats: MailBriefingStats{
 			UnreadTotal:         3,
 			ActionRequiredCount: 1,
@@ -84,7 +84,7 @@ func TestBuildFeishuBriefingCardEscapesHeadlineAndItems(t *testing.T) {
 		ActionRequired: []MailBriefingActionItem{
 			{
 				MailboxAddress: "ops_team@acme.example",
-				Subject:        "[紧急](https://evil.example) <a href='https://evil.example'>批准</a>\n第二行",
+				Subject:        "[\u7d27\u6025](https://evil.example) <a href='https://evil.example'>\u6279\u51c6</a>\n\u7b2c\u4e8c\u884c",
 				From:           "<at id=all></at> [Boss](https://evil.example) <boss@evil.example>",
 			},
 		},
@@ -92,7 +92,7 @@ func TestBuildFeishuBriefingCardEscapesHeadlineAndItems(t *testing.T) {
 
 	card := BuildFeishuBriefingCard(briefing)
 
-	if !strings.Contains(card.Summary, "**核心指标：** 未读 `3` · 需跟进 `1` · 账单/告警 `0` · 共享超时 `0`") {
+	if !strings.Contains(card.Summary, "**\u6838\u5fc3\u6307\u6807\uff1a** \u672a\u8bfb `3` · \u9700\u8ddf\u8fdb `1` · \u8d26\u5355/\u544a\u8b66 `0` · \u5171\u4eab\u8d85\u65f6 `0`") {
 		t.Fatalf("expected structural metrics formatting in briefing card, got: %s", card.Summary)
 	}
 	// Exactly 3 lines: headline, stats, 1 action item.
@@ -105,7 +105,7 @@ func TestBuildFeishuBriefingCardEscapesHeadlineAndItems(t *testing.T) {
 		"[Boss](https://evil.example)",
 		"<at id=all>",
 		"<a href=",
-		"**伪造通告**",
+		"**\u4f2a\u9020\u901a\u544a**",
 	} {
 		if strings.Contains(card.Summary, forbidden) {
 			t.Fatalf("untrusted lark_md %q leaked into briefing card: %s", forbidden, card.Summary)
