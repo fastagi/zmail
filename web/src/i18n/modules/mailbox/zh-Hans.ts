@@ -569,7 +569,7 @@ const messages = {
     discard: '丢弃草稿',
     discarded: '草稿已丢弃',
     attach: '添加附件',
-    attachHint: '最多 10 个文件，合计不超过 4 MB。',
+    attachHint: '最多 10 个文件，合计不超过 25 MB。',
     removeAttachment: '移除 {name}',
     replySubject: 'Re: {subject}',
     forwardSubject: 'Fwd: {subject}',
@@ -579,6 +579,7 @@ const messages = {
     templateNone: '不使用，自己写',
     templateHint: '变量留空时，使用模板中写好的默认值。',
     sending: '正在发送…',
+    sendingProgress: '正在上传附件… {percent}%',
     undo: '撤销',
     notSent: '未发出，邮件已保留为草稿。',
     openDraft: '打开',
@@ -2589,11 +2590,13 @@ const messages = {
     noteNotFound: '这条备注已被删除。',
     noteLimitReached: '这个会话已有 200 条备注，删除一条后才能再添加。',
     templateVariablesMissing: '模板中有变量既没有值也没有默认值。请填写后重新发送。',
-    attachmentsInvalid: '最多添加 10 个非空文件，合计不超过 4 MB。',
+    attachmentsInvalid: '最多添加 10 个非空文件，合计不超过 25 MB。',
     addressInvalid:
       '请使用 1 到 64 个小写字母和数字。中间可以有点、下划线和连字符，但不能连续出现。',
     addressReserved: '这个地址保留给邮件管理员使用，请换一个。',
     addressTaken: '这个地址正在使用或曾被使用过，请换一个。',
+    messageTooLarge:
+      '邮件没有发出：加上附件后，它超过了本服务器邮件服务商允许的大小。它已保存在“已发送”中并标记为发送失败。请移除或压缩附件后重新发送。',
     deliveryFailed:
       '邮件没有送达：邮件服务商没有接受这封邮件。它已保存在“已发送”中并标记为发送失败。再次发送可能导致对方收到重复邮件。',
     generic: '邮箱请求未能完成。',

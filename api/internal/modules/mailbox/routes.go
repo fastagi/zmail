@@ -184,8 +184,8 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 
 		auth.GET("/mailboxes/:mailbox_id/messages", h.ListMessages).
 			Name("mailboxes.messages.index").WhereNumber("mailbox_id")
-		auth.POST("/mailboxes/:mailbox_id/messages", h.SendMessage).
-			Name("mailboxes.messages.store").WhereNumber("mailbox_id")
+		h.allowLargeBody(auth.POST("/mailboxes/:mailbox_id/messages", h.SendMessage).
+			Name("mailboxes.messages.store").WhereNumber("mailbox_id"), maxSendBodyBytes)
 		auth.GET("/mailboxes/:mailbox_id/messages/:message_id", h.GetMessage).
 			Name("mailboxes.messages.show").WhereNumber("mailbox_id").WhereNumber("message_id")
 		auth.POST("/mailboxes/:mailbox_id/messages/:message_id/reveal", h.RevealMessage).
@@ -242,8 +242,8 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 		// A member's keys work in an organization only while it grants the member API keys.
 		key.Use(requireFeature(domain.MemberFeatureAPIKeys))
 
-		key.POST("/outbound-mail-messages", h.SendOutbound).
-			Name("outbound_mail_messages.store").Middleware(apikey.RequireScopes(ScopeMailSend))
+		h.allowLargeBody(key.POST("/outbound-mail-messages", h.SendOutbound).
+			Name("outbound_mail_messages.store").Middleware(apikey.RequireScopes(ScopeMailSend)), maxSendBodyBytes)
 		key.GET("/outbound-mail-messages/:message_id", h.GetOutbound).
 			Name("outbound_mail_messages.show").WhereNumber("message_id").
 			Middleware(apikey.RequireScopes(ScopeMailRead))
@@ -261,8 +261,12 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 			Middleware(requireFeature(domain.MemberFeatureTemplates), apikey.RequireScopes(apikey.ScopeTemplatesCreate))
 	})
 
-	r.POST("/cloudflare-connections/:connection_id/inbound-mail-messages", h.ReceiveInbound).Name("cloudflare_connections.inbound.store")
-	r.POST("/inbound-mail-messages", h.ReceiveInbound).Name("inbound_mail_messages.store")
+	// The body is read before the signature can be checked, so the byte budget is what bounds
+	// memory here.
+	h.allowInboundBody(r.POST("/cloudflare-connections/:connection_id/inbound-mail-messages", h.ReceiveInbound).
+		Name("cloudflare_connections.inbound.store"))
+	h.allowInboundBody(r.POST("/inbound-mail-messages", h.ReceiveInbound).
+		Name("inbound_mail_messages.store"))
 	r.POST("/mail-delivery-events", h.ReceiveDeliveryEvent).Name("mail_delivery_events.store")
 	r.POST("/mail-delivery-events/ses", h.ReceiveSESDeliveryEvent).Name("mail_delivery_events.ses.store")
 	// Provider notifications are authenticated by the provider's own proof (a Google-signed token,
@@ -271,4 +275,35 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 		Middleware(middleware.BodyLimit(maxExternalMailPushBodyBytes))
 	r.POST("/external-mail-notifications/outlook", h.ReceiveOutlookPush).Name("external_mail_notifications.outlook.store").
 		Middleware(middleware.BodyLimit(maxExternalMailPushBodyBytes))
+}
+
+// allowInboundBody lets an inbound delivery route read a whole message. The handler admits the
+// body itself (middleware.AdmitLargeBody) once the delivery passed the checks that need no body,
+// and the bytes are charged to the inbound budget, never to the one sends use.
+func (h *Handler) allowInboundBody(route *router.Route) {
+	middleware.DefaultLargeBodyRoutes.AllowDeferred(route.Method(), route.Path(), maxInboundBodyBytes, h.inboundBodyBudget())
+}
+
+// inboundBodyBudget is the handler's budget for inbound deliveries, created on first use for a
+// handler built without one.
+func (h *Handler) inboundBodyBudget() *middleware.BodyBudget {
+	if h.inboundBodies == nil {
+		h.inboundBodies = newInboundBodyBudget(nil)
+	}
+	return h.inboundBodies
+}
+
+// allowLargeBody lets a send route read up to maxBytes, whatever the global body limit is,
+// charged to the process-wide budget for large send bodies.
+func (h *Handler) allowLargeBody(route *router.Route, maxBytes int64) {
+	middleware.DefaultLargeBodyRoutes.Allow(route.Method(), route.Path(), maxBytes, h.largeBodyBudget())
+}
+
+// largeBodyBudget is the handler's budget for large bodies, created on first use for a handler
+// built without one.
+func (h *Handler) largeBodyBudget() *middleware.BodyBudget {
+	if h.largeBodies == nil {
+		h.largeBodies = newLargeBodyBudget(nil)
+	}
+	return h.largeBodies
 }

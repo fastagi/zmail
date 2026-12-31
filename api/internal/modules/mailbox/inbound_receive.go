@@ -12,6 +12,23 @@ import (
 
 // ReceiveInbound verifies and stores one delivery from the mail edge. A repeated delivery of
 // the same message to the same mailbox returns the stored message with created=false.
+// CheckInboundDelivery refuses a delivery by what needs no body: inbound mail is off, the
+// signature header is missing, malformed or stale, or the recipient header cannot be an address.
+// A delivery through an organization's own connection is checked against that connection in
+// ReceiveInbound; here it must only name one. Passing proves nothing about the sender.
+func (s *service) CheckInboundDelivery(_ context.Context, delivery InboundDelivery) error {
+	if delivery.ConnectionID == "" && s.settings.InboundSecret == "" {
+		return ErrMailInboundDisabled
+	}
+	if _, _, ok := parseInboundSignature(delivery.Signature, s.now(), s.settings.InboundTolerance); !ok {
+		return ErrMailInboundSignature
+	}
+	if !inboundRecipientPlausible(delivery.Recipient) {
+		return ErrMailInboundSignature
+	}
+	return nil
+}
+
 func (s *service) ReceiveInbound(ctx context.Context, delivery InboundDelivery) (*domain.MailMessage, bool, error) {
 	secret := s.settings.InboundSecret
 	var conn *CloudflareConnection

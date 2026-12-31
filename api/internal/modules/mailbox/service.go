@@ -27,8 +27,10 @@ import (
 )
 
 const (
-	// MaxInboundBytes bounds one raw inbound message accepted from the mail edge.
-	MaxInboundBytes = 5 * 1024 * 1024
+	// MaxInboundBytes bounds one raw inbound message accepted from the mail edge. It carries
+	// domain.MaxMailAttachmentBytes of files after base64 (34.3 MiB) with bodies and headers, and
+	// equals domain.MailClientMaxSourceBytes, so every stored source can be served to a mail app.
+	MaxInboundBytes = 40 * 1024 * 1024
 
 	sendLimitWindow       = 24 * time.Hour
 	deliveryRecordTimeout = 5 * time.Second
@@ -526,6 +528,16 @@ func (s *service) checkSendingHealth(ctx context.Context, organizationID uint) e
 	return ErrMailSendingPaused
 }
 
+// LargeBodyBudgetBytes is the configured budget for large send request bodies.
+func (s *service) LargeBodyBudgetBytes() int64 {
+	return s.settings.LargeBodyBudgetBytes
+}
+
+// InboundBodyBudgetBytes is the configured budget for inbound deliveries, apart from sends.
+func (s *service) InboundBodyBudgetBytes() int64 {
+	return s.settings.InboundBodyBudgetBytes
+}
+
 func (s *service) InboundEnabled() bool {
 	return s.settings.InboundSecret != ""
 }
@@ -832,6 +844,8 @@ func (s *service) send(ctx context.Context, mailbox *domain.Mailbox, input SendI
 	if err != nil {
 		return nil, false, err
 	}
+	// The decoded files now live on the message; the base64 copies are as large again and can go.
+	input.Attachments = nil
 	message.TemplateID = templateID
 	message.SendLane = domain.SendLanePersonal
 	if !queueAtLimit {
@@ -1167,6 +1181,9 @@ func replayOutbound(mailbox *domain.Mailbox, existing *domain.MailMessage, finge
 		if code == failureNotConfigured {
 			return existing, ErrMailSenderNotConfigured
 		}
+		if code == mailtransport.FailureMessageTooLarge {
+			return existing, ErrMailMessageTooLarge
+		}
 		return existing, fmt.Errorf("%w: %s", ErrMailDeliveryFailed, code)
 	default:
 		return nil, ErrMailSendInProgress
@@ -1176,6 +1193,9 @@ func replayOutbound(mailbox *domain.Mailbox, existing *domain.MailMessage, finge
 func classifySendError(err error) (string, error) {
 	if errors.Is(err, mailtransport.ErrNotConfigured) {
 		return failureNotConfigured, ErrMailSenderNotConfigured
+	}
+	if mailtransport.IsTooLarge(err) {
+		return mailtransport.FailureMessageTooLarge, ErrMailMessageTooLarge
 	}
 	var transportErr *mailtransport.Error
 	if errors.As(err, &transportErr) && transportErr.Code != "" {

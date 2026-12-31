@@ -579,7 +579,7 @@ const messages = {
     discard: 'Discard draft',
     discarded: 'Draft discarded',
     attach: 'Attach files',
-    attachHint: 'Up to 10 files, 4 MB in total.',
+    attachHint: 'Up to 10 files, 25 MB in total.',
     removeAttachment: 'Remove {name}',
     replySubject: 'Re: {subject}',
     forwardSubject: 'Fwd: {subject}',
@@ -589,6 +589,7 @@ const messages = {
     templateNone: 'None, write the message',
     templateHint: 'An empty variable uses the fallback written in the template.',
     sending: 'Sending…',
+    sendingProgress: 'Uploading attachments… {percent}%',
     undo: 'Undo',
     notSent: 'Not sent. Your message is kept as a draft.',
     openDraft: 'Open',
@@ -2700,11 +2701,13 @@ const messages = {
     noteLimitReached: 'This conversation already has 200 notes. Delete one to add another.',
     templateVariablesMissing:
       'Some variables of the template have no value and no fallback. Fill them in and send again.',
-    attachmentsInvalid: 'Attach at most 10 non-empty files, 4 MB in total.',
+    attachmentsInvalid: 'Attach at most 10 non-empty files, 25 MB in total.',
     addressInvalid:
       'Use 1 to 64 lowercase letters and digits. Dots, underscores, and hyphens are allowed inside, one at a time.',
     addressReserved: 'This address is reserved for the mail administrator. Choose another one.',
     addressTaken: 'This address is already in use or was used before. Choose another one.',
+    messageTooLarge:
+      'The message was NOT sent: with its attachments it is larger than the mail provider of this server accepts. It is kept in Sent as failed. Remove or shrink files and send again.',
     deliveryFailed:
       'The message was NOT delivered: the mail provider did not accept it. It is kept in Sent as failed. Sending again may deliver a duplicate.',
     generic: 'The mailbox request could not be completed.',

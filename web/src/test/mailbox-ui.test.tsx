@@ -1154,7 +1154,7 @@ describe('mailbox workspace', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
 
     expect(
-      await within(dialog).findByText('Attach at most 10 non-empty files, 4 MB in total.')
+      await within(dialog).findByText('Attach at most 10 non-empty files, 25 MB in total.')
     ).toBeInTheDocument();
     expect(state.send.mutateAsync).not.toHaveBeenCalled();
   });

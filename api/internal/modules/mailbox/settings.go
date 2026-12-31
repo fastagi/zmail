@@ -58,6 +58,11 @@ type Settings struct {
 	DNSResolvers []string
 	// MaxMailboxes bounds the mailboxes one organization may own; 0 takes the default.
 	MaxMailboxes int
+	// LargeBodyBudgetBytes bounds the large request bodies the send and inbound routes hold at
+	// once; 0 takes the default.
+	LargeBodyBudgetBytes int64
+	// InboundBodyBudgetBytes bounds the inbound deliveries held at once, apart from sends.
+	InboundBodyBudgetBytes int64
 	// TransactionalEnabled accepts transactional messages; SecretEncryptionKey must be set too.
 	TransactionalEnabled bool
 	// SecretEncryptionKey encrypts queued transactional content and keys idempotency fingerprints.
@@ -123,6 +128,8 @@ func SettingsFromConfig(cfg *config.Config) Settings {
 	settings.PublicMaxRecipients = resolved.PublicMaxRecipients
 	settings.Provider = resolved.Provider
 	settings.InboundSecret = resolved.InboundSecret
+	settings.LargeBodyBudgetBytes = int64(resolved.LargeBodyBudgetMB) << 20
+	settings.InboundBodyBudgetBytes = int64(resolved.InboundBodyBudgetMB) << 20
 	settings.SESSNSTopicARN = resolved.SESSNSTopicARN
 	settings.PublicURL = resolved.PublicURL
 	settings.CustomDomainsEnabled = resolved.CustomDomainsEnabled

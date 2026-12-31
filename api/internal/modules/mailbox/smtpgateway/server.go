@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emersion/go-smtp"
+	"golang.org/x/sync/semaphore"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/ratelimit"
@@ -37,6 +38,11 @@ const (
 	storeTimeout = 90 * time.Second
 	// maxRcptCommands bounds the RCPT commands of one message, repeats included.
 	maxRcptCommands = 200
+	// DefaultDataBudgetBytes bounds the message bodies all sessions read and send at once. A
+	// message counts for the SIZE its MAIL command declared, or the largest size without one.
+	DefaultDataBudgetBytes = 256 << 20
+	// dataBudgetWait is how long a DATA command waits for its share before a 451.
+	dataBudgetWait = 30 * time.Second
 )
 
 // Config tunes the gateway; zero fields take the defaults.
@@ -55,6 +61,8 @@ type Config struct {
 	// Limiter, when set, is the sign-in limiter shared with the IMAP gateway; Limits is then unused.
 	Limiter *mailclientauth.Limiter
 	Now     func() time.Time
+	// DataBudgetBytes bounds the message bodies held at once across all sessions.
+	DataBudgetBytes int64
 }
 
 func (c Config) withDefaults() Config {
@@ -69,6 +77,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.MaxPerIP <= 0 {
 		c.MaxPerIP = DefaultMaxPerIP
+	}
+	if c.DataBudgetBytes < domain.MailClientMaxSubmissionBytes {
+		c.DataBudgetBytes = DefaultDataBudgetBytes
 	}
 	if c.FailureDelay < 0 {
 		c.FailureDelay = 0
@@ -98,6 +109,8 @@ type Server struct {
 	tls      *tls.Config
 	registry *registry
 	smtp     *smtp.Server
+	// dataBudget holds the bytes of the message bodies in flight (Config.DataBudgetBytes).
+	dataBudget *semaphore.Weighted
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -116,8 +129,9 @@ func NewServer(store domain.MailSubmissionStore, tlsConfig *tls.Config, cfg Conf
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Server{
 		store: store, cfg: cfg, logger: logger, tls: tlsConfig,
-		registry: newRegistry(cfg.MaxConnections, cfg.MaxPerUser, cfg.MaxPerIP),
-		ctx:      ctx, cancel: cancel,
+		registry:   newRegistry(cfg.MaxConnections, cfg.MaxPerUser, cfg.MaxPerIP),
+		dataBudget: semaphore.NewWeighted(cfg.DataBudgetBytes),
+		ctx:        ctx, cancel: cancel,
 	}
 	server := smtp.NewServer(backend{server: s})
 	server.Domain = cfg.Domain
@@ -207,6 +221,21 @@ func (s *Server) Closing() bool {
 func (s *Server) Connections() int { return s.registry.count() }
 
 // storeContext bounds one store call and ends with the server.
+// reserveData takes a message's share of the data budget and returns the func that gives it
+// back, or false when the share did not come free in time.
+func (s *Server) reserveData(declared int64) (func(), bool) {
+	weight := declared
+	if weight <= 0 || weight > domain.MailClientMaxSubmissionBytes {
+		weight = domain.MailClientMaxSubmissionBytes
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, dataBudgetWait)
+	defer cancel()
+	if err := s.dataBudget.Acquire(ctx, weight); err != nil {
+		return nil, false
+	}
+	return func() { s.dataBudget.Release(weight) }, true
+}
+
 func (s *Server) storeContext() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(s.ctx, storeTimeout)
 }

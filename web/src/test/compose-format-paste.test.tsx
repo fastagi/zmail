@@ -290,10 +290,10 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
     fireEvent.paste(body, { clipboardData: { files: [huge], items: [] } });
     expect(within(dialog).queryByText('huge.png')).toBeNull();
     expect(state.toast.error).toHaveBeenCalledWith(
-      'Attach at most 10 non-empty files, 4 MB in total.'
+      'Attach at most 10 non-empty files, 25 MB in total.'
     );
     expect(
-      within(dialog).getByText('Attach at most 10 non-empty files, 4 MB in total.')
+      within(dialog).getByText('Attach at most 10 non-empty files, 25 MB in total.')
     ).toBeInTheDocument();
 
     // Dropping more than MAIL_MAX_ATTACHMENTS files is also rejected.
@@ -307,7 +307,7 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
     });
     expect(within(dialog).queryByText('file-1.txt')).toBeNull();
     expect(state.toast.error).toHaveBeenCalledWith(
-      'Attach at most 10 non-empty files, 4 MB in total.'
+      'Attach at most 10 non-empty files, 25 MB in total.'
     );
   });
 });

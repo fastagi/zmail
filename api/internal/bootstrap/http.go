@@ -240,7 +240,11 @@ func applyGlobalMiddleware(r *gin.Engine, cfg *config.Config, stores *ratelimit.
 	cfg = effectiveHTTPConfig(cfg)
 
 	r.Use(infraMiddleware.Helmet())
-	r.Use(infraMiddleware.BodyLimit(bodyLimitBytes(cfg)))
+	// Routes that carry whole mail messages are registered with their own, larger limit.
+	r.Use(infraMiddleware.BodyLimitWithConfig(infraMiddleware.BodyLimitConfig{
+		MaxSize:     bodyLimitBytes(cfg),
+		LargeRoutes: infraMiddleware.DefaultLargeBodyRoutes,
+	}))
 	r.Use(infraMiddleware.Timeout(requestTimeout(cfg)))
 
 	r.Use(cors.New(corsMiddlewareConfig(cfg)))

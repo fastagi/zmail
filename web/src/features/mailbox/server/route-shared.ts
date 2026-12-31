@@ -72,8 +72,15 @@ export const maxOrganizeBodyBytes = 4 * 1_024;
 
 export const maxAccessBodyBytes = 1_024;
 
-// Two 256 KiB bodies and 4 MiB of files as base64; JSON escaping needs headroom.
-export const maxSendBodyBytes = 8 * 1_024 * 1_024;
+// Two 256 KiB bodies and 25 MiB of files as base64 (33.4 MiB); JSON escaping needs headroom. The
+// API applies the same limit to its send routes.
+export const maxSendBodyBytes = 36 * 1_024 * 1_024;
+
+/**
+ * Upstream timeout of the routes that carry a whole message with files (send, download): the API
+ * reads, stores and hands a large message to the provider within its own 180 s deadline.
+ */
+export const LARGE_MAIL_UPSTREAM_TIMEOUT_MS = 120_000;
 
 export const maxContactBodyBytes = 128 * 1_024;
 

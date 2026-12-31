@@ -193,6 +193,7 @@ func NewStarterManifest(handler *Handler, extra ...assembly.Module) assembly.Sta
 		"2027_01_04_100000_add_mail_recipient_count",
 		"2027_01_08_090000_add_mail_ses_connections",
 		"2027_01_12_090000_add_mail_draft_bcc",
+		"2027_01_13_090000_raise_mail_size_limits",
 	),
 	)
 	return assembly.NewStaticStarterManifest(config.StarterMailbox, opts...)

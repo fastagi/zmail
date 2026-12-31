@@ -252,7 +252,7 @@ func TestImplicitTLSSendsWithStdlibClient(t *testing.T) {
 	if ok, mechanisms := client.Extension("AUTH"); !ok || !strings.Contains(mechanisms, "PLAIN") || !strings.Contains(mechanisms, "LOGIN") {
 		t.Fatalf("AUTH = %t %q", ok, mechanisms)
 	}
-	if ok, size := client.Extension("SIZE"); !ok || size != "8388608" {
+	if ok, size := client.Extension("SIZE"); !ok || size != "41943040" {
 		t.Fatalf("SIZE = %t %q", ok, size)
 	}
 	if err = client.Auth(smtp.PlainAuth("", testUser, testPassword, "smtp.test")); err != nil {
@@ -305,7 +305,7 @@ func TestSubmissionPortRequiresSTARTTLSAndLogin(t *testing.T) {
 	c.must("AUTH LOGIN", "334 "+base64.StdEncoding.EncodeToString([]byte("Username:")))
 	c.must(base64.StdEncoding.EncodeToString([]byte(testUser)), "334 "+base64.StdEncoding.EncodeToString([]byte("Password:")))
 	c.must(base64.StdEncoding.EncodeToString([]byte(testPassword)), "235")
-	c.must("MAIL FROM:<"+testUser+"> SIZE=9000000", "552 5.3.4")
+	c.must("MAIL FROM:<"+testUser+"> SIZE=41943041", "552 5.3.4")
 	c.must("MAIL FROM:<someone-else@mail.example>", "550 5.7.1")
 	c.must("MAIL FROM:<>", "550 5.7.1")
 	c.must("MAIL FROM:<"+testUser+">", "250")

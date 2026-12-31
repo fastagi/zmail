@@ -98,9 +98,10 @@ var (
 	ErrMailClientMessageTooLarge = errors.New("mail client message source is too large")
 )
 
-// MailClientMaxSourceBytes is the largest message source served to a mail app: the 5 MiB that
-// inbound mail is capped at when it is stored.
-const MailClientMaxSourceBytes = 5 << 20
+// MailClientMaxSourceBytes is the largest message source served to a mail app: the 40 MiB that
+// inbound mail is capped at when it is stored, which also holds a rebuilt message with the most
+// attachments a sender may add.
+const MailClientMaxSourceBytes = 40 << 20
 
 // MailClientFlag is a message flag a mail app may change.
 type MailClientFlag string
@@ -206,8 +207,9 @@ type MailClientSubmission struct {
 	Raw []byte
 }
 
-// MailClientMaxSubmissionBytes is the SMTP SIZE a mail app may submit.
-const MailClientMaxSubmissionBytes = 8 << 20
+// MailClientMaxSubmissionBytes is the SMTP SIZE a mail app may submit: room for
+// MaxMailAttachmentBytes of files after base64, with the bodies and headers.
+const MailClientMaxSubmissionBytes = 40 << 20
 
 // MailClientSubmissionStatus is what became of an accepted submission.
 type MailClientSubmissionStatus string

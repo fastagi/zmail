@@ -189,5 +189,6 @@ func (s *service) storedFiles(ctx context.Context, messageID uint) ([]mailtransp
 
 // isRecordedSendFailure reports a send whose provider failure is already stored on the message.
 func isRecordedSendFailure(err error) bool {
-	return errors.Is(err, ErrMailDeliveryFailed) || errors.Is(err, ErrMailSenderNotConfigured)
+	return errors.Is(err, ErrMailDeliveryFailed) || errors.Is(err, ErrMailSenderNotConfigured) ||
+		errors.Is(err, ErrMailMessageTooLarge)
 }

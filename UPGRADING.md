@@ -11,6 +11,46 @@ has an impact level:
 Newest changes come first. Merge the upstream branch, run `make check`, then work through the
 entries in order.
 
+## Unreleased — 25 MiB attachments and 40 MiB inbound mail
+
+### Medium — Migration `2027_01_13_090000_raise_mail_size_limits`, API memory, deploy the API first
+
+A message now carries up to 25 MiB of attachments (was 4 MiB), inbound raw mail and mail app
+submissions up to 40 MiB (were 5 MiB and 8 MiB). The send routes accept a 36 MiB body whatever
+`MIDDLEWARE_BODY_LIMIT_MB` says.
+
+- **Migration.** Raises the size check on `mail_message_sources.raw` and stores that column and
+  `mail_attachments.content` uncompressed out of line (`STORAGE EXTERNAL`). Existing rows are not
+  rewritten; it takes a brief lock and no table scan beyond validating the new check.
+- **Memory.** The API holds a large body in memory while it handles it. Give the API at least 1 GiB
+  (`ZMAIL_API_MEMORY`, now `1g` by default in the self-host compose file, with `GOMEMLIMIT` at
+  800 MiB) and keep `MAILBOX_LARGE_BODY_BUDGET_MB` (default `64`) at about one sixteenth of it:
+  handling a body takes about five times its size for a moment. The default admits one message at
+  the limit at a time; further ones wait up to 10 seconds. Over
+  budget, large requests answer `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After`. Inbound
+  deliveries are counted apart, against `MAILBOX_INBOUND_BODY_BUDGET_MB` (default `64`), and are
+  refused by their headers before the body is read when they cannot be genuine.
+- **Read timeout.** The API reads a request body for at most `SERVER_READ_TIMEOUT` (60 seconds,
+  unchanged). A client that calls `POST /v1/outbound-mail-messages` or the mailbox send route
+  directly needs about 5 Mbit/s of upload to send a message at the limit in time; raise
+  `SERVER_READ_TIMEOUT` (and keep `SERVER_WRITE_TIMEOUT` above the request timeout) if your API
+  clients are slower. The console uploads to the Web server, which reaches the API over the
+  deployment's own network, so browsers on slow links are not affected by this timeout.
+- **Reverse proxy.** A proxy in front of the Web or the API must allow a 40 MiB request body
+  (nginx `client_max_body_size 40m`; Caddy has no default limit) and should not cut a request
+  shorter than two minutes.
+- **Providers.** Cloudflare Email Sending carries 25 MiB a message (about 18 MiB of files) and
+  Amazon SES 40 MB. A message no configured provider can carry is stored `failed` with
+  `failure_code` `transport.message_too_large` and answers the new `413 MAILBOX.MESSAGE_TOO_LARGE`.
+  A client that switches on error codes should handle it like `MAILBOX.DELIVERY_FAILED` without
+  retrying.
+- **Mail edge.** Redeploy `deploy/cloudflare/email-worker` so it forwards messages up to 25 MiB
+  (Cloudflare Email Routing's own limit); the old worker keeps refusing mail over 5 MiB.
+- **Order.** Migrate and deploy the API before the Web: the new Web lets people attach files the
+  old API refuses with `422 MAILBOX.MESSAGE_INVALID` or `413 COMMON.REQUEST_TOO_LARGE`.
+- **Database size.** Mail bytes stay in PostgreSQL, so backups grow with them. Moving them to
+  object storage is the recorded follow-up in `docs/plans/large-attachments.plan.md`.
+
 ## Unreleased — Personal and team spaces
 
 ### Medium — Console navigation and settings addresses

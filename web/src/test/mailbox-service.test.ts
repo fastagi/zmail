@@ -603,8 +603,36 @@ describe('attachment limits', () => {
     expect(attachmentsWithinLimits(Array.from({ length: 11 }, () => file))).toBe(false);
     expect(attachmentsWithinLimits([{ ...file, filename: 'dir/' }])).toBe(false);
     expect(attachmentsWithinLimits([{ ...file, content: '' }])).toBe(false);
-    const big = 'A'.repeat(((4 * 1_024 * 1_024) / 3) * 4 + 4);
-    expect(attachmentsWithinLimits([{ ...file, content: big }])).toBe(false);
+    // 25 MiB decoded is 34 952 536 base64 characters with padding; four more are three bytes over.
+    const whole = `${'A'.repeat(34_952_532)}AA==`;
+    expect(attachmentsWithinLimits([{ ...file, content: whole }])).toBe(true);
+    expect(attachmentsWithinLimits([{ ...file, content: `AAAA${whole}` }])).toBe(false);
+  });
+
+  it('gives a send ten minutes and reports the uploaded fraction when asked to', async () => {
+    const post = vi.spyOn(request, 'post').mockResolvedValue(message());
+    post.mockClear();
+    const fractions: number[] = [];
+    const input = { to: ['bob@example.com'], subject: 'Hi', text: 'Body' };
+
+    await mailboxService.send(7, 12, input);
+    expect(post.mock.calls[0]?.[2]).toMatchObject({ timeout: 600_000 });
+    expect(post.mock.calls[0]?.[2]?.onUploadProgress).toBeUndefined();
+
+    await mailboxService.send(7, 12, input, { onUploadProgress: value => fractions.push(value) });
+    const report = post.mock.calls[1]?.[2]?.onUploadProgress;
+    report?.({ loaded: 5, total: 20 } as never);
+    report?.({ loaded: 30, total: 20 } as never);
+    // Without a total there is nothing to show.
+    report?.({ loaded: 7 } as never);
+    expect(fractions).toEqual([0.25, 1]);
+    post.mockClear();
+  });
+
+  it('maps a message no provider can carry to its own copy', () => {
+    expect(
+      resolveMailboxErrorKey(new ApiError('too large', ApiErrorCode.MAILBOX_MESSAGE_TOO_LARGE))
+    ).toBe('errors.messageTooLarge');
   });
 
   it('accepts attachment metadata and rejects attachment content in a message', () => {

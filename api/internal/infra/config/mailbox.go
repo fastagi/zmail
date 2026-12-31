@@ -29,6 +29,16 @@ const (
 	DefaultMailboxDomain = "mail.localhost"
 	// DefaultMailboxRequestTimeout caps one outbound provider call.
 	DefaultMailboxRequestTimeout = 15 * time.Second
+	// DefaultMailboxLargeBodyBudgetMB bounds the large mail request bodies (sends with files,
+	// inbound deliveries) one process handles at once, in MiB.
+	DefaultMailboxLargeBodyBudgetMB = 64
+	// DefaultMailboxInboundBodyBudgetMB bounds the inbound deliveries held in memory at once. It is
+	// separate from the send budget, so callers without a session cannot take room from sends.
+	DefaultMailboxInboundBodyBudgetMB = 64
+	// MinMailboxLargeBodyBudgetMB holds one inbound message of the largest size.
+	MinMailboxLargeBodyBudgetMB = 40
+	// MaxMailboxLargeBodyBudgetMB is the largest budget an operator may configure.
+	MaxMailboxLargeBodyBudgetMB = 4096
 	// DefaultMailboxDailySendLimit bounds personal outbound messages per organization per 24 hours.
 	DefaultMailboxDailySendLimit = 200
 	// DefaultMailboxNewOrganizationPeriod is how long an organization counts as new for
@@ -117,6 +127,12 @@ type MailboxConfig struct {
 	SESEndpoint         string
 	SESSNSTopicARN      string
 	RequestTimeout      time.Duration
+	// LargeBodyBudgetMB bounds, in MiB, the request bodies above 1 MiB that the send and inbound
+	// routes hold at once; further ones wait briefly and are then answered 503.
+	LargeBodyBudgetMB int
+	// InboundBodyBudgetMB bounds, in MiB, the inbound deliveries above 1 MiB held in memory at
+	// once. Sends never wait for it.
+	InboundBodyBudgetMB int
 	// InboundSecret signs deliveries from the mail edge. Empty disables inbound mail.
 	InboundSecret string
 	// DailySendLimit is the personal lane limit: console sends, replies, API outbound messages, and
@@ -333,6 +349,14 @@ func validateMailboxConfig(mailbox MailboxConfig, selected, production bool) err
 	}
 	if resolved.RequestTimeout <= 0 || resolved.RequestTimeout > 60*time.Second {
 		return fmt.Errorf("MAILBOX_REQUEST_TIMEOUT must be greater than 0 and no more than 60s")
+	}
+	if resolved.InboundBodyBudgetMB != 0 &&
+		(resolved.InboundBodyBudgetMB < MinMailboxLargeBodyBudgetMB || resolved.InboundBodyBudgetMB > MaxMailboxLargeBodyBudgetMB) {
+		return fmt.Errorf("MAILBOX_INBOUND_BODY_BUDGET_MB must be between %d and %d", MinMailboxLargeBodyBudgetMB, MaxMailboxLargeBodyBudgetMB)
+	}
+	if resolved.LargeBodyBudgetMB != 0 &&
+		(resolved.LargeBodyBudgetMB < MinMailboxLargeBodyBudgetMB || resolved.LargeBodyBudgetMB > MaxMailboxLargeBodyBudgetMB) {
+		return fmt.Errorf("MAILBOX_LARGE_BODY_BUDGET_MB must be between %d and %d", MinMailboxLargeBodyBudgetMB, MaxMailboxLargeBodyBudgetMB)
 	}
 	if resolved.InboundSecret != "" && len(resolved.InboundSecret) < 32 {
 		return fmt.Errorf("MAILBOX_INBOUND_SECRET must be at least 32 characters when set")

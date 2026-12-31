@@ -1374,7 +1374,7 @@ CONSTRAINT mail_message_reads.mail_message_reads_message_id_fkey FOREIGN KEY (me
 CONSTRAINT mail_message_reads.mail_message_reads_pkey PRIMARY KEY (membership_id, message_id)
 CONSTRAINT mail_message_sources.chk_mail_message_sources_origin CHECK (((origin)::text = ANY ((ARRAY['inbound'::character varying, 'smtp'::character varying, 'composed'::character varying])::text[])))
 CONSTRAINT mail_message_sources.chk_mail_message_sources_sha256 CHECK (((sha256)::text ~ '^[0-9a-f]{64}$'::text))
-CONSTRAINT mail_message_sources.chk_mail_message_sources_size CHECK (((size = octet_length(raw)) AND ((size >= 1) AND (size <= 5242880))))
+CONSTRAINT mail_message_sources.chk_mail_message_sources_size CHECK (((size = octet_length(raw)) AND ((size >= 1) AND (size <= 41943040))))
 CONSTRAINT mail_message_sources.fk_mail_message_sources_message FOREIGN KEY (message_id) REFERENCES mail_messages(id) ON DELETE CASCADE
 CONSTRAINT mail_message_sources.mail_message_sources_pkey PRIMARY KEY (message_id)
 CONSTRAINT mail_message_stars.mail_message_stars_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES organization_memberships(id) ON DELETE CASCADE

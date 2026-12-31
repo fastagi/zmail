@@ -37,6 +37,8 @@ type session struct {
 	recipients   []string
 	seen         map[string]bool
 	rcptCommands int
+	// declaredSize is the SIZE of the current MAIL command, 0 when it gave none.
+	declaredSize int64
 }
 
 var _ smtp.AuthSession = (*session)(nil)
@@ -126,7 +128,11 @@ func (s *session) Mail(from string, opts *smtp.MailOptions) error {
 		return replyAuthRequired
 	}
 	if opts != nil && opts.Size > domain.MailClientMaxSubmissionBytes {
-		return replyTooLarge("The message exceeds 8 MiB")
+		return replyTooLarge("The message exceeds 40 MiB")
+	}
+	s.declaredSize = 0
+	if opts != nil {
+		s.declaredSize = opts.Size
 	}
 	if err := s.stillValid(); err != nil {
 		return err
@@ -181,6 +187,11 @@ func (s *session) Data(r io.Reader) error {
 	if s.principal == nil {
 		return replyAuthRequired
 	}
+	release, reserved := s.server.reserveData(s.declaredSize)
+	if !reserved {
+		return replyTemporary
+	}
+	defer release()
 	raw, err := io.ReadAll(r)
 	if err != nil {
 		var smtpErr *smtp.SMTPError

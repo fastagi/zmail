@@ -29,8 +29,9 @@ const (
 	DefaultIdlePoll         = 30 * time.Second
 	DefaultFetchBatch       = 500
 	DefaultSourceCacheBytes = 64 << 20
-	// DefaultMaxSourceFetches bounds the full message sources one process holds at once.
-	DefaultMaxSourceFetches = 32
+	// DefaultMaxSourceFetches bounds the full message sources one process holds at once. A source
+	// is at most domain.MailClientMaxSourceBytes (40 MiB), so eight hold at most 320 MiB.
+	DefaultMaxSourceFetches = 8
 	// DefaultAuthTimeout is how long a connection may stay without signing in (spec §4, §6.4).
 	DefaultAuthTimeout = 60 * time.Second
 	// commandTimeout bounds the store calls of one command.

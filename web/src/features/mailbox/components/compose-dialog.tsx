@@ -31,7 +31,9 @@ import {
   ComposeAttachButton,
   ComposeAttachmentsSection,
   ComposeDropOverlay,
+  createUploadProgressToast,
   encodeComposeAttachments,
+  sendNeedsUploadProgress,
   useComposeAttachmentsInput,
 } from '@/features/mailbox/components/compose-attachments-section';
 import { ComposeContentFields } from '@/features/mailbox/components/compose-content-fields';
@@ -481,8 +483,13 @@ export function ComposeDialog({
       undo: () => reopenWith({ fromId: sender }),
       run: () => {
         const stored = JSON.stringify(readComposeDraft(draftKey));
-        return mutate(input).then(
+        // A large send uploads in the background after the composer closed: show how far it is.
+        const progress = sendNeedsUploadProgress(input.attachments)
+          ? createUploadProgressToast(percent => t('compose.sendingProgress', { percent }))
+          : null;
+        return mutate({ ...input, onUploadProgress: progress?.report }).then(
           result => {
+            progress?.done();
             toast.success(
               t(result.queued_reason === 'send_limit' ? 'messages.queued' : 'messages.sent')
             );
@@ -494,6 +501,7 @@ export function ComposeDialog({
             }
           },
           (failure: unknown) => {
+            progress?.done();
             toast.error(t('compose.notSent'), {
               action: {
                 label: t('compose.openDraft'),
@@ -559,7 +567,12 @@ export function ComposeDialog({
         sendLater(input, delayMs, onReopen);
         return;
       }
-      const stored = await send.mutateAsync(input);
+      const progress = sendNeedsUploadProgress(input.attachments)
+        ? createUploadProgressToast(percent => t('compose.sendingProgress', { percent }))
+        : null;
+      const stored = await send
+        .mutateAsync({ ...input, onUploadProgress: progress?.report })
+        .finally(() => progress?.done());
       completeSent(stored, scheduledAt);
     } catch (failure) {
       // The dialog stays open so the failure cannot be missed or mistaken for a delivery.
