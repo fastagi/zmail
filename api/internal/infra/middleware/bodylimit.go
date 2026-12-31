@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"sync"
@@ -45,6 +46,59 @@ type LargeBodyRoutes struct {
 type largeBodyRoute struct {
 	maxBytes int64
 	budget   *BodyBudget
+	// deferred routes take their share of the budget when the handler calls AdmitLargeBody,
+	// not before the handler runs.
+	deferred bool
+}
+
+// largeBodyAdmissionKey holds the pending admission of a deferred route.
+const largeBodyAdmissionKey = "middleware.large_body.admission"
+
+// ErrLargeBodyNotAdmitted is what reading the body of a deferred route returns before the handler
+// called AdmitLargeBody.
+var ErrLargeBodyNotAdmitted = errors.New("large request body read before it was admitted")
+
+// largeBodyAdmission is the state of one request on a deferred route.
+type largeBodyAdmission struct {
+	budget   *BodyBudget
+	maxBytes int64
+	admitted bool
+	release  func()
+}
+
+// gatedBody refuses to be read until its request was admitted, so a handler that forgets
+// AdmitLargeBody fails instead of reading an unbudgeted body.
+type gatedBody struct {
+	io.ReadCloser
+	admission *largeBodyAdmission
+}
+
+func (b *gatedBody) Read(p []byte) (int, error) {
+	if !b.admission.admitted {
+		return 0, ErrLargeBodyNotAdmitted
+	}
+	return b.ReadCloser.Read(p)
+}
+
+// AdmitLargeBody charges the request to its route's budget; a handler on a route registered with
+// AllowDeferred calls it after the checks that need no body and before it reads the body. It
+// reports false after answering 503 COMMON.SERVICE_UNAVAILABLE when the budget has no room in
+// time. On any other route it does nothing and reports true.
+func AdmitLargeBody(c *gin.Context) bool {
+	value, ok := c.Get(largeBodyAdmissionKey)
+	if !ok {
+		return true
+	}
+	admission, ok := value.(*largeBodyAdmission)
+	if !ok || admission.admitted {
+		return true
+	}
+	release, admitted := admission.budget.acquire(c, admission.maxBytes)
+	if !admitted {
+		return false
+	}
+	admission.admitted, admission.release = true, release
+	return true
 }
 
 // DefaultLargeBodyRoutes is the registry the API's global body limit reads. Modules add their
@@ -58,14 +112,29 @@ func NewLargeBodyRoutes() *LargeBodyRoutes {
 
 // Allow lets the route with this method and full path pattern (as gin reports it, for example
 // "/v1/mailboxes/:mailbox_id/messages") read up to maxBytes, never more than MaxRaisedBodyLimit.
-// A budget, when given, bounds the bytes all such requests hold at once.
+// A budget, when given, bounds the bytes all such requests hold at once; a request takes its
+// share before the route's handler runs.
 func (r *LargeBodyRoutes) Allow(method, fullPath string, maxBytes int64, budget *BodyBudget) {
+	r.allow(method, fullPath, largeBodyRoute{maxBytes: maxBytes, budget: budget})
+}
+
+// AllowDeferred is Allow for a route whose handler decides when the body may be read: nothing
+// is charged to the budget, and the body cannot be read, until the handler calls AdmitLargeBody.
+// Use it for a route without authentication in front, so a request that fails the checks which
+// need no body never takes a share.
+func (r *LargeBodyRoutes) AllowDeferred(method, fullPath string, maxBytes int64, budget *BodyBudget) {
+	r.allow(method, fullPath, largeBodyRoute{maxBytes: maxBytes, budget: budget, deferred: true})
+}
+
+func (r *LargeBodyRoutes) allow(method, fullPath string, route largeBodyRoute) {
+	maxBytes := route.maxBytes
 	if maxBytes > MaxRaisedBodyLimit {
 		maxBytes = MaxRaisedBodyLimit
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.routes[method+" "+fullPath] = largeBodyRoute{maxBytes: maxBytes, budget: budget}
+	route.maxBytes = maxBytes
+	r.routes[method+" "+fullPath] = route
 }
 
 func (r *LargeBodyRoutes) lookup(c *gin.Context) (largeBodyRoute, bool) {
@@ -123,8 +192,9 @@ func BodyLimitWithConfig(cfg BodyLimitConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		limit := cfg.MaxSize
 		var budget *BodyBudget
+		deferred := false
 		if route, ok := cfg.LargeRoutes.lookup(c); ok && route.maxBytes > limit {
-			limit, budget = route.maxBytes, route.budget
+			limit, budget, deferred = route.maxBytes, route.budget, route.deferred
 		}
 
 		// Check Content-Length header first (fast path)
@@ -142,11 +212,24 @@ func BodyLimitWithConfig(cfg BodyLimitConfig) gin.HandlerFunc {
 
 		// A large body is charged to its budget before any of it is read, and given back when
 		// the whole request is done.
-		release, admitted := budget.acquire(c, limit)
-		if !admitted {
-			return
+		if deferred {
+			// The handler admits the body itself, after its own checks; whatever it took is
+			// given back here.
+			admission := &largeBodyAdmission{budget: budget, maxBytes: limit}
+			c.Set(largeBodyAdmissionKey, admission)
+			c.Request.Body = &gatedBody{ReadCloser: c.Request.Body, admission: admission}
+			defer func() {
+				if admission.release != nil {
+					admission.release()
+				}
+			}()
+		} else {
+			release, admitted := budget.acquire(c, limit)
+			if !admitted {
+				return
+			}
+			defer release()
 		}
-		defer release()
 
 		// Wrap the body with a size limiter
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)

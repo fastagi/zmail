@@ -1,9 +1,11 @@
 package middleware
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -246,5 +248,77 @@ func TestBodyBudget_RunsOneRequestLargerThanTheWholeBudgetAlone(t *testing.T) {
 	router.POST("/mail", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 	if w := postBody(router, "/mail", strings.NewReader(strings.Repeat("x", 2<<20))); w.Code != http.StatusNoContent {
 		t.Fatalf("request larger than the budget = %d; want 204", w.Code)
+	}
+}
+
+// TestLargeBodyRoutes_DeferredRouteTakesNothingUntilAdmitted: a deferred route's body cannot be
+// read, and costs no budget, before its handler admits it; what it took comes back afterwards.
+func TestLargeBodyRoutes_DeferredRouteTakesNothingUntilAdmitted(t *testing.T) {
+	const megabyte = 1 << 20
+	budget := NewBodyBudget(2*megabyte, 20*time.Millisecond)
+	routes := NewLargeBodyRoutes()
+	routes.AllowDeferred(http.MethodPost, "/inbound", 8*megabyte, budget)
+	router := gin.New()
+	router.Use(BodyLimitWithConfig(BodyLimitConfig{MaxSize: megabyte, LargeRoutes: routes}))
+	router.POST("/inbound", func(c *gin.Context) {
+		if c.GetHeader("X-Admit") == "" {
+			// Refused by its headers: reading now must fail, and nothing was charged.
+			if _, err := c.Request.Body.Read(make([]byte, 1)); !errors.Is(err, ErrLargeBodyNotAdmitted) {
+				t.Errorf("read before admission = %v; want ErrLargeBodyNotAdmitted", err)
+			}
+			c.Status(http.StatusUnauthorized)
+			return
+		}
+		if !AdmitLargeBody(c) {
+			return
+		}
+		body, err := io.ReadAll(c.Request.Body)
+		if err != nil {
+			_ = c.Error(err)
+			return
+		}
+		// A second, nested request finds the budget taken while this one holds it.
+		if c.GetHeader("X-Admit") == "outer" {
+			inner := httptest.NewRequest(http.MethodPost, "/inbound", strings.NewReader(strings.Repeat("x", 2*megabyte)))
+			inner.Header.Set("X-Admit", "inner")
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, inner)
+			c.Header("X-Inner-Status", strconv.Itoa(recorder.Code))
+		}
+		c.String(http.StatusOK, "%d", len(body))
+	})
+	post := func(admit string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/inbound", strings.NewReader(strings.Repeat("x", 2*megabyte)))
+		if admit != "" {
+			request.Header.Set("X-Admit", admit)
+		}
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		return recorder
+	}
+	for range 3 {
+		if w := post(""); w.Code != http.StatusUnauthorized {
+			t.Fatalf("refused request = %d; want 401", w.Code)
+		}
+	}
+	outer := post("outer")
+	if outer.Code != http.StatusOK || outer.Header().Get("X-Inner-Status") != "503" {
+		t.Fatalf("admitted request = %d, nested = %s; want 200 and 503", outer.Code, outer.Header().Get("X-Inner-Status"))
+	}
+	if w := post("again"); w.Code != http.StatusOK {
+		t.Fatalf("request after release = %d; want 200", w.Code)
+	}
+}
+
+func TestAdmitLargeBody_IsANoOpOnOrdinaryRoutes(t *testing.T) {
+	router := gin.New()
+	router.POST("/plain", func(c *gin.Context) {
+		if !AdmitLargeBody(c) {
+			t.Error("AdmitLargeBody refused a request on a route that is not deferred")
+		}
+		c.Status(http.StatusNoContent)
+	})
+	if w := postBody(router, "/plain", strings.NewReader("x")); w.Code != http.StatusNoContent {
+		t.Fatalf("plain route = %d; want 204", w.Code)
 	}
 }

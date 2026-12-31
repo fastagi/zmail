@@ -122,6 +122,9 @@ type CoreService interface {
 	Now() time.Time
 	// OrganizationDailyLimits returns the lane limits in effect for one organization.
 	OrganizationDailyLimits(ctx context.Context, organizationID uint) (DailyLimits, error)
+	// CheckInboundDelivery refuses a delivery by what its route and headers alone show, before
+	// its body is read. It proves nothing: ReceiveInbound still verifies the signature.
+	CheckInboundDelivery(ctx context.Context, delivery InboundDelivery) error
 	ReceiveInbound(ctx context.Context, delivery InboundDelivery) (message *domain.MailMessage, created bool, err error)
 }
 

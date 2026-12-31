@@ -11271,7 +11271,7 @@ export interface operations {
                     "application/json": components["schemas"]["InboundMailMessageResponse"];
                 };
             };
-            /** @description The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`). */
+            /** @description The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11307,7 +11307,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the database is unavailable. */
+            /** @description Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`, with `Retry-After`), or the database is unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -12339,7 +12339,7 @@ export interface operations {
                     "application/json": components["schemas"]["InboundMailMessageResponse"];
                 };
             };
-            /** @description The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`). */
+            /** @description The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12375,7 +12375,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the database is unavailable. */
+            /** @description Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`, with `Retry-After`), or the database is unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

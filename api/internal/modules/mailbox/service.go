@@ -528,9 +528,14 @@ func (s *service) checkSendingHealth(ctx context.Context, organizationID uint) e
 	return ErrMailSendingPaused
 }
 
-// LargeBodyBudgetBytes is the configured budget for large send and inbound request bodies.
+// LargeBodyBudgetBytes is the configured budget for large send request bodies.
 func (s *service) LargeBodyBudgetBytes() int64 {
 	return s.settings.LargeBodyBudgetBytes
+}
+
+// InboundBodyBudgetBytes is the configured budget for inbound deliveries, apart from sends.
+func (s *service) InboundBodyBudgetBytes() int64 {
+	return s.settings.InboundBodyBudgetBytes
 }
 
 func (s *service) InboundEnabled() bool {

@@ -5414,7 +5414,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InboundMailMessageResponse'
         '401':
-          description: The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`).
+          description: The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read.
           content:
             application/json:
               schema:
@@ -5438,8 +5438,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the
-            database is unavailable.
+          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the
+            inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`,
+            with `Retry-After`), or the database is unavailable.
           content:
             application/json:
               schema:
@@ -9591,7 +9592,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InboundMailMessageResponse'
         '401':
-          description: The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`).
+          description: The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read.
           content:
             application/json:
               schema:
@@ -9615,8 +9616,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the
-            database is unavailable.
+          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the
+            inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`,
+            with `Retry-After`), or the database is unavailable.
           content:
             application/json:
               schema:

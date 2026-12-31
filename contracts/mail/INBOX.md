@@ -846,10 +846,19 @@ configured provider can carry is stored as `failed` with `failure_code`
 `transport.message_too_large` and answers `413 MAILBOX.MESSAGE_TOO_LARGE`; it is not retried. With
 both providers configured the message goes to the one that can carry it.
 
-The API holds large request bodies in memory while it handles them, so it admits only as many at
-once as `MAILBOX_LARGE_BODY_BUDGET_MB` allows. A large send or inbound delivery that waits 10
-seconds for room answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`; nothing was
-stored, and the same request can be sent again.
+The API holds large request bodies in memory while it handles them, so it admits only as many
+sends at once as `MAILBOX_LARGE_BODY_BUDGET_MB` allows. A send with more than 1 MiB of body that
+waits 10 seconds for room answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`; nothing
+was stored, and the same request can be sent again. Inbound deliveries have a budget of their own
+(`MAILBOX_INBOUND_BODY_BUDGET_MB`, see [Inbound Delivery](DELIVERY.md#inbound-delivery)), so mail
+arriving from outside never makes a send wait.
+
+The API reads a request body for at most `SERVER_READ_TIMEOUT` (60 seconds by default). A client
+that calls the send routes directly must upload within that time: a message at the limit (about
+34 MiB as JSON) needs roughly 5 Mbit/s. Slower clients need a larger `SERVER_READ_TIMEOUT` on the
+API, or smaller attachments. The Zmail console is not affected by the speed of the browser's
+connection: it uploads to the Web server, which forwards to the API over the deployment's own
+network.
 
 Inbound mail keeps every attached file whole, up to its own limit of 40 MiB for the raw message,
 so a file from a sender whose provider allows more than 25 MiB is not cut. Every leaf part that is

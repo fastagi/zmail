@@ -45,8 +45,11 @@ type Handler struct {
 	triage        TriageService
 	agents        AgentGrantService
 	publicMailbox PublicMailboxService
-	// largeBodies bounds the bytes of large send and inbound bodies held at once.
+	// largeBodies bounds the bytes of large send bodies held at once.
 	largeBodies *middleware.BodyBudget
+	// inboundBodies bounds the inbound deliveries held at once. It is a budget of its own:
+	// inbound routes take no session, so they must not be able to keep sends waiting.
+	inboundBodies *middleware.BodyBudget
 }
 
 const (
@@ -58,21 +61,38 @@ const (
 	maxInboundBodyBytes = middleware.MaxRaisedBodyLimit
 )
 
-// largeBodyBudgeter is implemented by the service that knows the configured budget.
+// largeBodyBudgeter is implemented by the service that knows the configured send budget.
 type largeBodyBudgeter interface {
 	LargeBodyBudgetBytes() int64
 }
 
-// newLargeBodyBudget builds the byte budget shared by the routes that carry whole messages.
+// inboundBodyBudgeter is implemented by the service that knows the configured inbound budget.
+type inboundBodyBudgeter interface {
+	InboundBodyBudgetBytes() int64
+}
+
+// newLargeBodyBudget builds the byte budget shared by the send routes.
 func newLargeBodyBudget(service any) *middleware.BodyBudget {
 	capacity := int64(config.DefaultMailboxLargeBodyBudgetMB) << 20
 	if budgeter, ok := service.(largeBodyBudgeter); ok && budgeter.LargeBodyBudgetBytes() > 0 {
 		capacity = budgeter.LargeBodyBudgetBytes()
 	}
+	return newBodyBudget(capacity, "mailbox.large_body_budget_exhausted")
+}
+
+// newInboundBodyBudget builds the byte budget shared by the inbound delivery routes.
+func newInboundBodyBudget(service any) *middleware.BodyBudget {
+	capacity := int64(config.DefaultMailboxInboundBodyBudgetMB) << 20
+	if budgeter, ok := service.(inboundBodyBudgeter); ok && budgeter.InboundBodyBudgetBytes() > 0 {
+		capacity = budgeter.InboundBodyBudgetBytes()
+	}
+	return newBodyBudget(capacity, "mailbox.inbound_body_budget_exhausted")
+}
+
+func newBodyBudget(capacity int64, exhaustedEvent string) *middleware.BodyBudget {
 	budget := middleware.NewBodyBudget(capacity, 0)
 	budget.OnExhausted = func(c *gin.Context, weight int64) {
-		slog.WarnContext(c.Request.Context(), "mailbox.large_body_budget_exhausted",
-			"route", c.FullPath(), "declared_bytes", weight)
+		slog.WarnContext(c.Request.Context(), exhaustedEvent, "route", c.FullPath(), "declared_bytes", weight)
 	}
 	return budget
 }
@@ -98,6 +118,7 @@ func NewHandler(service Service) *Handler {
 		agents:        service,
 		publicMailbox: service,
 		largeBodies:   newLargeBodyBudget(service),
+		inboundBodies: newInboundBodyBudget(service),
 	}
 }
 
@@ -605,6 +626,20 @@ func (h *Handler) ReceiveInbound(c *gin.Context) {
 		response.HandleError(c, "Inbound mail is too large", ErrMailInboundTooLarge)
 		return
 	}
+	delivery := InboundDelivery{
+		ConnectionID: c.Param("connection_id"),
+		Recipient:    c.GetHeader(InboundRecipientHeader),
+		Signature:    c.GetHeader(InboundSignatureHeader),
+	}
+	// Everything that can be refused without the body is refused before any of it is read or
+	// charged to the inbound budget: these routes take no session, so anyone can call them.
+	if err := h.service.CheckInboundDelivery(c.Request.Context(), delivery); err != nil {
+		response.HandleError(c, "Failed to accept inbound mail", err)
+		return
+	}
+	if !middleware.AdmitLargeBody(c) {
+		return
+	}
 	raw, err := readInboundBody(c.Request.Body, c.Request.ContentLength, MaxInboundBytes)
 	var bodyLimit *http.MaxBytesError
 	if len(raw) > MaxInboundBytes || errors.As(err, &bodyLimit) {
@@ -615,12 +650,8 @@ func (h *Handler) ReceiveInbound(c *gin.Context) {
 		response.HandleError(c, "Failed to read inbound mail", ErrMailInboundUnparseable)
 		return
 	}
-	message, created, err := h.service.ReceiveInbound(c.Request.Context(), InboundDelivery{
-		ConnectionID: c.Param("connection_id"),
-		Recipient:    c.GetHeader(InboundRecipientHeader),
-		Signature:    c.GetHeader(InboundSignatureHeader),
-		Raw:          raw,
-	})
+	delivery.Raw = raw
+	message, created, err := h.service.ReceiveInbound(c.Request.Context(), delivery)
 	if err != nil {
 		response.HandleError(c, "Failed to accept inbound mail", err)
 		return

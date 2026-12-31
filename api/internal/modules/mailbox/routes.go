@@ -263,10 +263,10 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 
 	// The body is read before the signature can be checked, so the byte budget is what bounds
 	// memory here.
-	h.allowLargeBody(r.POST("/cloudflare-connections/:connection_id/inbound-mail-messages", h.ReceiveInbound).
-		Name("cloudflare_connections.inbound.store"), maxInboundBodyBytes)
-	h.allowLargeBody(r.POST("/inbound-mail-messages", h.ReceiveInbound).
-		Name("inbound_mail_messages.store"), maxInboundBodyBytes)
+	h.allowInboundBody(r.POST("/cloudflare-connections/:connection_id/inbound-mail-messages", h.ReceiveInbound).
+		Name("cloudflare_connections.inbound.store"))
+	h.allowInboundBody(r.POST("/inbound-mail-messages", h.ReceiveInbound).
+		Name("inbound_mail_messages.store"))
 	r.POST("/mail-delivery-events", h.ReceiveDeliveryEvent).Name("mail_delivery_events.store")
 	r.POST("/mail-delivery-events/ses", h.ReceiveSESDeliveryEvent).Name("mail_delivery_events.ses.store")
 	// Provider notifications are authenticated by the provider's own proof (a Google-signed token,
@@ -277,8 +277,24 @@ func (h *Handler) RegisterRoutes(r *router.Router) {
 		Middleware(middleware.BodyLimit(maxExternalMailPushBodyBytes))
 }
 
-// allowLargeBody lets a route that carries a whole message read up to maxBytes, whatever the
-// global body limit is, charged to the process-wide budget for large bodies.
+// allowInboundBody lets an inbound delivery route read a whole message. The handler admits the
+// body itself (middleware.AdmitLargeBody) once the delivery passed the checks that need no body,
+// and the bytes are charged to the inbound budget, never to the one sends use.
+func (h *Handler) allowInboundBody(route *router.Route) {
+	middleware.DefaultLargeBodyRoutes.AllowDeferred(route.Method(), route.Path(), maxInboundBodyBytes, h.inboundBodyBudget())
+}
+
+// inboundBodyBudget is the handler's budget for inbound deliveries, created on first use for a
+// handler built without one.
+func (h *Handler) inboundBodyBudget() *middleware.BodyBudget {
+	if h.inboundBodies == nil {
+		h.inboundBodies = newInboundBodyBudget(nil)
+	}
+	return h.inboundBodies
+}
+
+// allowLargeBody lets a send route read up to maxBytes, whatever the global body limit is,
+// charged to the process-wide budget for large send bodies.
 func (h *Handler) allowLargeBody(route *router.Route, maxBytes int64) {
 	middleware.DefaultLargeBodyRoutes.Allow(route.Method(), route.Path(), maxBytes, h.largeBodyBudget())
 }

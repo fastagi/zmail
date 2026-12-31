@@ -27,7 +27,15 @@ submissions up to 40 MiB (were 5 MiB and 8 MiB). The send routes accept a 36 MiB
   800 MiB) and keep `MAILBOX_LARGE_BODY_BUDGET_MB` (default `64`) at about one sixteenth of it:
   handling a body takes about five times its size for a moment. The default admits one message at
   the limit at a time; further ones wait up to 10 seconds. Over
-  budget, large requests answer `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After`.
+  budget, large requests answer `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After`. Inbound
+  deliveries are counted apart, against `MAILBOX_INBOUND_BODY_BUDGET_MB` (default `64`), and are
+  refused by their headers before the body is read when they cannot be genuine.
+- **Read timeout.** The API reads a request body for at most `SERVER_READ_TIMEOUT` (60 seconds,
+  unchanged). A client that calls `POST /v1/outbound-mail-messages` or the mailbox send route
+  directly needs about 5 Mbit/s of upload to send a message at the limit in time; raise
+  `SERVER_READ_TIMEOUT` (and keep `SERVER_WRITE_TIMEOUT` above the request timeout) if your API
+  clients are slower. The console uploads to the Web server, which reaches the API over the
+  deployment's own network, so browsers on slow links are not affected by this timeout.
 - **Reverse proxy.** A proxy in front of the Web or the API must allow a 40 MiB request body
   (nginx `client_max_body_size 40m`; Caddy has no default limit) and should not cut a request
   shorter than two minutes.

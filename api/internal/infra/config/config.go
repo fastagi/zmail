@@ -1180,6 +1180,7 @@ func loadMailboxConfig() MailboxConfig {
 		RequestTimeout:          env.GetDuration("MAILBOX_REQUEST_TIMEOUT", DefaultMailboxRequestTimeout),
 		InboundSecret:           env.Get("MAILBOX_INBOUND_SECRET", ""),
 		LargeBodyBudgetMB:       env.GetInt("MAILBOX_LARGE_BODY_BUDGET_MB", DefaultMailboxLargeBodyBudgetMB),
+		InboundBodyBudgetMB:     env.GetInt("MAILBOX_INBOUND_BODY_BUDGET_MB", DefaultMailboxInboundBodyBudgetMB),
 		DailySendLimit:          env.GetInt("MAILBOX_DAILY_SEND_LIMIT", DefaultMailboxDailySendLimit),
 
 		DailyBroadcastLimit:           env.GetInt("MAILBOX_DAILY_BROADCAST_LIMIT", 0),
