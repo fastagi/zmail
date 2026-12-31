@@ -112,16 +112,16 @@ export function BroadcastList({
           <TableHeader>
             <TableRow>
               <TableHead>{t('broadcasts.name')}</TableHead>
-              <TableHead>{t('broadcasts.list')}</TableHead>
+              <TableHead className="max-sm:hidden">{t('broadcasts.list')}</TableHead>
               <TableHead>{t('broadcasts.status')}</TableHead>
               <TableHead>{t('broadcasts.progress')}</TableHead>
-              <TableHead className="text-right">{t('broadcasts.when')}</TableHead>
+              <TableHead className="text-right max-sm:hidden">{t('broadcasts.when')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map(broadcast => (
               <TableRow key={broadcast.id}>
-                <TableCell className="max-w-72 truncate py-3 font-medium">
+                <TableCell className="max-w-72 truncate py-3 font-medium max-sm:max-w-40">
                   <button
                     type="button"
                     className="max-w-full truncate text-left hover:underline focus-ring"
@@ -136,7 +136,7 @@ export function BroadcastList({
                     </div>
                   ) : null}
                 </TableCell>
-                <TableCell className="max-w-48 truncate text-text-subtle">
+                <TableCell className="max-w-48 truncate text-text-subtle max-sm:hidden">
                   {listNames.get(broadcast.list_id) ?? '—'}
                 </TableCell>
                 <TableCell>
@@ -145,7 +145,7 @@ export function BroadcastList({
                 <TableCell>
                   <Progress broadcast={broadcast} />
                 </TableCell>
-                <TableCell className="text-right text-sm whitespace-nowrap text-muted-foreground">
+                <TableCell className="text-right text-sm whitespace-nowrap text-text-muted max-sm:hidden">
                   {when(broadcast)}
                 </TableCell>
               </TableRow>

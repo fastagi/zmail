@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import type { MailDomainRecord } from '@/features/mailbox/types';
 import { isEditedRecord, plainDnsText } from '@/features/mailbox/utils/dns-handoff';
 import {
@@ -42,24 +42,21 @@ const statusKey = {
 } as const;
 
 // Missing is the normal state while DNS spreads, so it never looks like an error.
-const statusVariant = { ok: 'success', missing: 'secondary', conflict: 'warning' } as const;
+const statusTone = { ok: 'good', missing: 'quiet', conflict: 'waiting' } as const;
 
-/** One DNS record as a card, with a copy button on every value a person has to type. */
+/** One DNS record as a ruled block, with a copy button on every value a person has to type. */
 function RecordCard({ record, guide }: { record: MailDomainRecord; guide: DnsProviderGuide }) {
   const t = useT('mailbox');
   const host = providerHost(record, guide);
   const value = providerValue(record, guide);
   const found = record.status === 'conflict' && record.found ? plainDnsText(record.found) : null;
   return (
-    <li
-      data-record-status={record.status}
-      className="@container space-y-3 rounded-2xl p-4 shadow-hairline sm:px-[18px]"
-    >
+    <li data-record-status={record.status} className="@container space-y-3 py-4">
       <div className="flex items-start justify-between gap-3">
         <h3 className="min-w-0 text-sm font-medium">{t(purposeKey(record))}</h3>
-        <Badge variant={statusVariant[record.status]} className="shrink-0">
+        <StatusDot tone={statusTone[record.status]} className="shrink-0">
           {t(statusKey[record.status])}
-        </Badge>
+        </StatusDot>
       </div>
       {/* Three columns only where the card is wide enough for a host name to stay on one line. */}
       <dl className="grid gap-3 text-[13px] @xl:grid-cols-[4rem_minmax(0,1fr)_minmax(0,2fr)] @xl:gap-x-5">
@@ -109,9 +106,9 @@ function Field({
   const t = useT('mailbox');
   return (
     <div className="min-w-0">
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="mt-0.5 flex items-center justify-between gap-2 @xl:justify-start">
-        <span className="min-w-0 font-mono text-xs break-all">{value}</span>
+      <dt className="label-mono text-text-muted">{label}</dt>
+      <dd className="mt-0.5 flex items-center justify-between gap-2 ">
+        <span className="min-w-0 font-mono text-[13px] break-all text-text-main">{value}</span>
         {copyLabel ? (
           <CopyTextButton
             value={value}
@@ -142,7 +139,7 @@ export function RecordCards({
   return (
     <div className="space-y-2.5">
       {left.length > 0 ? (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
           {left.map(record => (
             <RecordCard key={recordKey(record)} record={record} guide={guide} />
           ))}
@@ -167,7 +164,7 @@ export function RecordCards({
             </button>
           </div>
           {open ? (
-            <ul className="space-y-2.5">
+            <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
               {found.map(record => (
                 <RecordCard key={recordKey(record)} record={record} guide={guide} />
               ))}

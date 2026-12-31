@@ -133,9 +133,7 @@ function renderPage(adminEmail?: string) {
     status: 'authenticated',
     user: { id: '1', email: adminEmail, name: 'Admin' },
   });
-  return render(
-    <AuthStoreContext.Provider value={authStore}>{content}</AuthStoreContext.Provider>
-  );
+  return render(<AuthStoreContext.Provider value={authStore}>{content}</AuthStoreContext.Provider>);
 }
 
 function chooseOption(trigger: HTMLElement, optionName: string) {
@@ -273,7 +271,8 @@ describe('shared mailbox admin', () => {
   it('renames a mailbox', async () => {
     service.rename.mockResolvedValue({});
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit the name of docs@zgi.ai' }));
+    await openRowMenu('docs@zgi.ai');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit name' }));
     const dialog = await screen.findByRole('dialog');
     const input = within(dialog).getByLabelText('Name');
     expect(input).toHaveValue('Docs');
@@ -285,7 +284,8 @@ describe('shared mailbox admin', () => {
 
   it('refuses a name with angle brackets before saving', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit the name of docs@zgi.ai' }));
+    await openRowMenu('docs@zgi.ai');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit name' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '<b>' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 
 import { PageHeader, PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,6 +36,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   MailOrganizationBoundary,
   OrganizationLostState,
@@ -194,9 +194,9 @@ function ZoneRecords({ zoneId, canManage }: { zoneId: number; canManage: boolean
         title={
           <span className="flex flex-wrap items-center gap-3">
             <span className="break-all">{current.name}</span>
-            <Badge variant={active ? 'success' : 'warning'} className="tracking-normal">
+            <StatusDot tone={active ? 'good' : 'waiting'} className="font-normal tracking-normal">
               {t(active ? 'domain.zoneStatusActive' : 'domain.zoneStatusPending')}
-            </Badge>
+            </StatusDot>
           </span>
         }
         organizationId={organizationId}
@@ -213,7 +213,7 @@ function ZoneRecords({ zoneId, canManage }: { zoneId: number; canManage: boolean
         ) : null}
       </DnsHeader>
       {active ? null : (
-        <Alert className="border-warning/40 bg-warning-subtle text-warning">
+        <Alert className="border-warning">
           <AlertDescription>{t('dns.zonePending', { zone: current.name })}</AlertDescription>
         </Alert>
       )}
@@ -295,15 +295,12 @@ function RecordsTable({
               </TableCell>
               <TableCell className="text-right">
                 {record.locked ? (
-                  <Badge
-                    variant="outline"
-                    className="gap-1 font-normal whitespace-nowrap text-muted-foreground"
-                  >
+                  <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-text-muted">
                     <Lock className="size-3" aria-hidden="true" />
                     {record.locked_reason
                       ? t('dns.locked', { reason: t(lockedReasonKey[record.locked_reason]) })
                       : t('dns.lockedGeneric')}
-                  </Badge>
+                  </span>
                 ) : canManage && isEditableType(record.type) ? (
                   <span className="inline-flex gap-1">
                     <Button

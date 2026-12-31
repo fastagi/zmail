@@ -537,7 +537,7 @@ describe('emails console', () => {
     ]);
     renderLog();
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    const badge = (row: HTMLElement) => row.querySelector('[data-slot="badge"]');
+    const badge = (row: HTMLElement) => row.querySelector('[data-status]');
 
     expect(rows.map(row => badge(row)?.textContent)).toEqual([
       'Bounced',
@@ -559,12 +559,13 @@ describe('emails console', () => {
       null,
       null,
     ]);
-    // Tones: destructive, success, warning, neutral.
-    expect(badge(rows[0])).toHaveClass('bg-error-subtle', 'text-error');
-    expect(badge(rows[1])).toHaveClass('bg-success-subtle', 'text-success');
-    expect(badge(rows[2])).toHaveClass('bg-warning-subtle', 'text-warning');
-    expect(badge(rows[3])).toHaveClass('bg-muted', 'text-muted-foreground');
-    expect(badge(rows[4])).toHaveClass('bg-error-subtle', 'text-error');
+    // The dot repeats the word: bad, good, waiting, quiet.
+    const dot = (row: HTMLElement) => badge(row)?.querySelector('[aria-hidden="true"]');
+    expect(dot(rows[0])).toHaveClass('bg-error');
+    expect(dot(rows[1])).toHaveClass('bg-success');
+    expect(dot(rows[2])).toHaveClass('bg-warning');
+    expect(dot(rows[3])).toHaveClass('bg-border-strong');
+    expect(dot(rows[4])).toHaveClass('bg-error');
 
     expect(badge(rows[6])).toHaveAttribute('data-status', 'failed');
     expect(within(rows[6]).getByText('provider.rejected')).toBeInTheDocument();
@@ -1134,10 +1135,7 @@ describe('emails console', () => {
     expect(within(dialog).getByRole('heading', { name: 'New message' })).toBeInTheDocument();
     const from = within(dialog).getByLabelText('From');
     expect(from).toHaveAttribute('role', 'combobox');
-    expect(readOptions(from)).toEqual([
-      'hello@mail.example.com',
-      'sales@mail.example.com',
-    ]);
+    expect(readOptions(from)).toEqual(['hello@mail.example.com', 'sales@mail.example.com']);
     expect(from).toHaveTextContent('hello@mail.example.com');
     expect(state.sendCalls.at(-1)).toBe(1);
 

@@ -53,16 +53,14 @@ export function noteTone(row: MemberImportRowResult) {
   return isTaken(row) ? 'text-warning' : 'text-muted-foreground';
 }
 
-export function statusVariant(status: MemberImportRowResult['status']) {
+export function statusTone(status: MemberImportRowResult['status']) {
   switch (status) {
     case 'failed':
-      return 'destructive' as const;
+      return 'bad' as const;
     case 'skipped':
-      return 'outline' as const;
-    case 'valid':
-      return 'secondary' as const;
+      return 'quiet' as const;
     default:
-      return 'default' as const;
+      return 'good' as const;
   }
 }
 

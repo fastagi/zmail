@@ -82,8 +82,10 @@ export function SwitchingScreen({
         )
       }
     >
-      <section className="space-y-2 rounded-2xl p-4 text-sm shadow-hairline">
-        <h2 className="text-[15px] font-semibold">{t('setup.switch.deleteTitle')}</h2>
+      <section className="space-y-2 border-y border-border-main py-4 text-sm">
+        <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
+          {t('setup.switch.deleteTitle')}
+        </h2>
         {old.length > 0 ? (
           <ul className="space-y-1 font-mono text-xs">
             {old.map(host => (
@@ -110,7 +112,7 @@ export function SwitchingScreen({
         )}
       </section>
       <section className="space-y-2.5">
-        <h2 className="text-[15px] font-semibold">
+        <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
           {t(ownDNS ? 'setup.switch.addTitle' : 'setup.switch.finishTitle')}
         </h2>
         {ownDNS ? (

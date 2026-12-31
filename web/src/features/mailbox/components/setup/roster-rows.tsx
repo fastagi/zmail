@@ -1,8 +1,8 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { needsAttention, rowNote } from '@/features/mailbox/components/admin/roster-import-helpers';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import { isSettled } from '@/features/mailbox/hooks/use-setup-mailboxes';
 import type { MemberImportRowResult } from '@/features/mailbox/types';
 import type { PastedRosterRow } from '@/features/mailbox/utils/roster-csv';
@@ -41,14 +41,17 @@ export function RosterRows({
     <div className="@container">
       <div
         aria-hidden="true"
-        className={`hidden border-b border-divider pb-2 text-[13px] text-text-muted ${columns}`}
+        className={`hidden border-b border-border-main pb-2 label-mono text-text-muted ${columns}`}
       >
         <span>{t('setup.mailboxes.name')}</span>
         <span>{t('setup.mailboxes.contact')}</span>
         <span>{t('setup.mailboxes.address')}</span>
         <span />
       </div>
-      <ul aria-label={t('setup.mailboxes.listTitle')} className="divide-y divide-divider">
+      <ul
+        aria-label={t('setup.mailboxes.listTitle')}
+        className="divide-y divide-dashed divide-border-main"
+      >
         {rows.map((row, index) => {
           const result = results[row.key];
           const issue = issues[index] ?? null;
@@ -125,14 +128,14 @@ function RowState({
   fix: boolean;
 }) {
   const t = useT('mailbox');
-  if (fix) return <Badge variant="warning">{t('setup.mailboxes.stateFix')}</Badge>;
-  if (!result) return <Badge variant="secondary">{t('setup.mailboxes.stateUnchecked')}</Badge>;
+  if (fix) return <StatusDot tone="bad">{t('setup.mailboxes.stateFix')}</StatusDot>;
+  if (!result) return <StatusDot tone="quiet">{t('setup.mailboxes.stateUnchecked')}</StatusDot>;
   if (result.status === 'skipped') {
-    return <Badge variant="secondary">{t('setup.mailboxes.stateSkipped')}</Badge>;
+    return <StatusDot tone="quiet">{t('setup.mailboxes.stateSkipped')}</StatusDot>;
   }
   return (
-    <Badge variant="success">
+    <StatusDot tone="good">
       {t(settled ? 'setup.mailboxes.stateDone' : 'setup.mailboxes.stateNew')}
-    </Badge>
+    </StatusDot>
   );
 }

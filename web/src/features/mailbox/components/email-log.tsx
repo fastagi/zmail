@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import {
   emptyDraft,
   forwardDraft,
@@ -43,8 +44,8 @@ import {
 import {
   EmptyState,
   ErrorAlert,
-  MailStatusBadge,
   mailBadgeKey,
+  shownMailEvent,
   mailStatusKey,
   relativeTime,
   useDateTimeFormat,
@@ -308,8 +309,7 @@ function EmailLogContent({ initialView }: { initialView: EmailLogView }) {
               value={view.direction ?? ALL_FILTER}
               onValueChange={value =>
                 filter({
-                  direction:
-                    value === ALL_FILTER ? undefined : (value as MailDirection),
+                  direction: value === ALL_FILTER ? undefined : (value as MailDirection),
                 })
               }
             >
@@ -408,14 +408,11 @@ function EmailStats() {
     days.reduce((sum, day) => sum + day[key], 0);
 
   return (
-    <section
-      aria-labelledby="email-stats-title"
-      className="rounded-2xl px-5 py-[18px] shadow-hairline"
-    >
-      <h2 id="email-stats-title" className="text-[13px] text-text-muted">
+    <section aria-labelledby="email-stats-title">
+      <h2 id="email-stats-title" className="label-mono text-text-muted">
         {t('emails.statsTitle')}
       </h2>
-      <dl className="mt-3 grid grid-cols-3 gap-4 sm:gap-6">
+      <dl className="mt-2 grid grid-cols-3 divide-x divide-border-main rounded-lg border border-border-main">
         <StatFigure label={t('emails.statusSent')} value={total('sent')} />
         <StatFigure label={t('emails.statusFailed')} value={total('failed')} />
         <StatFigure label={t('emails.statusReceived')} value={total('received')} />
@@ -424,12 +421,32 @@ function EmailStats() {
   );
 }
 
+/** An entry's delivery as a dot and a word: the latest event once there is one, else its status. */
+function EntryStatus({ entry }: { entry: MailLogEntry }) {
+  const t = useT('mailbox');
+  const event = shownMailEvent(entry);
+  const state = event ?? entry.status;
+  const tone: StatusTone =
+    state === 'sent' || state === 'delivered'
+      ? 'good'
+      : state === 'queued' || state === 'deferred'
+        ? 'waiting'
+        : state === 'received' || state === 'accepted'
+          ? 'quiet'
+          : 'bad';
+  return (
+    <StatusDot tone={tone} data-status={entry.status} data-event={event ?? undefined}>
+      {t(mailBadgeKey(entry))}
+    </StatusDot>
+  );
+}
+
 function StatFigure({ label, value }: { label: string; value: number }) {
   const locale = useLocale();
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 px-4 py-3">
       <dt className="text-[13px] text-text-subtle">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-text-main tabular-nums">
+      <dd className="mt-1 text-2xl font-medium tracking-[-0.03em] text-text-main tabular-nums">
         {new Intl.NumberFormat(locale).format(value)}
       </dd>
     </div>
@@ -519,8 +536,8 @@ function EmailTable({
           <TableHeader>
             <TableRow>
               <TableHead>{t('emails.counterpart')}</TableHead>
-              <TableHead>{t('emails.subject')}</TableHead>
-              <TableHead>{t('emails.mailbox')}</TableHead>
+              <TableHead className="max-sm:hidden">{t('emails.subject')}</TableHead>
+              <TableHead className="max-xl:hidden">{t('emails.mailbox')}</TableHead>
               <TableHead>{t('emails.status')}</TableHead>
               <TableHead className="text-right">{t('emails.time')}</TableHead>
             </TableRow>
@@ -535,9 +552,9 @@ function EmailTable({
                 <TableRow
                   key={entry.id}
                   data-unread={unread ? 'true' : undefined}
-                  className={cn('relative', unread && 'bg-primary/5')}
+                  className="relative"
                 >
-                  <TableCell className="max-w-64">
+                  <TableCell className="max-w-64 max-sm:max-w-36">
                     {/* The button's overlay makes the whole row its click target. */}
                     <button
                       type="button"
@@ -546,15 +563,12 @@ function EmailTable({
                     >
                       <span
                         className={cn(
-                          'size-2 shrink-0 rounded-full',
-                          unread ? 'bg-primary' : 'bg-transparent'
+                          'size-1.5 shrink-0 rounded-full',
+                          unread ? 'bg-brand' : 'bg-transparent'
                         )}
                         aria-hidden="true"
                       />
-                      <Direction
-                        className={cn('size-4 shrink-0', inbound ? 'text-info' : 'text-success')}
-                        aria-hidden="true"
-                      />
+                      <Direction className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
                       <span className="sr-only">
                         {t(inbound ? 'emails.inbound' : 'emails.outbound')}
                       </span>
@@ -564,11 +578,13 @@ function EmailTable({
                       {unread ? <span className="sr-only">{t('list.unread')}</span> : null}
                     </button>
                   </TableCell>
-                  <TableCell className={cn('max-w-72 truncate', unread && 'font-medium')}>
+                  <TableCell
+                    className={cn('max-w-72 truncate max-sm:hidden', unread && 'font-semibold')}
+                  >
                     <AttachmentIndicator count={entry.attachment_count} />{' '}
                     {entry.subject || t('list.noSubject')}
                   </TableCell>
-                  <TableCell className="max-w-56 truncate text-muted-foreground">
+                  <TableCell className="max-w-56 truncate text-text-muted max-xl:hidden">
                     {entry.mailbox_address}
                   </TableCell>
                   <TableCell>
@@ -576,7 +592,7 @@ function EmailTable({
                       className="flex flex-col items-start gap-0.5"
                       title={entry.failure_code || undefined}
                     >
-                      <MailStatusBadge message={entry} label={t(mailBadgeKey(entry))} />
+                      <EntryStatus entry={entry} />
                       {entry.status === 'failed' && entry.failure_code ? (
                         <code className="max-w-40 truncate text-xs text-muted-foreground">
                           {entry.failure_code}

@@ -436,7 +436,7 @@ const messages = {
   },
   roles: {
     title: '管理角色',
-    description: '按邮箱代表的对象分组。角色只用于导航，不授予也不收回任何访问权限。',
+    description: '只用于给邮箱分组导航，不影响访问权限。',
     list: '角色',
     empty: '还没有角色。',
     newRole: '新建角色',
@@ -603,7 +603,7 @@ const messages = {
   },
   emails: {
     title: '投递记录',
-    description: '团队邮箱收发的每一封邮件，以及它们的投递结果。',
+    description: '团队收发的邮件，以及投递结果。',
     send: '发送邮件',
     sendUnavailable: '请先创建一个邮箱，再发送邮件。',
     statsTitle: '最近 7 天',
@@ -1157,7 +1157,6 @@ const messages = {
     connectedEmpty: '还没有连接域名。',
     connectTitle: '连接你的域名',
     connectAnotherTitle: '再连接一个域名',
-    connectAnotherHint: '每个团队最多可以连接 {max} 个域名，每个域名上都能创建邮箱。',
     domainCount: '已连接 {count} / {max} 个域名',
     addDomainAction: '添加域名',
     domainLimitReached: '每个团队最多连接 {max} 个域名。移除一个后才能再添加。',
@@ -1175,10 +1174,6 @@ const messages = {
       'Cloudflare 拒绝了 Zmail 为此域名发出的请求（未使用你的 Token）。请确认域名拼写正确且已注册；.example、.test 等保留域名无法使用。如果持续失败，请稍后重试或联系客服。',
     connectLabel: '域名',
     connectPlaceholder: 'example.com',
-    connectHint:
-      '填写主域名或子域名，例如 mail.example.com。如果它的 DNS 还不在 Cloudflare，Zmail 会把它加进来，并给出需要在域名注册商处填写的两条 DNS 服务器地址。已有的 DNS 记录不会被改动。',
-    connectHintOwnDNS:
-      '可以用主域名，也可以用 mail.example.com 这样的子域名。连接后，把列出的记录添加到你的 DNS 服务商；Zmail 会通过 Amazon SES 检查。Zmail 不会替你修改任何 DNS。',
     capabilityLabel: '此域名用于',
     capabilitySendReceive: '收发邮件',
     capabilitySendReceiveHint: '由 Zmail 接收发往该名称的邮件，它的 MX 记录将指向 Cloudflare。',
@@ -1945,7 +1940,7 @@ const messages = {
   },
   contacts: {
     title: '联系人',
-    description: '团队群发邮件的对象。这里不会显示你自己的通讯录。',
+    description: '团队群发邮件的对象。',
     person: '联系人',
     allContacts: '全部联系人',
     lists: '名单',
@@ -2219,7 +2214,7 @@ const messages = {
   },
   platformAccounts: {
     title: '平台账号',
-    description: '团队在其他网站上的账号：用哪个邮箱注册，由谁负责。',
+    description: '团队在其他网站上的账号，以及由谁负责。',
     search: '按平台、账号或地址搜索',
     create: '添加账号',
     handOver: '批量交接',
@@ -2338,7 +2333,6 @@ const messages = {
     empty: '新建一个，或用表格批量导入。',
     noMatches: '没有符合条件的邮箱。',
     editName: '修改名称',
-    editNameOf: '修改 {address} 的名称',
     moreActions: '{address} 的更多操作',
     manageMembers: '管理成员',
     delete: '删除',
@@ -2797,7 +2791,7 @@ const messages = {
   },
   accounts: {
     title: '你的账号',
-    description: '属于你个人的邮箱账号。任何团队都看不到，离开团队后仍归你所有。',
+    description: '只有你自己能看到，离开团队后仍归你所有。',
     add: '接入账号',
     loadFailed: '无法加载你的账号。',
     connectionsFailed: '无法加载你接入的账号。',
@@ -3173,7 +3167,7 @@ const messages = {
   },
   botSettings: {
     title: '飞书 & 秘书 Bot 设置',
-    description: '将重要来信提醒与每日参谋简报实时推送到飞书群机器人或外部 Webhook。',
+    description: '把重要来信提醒和每日简报推送到飞书或你自己的 Webhook。',
     enabledLabel: '启用秘书 Bot 自动推送',
     enabledHint: '开启后按筛选策略推送重要新邮件，并按时发送早晚简报。',
     feishuSection: '飞书群自定义机器人',

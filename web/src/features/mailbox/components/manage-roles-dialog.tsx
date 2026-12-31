@@ -116,10 +116,10 @@ export function ManageRolesDialog({
           {list.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('roles.empty')}</p>
           ) : (
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
               {list.map(role =>
                 editing === role.id ? (
-                  <li key={role.id} className="px-3 py-3">
+                  <li key={role.id} className="py-3">
                     <RoleForm
                       label={t('roles.editing')}
                       initial={draftOf(role)}
@@ -135,7 +135,7 @@ export function ManageRolesDialog({
                     />
                   </li>
                 ) : deleting === role.id ? (
-                  <li key={role.id} className="space-y-2 px-3 py-2">
+                  <li key={role.id} className="space-y-2 py-2">
                     <p className="text-sm">{t('roles.confirmDelete', { name: role.name })}</p>
                     <div className="flex justify-end gap-2">
                       <Button
@@ -159,7 +159,7 @@ export function ManageRolesDialog({
                     </div>
                   </li>
                 ) : (
-                  <li key={role.id} className="px-3 py-2">
+                  <li key={role.id} className="py-2">
                     <div className="flex items-center gap-2">
                       <LabelDot color={role.color} />
                       <span className="min-w-0 flex-1">
@@ -222,7 +222,7 @@ export function ManageRolesDialog({
         </section>
 
         <section className="space-y-2 border-t pt-4">
-          <h3 className="text-sm font-semibold">{t('roles.newRole')}</h3>
+          <h3 className="text-sm font-medium">{t('roles.newRole')}</h3>
           <RoleForm
             label={t('roles.newRole')}
             initial={emptyDraft}

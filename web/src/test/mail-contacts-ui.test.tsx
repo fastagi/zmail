@@ -95,11 +95,15 @@ describe('mail contacts console', () => {
     expect(screen.getByText('1 to 2 of 2')).toBeInTheDocument();
   });
 
-  it('filters by list, status, and search, starting again at page 1', () => {
+  it('filters by list, status, and search, starting again at page 1', async () => {
     renderContacts();
     fireEvent.click(screen.getByRole('button', { name: /VIP/u }));
     expect(state.contactCalls.at(-1)).toEqual({ filters: { listId: 7 }, page: 1 });
-    expect(screen.getByRole('button', { name: 'Rename list' })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More actions for VIP' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename list' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete list' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
     chooseOption(screen.getByLabelText('Status'), 'Unsubscribed');
     expect(state.contactCalls.at(-1)?.filters).toEqual({ listId: 7, status: 'unsubscribed' });

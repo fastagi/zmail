@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { PageNote } from '@/components/common/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -110,21 +109,21 @@ export function GalleryPreview({
           onClosed();
         }}
       >
-        <header className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-divider py-3 pr-14 pl-5">
+        <header className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-border-main py-3 pr-14 pl-5">
           <DialogTitle className="min-w-0 truncate max-sm:w-full">{content.name}</DialogTitle>
           <div
             role="group"
             aria-label={t('templates.gallery.device')}
-            className="inline-flex rounded-xl bg-tray p-[3px]"
+            className="inline-flex divide-x divide-border-main overflow-hidden rounded-md border border-border-main"
           >
             {(['desktop', 'phone'] as const).map(option => (
               <Button
                 key={option}
                 type="button"
                 size="sm"
-                variant={device === option ? 'outline' : 'ghost'}
+                variant={device === option ? 'default' : 'ghost'}
                 aria-pressed={device === option}
-                className="max-sm:h-11"
+                className="rounded-none max-sm:h-11"
                 onClick={() => setDevice(option)}
               >
                 {t(deviceKey[option])}
@@ -183,30 +182,24 @@ export function GalleryPreview({
                 </p>
               ) : null}
             </div>
-            <div className="space-y-5 p-5 lg:overflow-y-auto lg:border-l lg:border-divider">
+            <div className="space-y-5 p-5 lg:overflow-y-auto lg:border-l lg:border-border-main">
               <div className="space-y-2">
                 <DialogDescription>{content.purpose}</DialogDescription>
-                <div className="flex flex-wrap gap-1">
-                  {entry.uses.map(use => (
-                    <Badge key={use} variant="secondary">
-                      {t(usageKey[use])}
-                    </Badge>
-                  ))}
-                </div>
+                <p className="label-mono text-text-muted">
+                  {entry.uses.map(use => t(usageKey[use])).join(' \u00b7 ')}
+                </p>
               </div>
               <div className="space-y-1">
-                <h3 className="text-xs font-medium text-text-muted">{t('templates.subject')}</h3>
+                <h3 className="label-mono text-text-muted">{t('templates.subject')}</h3>
                 <p className="text-sm break-words text-text-main">{rendered?.subject}</p>
               </div>
               <div>
-                <h3 className="text-xs font-medium text-text-muted">
-                  {t('templates.gallery.variables')}
-                </h3>
+                <h3 className="label-mono text-text-muted">{t('templates.gallery.variables')}</h3>
                 <dl className="text-[13px] leading-[19px]">
                   {Object.entries(content.samples).map(([name, sample]) => (
                     <div
                       key={name}
-                      className="flex justify-between gap-4 border-b border-divider py-2"
+                      className="flex justify-between gap-4 border-b border-dashed border-border-main py-2"
                     >
                       <dt className="shrink-0 text-text-main">{content.prompts[name] ?? name}</dt>
                       <dd className="min-w-0 text-right break-words text-text-muted">{sample}</dd>
@@ -229,7 +222,7 @@ export function GalleryPreview({
               ) : null}
             </div>
           </div>
-          <div className="flex flex-col gap-2 border-t border-divider p-4 lg:border-l">
+          <div className="flex flex-col gap-2 border-t border-border-main p-4 lg:border-l">
             {!transactional ? (
               <Button type="button" className="w-full max-sm:h-11" onClick={onUse}>
                 {t('templates.gallery.use')}

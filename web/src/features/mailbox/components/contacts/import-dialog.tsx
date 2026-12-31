@@ -250,7 +250,7 @@ export function ImportDialog({
           </>
         ) : (
           <form onSubmit={submit}>
-            <DialogBody className="space-y-4">
+            <DialogBody className="space-y-4 pt-px">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor={ids.file}>{t('contacts.importFile')}</Label>
@@ -320,11 +320,9 @@ export function ImportDialog({
                       type="button"
                       disabled={busy}
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full flex-col items-center justify-center gap-1.5 px-4 py-6 text-center focus-visible:outline-none"
+                      className="flex w-full flex-col items-center justify-center gap-1.5 px-4 py-6 text-center focus-ring"
                     >
-                      <div className="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-full">
-                        <Upload className="size-4" aria-hidden="true" />
-                      </div>
+                      <Upload className="size-4 text-text-muted" aria-hidden="true" />
                       <span className="text-sm font-medium">
                         {t('contacts.importDropzoneTitle')}
                       </span>
@@ -373,12 +371,9 @@ export function ImportDialog({
                     aria-valuenow={progress.completed}
                     aria-valuemin={0}
                     aria-valuemax={progress.total}
-                    className="bg-muted h-2 w-full overflow-hidden rounded-full"
+                    className="h-1 w-full overflow-hidden bg-border-main"
                   >
-                    <div
-                      className="bg-primary h-full transition-all duration-200"
-                      style={{ width: `${progressPercent}%` }}
-                    />
+                    <div className="h-full bg-block" style={{ width: `${progressPercent}%` }} />
                   </div>
                 </div>
               ) : null}
@@ -440,7 +435,7 @@ function ImportReport({ result }: { result: MailContactImport }) {
       {result.skipped.length > 0 ? (
         <section className="space-y-2">
           <h3 className="font-medium">{t('contacts.importSkipped')}</h3>
-          <ul className="max-h-60 divide-y overflow-auto rounded-md border">
+          <ul className="max-h-60 divide-y divide-dashed divide-border-main overflow-auto border-y border-border-main">
             {result.skipped.map(skip => (
               <li key={skip.line} className="flex justify-between gap-3 px-3 py-1.5">
                 <span className="whitespace-nowrap">

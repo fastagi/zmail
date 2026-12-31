@@ -100,8 +100,10 @@ export default function FoundStep({
         </SetupNote>
       ) : (
         <>
-          <section className="space-y-1.5 rounded-2xl p-4 shadow-hairline">
-            <h2 className="text-[15px] font-semibold">{t('setup.found.mailTitle')}</h2>
+          <section className="space-y-1.5 border-y border-border-main py-4">
+            <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
+              {t('setup.found.mailTitle')}
+            </h2>
             <p className="text-sm break-words">
               {lookup.preview === null
                 ? t('setup.found.lookupFailed', { domain })
@@ -130,18 +132,18 @@ export default function FoundStep({
           {hosts.length === 0 ? (
             <fieldset className="space-y-2" disabled={connect.isPending}>
               <legend className="text-sm font-medium">{t('setup.found.mxAsk', { domain })}</legend>
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <div className="mt-1 flex w-fit max-w-full flex-col divide-y divide-border-main rounded-md border border-border-main max-sm:w-full sm:flex-row sm:divide-x sm:divide-y-0">
                 {answers.map(([value, label]) => (
                   <label
                     key={value}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-4 text-sm shadow-hairline has-[:checked]:bg-well has-[:checked]:font-medium has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 sm:min-w-32"
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 px-4 text-sm hover:bg-row-hover has-[:checked]:bg-block has-[:checked]:text-block-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand sm:min-w-32"
                   >
                     <input
                       type="radio"
                       name="setup-existing-mail"
                       value={value}
                       checked={answer === value}
-                      className="accent-primary"
+                      className="accent-brand"
                       onChange={() => setAnswer(value)}
                     />
                     {t(label)}

@@ -157,7 +157,7 @@ describe('template library', () => {
   it('says where a reply template is at hand', async () => {
     await openPreview('Quote follow-up');
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Reply')).toBeInTheDocument();
+    expect(within(dialog).getByText(/\bReply$/u)).toBeInTheDocument();
     expect(within(dialog).getByText(/choose Reply, then Saved replies/u)).toBeInTheDocument();
   });
 

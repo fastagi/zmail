@@ -4,7 +4,6 @@ import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -14,10 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Disclosure, StatusDot, StepRuler } from '@/features/mailbox/components/admin/parts';
 import { CopyButton } from '@/features/mailbox/components/mail-shared';
 import type { MailDomain, MailDomainRecord } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
-import { cn } from '@/utils';
 
 const purposeKey = {
   verification: 'domain.purposeVerification',
@@ -52,35 +51,12 @@ export function DomainSetupSteps({
   const t = useT('mailbox');
   const steps = ownDNS ? ownDNSSetupSteps : setupSteps;
   return (
-    <ol aria-label={t('domain.stepsLabel')} className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-      {steps.map((step, index) => {
-        const done = index < current;
-        return (
-          <li
-            key={step}
-            aria-current={index === current ? 'step' : undefined}
-            data-state={done ? 'done' : index === current ? 'current' : 'upcoming'}
-            className={cn(
-              'flex items-center gap-1.5',
-              index === current ? 'font-medium text-foreground' : 'text-muted-foreground'
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex size-5 items-center justify-center rounded-full border',
-                done && 'border-transparent bg-success-subtle text-success',
-                index === current && 'border-foreground'
-              )}
-            >
-              {done ? <Check className="size-3" /> : index + 1}
-            </span>
-            {t(`domain.${step}`)}
-            {done ? <span className="sr-only">{t('domain.setupStepDone')}</span> : null}
-          </li>
-        );
-      })}
-    </ol>
+    <StepRuler
+      label={t('domain.stepsLabel')}
+      steps={steps.map(step => ({ key: step, label: t(`domain.${step}`) }))}
+      current={current}
+      doneLabel={t('domain.setupStepDone')}
+    />
   );
 }
 
@@ -96,17 +72,17 @@ export function RecordHelp({ domain }: { domain: MailDomain }) {
     purposes.has('dmarc') ? t('domain.recordHelpDmarc') : null,
   ].filter((line): line is string => line !== null);
   return (
-    <div className="space-y-1.5 rounded-md bg-muted/40 p-3 text-sm">
-      <p id={titleId} className="font-medium">
-        {t('domain.recordHelpTitle')}
-      </p>
-      <ul aria-labelledby={titleId} className="list-disc space-y-1 pl-5 text-muted-foreground">
+    <Disclosure
+      summary={<span id={titleId}>{t('domain.recordHelpTitle')}</span>}
+      className="border-b-0"
+    >
+      <ul aria-labelledby={titleId} className="space-y-1 text-[13px] text-text-muted">
         {lines.map(line => (
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t('domain.recordHelpAuto')}</p>
-    </div>
+      <p className="mt-2 text-[13px] text-text-muted">{t('domain.recordHelpAuto')}</p>
+    </Disclosure>
   );
 }
 
@@ -200,7 +176,7 @@ export function RecordTable({ records }: { records: MailDomainRecord[] }) {
               data-record-status={record.status}
             >
               <TableCell className="whitespace-nowrap">{t(purposeKey[record.purpose])}</TableCell>
-              <TableCell className="font-mono text-xs">{record.type}</TableCell>
+              <TableCell className="font-mono text-xs text-text-muted">{record.type}</TableCell>
               <TableCell className="max-w-56 min-w-40 font-mono text-xs whitespace-normal [overflow-wrap:anywhere]">
                 {record.name}
               </TableCell>
@@ -230,19 +206,18 @@ export function RecordTable({ records }: { records: MailDomainRecord[] }) {
                 ) : null}
               </TableCell>
               <TableCell>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'border-transparent whitespace-nowrap',
+                <StatusDot
+                  tone={
                     record.status === 'ok'
-                      ? 'bg-success-subtle text-success'
+                      ? 'good'
                       : record.status === 'conflict'
-                        ? 'bg-error-subtle text-error'
-                        : 'bg-warning-subtle text-warning'
-                  )}
+                        ? 'bad'
+                        : 'waiting'
+                  }
+                  className={record.status === 'ok' ? undefined : 'font-medium text-text-main'}
                 >
                   {t(recordStatusKey[record.status])}
-                </Badge>
+                </StatusDot>
               </TableCell>
             </TableRow>
           ))}
@@ -281,10 +256,10 @@ export function DomainSetupError({ code, detail }: { code: string | undefined; d
   return (
     <Alert
       data-testid="mail-domain-last-error"
-      className="border-warning/40 bg-warning-subtle text-warning"
+      className="border border-warning/40 bg-transparent text-text-main"
     >
       <AlertDescription className="space-y-1.5 break-words">
-        <p className="font-medium">{t(`${key}.title`)}</p>
+        <p className="font-medium text-warning">{t(`${key}.title`)}</p>
         <p>{t(`${key}.action`)}</p>
         <details className="text-xs">
           <summary className="cursor-pointer select-none">{t('domain.setupErrorDetails')}</summary>
