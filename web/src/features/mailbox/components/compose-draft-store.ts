@@ -260,3 +260,15 @@ export function draftToKeep(
     written.body === (draft.body ?? '');
   return empty || untouched ? null : written;
 }
+
+/**
+ * Notes the API's id on the draft this browser kept, so closing again updates that draft; a draft
+ * written over in the meantime is left alone.
+ */
+export function rememberSavedDraft(draftKey: string, keep: StoredComposeDraft, savedId: number) {
+  const textOf = (value: StoredComposeDraft | null) =>
+    JSON.stringify({ ...value, savedId: undefined, pending: undefined });
+  if (textOf(readComposeDraft(draftKey)) === textOf(keep)) {
+    writeComposeDraft(draftKey, { ...keep, savedId });
+  }
+}

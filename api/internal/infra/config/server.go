@@ -269,3 +269,10 @@ func validateDiagnosticsAddr(addr string) error {
 	}
 	return nil
 }
+
+func defaultServerMode(production bool) string {
+	if production {
+		return "release"
+	}
+	return "debug"
+}

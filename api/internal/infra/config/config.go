@@ -758,13 +758,6 @@ func defaultLogLevel(production bool) string {
 	return "debug"
 }
 
-func defaultServerMode(production bool) string {
-	if production {
-		return "release"
-	}
-	return "debug"
-}
-
 func configuredLegacyJWTKey() string {
 	for _, key := range []string{"JWT_SECRET", "JWT_EXPIRE_DAYS"} {
 		if strings.TrimSpace(env.Get(key, "")) != "" {

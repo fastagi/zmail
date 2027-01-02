@@ -19,7 +19,7 @@ import { ComposeIconButton } from '@/features/mailbox/components/compose-icon-bu
 import { fileToBase64, formatBytes } from '@/features/mailbox/components/mail-attachments';
 import { MAIL_ATTACHMENTS_MAX_BYTES, MAIL_MAX_ATTACHMENTS } from '@/features/mailbox/schemas';
 import { mailboxService } from '@/features/mailbox/services/mailbox-service';
-import type { MailAttachment } from '@/features/mailbox/types';
+import type { MailAttachment, SendMailMessageInput } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 
 const IMAGE_EXTENSION_BY_MIME: Record<string, string> = {
@@ -364,6 +364,24 @@ function AttachmentRow({
       />
     </li>
   );
+}
+
+/** Runs a send and, when its files are large, shows their upload until the send has settled. */
+export async function withUploadProgress<Result>(
+  input: SendMailMessageInput,
+  label: (percent: number) => string,
+  send: (
+    input: SendMailMessageInput & { onUploadProgress?: (fraction: number) => void }
+  ) => Promise<Result>
+): Promise<Result> {
+  const progress = sendNeedsUploadProgress(input.attachments)
+    ? createUploadProgressToast(label)
+    : null;
+  try {
+    return await send({ ...input, onUploadProgress: progress?.report });
+  } finally {
+    progress?.done();
+  }
 }
 
 /** Encodes forwarded and newly chosen attachments into base64 send payloads. */

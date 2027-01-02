@@ -528,16 +528,6 @@ func (s *service) checkSendingHealth(ctx context.Context, organizationID uint) e
 	return ErrMailSendingPaused
 }
 
-// LargeBodyBudgetBytes is the configured budget for large send request bodies.
-func (s *service) LargeBodyBudgetBytes() int64 {
-	return s.settings.LargeBodyBudgetBytes
-}
-
-// InboundBodyBudgetBytes is the configured budget for inbound deliveries, apart from sends.
-func (s *service) InboundBodyBudgetBytes() int64 {
-	return s.settings.InboundBodyBudgetBytes
-}
-
 func (s *service) InboundEnabled() bool {
 	return s.settings.InboundSecret != ""
 }
@@ -1188,20 +1178,6 @@ func replayOutbound(mailbox *domain.Mailbox, existing *domain.MailMessage, finge
 	default:
 		return nil, ErrMailSendInProgress
 	}
-}
-
-func classifySendError(err error) (string, error) {
-	if errors.Is(err, mailtransport.ErrNotConfigured) {
-		return failureNotConfigured, ErrMailSenderNotConfigured
-	}
-	if mailtransport.IsTooLarge(err) {
-		return mailtransport.FailureMessageTooLarge, ErrMailMessageTooLarge
-	}
-	var transportErr *mailtransport.Error
-	if errors.As(err, &transportErr) && transportErr.Code != "" {
-		return transportErr.Code, fmt.Errorf("%w: %s", ErrMailDeliveryFailed, transportErr.Code)
-	}
-	return failureUnknown, ErrMailDeliveryFailed
 }
 
 func (s *service) buildOutbound(mailbox *domain.Mailbox, input SendInput) (*domain.MailMessage, error) {

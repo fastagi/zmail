@@ -47,8 +47,7 @@ const (
 	imapCommandBudget = 8 << 20
 	// imapSessionBudget bounds every byte one connection receives.
 	imapSessionBudget = 48 << 20
-	// imapMaxMessageBytes skips larger messages of an external account. It is the sync's own
-	// bound, below the command budget, and does not follow MaxInboundBytes.
+	// imapMaxMessageBytes is the sync's own bound; it does not follow MaxInboundBytes.
 	imapMaxMessageBytes = 5 << 20
 	// imapMaxLineBytes bounds one response line, a long UID SEARCH result included.
 	imapMaxLineBytes = 4 << 20
