@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/mailtransport"
@@ -13,6 +14,10 @@ import (
 
 // MaxSESDeliveryEventBytes bounds one Amazon SNS HTTPS notification carrying SES events.
 const MaxSESDeliveryEventBytes = mailtransport.MaxSNSNotificationBytes
+
+// sesUnmatchedRetryWindow is how long after its send an event that matches no message is refused,
+// so that SNS retries it: SES can report a bounce before the send call has recorded its message id.
+const sesUnmatchedRetryWindow = 5 * time.Minute
 
 // SESDeliveryEventResult reports the outcome of one verified Amazon SNS webhook call.
 type SESDeliveryEventResult struct {
@@ -69,6 +74,9 @@ func (s *service) RecordSESEvent(ctx context.Context, raw []byte) (SESDeliveryEv
 		for _, mailEvent := range events {
 			res, err := s.ingestProviderEvent(ctx, sesEvent.ProviderMessageID, mailEvent)
 			if errors.Is(err, ErrMailMessageNotFound) {
+				if !sesEvent.SentAt.IsZero() && s.now().Sub(sesEvent.SentAt) < sesUnmatchedRetryWindow {
+					return SESDeliveryEventResult{}, ErrMailDeliveryEventEarly
+				}
 				out.Unmatched++
 				continue
 			}

@@ -441,9 +441,13 @@ func (s *service) ListBroadcastRecipients(
 
 // DispatchBroadcasts sends up to limit due recipients and returns how many it finished. A
 // recipient is sent with an idempotency key of its broadcast and contact, so a worker that stops
-// after the provider call never mails the same person twice.
+// after the provider call never mails the same person twice; once that attempt is old enough to
+// count as interrupted, it and its recipient fail, so the broadcast can finish.
 func (s *service) DispatchBroadcasts(ctx context.Context, limit int) (int, error) {
 	now := s.now().UTC()
+	if _, err := s.failInterruptedSends(ctx, domain.SendLaneBroadcast, now, limit); err != nil {
+		return 0, err
+	}
 	if err := s.broadcasts.PromoteScheduled(ctx, now); err != nil {
 		return 0, err
 	}

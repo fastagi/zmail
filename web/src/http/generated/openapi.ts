@@ -14061,7 +14061,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), or the database is unavailable. */
+            /** @description No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), the database is unavailable, or the event names mail sent less than 5 minutes ago whose message id is not recorded yet (`COMMON.SERVICE_UNAVAILABLE`); SNS retries. */
             503: {
                 headers: {
                     [name: string]: unknown;

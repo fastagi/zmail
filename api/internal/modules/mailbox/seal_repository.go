@@ -18,8 +18,18 @@ const unsealedMessage = `NOT EXISTS (SELECT 1 FROM mailboxes AS seal WHERE seal.
 // MarkOwnerLeft sets owner_left_at on the user's live Zmail personal mailboxes in the organization
 // and returns them; a connected personal mailbox is the user's own account and never awaits a
 // handover. A repeated departure records the later time, so the boundary is the latest one.
+// Messages still waiting to be sent from them are canceled: nobody can see or stop them until a
+// handover, which would cancel them anyway.
 func (r *repository) MarkOwnerLeft(ctx context.Context, organizationID, userID uint, at time.Time) ([]*domain.Mailbox, error) {
-	return r.updateOwnedMailboxes(ctx, organizationID, userID, "TRUE", at)
+	mailboxes, err := r.updateOwnedMailboxes(ctx, organizationID, userID, "TRUE", at)
+	if err != nil || len(mailboxes) == 0 {
+		return mailboxes, err
+	}
+	ids := make([]uint, 0, len(mailboxes))
+	for _, mailbox := range mailboxes {
+		ids = append(ids, mailbox.ID)
+	}
+	return mailboxes, cancelWaitingSends(r.conn(ctx).Where("mailbox_id IN ?", ids), failureSendCanceled)
 }
 
 // ClearOwnerLeft clears owner_left_at on the user's live personal mailboxes that await handover
@@ -100,16 +110,7 @@ func (r *repository) HandOverMailbox(ctx context.Context, mailboxID uint, sealed
 			return nil
 		}
 		// Waiting messages from before the boundary are sealed: they must never be sent.
-		if err := tx.Model(&MailMessagePO{}).
-			Where("mailbox_id = ? AND queued_reason IS NOT NULL AND created_at < ?", mailboxID, sealedBefore).
-			Updates(map[string]any{
-				"status":           string(domain.MailStatusFailed),
-				"failure_code":     failureSendCanceled,
-				"queued_reason":    nil,
-				"scheduled_at":     nil,
-				"send_lease_until": nil,
-				"updated_at":       time.Now().UTC(),
-			}).Error; err != nil {
+		if err := cancelWaitingSends(tx.Where("mailbox_id = ? AND created_at < ?", mailboxID, sealedBefore), failureSendCanceled); err != nil {
 			return err
 		}
 		return cancelSealedBroadcasts(tx, mailboxID, sealedBefore)

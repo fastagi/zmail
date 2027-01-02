@@ -912,7 +912,10 @@ func (s *service) send(ctx context.Context, mailbox *domain.Mailbox, input SendI
 				return leaseErr
 			}
 		}
-		if sent+leased+cost > int64(effectiveLimit) {
+		if capErr := s.checkPublicDailyCap(tx, mailbox, message.SendLane, effectiveLimit, cost); capErr != nil {
+			return capErr
+		}
+		if sent+leased+cost > int64(laneLimit) {
 			if !queueAtLimit || s.enforcePublicDomainGuardrails(mailbox) {
 				return ErrMailSendLimitReached
 			}

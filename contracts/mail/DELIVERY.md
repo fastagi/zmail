@@ -300,6 +300,10 @@ webhooks apply to it.
   with `stop_reason` `send_limit_reached` and continues when the 24-hour window has room. Personal
   and transactional sends never use the broadcast lane's room, and a broadcast never uses theirs.
 
+A recipient whose send was cut off when the worker stopped is never mailed twice. It stays pending
+until the attempt is 15 minutes old, then becomes `failed` with `failure_code`
+`transport.unknown_outcome`, and the broadcast can finish.
+
 The broadcast reports `counts` of its recipients by status. `GET
 /v1/mail-broadcasts/{id}/recipients` pages them, with an optional `status` filter, each with the
 stored `message_id`, a `failure_code`, the message's `last_event` (see [Delivery Events](#delivery-events),
@@ -950,6 +954,8 @@ redirects), an exact `TopicArn` match against `MAILBOX_SES_SNS_TOPIC_ARN`, and a
 | Body exceeds 256 KiB | `413 MAILBOX.INBOUND_TOO_LARGE` |
 | Malformed SNS or SES JSON payload | `422 MAILBOX.DELIVERY_EVENT_INVALID` |
 | `MAILBOX_SES_SNS_TOPIC_ARN` not configured | `503 MAILBOX.INBOUND_DISABLED` |
+| No message has the event's message id, and SES took the mail (`mail.timestamp`) less than 5 minutes ago | `503 COMMON.SERVICE_UNAVAILABLE`, so SNS retries: the send may not have recorded its id yet |
+| No message has the event's message id, and the mail is older or has no time | `200` with the events counted in `unmatched` |
 
 Permanent `Bounce` and `Complaint` events ingest into the same suppression pipeline as Cloudflare
 events (`mail_suppressions` and broadcast contact suppression). Transient bounces and

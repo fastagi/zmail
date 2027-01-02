@@ -515,6 +515,22 @@ func TestSharedDomainOutboundAntiAbuseGuardrails(t *testing.T) {
 		t.Fatalf("11th daily send on new shared mailbox = %v; want ErrMailSendLimitReached", err)
 	}
 
+	// A colleague's sends from a custom domain do not use up the shared mailbox's own cap.
+	f.service.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())
+	for i := range 8 {
+		f.repo.messages[uint(100+i)].MailboxID = customBox.ID
+	}
+	for i := range 20 {
+		at := f.now.Add(-time.Minute)
+		f.repo.messages[uint(200+i)] = &domain.MailMessage{
+			ID: uint(200 + i), MailboxID: customBox.ID, Direction: domain.MailDirectionOutbound,
+			SendLane: domain.SendLanePersonal, SendAttemptedAt: &at,
+		}
+	}
+	if _, _, err := f.service.SendMessage(t.Context(), viewer, sharedBox.ID, oneRecipient); err != nil {
+		t.Fatalf("shared mailbox below its own cap = %v; want nil", err)
+	}
+
 	// Mature shared mailbox (>= 7d old) gets limit 30/day and 5 recipients (rejects 6).
 	sharedBox.CreatedAt = f.now.Add(-8 * 24 * time.Hour)
 	f.service.publicLimits = newPublicMailboxLimits(ratelimit.NewMemoryStores())

@@ -83,6 +83,7 @@ func applyMailOrganize(t *testing.T, db *gorm.DB) {
 	require.NoError(t, (&addMessageScheduleAndSnooze{}).Up(db))
 	require.NoError(t, (&addOutboundMessageProvider{}).Up(db))
 	require.NoError(t, (&addMailRecipientCount{}).Up(db))
+	require.NoError(t, (&addMailInFlightIndex{}).Up(db))
 }
 
 // TestMailOrganizeMigrationUpDown rolls both organize migrations back over stored folders, labels,

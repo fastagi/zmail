@@ -11,6 +11,27 @@ has an impact level:
 Newest changes come first. Merge the upstream branch, run `make check`, then work through the
 entries in order.
 
+## Unreleased — Interrupted sends and mail of departed owners
+
+### Medium — Migration `2027_01_14_090000_add_mail_in_flight_index`, `transport.unknown_outcome` on mailbox messages
+
+- **Migration.** Adds the partial index `idx_mail_messages_in_flight`, which stays nearly empty.
+  Building it scans `mail_messages` once and blocks writes meanwhile; on a large table build it first:
+
+  ```sql
+  CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_mail_messages_in_flight
+    ON mail_messages (send_lane, send_attempted_at)
+    WHERE direction = 'outbound' AND status = 'queued' AND queued_reason IS NULL;
+  ```
+
+- **First worker rounds.** Messages already stuck in `queued` become `failed` with
+  `transport.unknown_outcome`, and mailboxes with webhooks on publish `mail.message.failed` for each. Messages
+  waiting in mailboxes that already await handover are canceled when they come due.
+- **Clients.** Handle `transport.unknown_outcome` on mailbox messages like `transport.unreachable`: the
+  recipient may have received the message.
+- **Forks with their own `domain.MailboxRepository`** implement `CountMailboxOutboundSince` and
+  `FailInterruptedSends`.
+
 ## Unreleased — 25 MiB attachments and 40 MiB inbound mail
 
 ### Medium — Migration `2027_01_13_090000_raise_mail_size_limits`, API memory, deploy the API first

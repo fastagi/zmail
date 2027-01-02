@@ -140,6 +140,22 @@ func (s *service) effectiveSendLimit(mailbox *domain.Mailbox, laneLimit int) int
 	return min(laneLimit, sharedLimit)
 }
 
+// checkPublicDailyCap refuses a send that would take a shared-domain mailbox past its own daily
+// cap. Only that mailbox's attempts count; the organization's lane limit is checked apart.
+func (s *service) checkPublicDailyCap(ctx context.Context, mailbox *domain.Mailbox, lane domain.SendLane, limit int, cost int64) error {
+	if !s.enforcePublicDomainGuardrails(mailbox) {
+		return nil
+	}
+	sent, err := s.repo.CountMailboxOutboundSince(ctx, mailbox.ID, lane, s.now().Add(-sendLimitWindow))
+	if err != nil {
+		return err
+	}
+	if sent+cost > int64(limit) {
+		return ErrMailSendLimitReached
+	}
+	return nil
+}
+
 func (s *service) checkPublicMailboxFrozen(ctx context.Context, mailbox *domain.Mailbox) error {
 	if mailbox == nil {
 		return nil

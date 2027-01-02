@@ -263,7 +263,9 @@ member. Clients ignore `detail` keys they do not know.
 
 When a user leaves the organization, their access to its mailboxes ends at once and their read
 records and stars go with it. Each personal mailbox they owned stays personal, with nobody able to read it,
-and shows `awaiting_handover: true`; an `owner_left` event is written. Their memberships of shared
+and shows `awaiting_handover: true`; an `owner_left` event is written. Messages still waiting to be
+sent from it, scheduled ones included, become `failed` with `failure_code` `send.canceled` at once,
+because nobody could see or stop them; they stay canceled if the owner returns. Their memberships of shared
 mailboxes are recorded as `member_removed` with `detail.reason = "left_organization"`. If they
 rejoin before a handover, their personal mailboxes are theirs again with all mail visible,
 `awaiting_handover` turns `false`, and `owner_returned` is written.
@@ -286,7 +288,7 @@ a shared one:
 - Broadcasts of the mailbox created before the boundary that are still `scheduled`, `sending`, or
   `paused` are cancelled in the same transaction, with their pending recipients, so a sealed
   broadcast sends no new mail the successor could read.
-- Messages of the mailbox created before the boundary that still wait for the send limit become
+- Messages of the mailbox created before the boundary that still wait to be sent become
   `failed` with `failure_code` `send.canceled` in the same transaction; they are never sent.
 - A shared mailbox, including one a concurrent handover already converted, is
   `409 MAILBOX.ACCESS_CONFLICT`.
@@ -789,7 +791,16 @@ The sending pause covers the personal lane only (broadcasts have their own healt
 itself once enough of those attempts leave the 24-hour window. While it holds, messages already
 waiting for the send limit stay queued.
 
-A send is never reported as successful before the provider accepts it.
+A send is never reported as successful before the provider accepts it. When the API or the worker
+stops during the provider call, nobody knows the outcome: 15 minutes after the call started the
+`mail:broadcast:work` worker marks the message `failed` with `failure_code`
+`transport.unknown_outcome`, publishes `mail.message.failed`, and never sends it again. The recipient may have
+received it.
+
+A mailbox on a shared domain also has its own daily cap (`MAILBOX_PUBLIC_DAILY_SEND`, or
+`MAILBOX_PUBLIC_DAILY_SEND_NEW` in its first 7 days). It counts only that mailbox's attempts; a send
+past it is `429 MAILBOX.SEND_LIMIT_REACHED` and nothing is stored. The organization's lane limit
+applies as well.
 
 The send limit is split into three lanes. Each lane is counted separately per organization over a
 rolling 24 hours by unique recipient attempts (`to` + `cc` + `bcc`, deduplicated per message) at the

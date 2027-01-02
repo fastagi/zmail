@@ -112,6 +112,10 @@ the request context. Recipients, subjects, variables, and the encrypted payload 
 | `transactional_message.purged` | info | The worker deleted messages older than 30 days | `count` only |
 | `transactional_payload.decrypt_failed` | info | A queued payload could not be decrypted, usually after a key rotation; the message fails with `send.payload_unavailable` | none |
 
+Direct and broadcast sends log `mail_send.unknown_outcome` (warn, with `lane`, `organization_id`, and
+`message_id`) when the worker fails a message whose provider call started 15 minutes ago and never
+recorded an outcome, usually because the process stopped. It is never resent.
+
 A message suppressed when the request arrives logs only `accepted` with `status` `suppressed`; it
 is counted once in `zmail_transactional_messages_total{outcome="suppressed"}` when it is stored
 (an idempotent replay is not counted again).

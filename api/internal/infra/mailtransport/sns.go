@@ -74,7 +74,9 @@ type SESEvent struct {
 	RejectReason      string
 	FeedbackID        string
 	OccurredAt        time.Time
-	Recipients        []SESRecipientEvent
+	// SentAt is when SES took the message; zero when the event does not say.
+	SentAt     time.Time
+	Recipients []SESRecipientEvent
 }
 
 // SNSVerifier verifies Amazon SNS HTTPS signatures, TopicArn allowlists, and subscription confirmations.
@@ -398,6 +400,10 @@ func ParseSESNotification(msg *SNSMessage, now time.Time) (*SESEvent, error) {
 		EventType:         eventType,
 		ProviderMessageID: providerMessageID,
 		OccurredAt:        parseSESTimestamp(body.Mail.Timestamp, msg.Timestamp, now),
+	}
+
+	if sentAt, err := time.Parse(time.RFC3339Nano, body.Mail.Timestamp); err == nil {
+		ev.SentAt = sentAt.UTC()
 	}
 
 	switch eventType {

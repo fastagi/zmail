@@ -12458,8 +12458,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), or the database is
-            unavailable.
+          description: No SNS topic ARN is configured (`MAILBOX.INBOUND_DISABLED`), the database is
+            unavailable, or the event names mail sent less than 5 minutes ago whose message id is not
+            recorded yet (`COMMON.SERVICE_UNAVAILABLE`); SNS retries.
           content:
             application/json:
               schema:

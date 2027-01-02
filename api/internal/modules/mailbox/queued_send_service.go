@@ -17,17 +17,27 @@ const (
 	queuedSendDeferDailyLimit = 5 * time.Minute
 	// queuedSendDeferFrozen backs off a scheduled send whose mailbox is frozen by abuse guardrails.
 	queuedSendDeferFrozen = 15 * time.Minute
+	// interruptedSendAfter is how long after its start an attempt without an outcome counts as
+	// interrupted. It is well past the longest a provider call and its failover can take.
+	interruptedSendAfter = 15 * time.Minute
+	// failureUnknownOutcome marks a message whose provider call started but never recorded an
+	// outcome, such as when the process stopped: it may or may not have been delivered.
+	failureUnknownOutcome = domain.TransactionalFailureUnknownOutcome
 )
 
 // DispatchQueuedSends sends up to limit messages that waited for room in the send limit, oldest
 // first in each organization, never more than the organization's rolling window has room for.
-// It returns how many messages it finished, sent, failed, or canceled.
+// It first fails the direct sends whose process stopped during the provider call. It returns how
+// many messages it finished, sent, failed, or canceled.
 func (s *service) DispatchQueuedSends(ctx context.Context, limit int) (int, error) {
+	processed, err := s.failInterruptedSends(ctx, domain.SendLanePersonal, s.now(), limit)
+	if err != nil {
+		return processed, err
+	}
 	organizations, err := s.repo.WaitingSendOrganizations(ctx)
 	if err != nil {
-		return 0, err
+		return processed, err
 	}
-	processed := 0
 	for _, organizationID := range organizations {
 		if err := ctx.Err(); err != nil {
 			return processed, err
@@ -42,6 +52,42 @@ func (s *service) DispatchQueuedSends(ctx context.Context, limit int) (int, erro
 		}
 	}
 	return processed, nil
+}
+
+// failInterruptedSends fails up to limit attempts of one lane that started long ago and never
+// recorded an outcome, with the webhooks of a failed send. They are not sent again: the provider
+// may have taken them.
+func (s *service) failInterruptedSends(ctx context.Context, lane domain.SendLane, now time.Time, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	var failed []*domain.MailMessage
+	err := s.apply(ctx, func(tx context.Context) ([]MailNotification, error) {
+		var err error
+		if failed, err = s.repo.FailInterruptedSends(tx, lane, now.UTC().Add(-interruptedSendAfter), failureUnknownOutcome, limit); err != nil {
+			return nil, err
+		}
+		var notifications []MailNotification
+		for _, message := range failed {
+			mailbox, findErr := s.repo.FindMailbox(tx, message.OrganizationID, message.MailboxID)
+			if errors.Is(findErr, ErrMailboxNotFound) {
+				continue
+			}
+			if findErr != nil {
+				return nil, findErr
+			}
+			notifications = append(notifications, sendNotifications(mailbox, message, nil, now.UTC())...)
+		}
+		return notifications, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, message := range failed {
+		slog.WarnContext(ctx, "mail_send.unknown_outcome", slog.String("lane", string(lane)),
+			slog.Uint64("organization_id", uint64(message.OrganizationID)), slog.Uint64("message_id", uint64(message.ID)))
+	}
+	return len(failed), nil
 }
 
 func (s *service) dispatchOrganizationQueue(ctx context.Context, organizationID uint, limit int) (int, error) {
@@ -80,14 +126,15 @@ func (s *service) dispatchOrganizationQueue(ctx context.Context, organizationID 
 	return processed, nil
 }
 
-// sendWaiting sends one leased waiting message, cancels it when its mailbox is gone or sealed, or
+// sendWaiting sends one leased waiting message, cancels it when its mailbox is gone, sealed, or
+// awaiting handover (its owner left, so nobody can see or stop the message), or
 // defers it when daily limits, burst throttles, or freezes block delivery. Quota checks, freeze
 // checks, burst checks, and StartWaitingSend execute atomically under the organization's personal
 // send-lane advisory lock so concurrent workers and direct sends cannot overshoot the limit.
 // It reports whether the message finished (sent, failed, or canceled).
 func (s *service) sendWaiting(ctx context.Context, organizationID uint, laneLimit int, message *domain.MailMessage) (bool, error) {
 	mailbox, err := s.repo.FindMailbox(ctx, organizationID, message.MailboxID)
-	if errors.Is(err, ErrMailboxNotFound) || (err == nil && sealedFor(mailbox, message.CreatedAt)) {
+	if errors.Is(err, ErrMailboxNotFound) || (err == nil && (mailbox.OwnerLeftAt != nil || sealedFor(mailbox, message.CreatedAt))) {
 		slog.InfoContext(ctx, "mail_queued_send.canceled", slog.Uint64("message_id", uint64(message.ID)))
 		return true, s.repo.CancelWaitingSend(ctx, message.ID, failureSendCanceled)
 	}
@@ -134,8 +181,14 @@ func (s *service) sendWaiting(ctx context.Context, organizationID uint, laneLimi
 			return countErr
 		}
 		cost := int64(message.EffectiveRecipientCount())
-		if sent+cost > int64(effectiveLimit) {
+		if sent+cost > int64(currentLaneLimit) {
 			return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferDailyLimit))
+		}
+		if capErr := s.checkPublicDailyCap(tx, mailbox, domain.SendLanePersonal, effectiveLimit, cost); capErr != nil {
+			if errors.Is(capErr, ErrMailSendLimitReached) {
+				return s.repo.DeferWaitingSend(tx, message.ID, now.Add(queuedSendDeferDailyLimit))
+			}
+			return capErr
 		}
 		if burstErr := s.checkPublicSendBurst(tx, mailbox); burstErr != nil {
 			if errors.Is(burstErr, ErrMailSendLimitReached) {

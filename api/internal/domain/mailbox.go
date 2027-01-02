@@ -812,6 +812,7 @@ type MailOrganizeRepository interface {
 
 // MailboxRepository defines persistence for mailboxes and their messages.
 type MailboxRepository interface {
+	MailSendAttemptRepository
 	CreateMailbox(ctx context.Context, mailbox *Mailbox, limit int) error
 	// ListMailboxes lists the organization's mailboxes. UnreadCount is what readerMembershipID has
 	// not read of each mailbox's inbound mail in default (the Inbox) after its seal boundary.
@@ -940,7 +941,7 @@ type MailboxRepository interface {
 	RecordDeletedSendEvent(ctx context.Context, providerMessageID string, eventType MailEventType) (found, recorded bool, err error)
 
 	// MarkOwnerLeft records that the user left the organization on each of their live personal
-	// mailboxes there and returns those mailboxes.
+	// mailboxes there, cancels the messages still waiting in them, and returns those mailboxes.
 	MarkOwnerLeft(ctx context.Context, organizationID, userID uint, at time.Time) ([]*Mailbox, error)
 	// ClearOwnerLeft clears the departure of the user's live personal mailboxes awaiting handover
 	// and returns those mailboxes.

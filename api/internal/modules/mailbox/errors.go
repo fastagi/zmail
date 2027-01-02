@@ -61,6 +61,7 @@ var (
 	ErrMailInboundUnparseable          = errors.New("inbound mail could not be parsed")
 	ErrMailInboundTooLarge             = errors.New("inbound mail is too large")
 	ErrMailDeliveryEventInvalid        = errors.New("mail delivery event is invalid")
+	ErrMailDeliveryEventEarly          = errors.New("mail delivery event names a send that is not recorded yet")
 	ErrMailRecipientNotFound           = errors.New("inbound mail recipient not found")
 	ErrMailTemplateNotFound            = errors.New("mail template not found")
 	ErrMailDraftNotFound               = errors.New("mail draft not found")

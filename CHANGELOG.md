@@ -71,6 +71,15 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Fixed
 
+- **Interrupted sends.** A direct or broadcast message whose API or worker process stopped during the
+  provider call no longer stays `queued` forever. After 15 minutes it becomes `failed` with
+  `transport.unknown_outcome` and is never sent again, so a broadcast with such a recipient finishes.
+- **Scheduled mail after a departure.** When the owner of a personal mailbox leaves the organization,
+  mail still waiting or scheduled in it is canceled at once instead of being sent until a handover.
+- **Daily cap of shared-domain mailboxes.** The cap counts only the mailbox's own sends, not what the
+  rest of the organization sends.
+- **Early SES events.** A bounce, complaint, or delivery that SES reports before the send has recorded
+  its message id is answered `503`, so Amazon SNS retries it instead of losing it.
 - **Broadcasts for members.** A member with the broadcasts grant can now send, schedule, pause,
   resume, and cancel in the Web, as the API already allowed, from any mailbox they may send from.
   Without the templates grant the editor offers a saved template instead of writing in place, which

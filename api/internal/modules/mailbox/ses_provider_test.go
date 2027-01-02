@@ -478,6 +478,35 @@ func TestSESSNSWebhookPostgresSuppressionAndDeliveryIngestion(t *testing.T) {
 	require.NoError(t, f.db.Raw(`SELECT last_event FROM mail_messages WHERE id = ?`, personalSent.ID).Scan(&mbLastEvent).Error)
 	assert.Equal(t, string(domain.MailEventDelivered), mbLastEvent)
 
+	// 9b. A bounce that overtakes the record of its send is refused so SNS retries it, and the
+	// retry is recorded once the message id is stored.
+	early := func(id, sentAt string) []byte {
+		return signSNS(map[string]string{
+			"Type":             "Notification",
+			"MessageId":        "sns-" + id,
+			"TopicArn":         topicARN,
+			"Timestamp":        f.clock.Format(time.RFC3339),
+			"SignatureVersion": "2",
+			"SigningCertURL":   snsServer.URL + "/cert.pem",
+			"Message":          `{"eventType":"Bounce","mail":{"messageId":"` + id + `","timestamp":"` + sentAt + `"},"bounce":{"bounceType":"Permanent","bounceSubType":"General","feedbackId":"fb-` + id + `","timestamp":"` + f.clock.Format(time.RFC3339) + `","bouncedRecipients":[{"emailAddress":"early@example.com","status":"5.1.1"}]}}`,
+		})
+	}
+	earlyBounce := early("ses-provider-early", f.clock.Format(time.RFC3339))
+	rec, body = postSNS(earlyBounce)
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+	assert.Equal(t, domain.CodeServiceUnavailable, body["error_code"])
+	f.sendLive(t, "ses-early-1", "early@example.com", "ses-provider-early")
+	rec, body = postSNS(earlyBounce)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	data, _ = body["data"].(map[string]any)
+	assert.Equal(t, float64(1), data["recorded"])
+
+	// An event about mail sent long ago that matches nothing is acknowledged, not retried.
+	rec, body = postSNS(early("ses-provider-unknown", f.clock.Add(-sesUnmatchedRetryWindow-time.Minute).Format(time.RFC3339)))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	data, _ = body["data"].(map[string]any)
+	assert.Equal(t, float64(1), data["unmatched"])
+
 	// 10. Oversized payload (> 256 KiB) returns 413 MAILBOX.INBOUND_TOO_LARGE
 	oversized := bytes.Repeat([]byte("a"), MaxSESDeliveryEventBytes+1)
 	rec, body = postSNS(oversized)

@@ -267,13 +267,10 @@ func (r *repository) StartWaitingSend(ctx context.Context, id uint, attemptedAt 
 	return result.RowsAffected == 1, result.Error
 }
 
-// CancelWaitingSend marks a waiting or scheduled message failed, never to be sent.
-func (r *repository) CancelWaitingSend(ctx context.Context, id uint, failureCode string) error {
-	if r.db == nil {
-		return domain.ErrServiceUnavailable
-	}
-	return r.conn(ctx).Model(&MailMessagePO{}).
-		Where("id = ? AND queued_reason IS NOT NULL", id).
+// cancelWaitingSends marks the waiting and scheduled messages that query selects failed, never to
+// be sent.
+func cancelWaitingSends(query *gorm.DB, failureCode string) error {
+	return query.Model(&MailMessagePO{}).Where("queued_reason IS NOT NULL").
 		Updates(map[string]any{
 			"status":           string(domain.MailStatusFailed),
 			"failure_code":     failureCode,
@@ -282,6 +279,50 @@ func (r *repository) CancelWaitingSend(ctx context.Context, id uint, failureCode
 			"send_lease_until": nil,
 			"updated_at":       time.Now().UTC(),
 		}).Error
+}
+
+// FailInterruptedSends fails started attempts of one lane that never recorded an outcome. The
+// partial index idx_mail_messages_in_flight holds only messages in flight, so a round that finds
+// none is cheap. A message whose outcome is being recorded right now is locked and skipped.
+func (r *repository) FailInterruptedSends(
+	ctx context.Context, lane domain.SendLane, before time.Time, failureCode string, limit int,
+) ([]*domain.MailMessage, error) {
+	if r.db == nil {
+		return nil, domain.ErrServiceUnavailable
+	}
+	var rows []struct {
+		MailMessagePO
+		OrganizationID uint
+	}
+	// MATERIALIZED runs the locking subquery once: joined, it could run per row and pass the limit.
+	err := r.conn(ctx).Raw(`WITH interrupted AS MATERIALIZED (
+		  SELECT id FROM mail_messages
+		  WHERE direction = 'outbound' AND status = 'queued' AND queued_reason IS NULL
+		    AND send_lane = ? AND send_attempted_at < ?
+		  ORDER BY send_attempted_at LIMIT ? FOR UPDATE SKIP LOCKED)
+		UPDATE mail_messages SET status = 'failed', failure_code = ?, updated_at = ?
+		FROM interrupted, mailboxes
+		WHERE mail_messages.id = interrupted.id AND mailboxes.id = mail_messages.mailbox_id
+		RETURNING mail_messages.*, COALESCE(mailboxes.organization_id, 0) AS organization_id`,
+		string(lane), before.UTC(), limit, failureCode, time.Now().UTC()).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	messages := make([]*domain.MailMessage, 0, len(rows))
+	for i := range rows {
+		message := rows[i].toDomain()
+		message.OrganizationID = rows[i].OrganizationID
+		messages = append(messages, message)
+	}
+	return messages, nil
+}
+
+// CancelWaitingSend marks a waiting or scheduled message failed, never to be sent.
+func (r *repository) CancelWaitingSend(ctx context.Context, id uint, failureCode string) error {
+	if r.db == nil {
+		return domain.ErrServiceUnavailable
+	}
+	return cancelWaitingSends(r.conn(ctx).Where("id = ?", id), failureCode)
 }
 
 // WakeDueSnoozedMessages wakes every default-placement (Inbox) message whose snooze window has

@@ -1775,6 +1775,7 @@ INDEX CREATE UNIQUE INDEX idx_mail_messages_dedupe ON mail_messages USING btree 
 INDEX CREATE UNIQUE INDEX idx_mail_messages_external ON mail_messages USING btree (mailbox_id, external_id) WHERE (external_id IS NOT NULL)
 INDEX CREATE INDEX idx_mail_messages_folder ON mail_messages USING btree (folder_id) WHERE (folder_id IS NOT NULL)
 INDEX CREATE UNIQUE INDEX idx_mail_messages_idempotency ON mail_messages USING btree (mailbox_id, idempotency_key) WHERE (idempotency_key IS NOT NULL)
+INDEX CREATE INDEX idx_mail_messages_in_flight ON mail_messages USING btree (send_lane, send_attempted_at) WHERE (((direction)::text = 'outbound'::text) AND ((status)::text = 'queued'::text) AND (queued_reason IS NULL))
 INDEX CREATE INDEX idx_mail_messages_inbox_time ON mail_messages USING btree (mailbox_id, direction, created_at DESC, id DESC)
 INDEX CREATE INDEX idx_mail_messages_lane_attempted ON mail_messages USING btree (send_lane, send_attempted_at) WHERE ((direction)::text = 'outbound'::text)
 INDEX CREATE INDEX idx_mail_messages_listing ON mail_messages USING btree (mailbox_id, direction, id DESC)

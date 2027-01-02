@@ -682,6 +682,24 @@ func (r *repository) CountOutboundSince(ctx context.Context, organizationID uint
 	return countLaneAttempts(r.conn(ctx), organizationID, lane, since)
 }
 
+// CountMailboxOutboundSince counts one mailbox's recipient attempts in one lane since the given
+// time, those of messages deleted since included.
+func (r *repository) CountMailboxOutboundSince(ctx context.Context, mailboxID uint, lane domain.SendLane, since time.Time) (int64, error) {
+	if r.db == nil {
+		return 0, domain.ErrServiceUnavailable
+	}
+	db := r.conn(ctx)
+	attempts := func(model any) *gorm.DB {
+		return db.Model(model).Select("COALESCE(SUM(recipient_count), 0)").
+			Where("mailbox_id = ? AND send_lane = ? AND send_attempted_at >= ?", mailboxID, string(lane), since)
+	}
+	var total int64
+	err := db.Raw(`SELECT (?) + (?)`,
+		attempts(&MailMessagePO{}).Where("direction = ?", string(domain.MailDirectionOutbound)),
+		attempts(&MailDeletedSendPO{})).Scan(&total).Error
+	return total, err
+}
+
 // LockSendLane acquires a transaction-scoped advisory lock serializing quota checks, inserts, and
 // queue leasing for one organization and send lane.
 func (r *repository) LockSendLane(ctx context.Context, organizationID uint, lane domain.SendLane) error {

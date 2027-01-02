@@ -39,6 +39,7 @@ var mailboxErrorCodes = []struct {
 	{ErrMailIdempotencyKeyInvalid, http.StatusUnprocessableEntity, domain.CodeMailIdempotencyKeyInvalid},
 	{ErrMailSendInProgress, http.StatusConflict, domain.CodeMailSendInProgress},
 	{ErrMailSenderNotConfigured, http.StatusServiceUnavailable, domain.CodeMailSenderNotConfigured},
+	{ErrMailDeliveryEventEarly, http.StatusServiceUnavailable, domain.CodeServiceUnavailable},
 	{ErrMailInboundDisabled, http.StatusServiceUnavailable, domain.CodeMailInboundDisabled},
 	{ErrMailInboundSignature, http.StatusUnauthorized, domain.CodeMailInboundSignature},
 	{ErrMailInboundUnparseable, http.StatusUnprocessableEntity, domain.CodeMailInboundUnparseable},

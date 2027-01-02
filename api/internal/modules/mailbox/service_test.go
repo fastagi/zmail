@@ -834,6 +834,21 @@ func (r *fakeRepository) CountOutboundSince(_ context.Context, organizationID ui
 	return count, nil
 }
 
+func (r *fakeRepository) CountMailboxOutboundSince(_ context.Context, mailboxID uint, lane domain.SendLane, _ time.Time) (int64, error) {
+	var count int64
+	for _, message := range r.messages {
+		if message.MailboxID == mailboxID && message.Direction == domain.MailDirectionOutbound &&
+			message.QueuedReason == "" && cmp.Or(message.SendLane, domain.SendLanePersonal) == lane {
+			count += int64(message.EffectiveRecipientCount())
+		}
+	}
+	return count, nil
+}
+
+func (r *fakeRepository) FailInterruptedSends(context.Context, domain.SendLane, time.Time, string, int) ([]*domain.MailMessage, error) {
+	return nil, nil
+}
+
 // The in-memory repository keeps waiting messages but never dispatches them: the queue worker
 // is tested against PostgreSQL, where leases and SKIP LOCKED are real.
 func (r *fakeRepository) WaitingSendOrganizations(context.Context) ([]uint, error) { return nil, nil }
