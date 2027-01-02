@@ -10,18 +10,26 @@ import { describe, expect, it } from 'vitest';
 const themes = join(process.cwd(), 'src/themes');
 const toRgb = converter('rgb');
 
-/** Every `--name: value` of a stylesheet, later declarations winning. */
-function declarations(file: string): Map<string, string> {
+/** Every `--name: value` of a stylesheet, or of its blocks for one selector; later ones win. */
+function declarations(file: string, selector?: string): Map<string, string> {
   const tokens = new Map<string, string>();
   const source = readFileSync(join(themes, file), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
-  for (const match of source.matchAll(/--([\w-]+):\s*([^;]+);/gu)) {
+  const blocks = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+    .filter(block => !selector || block[1].split(',').some(part => part.trim() === selector))
+    .map(block => block[2])
+    .join('\n');
+  for (const match of blocks.matchAll(/--([\w-]+):\s*([^;]+);/gu)) {
     tokens.set(match[1], match[2].trim());
   }
   return tokens;
 }
 
 function themeColor(mode: 'light' | 'dark', token: string): Color {
-  const tokens = new Map([...declarations('primitives.css'), ...declarations(`${mode}.css`)]);
+  const tokens = new Map([
+    ...declarations('primitives.css'),
+    ...declarations(`${mode}.css`),
+    ...declarations('palettes.css', mode === 'dark' ? '.dark' : ':root'),
+  ]);
   let value = tokens.get(token);
   for (let depth = 0; value?.startsWith('var(') && depth < 10; depth += 1) {
     value = tokens.get(value.slice('var(--'.length, -1));

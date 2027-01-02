@@ -72,7 +72,7 @@ export function CheckStatus({
   const expected = isSwitching(domain) && domain.last_error_code === 'domain.dns_drift';
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl p-4 text-sm shadow-hairline">
+      <div className="border-y border-border-main py-4 text-sm">
         {/* Read out only when the finding changes, not on every check. */}
         <p aria-live="polite">{message}</p>
         <p className="mt-1.5 flex min-h-5 items-center gap-1.5 text-[13px] text-text-muted">

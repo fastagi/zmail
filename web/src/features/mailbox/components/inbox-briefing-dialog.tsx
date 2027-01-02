@@ -112,14 +112,14 @@ export function InboxBriefingDialog({
         <DialogBody className="space-y-5 py-1">
           {briefing.isPending ? (
             <div className="space-y-3" aria-label={t('briefing.loading')}>
-              <Skeleton className="h-14 w-full rounded-xl" />
+              <Skeleton className="h-14 w-full" />
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <Skeleton className="h-16 rounded-xl" />
-                <Skeleton className="h-16 rounded-xl" />
-                <Skeleton className="h-16 rounded-xl" />
-                <Skeleton className="h-16 rounded-xl" />
+                <Skeleton className="h-16" />
+                <Skeleton className="h-16" />
+                <Skeleton className="h-16" />
+                <Skeleton className="h-16" />
               </div>
-              <Skeleton className="h-32 w-full rounded-xl" />
+              <Skeleton className="h-32 w-full" />
             </div>
           ) : briefing.isError || !data ? (
             <ErrorAlert
@@ -129,8 +129,8 @@ export function InboxBriefingDialog({
             />
           ) : (
             <>
-              <div className="rounded-xl border border-brand/20 bg-brand/5 px-4 py-3">
-                <p className="text-sm leading-relaxed font-medium text-text-main">
+              <div>
+                <p className="text-base leading-relaxed text-text-main">
                   {data.headline}
                 </p>
                 {data.stats.noise_filtered_count > 0 ? (
@@ -140,7 +140,7 @@ export function InboxBriefingDialog({
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-briefing-kpis="">
+              <div className="grid grid-cols-2 border-t border-l border-border-main sm:grid-cols-4" data-briefing-kpis="">
                 <KpiStat
                   label={t('briefing.kpi.unread')}
                   value={data.stats.unread_total}
@@ -149,31 +149,31 @@ export function InboxBriefingDialog({
                 <KpiStat
                   label={t('briefing.kpi.actionRequired')}
                   value={data.stats.action_required_count}
-                  tone={data.stats.action_required_count > 0 ? 'rose' : 'default'}
+                  tone={data.stats.action_required_count > 0 ? 'error' : 'default'}
                 />
                 <KpiStat
                   label={t('briefing.kpi.billsAlerts')}
                   value={data.stats.bills_and_alerts_count}
-                  tone="blue"
+                  tone="default"
                 />
                 <KpiStat
                   label={t('briefing.kpi.overdueShared')}
                   value={data.stats.overdue_shared_count}
-                  tone={data.stats.overdue_shared_count > 0 ? 'amber' : 'default'}
+                  tone={data.stats.overdue_shared_count > 0 ? 'warning' : 'default'}
                 />
               </div>
 
               <section className="space-y-2" aria-label={t('briefing.sections.actionRequired')}>
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-main uppercase">
-                  <Flame className="size-3.5 text-rose-500" aria-hidden="true" />
+                <h3 className="label-mono flex items-center gap-1.5 text-text-muted">
+                  <Flame className="size-3.5" aria-hidden="true" />
                   {t('briefing.sections.actionRequired')}
                 </h3>
                 {data.action_required.length === 0 ? (
-                  <p className="rounded-lg border border-border-subtle px-3 py-2.5 text-xs text-text-muted">
+                  <p className="border-t border-border-main py-2.5 text-xs text-text-muted">
                     {t('briefing.sections.actionEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-divider rounded-xl bg-well">
+                  <div className="divide-y divide-dashed divide-border-main border-y border-border-main">
                     {data.action_required.map(item => (
                       <button
                         key={`${item.mailbox_id}-${item.message_id}`}
@@ -191,7 +191,7 @@ export function InboxBriefingDialog({
                           });
                           onOpenChange(false);
                         }}
-                        className="flex w-full flex-col gap-1 px-3.5 py-2.5 text-left transition-colors hover:bg-nav-hover focus-ring"
+                        className="flex w-full flex-col gap-1 py-2.5 text-left focus-ring hover:bg-row-hover"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-[13px] font-medium text-text-main">
@@ -217,16 +217,16 @@ export function InboxBriefingDialog({
               </section>
 
               <section className="space-y-2" aria-label={t('briefing.sections.billsAlerts')}>
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-main uppercase">
-                  <CreditCard className="size-3.5 text-blue-500" aria-hidden="true" />
+                <h3 className="label-mono flex items-center gap-1.5 text-text-muted">
+                  <CreditCard className="size-3.5" aria-hidden="true" />
                   {t('briefing.sections.billsAlerts')}
                 </h3>
                 {data.bills_and_alerts.length === 0 ? (
-                  <p className="rounded-lg border border-border-subtle px-3 py-2.5 text-xs text-text-muted">
+                  <p className="border-t border-border-main py-2.5 text-xs text-text-muted">
                     {t('briefing.sections.billsEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-divider rounded-xl bg-well">
+                  <div className="divide-y divide-dashed divide-border-main border-y border-border-main">
                     {data.bills_and_alerts.map(item => (
                       <button
                         key={`${item.mailbox_id}-${item.message_id}`}
@@ -244,7 +244,7 @@ export function InboxBriefingDialog({
                           });
                           onOpenChange(false);
                         }}
-                        className="flex w-full flex-col gap-1 px-3.5 py-2.5 text-left transition-colors hover:bg-nav-hover focus-ring"
+                        className="flex w-full flex-col gap-1 py-2.5 text-left focus-ring hover:bg-row-hover"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-[13px] font-medium text-text-main">
@@ -263,16 +263,16 @@ export function InboxBriefingDialog({
               </section>
 
               <section className="space-y-2" aria-label={t('briefing.sections.sharedHealth')}>
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-text-main uppercase">
-                  <ShieldCheck className="size-3.5 text-amber-500" aria-hidden="true" />
+                <h3 className="label-mono flex items-center gap-1.5 text-text-muted">
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
                   {t('briefing.sections.sharedHealth')}
                 </h3>
                 {data.shared_mailbox_health.length === 0 ? (
-                  <p className="rounded-lg border border-border-subtle px-3 py-2.5 text-xs text-text-muted">
+                  <p className="border-t border-border-main py-2.5 text-xs text-text-muted">
                     {t('briefing.sections.sharedEmpty')}
                   </p>
                 ) : (
-                  <div className="divide-y divide-divider rounded-xl bg-well">
+                  <div className="divide-y divide-dashed divide-border-main border-y border-border-main">
                     {data.shared_mailbox_health.map(row => {
                       const hasOverdue = row.overdue_count > 0;
                       return (
@@ -296,7 +296,7 @@ export function InboxBriefingDialog({
                             }
                             onOpenChange(false);
                           }}
-                          className="flex w-full flex-col gap-1 px-3.5 py-2.5 text-left transition-colors hover:bg-nav-hover focus-ring"
+                          className="flex w-full flex-col gap-1 py-2.5 text-left focus-ring hover:bg-row-hover"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-[13px] font-medium text-text-main">
@@ -305,7 +305,7 @@ export function InboxBriefingDialog({
                             {hasOverdue ? (
                               <Badge
                                 variant="outline"
-                                className="border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+                                className="bg-warning-subtle text-[11px] text-warning"
                               >
                                 <AlertTriangle className="mr-1 size-3" aria-hidden="true" />
                                 {t('briefing.item.overdueBadge', { count: row.overdue_count })}
@@ -323,7 +323,7 @@ export function InboxBriefingDialog({
                             })}
                           </p>
                           {hasOverdue && row.oldest_unreplied_subject ? (
-                            <p className="truncate text-xs text-amber-700 dark:text-amber-300">
+                            <p className="truncate text-xs text-warning">
                               {t('briefing.item.oldestUnreplied', {
                                 minutes: row.oldest_unreplied_minutes,
                                 subject: row.oldest_unreplied_subject,
@@ -377,20 +377,20 @@ function KpiStat({
 }: {
   label: string;
   value: number;
-  tone: 'default' | 'rose' | 'blue' | 'amber';
+  tone: 'default' | 'error' | 'warning';
 }) {
-  const toneClass =
-    tone === 'rose'
-      ? 'border-rose-500/30 bg-rose-500/5 text-rose-600 dark:text-rose-300'
-      : tone === 'amber'
-        ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
-        : tone === 'blue'
-          ? 'border-blue-500/25 bg-blue-500/5 text-blue-700 dark:text-blue-300'
-          : 'border-border-subtle bg-bg-surface text-text-main';
   return (
-    <div className={cn('rounded-xl border px-3 py-2.5', toneClass)}>
-      <p className="text-[11px] font-medium text-text-muted">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+    <div className="border-r border-b border-border-main px-3 py-2.5">
+      <p className="label-mono text-text-muted">{label}</p>
+      <p
+        className={cn(
+          'mt-1 text-xl font-medium tabular-nums',
+          tone === 'error' && 'text-error',
+          tone === 'warning' && 'text-warning'
+        )}
+      >
+        {value}
+      </p>
     </div>
   );
 }

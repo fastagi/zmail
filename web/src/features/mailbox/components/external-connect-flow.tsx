@@ -1,12 +1,11 @@
 'use client';
 
 import { lazy, Suspense, useId, useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye, KeyRound, Lock, LogOut, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, KeyRound, Lock, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageNote } from '@/components/common/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -263,7 +262,7 @@ export function ExternalConnectFlow({
                       className={cn(
                         'inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-[13px] transition-colors focus-within:ring-2 motion-reduce:transition-none',
                         choice === days
-                          ? 'border-brand bg-nav-selected font-semibold text-text-main'
+                          ? 'border-brand bg-nav-selected font-medium text-text-main'
                           : 'border-border-main text-text-subtle hover:bg-nav-hover'
                       )}
                     >
@@ -399,16 +398,15 @@ function DialogChooser({
       />
       <FlowBody className="space-y-4">
         {connectors.some(isSupported) ? (
-          <div className="space-y-2 rounded-lg border border-border-main bg-bg-subtle/40 p-3">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-main">
-                <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
+              <span className="text-sm font-medium text-text-main">
                 {t('external.connect.quickDetect')}
               </span>
               {detected ? (
-                <Badge variant="secondary" className="text-[11px]">
+                <span className="label-mono text-text-muted">
                   {detected.label} · {oauthMatch(detected) ? 'OAuth 2.0' : 'IMAP / SMTP'}
-                </Badge>
+                </span>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
@@ -449,12 +447,12 @@ function DialogChooser({
                     key={preset.id}
                     type="button"
                     onClick={() => onPreset(preset)}
-                    className="flex flex-col items-start gap-1 rounded-xl bg-well p-2 text-left transition-colors focus-ring hover:bg-nav-hover motion-reduce:transition-none"
+                    className="flex flex-col items-start gap-1 rounded-md border border-border-main p-2 text-left transition-colors focus-ring hover:bg-row-hover motion-reduce:transition-none"
                   >
                     <div className="flex w-full items-center justify-between gap-1">
                       <span
                         className={cn(
-                          'inline-flex size-6 items-center justify-center rounded-md text-[10px] font-bold',
+                          'inline-flex size-6 items-center justify-center rounded-md text-[10px] font-medium',
                           preset.accentClass
                         )}
                       >
@@ -475,7 +473,7 @@ function DialogChooser({
         ) : null}
         <div>
           <p className="mb-2 text-xs text-text-muted">{t('external.connect.choose')}</p>
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
             {connectors.map(connector => {
               const supported = isSupported(connector);
               return (
@@ -485,8 +483,8 @@ function DialogChooser({
                     disabled={!supported}
                     data-connector={connector.id}
                     className={cn(
-                      'flex min-h-11 w-full items-center gap-3 rounded-lg py-2 border border-border-main bg-bg-surface px-3 text-left text-sm text-text-main transition-colors focus-ring hover:bg-nav-hover motion-reduce:transition-none',
-                      'disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-bg-surface'
+                      'flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left text-sm text-text-main transition-colors focus-ring hover:bg-row-hover motion-reduce:transition-none',
+                      'disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent'
                     )}
                     aria-describedby={
                       connector.id === 'imap' ? `${connector.id}-connector-hint` : undefined
@@ -509,9 +507,9 @@ function DialogChooser({
                       ) : null}
                     </span>
                     {supported ? null : (
-                      <Badge variant="outline" className="shrink-0 text-[0.6875rem]">
+                      <span className="label-mono shrink-0 text-text-muted">
                         {t('external.connect.comingSoon')}
-                      </Badge>
+                      </span>
                     )}
                   </button>
                 </li>
@@ -534,7 +532,7 @@ function signInHint(preset: PersonalProviderPreset, oauth: boolean): SignInHint 
 }
 
 const tileClassName =
-  'flex min-h-16 w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left shadow-hairline transition-colors focus-ring hover:bg-nav-hover motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent';
+  'flex min-h-16 w-full items-center gap-3 rounded-lg border border-border-main px-3.5 py-3 text-left transition-colors focus-ring hover:bg-row-hover motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent';
 
 /** The first step on the accounts page: type the address, or choose a provider. */
 function PageChooser({
@@ -598,7 +596,7 @@ function PageChooser({
           </p>
         ) : null}
         <section className="space-y-3">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+          <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
             {t('accounts.connect.providers')}
           </h2>
           <ul className="grid gap-2.5 sm:grid-cols-2">
@@ -613,7 +611,7 @@ function PageChooser({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'grid size-9 shrink-0 place-items-center rounded-[10px] text-xs font-semibold',
+                      'grid size-9 shrink-0 place-items-center rounded-md text-xs font-medium',
                       preset.accentClass
                     )}
                   >
@@ -641,12 +639,14 @@ function PageChooser({
                   className={tileClassName}
                   onClick={() => onConnector(connector)}
                 >
-                  <ProviderMark id={connector.id} className="size-9 rounded-[10px] text-xs" />
+                  <ProviderMark id={connector.id} className="size-9 rounded-md text-xs" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-main">
                     {providerName(connector.id)}
                   </span>
                   {isSupported(connector) ? null : (
-                    <Badge variant="secondary">{t('external.connect.comingSoon')}</Badge>
+                    <span className="label-mono shrink-0 text-text-muted">
+                      {t('external.connect.comingSoon')}
+                    </span>
                   )}
                 </button>
               </li>

@@ -64,7 +64,7 @@ function joinRecipients(chips: readonly string[], draftText: string): string {
 }
 
 /**
- * Gmail-style recipient field that commits addresses into removable pill chips on Enter, comma,
+ * Gmail-style recipient field that commits addresses into removable chips on Enter, comma,
  * semicolon, Tab, blur, or multi-address paste, while keeping the full comma-joined value synced
  * via `onChange` so typing an address and submitting immediately works without pressing Enter.
  */
@@ -133,8 +133,11 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
       emit(appendUniqueChips(chips, tokens), '');
     };
 
-    const suggestions =
-      suggest && focused && !dismissed && !disabled ? suggest(draftText, chips) : [];
+    const matches = suggest && focused && !dismissed && !disabled ? suggest(draftText, chips) : [];
+    // An address already written in full needs no list over the next field.
+    const complete =
+      matches.length === 1 && matches[0]?.address.toLowerCase() === draftText.trim().toLowerCase();
+    const suggestions = complete ? [] : matches;
     const active = suggestions.length > 0 ? Math.min(activeIndex, suggestions.length - 1) : -1;
     const pick = (person: RecipientSuggestion) => {
       emit(appendUniqueChips(chips, [person.address]), '');
@@ -233,9 +236,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
             innerRef.current?.focus();
           }}
           className={cn(
-            'flex min-h-9 w-full flex-wrap items-center gap-1.5 affect-field rounded-[10px] border bg-bg-surface px-2.5 py-1.5 text-[13.5px] dark:bg-input/10',
-            controlA11y.isInvalid &&
-              'border-destructive focus-within:border-destructive focus-within:ring-destructive/20',
+            'flex min-h-10 w-full flex-wrap items-center gap-1 py-1.5 text-[13.5px]',
             disabled && 'cursor-not-allowed opacity-50',
             className
           )}
@@ -249,19 +250,17 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
                 data-invalid={invalid ? 'true' : undefined}
                 title={invalid ? invalidChipLabel?.(address) : address}
                 className={cn(
-                  'inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                  invalid
-                    ? 'border-destructive/50 bg-destructive/10 text-error'
-                    : 'border-border/60 bg-secondary text-secondary-foreground'
+                  'inline-flex h-6 max-w-full items-center rounded-sm border pl-2 text-[12.5px] leading-none',
+                  invalid ? 'border-destructive text-error' : 'border-border-main text-text-main'
                 )}
               >
-                <span className="truncate">{address}</span>
+                <span className="truncate leading-4">{address}</span>
                 <button
                   type="button"
                   disabled={disabled}
                   aria-label={removeLabel(address)}
                   onClick={() => removeChip(index)}
-                  className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 transition-opacity hover:bg-foreground/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none"
+                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted hover:text-text-main focus-ring disabled:pointer-events-none"
                 >
                   <X className="size-3" aria-hidden="true" />
                 </button>
@@ -294,7 +293,7 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
                   'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
                 }
               : {})}
-            className="h-6 min-w-[140px] flex-1 resize-none overflow-hidden bg-transparent py-0.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            className="field-sizing-content max-h-24 min-h-6 min-w-24 flex-1 resize-none overflow-x-hidden overflow-y-auto bg-transparent py-0.5 text-base leading-5 text-text-main outline-none placeholder:text-text-muted disabled:cursor-not-allowed md:text-[13.5px]"
           />
         </div>
         {active >= 0 ? (
@@ -318,17 +317,19 @@ export const RecipientChipsInput = forwardRef<HTMLTextAreaElement, RecipientChip
                 onMouseEnter={() => setActiveIndex(index)}
                 className={cn(
                   'flex cursor-pointer items-baseline gap-2 px-2.5 py-1.5',
-                  index === active && 'bg-accent text-accent-foreground'
+                  index === active && 'bg-row-selected'
                 )}
               >
                 {person.name ? <span className="truncate font-medium">{person.name}</span> : null}
-                <span className="truncate text-muted-foreground">{person.address}</span>
+                <span className="truncate text-text-muted">{person.address}</span>
               </li>
             ))}
           </ul>
         ) : null}
         {errorText ? (
-          <FormControlError id={controlA11y.errorId}>{errorText}</FormControlError>
+          <FormControlError id={controlA11y.errorId} className="mt-0 pb-2 font-normal">
+            {errorText}
+          </FormControlError>
         ) : null}
       </div>
     );

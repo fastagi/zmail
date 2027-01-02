@@ -108,7 +108,6 @@ export function ForgotPasswordForm() {
                 autoComplete="email"
                 required
                 disabled={pending}
-                placeholder={t.auth('enterEmail')}
                 value={email}
                 onChange={event => setEmail(event.target.value)}
               />
@@ -184,7 +183,7 @@ export function ForgotPasswordForm() {
         )}
       </div>
       {step === 'done' ? null : (
-        <p className="text-[13.5px] leading-5">
+        <p className="text-sm leading-6">
           <Link href={authConfig.routes.login} className={entryLinkClassName}>
             {t.auth('backToSignIn')}
           </Link>

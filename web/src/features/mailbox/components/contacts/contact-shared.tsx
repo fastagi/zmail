@@ -2,7 +2,6 @@
 
 import { Trash2 } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import type { MailContactImportSkipReason, MailContactStatus } from '@/features/mailbox/types';
 import { useT } from '@/i18n';
 
@@ -34,13 +34,9 @@ export const statuses: readonly MailContactStatus[] = ['subscribed', 'unsubscrib
 export function StatusBadge({ status }: { status: MailContactStatus }) {
   const t = useT('mailbox');
   return (
-    <Badge
-      variant={
-        status === 'subscribed' ? 'success' : status === 'suppressed' ? 'danger' : 'secondary'
-      }
-    >
+    <StatusDot tone={status === 'subscribed' ? 'good' : status === 'suppressed' ? 'bad' : 'quiet'}>
       {t(statusKey[status])}
-    </Badge>
+    </StatusDot>
   );
 }
 

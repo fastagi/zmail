@@ -107,12 +107,12 @@ export function NotificationCenter() {
     <>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" isIcon className="relative h-9 w-9 rounded-full">
+          <Button variant="ghost" isIcon className="relative size-8">
             <Bell className="h-4 w-4 text-text-muted" />
             {unreadCount > 0 ? (
               <span
                 aria-hidden="true"
-                className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-semibold leading-4 text-white"
+                className="absolute top-0 right-0 flex min-w-4 items-center justify-center rounded-sm bg-block px-1 font-mono text-[10px] leading-4 text-block-ink"
               >
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
@@ -128,7 +128,7 @@ export function NotificationCenter() {
         >
           <div className="flex h-12 items-center justify-between border-b px-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{t('title')}</p>
+              <p className="truncate text-sm font-medium">{t('title')}</p>
               {unreadCount > 0 ? (
                 <p className="text-xs text-text-muted">
                   {t('unreadCount', { count: unreadCount })}
@@ -165,19 +165,19 @@ export function NotificationCenter() {
                 </Button>
               </div>
             ) : notifications.data?.items.length ? (
-              <div className="divide-y">
+              <div className="divide-y divide-dashed divide-border-main">
                 {notifications.data.items.map(item => (
                   <button
                     key={item.id}
                     type="button"
-                    className="relative flex min-h-20 w-full gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="relative flex min-h-20 w-full gap-3 px-3 py-3 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onClick={() => void openNotification(item)}
                   >
                     <span
                       aria-hidden="true"
                       className={cn(
                         'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                        item.is_read ? 'bg-border' : 'bg-primary'
+                        item.is_read ? 'bg-transparent' : 'bg-brand'
                       )}
                     />
                     <span className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ export function NotificationCenter() {
                       <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-text-muted">
                         {item.body}
                       </span>
-                      <span className="mt-1 block text-[11px] text-text-subtle">
+                      <span className="mt-1 block font-mono text-[11.5px] text-text-muted">
                         {formatNotificationDate(item.created_at)}
                       </span>
                     </span>

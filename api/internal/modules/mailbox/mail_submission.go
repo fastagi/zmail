@@ -3,7 +3,6 @@ package mailbox
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"strconv"
@@ -129,7 +128,7 @@ func (s *service) SubmitClientMessage(ctx context.Context, p *domain.MailClientP
 		input.Attachments = append(input.Attachments, AttachmentInput{
 			Filename:    attachment.Filename,
 			ContentType: attachment.ContentType,
-			Content:     base64.StdEncoding.EncodeToString(attachment.Content),
+			Decoded:     attachment.Content,
 			ContentID:   attachment.ContentID,
 			Inline:      attachment.Inline,
 		})
@@ -236,6 +235,8 @@ func classifySubmitError(err error) error {
 		return &domain.MailClientSubmitError{Kind: domain.MailClientSubmitPaused, Reason: "Sending paused for this organization"}
 	case errors.Is(err, ErrMailSenderNotConfigured):
 		return &domain.MailClientSubmitError{Kind: domain.MailClientSubmitNotConfigured, Reason: "Sending is not set up on this server"}
+	case errors.Is(err, ErrMailMessageTooLarge):
+		return &domain.MailClientSubmitError{Kind: domain.MailClientSubmitTooLarge, Reason: "The message is too large for the mail provider"}
 	case errors.Is(err, ErrMailDeliveryFailed):
 		return &domain.MailClientSubmitError{Kind: domain.MailClientSubmitDeliveryFailed, Reason: "The mail provider did not accept the message, try later"}
 	case errors.Is(err, ErrMailSendInProgress):

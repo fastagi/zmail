@@ -25,9 +25,9 @@ func TestMailDraftsBelongToTheirWriterAndNeedSend(t *testing.T) {
 	ctx := context.Background()
 
 	saved, err := f.service.CreateMailDraft(ctx, f.b, MailDraftInput{
-		MailboxID: f.team.ID, To: " ann@example.com,\n bob@example.com ", Subject: "Plan", Body: "Line\r\nTwo",
+		MailboxID: f.team.ID, To: " ann@example.com,\n bob@example.com ", Bcc: " carol@example.com ", Subject: "Plan", Body: "Line\r\nTwo",
 	})
-	if err != nil || saved.ID == 0 || saved.To != "ann@example.com,bob@example.com" || saved.Body != "Line\nTwo" {
+	if err != nil || saved.ID == 0 || saved.To != "ann@example.com,bob@example.com" || saved.Bcc != "carol@example.com" || saved.Body != "Line\nTwo" {
 		t.Fatalf("create = %+v, %v", saved, err)
 	}
 	if _, err = f.service.CreateMailDraft(ctx, f.c, MailDraftInput{MailboxID: f.team.ID}); !errors.Is(err, domain.ErrPermissionDenied) {
@@ -45,7 +45,7 @@ func TestMailDraftsBelongToTheirWriterAndNeedSend(t *testing.T) {
 	}
 
 	updated, err := f.service.UpdateMailDraft(ctx, f.b, saved.ID, MailDraftInput{MailboxID: f.personal.ID, Subject: "Plan B"})
-	if err != nil || updated.MailboxID != f.personal.ID || updated.Subject != "Plan B" || updated.To != "" {
+	if err != nil || updated.MailboxID != f.personal.ID || updated.Subject != "Plan B" || updated.To != "" || updated.Bcc != "" {
 		t.Fatalf("update = %+v, %v", updated, err)
 	}
 	mine, err := f.service.MailDrafts(ctx, f.b)
@@ -63,6 +63,7 @@ func TestMailDraftsBelongToTheirWriterAndNeedSend(t *testing.T) {
 func TestMailDraftRejectsOversizedAndControlCharacters(t *testing.T) {
 	f := newDraftFixture(t)
 	for name, input := range map[string]MailDraftInput{
+		"bcc too long":      {MailboxID: f.team.ID, Bcc: strings.Repeat("a", domain.MailDraftRecipientsMaxLength+1)},
 		"subject too long":  {MailboxID: f.team.ID, Subject: strings.Repeat("é", 999)},
 		"control character": {MailboxID: f.team.ID, Body: "a\u0007b"},
 	} {

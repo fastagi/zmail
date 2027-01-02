@@ -190,6 +190,14 @@ Notable changes to FastBuild. Downstream migration steps for each change are in
 
 ### Changed
 
+- **25 MiB attachments.** A message carries up to 25 MiB of attachments (was 4 MiB), inbound raw
+  mail and mail app submissions up to 40 MiB (were 5 MiB and 8 MiB). The composer shows upload
+  progress for large sends. A message no configured provider can carry (Cloudflare Email Sending
+  25 MiB, Amazon SES 40 MB encoded) is kept as `failed` and answers the new
+  `413 MAILBOX.MESSAGE_TOO_LARGE`. Large bodies are admitted against
+  `MAILBOX_LARGE_BODY_BUDGET_MB` for sends and `MAILBOX_INBOUND_BODY_BUDGET_MB` for inbound
+  deliveries (default 64 each). Migration
+  `2027_01_13_090000_raise_mail_size_limits`; see `UPGRADING.md` for memory and proxy settings.
 - **The Web console in an AffectUI-inspired visual language.** Monochrome ink-on-white panels on a
   grey tray, Inter with tight tracking, a dark gradient primary button (a light one in dark mode), a
   0.97 press scale, and a 2px blue focus outline. Depth has three levels: content inside the white

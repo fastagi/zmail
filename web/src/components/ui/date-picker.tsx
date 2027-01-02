@@ -191,7 +191,7 @@ export function DatePicker({
             aria-invalid={controlA11y.ariaInvalid}
             aria-required={required || undefined}
             className={cn(
-              'affect-field flex h-9 w-full items-center justify-between rounded-[10px] bg-bg-surface px-3 py-1 text-left text-sm font-normal focus:outline-hidden',
+              'affect-field flex h-9 w-full items-center justify-between rounded-md bg-bg-surface px-3 py-1 text-left text-sm font-normal focus:outline-hidden',
               !selectedDate && 'text-muted-foreground',
               controlA11y.isInvalid &&
                 'border-destructive text-error focus:border-destructive',
@@ -218,7 +218,7 @@ export function DatePicker({
           className="w-auto overflow-hidden p-0"
           align="start"
         >
-          <div className="flex flex-col bg-popover/30 backdrop-blur-2xl sm:flex-row">
+          <div className="flex flex-col sm:flex-row">
             <Calendar
               autoFocus
               locale={locale}
@@ -228,7 +228,7 @@ export function DatePicker({
             />
 
             {showTime && (
-              <fieldset className="grid content-start gap-3 border-t border-border/40 p-3 sm:border-l sm:border-t-0">
+              <fieldset className="grid content-start gap-3 border-t border-border-main p-3 sm:border-l sm:border-t-0">
                 <legend className="sr-only">{t('time')}</legend>
                 <TimeSelect
                   disabled={disabled || !selectedDate}
@@ -261,17 +261,17 @@ export function DatePicker({
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-border bg-muted/10 p-2">
+          <div className="flex items-center justify-between border-t border-border-main p-2">
             <button
               type="button"
-              className="rounded-md px-3 py-1.5 text-xs font-bold text-foreground/90 transition-colors hover:bg-primary/5 hover:text-primary focus-ring"
+              className="rounded-md px-3 py-1.5 text-xs font-medium text-text-subtle transition-colors hover:bg-row-selected hover:text-text-main focus-ring"
               onClick={() => commitDate(new Date())}
             >
               {t('now')}
             </button>
             <button
               type="button"
-              className="rounded-lg bg-primary px-6 py-1.5 text-xs font-bold text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.14)] transition-all hover:brightness-110 focus-ring"
+              className="rounded-md bg-block px-6 py-1.5 text-xs font-medium text-block-ink transition-colors hover:bg-block/90 focus-ring"
               onClick={() => setOpen(false)}
             >
               {t('confirm')}

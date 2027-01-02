@@ -189,7 +189,9 @@ export function CreateMailboxForm({
       setOwner(soleMember);
       setMembers([{ key: nextKey, userId: soleMember, permission: 'send' }]);
       setNextKey(key => key + 1);
-      toast.success(t('messages.mailboxCreated'), { description: t('messages.mailboxReceivingSoon') });
+      toast.success(t('messages.mailboxCreated'), {
+        description: t('messages.mailboxReceivingSoon'),
+      });
       onCreated(mailbox);
     } catch (failure) {
       // Creating is an organization role, not a mailbox permission, so a refusal says so.
@@ -211,8 +213,8 @@ export function CreateMailboxForm({
   );
 
   return (
-    <form className="space-y-3 rounded-md border p-4" aria-labelledby={ids.title} onSubmit={submit}>
-      <h3 id={ids.title} className="text-sm font-semibold">
+    <form className="space-y-3" aria-labelledby={ids.title} onSubmit={submit}>
+      <h3 id={ids.title} className="text-sm font-medium">
         {t('create.title')}
       </h3>
       {limitReached ? (

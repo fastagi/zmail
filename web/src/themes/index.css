@@ -1,4 +1,6 @@
 @import "./primitives.css";
 @import "./light.css";
 @import "./dark.css";
+@import "./palettes.css";
+@import "./motion.css";
 /* fastbuild:slot web.theme */

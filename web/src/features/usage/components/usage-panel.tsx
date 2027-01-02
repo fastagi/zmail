@@ -87,10 +87,10 @@ function UsagePanelState({ values, error, pending, organization, refetch }: Usag
 
   return (
     <section className="py-2" aria-labelledby={organization ? 'organization-usage' : 'user-usage'}>
-      <div className="mb-5 border-b pb-4">
+      <div className="mb-2 border-b border-border-main pb-3">
         <h2
           id={organization ? 'organization-usage' : 'user-usage'}
-          className="text-base font-semibold"
+          className="text-[17px] leading-6 font-medium tracking-[-0.02em]"
         >
           {t(organization ? 'organization.title' : 'user.title')}
         </h2>
@@ -129,7 +129,7 @@ function UsagePanelState({ values, error, pending, organization, refetch }: Usag
                   </div>
                   {progress === null ? null : (
                     <div
-                      className="mt-2 h-1.5 w-28 overflow-hidden rounded-sm bg-muted"
+                      className="mt-2 h-1 w-28 overflow-hidden bg-border-main"
                       role="progressbar"
                       aria-label={metricLabel(t, item.metric)}
                       aria-valuemin={0}
@@ -137,7 +137,7 @@ function UsagePanelState({ values, error, pending, organization, refetch }: Usag
                       aria-valuenow={Math.min(item.used, item.limit ?? item.used)}
                     >
                       <div
-                        className={item.over_limit ? 'h-full bg-destructive' : 'h-full bg-primary'}
+                        className={item.over_limit ? 'h-full bg-destructive' : 'h-full bg-block'}
                         style={{ width: `${progress}%` }}
                       />
                     </div>

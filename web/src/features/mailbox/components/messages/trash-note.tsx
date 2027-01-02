@@ -17,7 +17,7 @@ export function TrashNote({ mailbox }: { mailbox: Mailbox }) {
   const purge = usePurgeMailTrash(useMailOrganizationId(), mailbox.id);
   const [confirm, setConfirm] = useState(false);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border-main pt-2">
       <p className="text-xs text-muted-foreground">{t('list.trashNote')}</p>
       {mailbox.access.organize ? (
         <>

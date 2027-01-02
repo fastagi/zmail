@@ -1,7 +1,6 @@
 const messages = {
   title: 'Mailboxes',
-  description:
-    'Addresses of your team on the mail domain: read what arrives and send from them.',
+  description: 'Addresses of your team on the mail domain: read what arrives and send from them.',
   mailboxes: {
     title: 'Mailboxes',
     count: '{count} of {max} used',
@@ -201,7 +200,7 @@ const messages = {
     },
     search: {
       label: 'Search all mail',
-      placeholder: 'Search, or try “unread from stripe this week”',
+      placeholder: 'Search, or try “unread from stripe”',
       results: 'Results for “{q}”',
     },
     empty: {
@@ -281,6 +280,8 @@ const messages = {
       archive: 'Archive',
       trash: 'Move to trash',
       star: 'Star or remove the star',
+      markUnread: 'Mark unread and close',
+      select: 'Select or deselect the open message',
       reply: 'Reply',
       replyAll: 'Reply all',
       forward: 'Forward',
@@ -288,9 +289,21 @@ const messages = {
       compose: 'New message',
       search: 'Search',
       help: 'Keyboard shortcuts',
+      goInbox: 'Go to the inbox',
+      goSnoozed: 'Go to Snoozed',
+      goSent: 'Go to Sent',
+      goArchive: 'Go to Archive',
+      goDrafts: 'Open drafts',
       escape: 'Close the message; clear the search',
       palette: 'Command palette',
       copilot: 'AI Mail Copilot',
+      groups: {
+        read: 'Read',
+        organize: 'Organize',
+        write: 'Write',
+        go: 'Go to',
+        tools: 'Tools',
+      },
     },
   },
   quota: {
@@ -309,6 +322,7 @@ const messages = {
       roles: 'Roles',
       mail: 'Mail',
       actions: 'Actions',
+      themes: 'Colour theme',
     },
     locked: 'No access',
     noSubject: '(no subject)',
@@ -320,6 +334,15 @@ const messages = {
     goTo: 'Go to {view}',
     lightTheme: 'Switch to the light theme',
     darkTheme: 'Switch to the dark theme',
+    themes: {
+      blueprint: 'Colour theme: Blueprint',
+      paper: 'Colour theme: Paper',
+      forest: 'Colour theme: Forest',
+      plum: 'Colour theme: Plum',
+      graphite: 'Colour theme: Graphite',
+      classic: 'Colour theme: Classic',
+    },
+    themeInUse: 'In use',
     shortcuts: 'Keyboard shortcuts',
     manageMailboxes: 'Manage mailboxes',
     manageRoles: 'Manage roles',
@@ -376,6 +399,7 @@ const messages = {
     sent: 'Sent',
     recipientsTo: 'To: {addresses}',
     recipientsCc: 'Cc: {addresses}',
+    recipientsBcc: 'Bcc: {addresses}',
   },
   deleteForever: {
     title: 'Delete forever',
@@ -421,8 +445,7 @@ const messages = {
   },
   roles: {
     title: 'Manage roles',
-    description:
-      'Group mailboxes by who they represent. A role is for navigation only: it grants and revokes no access.',
+    description: 'Groups mailboxes for navigation only. It changes no access.',
     list: 'Roles',
     empty: 'No roles yet.',
     newRole: 'New role',
@@ -465,6 +488,14 @@ const messages = {
     attachments: 'Attachments',
     download: 'Download {name}',
     downloadFailed: 'The file could not be downloaded. Try again.',
+    downloadAll: 'Download all',
+    preview: 'Preview {name}',
+    previewFailed: 'The image could not be shown. Download it instead.',
+    previewLoading: 'Loading image',
+    previewPrevious: 'Previous image',
+    previewNext: 'Next image',
+    previewPosition: '{current} of {total}',
+    downloadFile: 'Download',
     from: 'From',
     to: 'To',
     cc: 'Cc',
@@ -527,14 +558,28 @@ const messages = {
     forwardTitle: 'Forward message',
     description: 'Sent from {address}.',
     to: 'To',
-    toPlaceholder: 'bob@example.com, carol@example.com',
     recipientSuggestions: 'People you have written with',
     recipientsHint: 'Separate addresses with commas or new lines.',
-    cc: 'Cc (optional)',
+    cc: 'Cc',
+    addCc: 'Add Cc',
+    addCcHint: 'Add Cc (Ctrl/⌘ Shift C)',
+    bcc: 'Bcc',
+    addBcc: 'Add Bcc',
+    addBccHint: 'Add Bcc (Ctrl/⌘ Shift B)',
+    bccHint: 'The other recipients do not see these addresses.',
+    attachmentReminder: {
+      title: 'No file is attached',
+      description: 'Your message mentions an attachment. Send it without one?',
+      send: 'Send anyway',
+      back: 'Go back',
+    },
     subject: 'Subject',
     body: 'Message',
+    format: 'Formatting options',
+    discard: 'Discard draft',
+    discarded: 'Draft discarded',
     attach: 'Attach files',
-    attachHint: 'Up to 10 files, 4 MB in total.',
+    attachHint: 'Up to 10 files, 25 MB in total.',
     removeAttachment: 'Remove {name}',
     replySubject: 'Re: {subject}',
     forwardSubject: 'Fwd: {subject}',
@@ -544,6 +589,7 @@ const messages = {
     templateNone: 'None, write the message',
     templateHint: 'An empty variable uses the fallback written in the template.',
     sending: 'Sending…',
+    sendingProgress: 'Uploading attachments… {percent}%',
     undo: 'Undo',
     notSent: 'Not sent. Your message is kept as a draft.',
     openDraft: 'Open',
@@ -565,9 +611,9 @@ const messages = {
     scheduleSend: {
       title: 'Schedule send',
       trigger: 'More send options',
-      tomorrowMorning: 'Tomorrow morning (09:00)',
-      tomorrowAfternoon: 'Tomorrow afternoon (13:00)',
-      mondayMorning: 'Monday morning (09:00)',
+      tomorrowMorning: 'Tomorrow morning',
+      tomorrowAfternoon: 'Tomorrow afternoon',
+      mondayMorning: 'Monday morning',
       customToggle: 'Pick date & time',
       customInput: 'Scheduled send date and time',
       customInvalid: 'Choose a time at least 1 minute from now (up to 365 days).',
@@ -577,8 +623,7 @@ const messages = {
   },
   emails: {
     title: 'Delivery log',
-    description:
-      'Every message sent or received by the team’s mailboxes, and what happened to it.',
+    description: 'Mail the team sent and received, and what happened to it.',
     send: 'Send email',
     sendUnavailable: 'Create a mailbox before you send email.',
     statsTitle: 'Last 7 days',
@@ -772,7 +817,8 @@ const messages = {
           'MX has no priority field here: the value starts with it, as in “10 inbound-smtp…”. The copy button gives it that way.',
         cnameDnsOnly:
           'Turn the proxy off on CNAME records so the cloud is gray (DNS only), or the check fails.',
-        subnameOnly: 'Type only the first part of the name, such as _dmarc, without the domain again.',
+        subnameOnly:
+          'Type only the first part of the name, such as _dmarc, without the domain again.',
         rootMaybeBlank:
           '@ stands for the domain itself. Some consoles want it empty; if neither works, use the full name under the card.',
         followConsole: 'Fill the host as the console suggests, and the priority in its own field.',
@@ -795,8 +841,7 @@ const messages = {
       dialogHint: 'It holds only public DNS details. We notice the changes by ourselves.',
       textLabel: 'Instructions',
       subject: 'DNS records for {domain}',
-      body:
-        'Hi, we’re setting up email for {domain}. Please add the DNS records below. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the changes by ourselves.',
+      body: 'Hi, we’re setting up email for {domain}. Please add the DNS records below. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the changes by ourselves.',
       nameServersBody:
         'Hi, we’re setting up email for {domain}. At its registrar, please replace the name servers with the two below. Every existing record has been copied and checked. Don’t remove the existing MX records yet. You don’t need a Zmail account, and we’ll see the change by ourselves.',
       switchBody:
@@ -853,8 +898,7 @@ const messages = {
     },
     mailboxes: {
       title: 'Who needs an email address?',
-      hint:
-        'Everyone on the list gets a mailbox and an invitation to your team. Include yourself if you need one.',
+      hint: 'Everyone on the list gets a mailbox and an invitation to your team. Include yourself if you need one.',
       paste: 'Paste a list, one person per line: name, current email, new address',
       listTitle: 'People on the list',
       name: 'Name',
@@ -905,8 +949,7 @@ const messages = {
     },
     switch: {
       title: 'Switch incoming mail to Zmail',
-      body:
-        'New mail for @{domain} will arrive in Zmail instead of {service}. Mail you already have stays in {service}.',
+      body: 'New mail for @{domain} will arrive in Zmail instead of {service}. Mail you already have stays in {service}.',
       changesTitle: 'What changes in your DNS',
       remove: 'Remove',
       add: 'Add',
@@ -1164,12 +1207,9 @@ const messages = {
     connectedEmpty: 'No domains connected yet.',
     connectTitle: 'Connect your domain',
     connectAnotherTitle: 'Connect another domain',
-    connectAnotherHint:
-      'A team can connect up to {max} domains and create mailboxes on each of them.',
     domainCount: '{count} of {max} domains connected',
     addDomainAction: 'Add domain',
-    domainLimitReached:
-      'A team can connect up to {max} domains. Remove one to add another.',
+    domainLimitReached: 'A team can connect up to {max} domains. Remove one to add another.',
     mailboxCount: '{count, plural, =0 {No mailboxes} one {# mailbox} other {# mailboxes}}',
     showRecords: 'Show DNS records',
     hideRecords: 'Hide DNS records',
@@ -1185,10 +1225,6 @@ const messages = {
       'Cloudflare refused the request Zmail made for this domain (no token of yours was used). Check that the domain is spelled correctly and registered; reserved names such as .example or .test cannot be used. If it keeps failing, try again later or contact support.',
     connectLabel: 'Domain',
     connectPlaceholder: 'example.com',
-    connectHint:
-      'Use your domain or a subdomain such as mail.example.com. If its DNS is not in Cloudflare yet, Zmail adds it and shows the two name servers to set at your registrar. Existing DNS records are never changed.',
-    connectHintOwnDNS:
-      'Use your domain or a subdomain such as mail.example.com. After you connect it, add the listed records at your DNS host; Zmail checks them through Amazon SES. Nothing in your DNS is changed for you.',
     capabilityLabel: 'Use this domain to',
     capabilitySendReceive: 'Send and receive',
     capabilitySendReceiveHint:
@@ -1469,11 +1505,9 @@ const messages = {
     label: 'Team',
     loadFailed: 'Your teams could not be loaded.',
     emptyTitle: 'No team yet',
-    empty:
-      'Mailboxes belong to a team. Create a team or join one to send and receive mail.',
+    empty: 'Mailboxes belong to a team. Create a team or join one to send and receive mail.',
     open: 'Go to teams',
-    unavailable:
-      'The team in this link is no longer available to you. Showing {name} instead.',
+    unavailable: 'The team in this link is no longer available to you. Showing {name} instead.',
     lostTitle: 'No access to this team',
     readOnly: 'Owners and admins of this team create and delete mailboxes.',
   },
@@ -1991,8 +2025,7 @@ const messages = {
   },
   contacts: {
     title: 'Contacts',
-    description:
-      'The people this team sends broadcasts to. Your own address book is not shown here.',
+    description: 'The people this team sends broadcasts to.',
     allContacts: 'All contacts',
     lists: 'Lists',
     listName: 'List name',
@@ -2283,8 +2316,7 @@ const messages = {
   },
   platformAccounts: {
     title: 'Platform accounts',
-    description:
-      'Accounts the team holds on other websites: which mailbox registered them, and who looks after them.',
+    description: 'Accounts the team holds on other websites, and who looks after them.',
     search: 'Search by platform, handle, or address',
     create: 'Add account',
     handOver: 'Hand over',
@@ -2406,7 +2438,6 @@ const messages = {
     empty: 'Create one, or import a spreadsheet of them.',
     noMatches: 'No mailbox matches.',
     editName: 'Edit name',
-    editNameOf: 'Edit the name of {address}',
     moreActions: 'More actions for {address}',
     manageMembers: 'Manage members',
     delete: 'Delete',
@@ -2670,19 +2701,20 @@ const messages = {
     noteLimitReached: 'This conversation already has 200 notes. Delete one to add another.',
     templateVariablesMissing:
       'Some variables of the template have no value and no fallback. Fill them in and send again.',
-    attachmentsInvalid: 'Attach at most 10 non-empty files, 4 MB in total.',
+    attachmentsInvalid: 'Attach at most 10 non-empty files, 25 MB in total.',
     addressInvalid:
       'Use 1 to 64 lowercase letters and digits. Dots, underscores, and hyphens are allowed inside, one at a time.',
     addressReserved: 'This address is reserved for the mail administrator. Choose another one.',
     addressTaken: 'This address is already in use or was used before. Choose another one.',
+    messageTooLarge:
+      'The message was NOT sent: with its attachments it is larger than the mail provider of this server accepts. It is kept in Sent as failed. Remove or shrink files and send again.',
     deliveryFailed:
       'The message was NOT delivered: the mail provider did not accept it. It is kept in Sent as failed. Sending again may deliver a duplicate.',
     generic: 'The mailbox request could not be completed.',
     sessionEnded: 'Your session ended. Sign in again to continue.',
     invalidInput: 'Check the fields and try again.',
     invalidResponse: 'The mailbox service returned invalid data.',
-    limitReached:
-      'This team has reached the mailbox limit. Delete a mailbox to create another.',
+    limitReached: 'This team has reached the mailbox limit. Delete a mailbox to create another.',
     mailboxNotFound: 'This mailbox does not exist or was deleted.',
     messageInvalid:
       'Enter 1 to 50 plain email addresses, a one-line subject, and a message of up to 256 KB.',
@@ -2888,7 +2920,8 @@ const messages = {
       fyiSummary: 'From {senders}. Nothing to do.',
       markAllRead: 'Mark all read',
       markedRead: 'Marked as read',
-      footer: 'Sorted wrong? Open the mail and change its category; AI learns from each mailbox’s last 10 changes.',
+      footer:
+        'Sorted wrong? Open the mail and change its category; AI learns from each mailbox’s last 10 changes.',
       loadFailed: 'Today’s mail could not be loaded.',
     },
     errors: {
@@ -2899,8 +2932,7 @@ const messages = {
   },
   accounts: {
     title: 'Your accounts',
-    description:
-      'Mail accounts that belong to you. No team can see them, and they stay with you when you leave a team.',
+    description: 'Only you see these. They stay with you when you leave a team.',
     add: 'Connect account',
     loadFailed: 'Your accounts could not be loaded.',
     connectionsFailed: 'Your connected accounts could not be loaded.',
@@ -3066,8 +3098,7 @@ const messages = {
       cancel: 'Cancel',
       disconnected: 'Disconnected {address}',
       disconnectFailed: 'The mailbox could not be disconnected. Try again.',
-      connectorOff:
-        'This provider is no longer enabled in your team, so it cannot be reconnected.',
+      connectorOff: 'This provider is no longer enabled in your team, so it cannot be reconnected.',
       add: 'Add external mailbox',
     },
     password: {
@@ -3250,14 +3281,6 @@ const messages = {
     discarded: 'Reply discarded',
     replacedByAi: 'The AI draft replaced what you wrote',
   },
-  searchChips: {
-    label: 'Quick search filters',
-    toggle: 'Toggle quick filters',
-    unread: 'Unread',
-    hasAttachment: 'Has attachment',
-    last7Days: 'Past 7 days',
-    last30Days: 'Past 30 days',
-  },
   briefing: {
     sidebarButton: 'Daily Briefing',
     title: 'AI Chief-of-Staff Briefing',
@@ -3300,8 +3323,7 @@ const messages = {
   },
   botSettings: {
     title: 'Feishu & Secretary Bot Settings',
-    description:
-      'Receive instant priority alerts and scheduled daily briefings in Feishu or your webhook bridge.',
+    description: 'Priority alerts and daily briefings in Feishu or your own webhook.',
     enabledLabel: 'Enable Secretary Bot notifications',
     enabledHint: 'Push new mail summaries and scheduled daily briefings automatically.',
     feishuSection: 'Feishu Custom Bot',

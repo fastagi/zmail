@@ -4,11 +4,12 @@ import { useId, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RowMenu } from '@/features/mailbox/components/admin/parts';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
 import {
   useDeleteMailContactList,
@@ -57,14 +58,16 @@ export function ListsPanel({
         type="button"
         aria-current={selectedId === id ? 'true' : undefined}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-ring',
-          selectedId === id ? 'bg-tray font-medium' : 'hover:bg-row-hover'
+          'flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-sm focus-ring',
+          selectedId === id ? 'bg-block text-block-ink' : 'hover:bg-row-hover'
         )}
         onClick={() => onSelect(id)}
       >
         <span className="min-w-0 truncate">{label}</span>
         {count === null ? null : (
-          <span className="shrink-0 text-xs text-text-muted tabular-nums">{count}</span>
+          <span className={cn('label-mono shrink-0', selectedId === id ? '' : 'text-text-muted')}>
+            {count}
+          </span>
         )}
       </button>
     </li>
@@ -74,7 +77,7 @@ export function ListsPanel({
     <nav aria-label={t('contacts.lists')} className="space-y-3">
       <ul className="space-y-0.5">{item(t('contacts.allContacts'), null, undefined)}</ul>
       <div className="space-y-1">
-        <h2 className="px-3 text-xs font-medium text-text-muted">{t('contacts.lists')}</h2>
+        <h2 className="label-mono px-3 text-text-muted">{t('contacts.lists')}</h2>
         {loading ? (
           <Skeleton className="h-16 w-full" aria-hidden="true" />
         ) : lists.length === 0 ? (
@@ -150,7 +153,7 @@ export function SelectedListActions({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-main pb-3">
       {renaming ? (
         <form onSubmit={rename} className="flex flex-1 items-center gap-2">
           <Label htmlFor={inputId} className="sr-only">
@@ -181,33 +184,23 @@ export function SelectedListActions({
         <>
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate font-medium">{list.name}</span>
-            <Badge variant="secondary" className="shrink-0 text-xs tabular-nums">
-              {list.contact_count}
-            </Badge>
+            <span className="label-mono shrink-0 text-text-muted">{list.contact_count}</span>
           </div>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              icon={<Pencil className="size-3.5" aria-hidden="true" />}
-              onClick={() => {
+          <RowMenu label={t('admin.moreActions', { address: list.name })}>
+            <DropdownMenuItem
+              onSelect={() => {
                 setName(list.name);
                 setRenaming(true);
               }}
             >
+              <Pencil />
               {t('contacts.renameList')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              icon={<Trash2 className="size-3.5" aria-hidden="true" />}
-              onClick={() => setDeleting(true)}
-            >
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+              <Trash2 />
               {t('contacts.deleteList')}
-            </Button>
-          </div>
+            </DropdownMenuItem>
+          </RowMenu>
         </>
       )}
       {deleting ? (

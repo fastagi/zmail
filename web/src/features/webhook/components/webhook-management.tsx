@@ -781,7 +781,7 @@ function SectionHeading({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h3 id={id} className="text-sm font-semibold">
+        <h3 id={id} className="text-sm font-medium">
           {title}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
@@ -950,7 +950,7 @@ function EmptyState({
   description: string;
 }) {
   return (
-    <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-2xl bg-well p-6 text-center">
+    <div className="flex min-h-36 flex-col items-center justify-center gap-3 border border-dashed border-border-main p-6 text-center">
       <div className="text-muted-foreground" aria-hidden="true">
         {icon}
       </div>

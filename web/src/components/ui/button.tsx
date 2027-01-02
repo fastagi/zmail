@@ -23,12 +23,12 @@ const buttonVariants = cva(
       variant: {
         default: 'affect-primary',
         destructive:
-          'border border-transparent bg-[#d92d20] text-white shadow-[0_1px_2px_rgb(180_35_24/0.25)] hover:bg-[#c4260f] dark:bg-[#e5484d] dark:hover:bg-[#ec5d5e]',
+          'border border-transparent bg-destructive text-text-on-brand hover:bg-destructive/90',
         outline:
-          'affect-outline bg-bg-surface text-text-main hover:bg-[#fafafa] dark:hover:bg-[#1f1f22]',
+          'affect-outline bg-bg-surface text-text-main hover:bg-row-hover',
         secondary:
-          'bg-tray text-text-main hover:bg-tray-strong dark:bg-[#222225] dark:hover:bg-[#2a2a2e]',
-        ghost: 'text-text-subtle hover:bg-tray hover:text-text-main dark:hover:bg-[#26262a]',
+          'bg-nav-selected text-text-main hover:bg-border-main dark:hover:bg-border-strong',
+        ghost: 'text-text-subtle hover:bg-row-selected hover:text-text-main',
         link: 'text-muted-foreground underline-offset-4 hover:text-text-main hover:underline',
       },
       size: {
@@ -128,13 +128,8 @@ function Button({
   const resolvedClassName = cn(
     buttonVariants({ variant, size, isIcon, className }),
     noScale ? 'interactive-no-scale' : 'interactive',
-    size === 'xs'
-      ? 'rounded-lg'
-      : size === 'sm'
-        ? 'rounded-[10px]'
-        : size === 'xl' || size === '2xl'
-          ? 'rounded-[14px]'
-          : 'rounded-xl',
+    // Last, so one radius from the theme holds whatever a caller passes.
+    'rounded-md',
     loading && 'relative'
   );
 

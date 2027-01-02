@@ -2,11 +2,11 @@
 
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ROUTES } from '@/constants/routes';
+import { StepRuler } from '@/features/mailbox/components/admin/parts';
 import { mailOrganizationHref } from '@/features/mailbox/hooks/use-mail-organization';
 import type { SetupStage } from '@/features/mailbox/utils/setup-step';
 import { useT } from '@/i18n';
@@ -33,7 +33,7 @@ export function SetupFrame({
   const current = stages.indexOf(stage);
   return (
     <div className="flex min-h-full flex-col">
-      <header className={cn('space-y-4 border-b border-divider py-4', gutter)}>
+      <header className={cn('space-y-4 border-b border-border-main py-4', gutter)}>
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-[15px] font-medium text-text-main">{t('setup.entry.title')}</p>
           <Button asChild variant="outline" size="sm">
@@ -42,39 +42,14 @@ export function SetupFrame({
             </Link>
           </Button>
         </div>
-        <ol
-          aria-label={t('setup.nav.progress')}
-          className="hidden items-center justify-between gap-4 md:flex"
-        >
-          {stages.map((item, index) => {
-            const done = index < current;
-            return (
-              <li
-                key={item}
-                aria-current={index === current ? 'step' : undefined}
-                className={cn(
-                  'flex flex-1 items-center gap-2.5 text-sm',
-                  index === current ? 'font-medium text-text-main' : 'text-text-muted'
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium',
-                    done && 'bg-success-subtle text-success',
-                    index === current && 'bg-text-main text-bg-surface',
-                    index > current && 'shadow-[inset_0_0_0_1.5px_var(--border-strong)]'
-                  )}
-                >
-                  {done ? <Check className="size-3.5" /> : index + 1}
-                </span>
-                {t(`setup.stage.${item}`)}
-                {done ? <span className="sr-only">{t('setup.nav.stepDone')}</span> : null}
-              </li>
-            );
-          })}
-        </ol>
-        <p className="text-xs text-text-muted md:hidden">
+        <StepRuler
+          label={t('setup.nav.progress')}
+          steps={stages.map(item => ({ key: item, label: t(`setup.stage.${item}`) }))}
+          current={current}
+          doneLabel={t('setup.nav.stepDone')}
+          className="max-md:hidden"
+        />
+        <p className="label-mono text-text-muted md:hidden">
           {t('setup.nav.position', {
             current: current + 1,
             total: stages.length,
@@ -119,12 +94,12 @@ export function StepScreen({
           <h1
             ref={heading}
             tabIndex={-1}
-            className="text-2xl leading-[30px] font-semibold tracking-[-0.025em] break-words text-text-main outline-none"
+            className="text-[28px] leading-[34px] font-medium tracking-[-0.03em] break-words text-text-main outline-none"
           >
             {title}
           </h1>
           {description ? (
-            <p className="mt-[5px] max-w-[640px] text-sm leading-[21px] text-text-muted">
+            <p className="mt-1.5 max-w-[640px] text-sm leading-[21px] text-text-muted">
               {description}
             </p>
           ) : null}
@@ -141,7 +116,7 @@ export function StepScreen({
       {actions ? (
         <footer
           className={cn(
-            'sticky bottom-0 z-10 flex flex-col gap-2 border-t border-divider bg-bg-surface py-3 max-sm:[&>*]:h-11 max-sm:[&>*]:w-full sm:flex-row sm:items-center sm:py-4',
+            'sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border-main bg-bg-surface py-3 max-sm:[&>*]:h-11 max-sm:[&>*]:w-full sm:flex-row sm:items-center sm:py-4',
             gutter
           )}
         >
@@ -166,10 +141,10 @@ export function SetupNote({
     <div
       role={role}
       className={cn(
-        'rounded-xl px-3.5 py-3 text-[13px] leading-5 break-words',
-        tone === 'plain' && 'bg-well text-text-subtle',
-        tone === 'warning' && 'bg-warning-subtle text-warning',
-        tone === 'success' && 'bg-success-subtle text-success'
+        'border-l-2 py-0.5 pl-3 text-[13px] leading-5 break-words',
+        tone === 'plain' && 'border-border-strong text-text-subtle',
+        tone === 'warning' && 'border-warning text-warning',
+        tone === 'success' && 'border-success text-success'
       )}
     >
       {children}
@@ -180,7 +155,7 @@ export function SetupNote({
 export function AsideSection({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-2.5">
-      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">{title}</h2>
+      <h2 className="label-mono font-normal text-text-muted">{title}</h2>
       {children}
     </section>
   );

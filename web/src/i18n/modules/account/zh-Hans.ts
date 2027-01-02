@@ -28,6 +28,16 @@ const messages = {
     appearance: '外观',
     appearanceDescription: '跟随设备，或始终使用浅色、深色。',
     appearanceSystem: '跟随设备',
+    palette: '配色主题',
+    paletteDescription: '浅色和深色下都可用，保存在这台设备上。',
+    palettes: {
+      blueprint: '蓝图',
+      paper: '纸张',
+      forest: '松林',
+      plum: '梅紫',
+      graphite: '石墨',
+      classic: '经典',
+    },
   },
   notifications: {
     title: '通知',

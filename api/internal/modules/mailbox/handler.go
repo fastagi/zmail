@@ -14,6 +14,7 @@ import (
 
 	"github.com/fastagi/zmail/api/internal/domain"
 	"github.com/fastagi/zmail/api/internal/infra/config"
+	"github.com/fastagi/zmail/api/internal/infra/middleware"
 	"github.com/fastagi/zmail/api/internal/starter/assembly"
 	httphandler "github.com/fastagi/zmail/api/pkg/handler"
 	"github.com/fastagi/zmail/api/pkg/pagination"
@@ -43,6 +44,11 @@ type Handler struct {
 	triage        TriageService
 	agents        AgentGrantService
 	publicMailbox PublicMailboxService
+	// largeBodies bounds the bytes of large send bodies held at once.
+	largeBodies *middleware.BodyBudget
+	// inboundBodies bounds the inbound deliveries held at once. It is a budget of its own:
+	// inbound routes take no session, so they must not be able to keep sends waiting.
+	inboundBodies *middleware.BodyBudget
 }
 
 var (
@@ -65,6 +71,8 @@ func NewHandler(service Service) *Handler {
 		triage:        service,
 		agents:        service,
 		publicMailbox: service,
+		largeBodies:   newLargeBodyBudget(service),
+		inboundBodies: newInboundBodyBudget(service),
 	}
 }
 
@@ -568,7 +576,25 @@ func (h *Handler) DeleteMessage(c *gin.Context) {
 // ReceiveInbound accepts one raw RFC 5322 message from the mail edge. The request is
 // authenticated by its HMAC signature, not by a user session.
 func (h *Handler) ReceiveInbound(c *gin.Context) {
-	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, MaxInboundBytes+1))
+	if c.Request.ContentLength > MaxInboundBytes {
+		response.HandleError(c, "Inbound mail is too large", ErrMailInboundTooLarge)
+		return
+	}
+	delivery := InboundDelivery{
+		ConnectionID: c.Param("connection_id"),
+		Recipient:    c.GetHeader(InboundRecipientHeader),
+		Signature:    c.GetHeader(InboundSignatureHeader),
+	}
+	// Everything that can be refused without the body is refused before any of it is read or
+	// charged to the inbound budget: these routes take no session, so anyone can call them.
+	if err := h.service.CheckInboundDelivery(c.Request.Context(), delivery); err != nil {
+		response.HandleError(c, "Failed to accept inbound mail", err)
+		return
+	}
+	if !middleware.AdmitLargeBody(c) {
+		return
+	}
+	raw, err := readInboundBody(c.Request.Body, c.Request.ContentLength, MaxInboundBytes)
 	var bodyLimit *http.MaxBytesError
 	if len(raw) > MaxInboundBytes || errors.As(err, &bodyLimit) {
 		response.HandleError(c, "Inbound mail is too large", ErrMailInboundTooLarge)
@@ -578,12 +604,8 @@ func (h *Handler) ReceiveInbound(c *gin.Context) {
 		response.HandleError(c, "Failed to read inbound mail", ErrMailInboundUnparseable)
 		return
 	}
-	message, created, err := h.service.ReceiveInbound(c.Request.Context(), InboundDelivery{
-		ConnectionID: c.Param("connection_id"),
-		Recipient:    c.GetHeader(InboundRecipientHeader),
-		Signature:    c.GetHeader(InboundSignatureHeader),
-		Raw:          raw,
-	})
+	delivery.Raw = raw
+	message, created, err := h.service.ReceiveInbound(c.Request.Context(), delivery)
 	if err != nil {
 		response.HandleError(c, "Failed to accept inbound mail", err)
 		return

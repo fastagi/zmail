@@ -80,12 +80,12 @@ func TestParseSubmissionLimits(t *testing.T) {
 		kind   domain.MailClientSubmitErrorKind
 		reason string
 	}{
-		"over 8 MiB":       {append(submission("bob@mail.example", "c@example.com", "", "s", "", ""), make([]byte, 8<<20)...), domain.MailClientSubmitTooLarge, "The message exceeds 8 MiB"},
-		"11 attachments":   {relatedSubmission(11, 10), domain.MailClientSubmitTooLarge, "More than 10 attachments"},
-		"over 4 MiB files": {relatedSubmission(3, 1500*1024), domain.MailClientSubmitTooLarge, "Attachments exceed 4 MiB in total"},
-		"long subject":     {submission("bob@mail.example", "c@example.com", "", strings.Repeat("s", 999), "", "b"), domain.MailClientSubmitTooLarge, "The subject exceeds 998 characters"},
-		"long body":        {submission("bob@mail.example", "c@example.com", "", "s", "", strings.Repeat("b", 257*1024)), domain.MailClientSubmitTooLarge, "The text body exceeds 256 KiB"},
-		"unreadable":       {[]byte("no headers here"), domain.MailClientSubmitInvalid, "The message could not be read"},
+		"over 40 MiB":       {append(submission("bob@mail.example", "c@example.com", "", "s", "", ""), make([]byte, 40<<20)...), domain.MailClientSubmitTooLarge, "The message exceeds 40 MiB"},
+		"11 attachments":    {relatedSubmission(11, 10), domain.MailClientSubmitTooLarge, "More than 10 attachments"},
+		"over 25 MiB files": {relatedSubmission(3, 9*1024*1024), domain.MailClientSubmitTooLarge, "Attachments exceed 25 MiB in total"},
+		"long subject":      {submission("bob@mail.example", "c@example.com", "", strings.Repeat("s", 999), "", "b"), domain.MailClientSubmitTooLarge, "The subject exceeds 998 characters"},
+		"long body":         {submission("bob@mail.example", "c@example.com", "", "s", "", strings.Repeat("b", 257*1024)), domain.MailClientSubmitTooLarge, "The text body exceeds 256 KiB"},
+		"unreadable":        {[]byte("no headers here"), domain.MailClientSubmitInvalid, "The message could not be read"},
 	} {
 		_, err := parseSubmission(tc.raw)
 		var refused *domain.MailClientSubmitError

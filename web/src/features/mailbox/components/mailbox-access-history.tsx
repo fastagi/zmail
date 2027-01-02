@@ -27,7 +27,7 @@ export function HistorySection({
 
   return (
     <section className="space-y-3">
-      <h3 id={titleId} className="text-sm font-semibold">
+      <h3 id={titleId} className="text-sm font-medium">
         {t('access.history.title')}
       </h3>
       {events.isPending ? (
@@ -38,9 +38,12 @@ export function HistorySection({
         <p className="text-sm text-muted-foreground">{t('access.history.empty')}</p>
       ) : (
         <>
-          <ul aria-labelledby={titleId} className="divide-y rounded-md border">
+          <ul
+            aria-labelledby={titleId}
+            className="divide-y divide-dashed divide-border-main border-y border-border-main"
+          >
             {events.data.items.map(event => (
-              <li key={event.id} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
+              <li key={event.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0">{describe(event)}</span>
                 <time
                   dateTime={event.created_at}

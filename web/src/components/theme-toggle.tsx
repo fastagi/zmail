@@ -45,7 +45,7 @@ export function ThemeToggle() {
         aria-label={t('toggleTheme')}
         title={t('toggleTheme')}
         data-performance-interaction="theme-selector"
-        className="size-[30px] justify-center rounded-[9px] px-0 text-text-muted [&>svg:last-child]:hidden"
+        className="size-[30px] justify-center rounded-sm px-0 text-text-muted [&>svg:last-child]:hidden"
       >
         <ThemeIcon className="size-4 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
         <span className="sr-only">

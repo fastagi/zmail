@@ -15,7 +15,7 @@
   --popover-foreground: var(--text-main);
 
   --primary: var(--text-main);
-  --primary-foreground: var(--aui-d-950);
+  --primary-foreground: var(--block-ink);
 
   --secondary: var(--nav-selected);
   --secondary-foreground: var(--text-main);
@@ -33,41 +33,13 @@
   --input: var(--border-main);
   --ring: var(--brand-main);
 
-  /* --- Semantic Design Tokens --- */
-
-  /* Surfaces & Backgrounds (Dark Mode mapping) */
-  --bg-canvas: var(--aui-d-950);
-  --bg-surface: var(--aui-d-900);
-  --bg-subtle: var(--aui-d-850);
+  /* --- Semantic Design Tokens; surfaces, text, borders and brand live in palettes.css --- */
 
   --surface-1: var(--bg-canvas);
   --surface-2: var(--bg-surface);
   --surface-3: var(--bg-subtle);
 
-  /* Interactive rows, navigation, avatars */
-  --row-hover: var(--aui-d-825);
-  --row-selected: var(--aui-d-800);
-  --nav-hover: var(--aui-d-825);
-  --nav-selected: var(--aui-d-800);
-  --avatar-bg: var(--aui-d-800);
-
-  /* Text & Foregrounds */
-  --text-main: var(--aui-d-100);
-  --text-subtle: var(--aui-d-300);
-  --text-muted: var(--aui-d-400);
-  /* Timestamps and counts are small text: 4.5:1 on every surface and selected row (WCAG 1.4.3). */
-  --text-faint: var(--aui-d-450);
   --text-on-brand: var(--aui-0);
-
-  /* Borders & Dividers */
-  --border-main: var(--aui-d-750);
-  --border-subtle: var(--aui-d-825);
-  --border-strong: var(--aui-d-650);
-
-  /* Brand / Primary */
-  --brand-main: var(--azure-400);
-  --brand-subtle: var(--azure-950);
-  --brand-strong: var(--azure-300);
 
   /* State Colors */
   --success: var(--green-500);
@@ -88,17 +60,17 @@
   /* Others */
   --shadow-color: oklch(0 0 0);
 
-  /* Affect depth (dark): the hairline becomes a 7% white edge; the primary button inverts to a light pill. */
-  --focus-ring: rgb(77 141 255 / 0.8);
-  --edge-card: rgb(255 255 255 / 0.07);
-  --edge-card-hover: rgb(255 255 255 / 0.12);
-  --edge-field: rgb(255 255 255 / 0.1);
-  --edge-field-hover: rgb(255 255 255 / 0.16);
-  --edge-field-focus: rgb(255 255 255 / 0.45);
-  --divider: rgb(255 255 255 / 0.06);
-  --well: rgb(255 255 255 / 0.035);
-  --tray: var(--aui-d-950);
-  --tray-strong: var(--aui-d-800);
+  /* Depth: hairlines inside the page; a shadow only on floating layers. */
+  --focus-ring: oklch(from var(--brand-main) l c h / 0.8);
+  --edge-card: var(--border-main);
+  --edge-card-hover: var(--border-strong);
+  --edge-field: var(--border-main);
+  --edge-field-hover: var(--border-strong);
+  --edge-field-focus: var(--text-main);
+  --divider: var(--border-subtle);
+  --well: var(--bg-subtle);
+  --tray: var(--bg-canvas);
+  --tray-strong: var(--nav-selected);
   --scrim: rgb(0 0 0 / 0.5);
   --aff-card: 0 0 0 1px var(--edge-card);
   --aff-card-hover: 0 0 0 1px var(--edge-card-hover);
@@ -109,17 +81,17 @@
   --aff-popover: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 10px -4px rgb(0 0 0 / 0.4);
   --aff-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 56px -12px rgb(0 0 0 / 0.7), 0 6px 16px -6px rgb(0 0 0 / 0.4);
   --aff-tooltip: 0 0 0 1px rgb(255 255 255 / 0.08), 0 6px 16px -4px rgb(0 0 0 / 0.5);
-  --btn-primary-fill: linear-gradient(#F4F4F5, #E4E4E7);
-  --btn-primary-fill-hover: linear-gradient(#FFFFFF, #ECECEF);
-  --btn-primary-edge: linear-gradient(#FFFFFF, #D4D4D8);
-  --btn-primary-edge-hover: linear-gradient(#FFFFFF, #DCDCE0);
-  --btn-primary-ink: #121213;
-  --btn-primary-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  --btn-primary-fill: linear-gradient(var(--block), var(--block));
+  --btn-primary-fill-hover: linear-gradient(color-mix(in oklab, var(--block), var(--block-ink) 14%), color-mix(in oklab, var(--block), var(--block-ink) 14%));
+  --btn-primary-edge: var(--btn-primary-fill);
+  --btn-primary-edge-hover: var(--btn-primary-fill-hover);
+  --btn-primary-ink: var(--block-ink);
+  --btn-primary-shadow: none;
 
   /* Legacy semantics maintained for compatibility */
   --primary-subtle: var(--brand-subtle);
   --primary-strong: var(--brand-strong);
-  --primary-deeper: var(--azure-300);
+  --primary-deeper: var(--brand-strong);
 
   --secondary-subtle: oklch(from var(--secondary) l c h / 0.15);
   --secondary-deeper: var(--border-main);

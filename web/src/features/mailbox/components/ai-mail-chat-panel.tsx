@@ -153,13 +153,13 @@ export function AiMailChatPanel({
     <aside
       aria-label={t('copilot.title')}
       data-ai-copilot-panel=""
-      className="my-2.5 mr-2.5 flex min-h-0 w-full flex-col overflow-hidden rounded-[14px] border border-border-main bg-bg-surface max-lg:fixed max-lg:inset-2.5 max-lg:z-40 max-lg:m-0 max-lg:w-auto lg:w-[350px] lg:flex-none xl:w-[380px]"
+      className="flex min-h-0 w-full flex-col overflow-hidden border-l border-border-main bg-bg-surface max-lg:fixed max-lg:inset-2.5 max-lg:z-40 max-lg:w-auto max-lg:rounded-xl max-lg:border-0 max-lg:shadow-popover lg:w-[350px] lg:flex-none xl:w-[380px]"
     >
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-main px-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <Sparkles className="size-4 shrink-0 text-brand" aria-hidden="true" />
-            <h2 className="truncate text-[13px] font-semibold text-text-main">
+            <h2 className="truncate text-[13px] font-medium text-text-main">
               {t('copilot.title')}
             </h2>
           </div>
@@ -207,10 +207,10 @@ export function AiMailChatPanel({
               </p>
             </div>
             <div className="space-y-2">
-              <p className="text-[11px] font-medium tracking-wide text-text-faint uppercase">
+              <p className="label-mono text-text-muted">
                 {t('copilot.startersLabel')}
               </p>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col divide-y divide-dashed divide-border-main border-y border-border-main">
                 {STARTER_KEYS.map(key => {
                   const label = t(`copilot.starters.${key}`);
                   return (
@@ -219,7 +219,7 @@ export function AiMailChatPanel({
                       type="button"
                       disabled={chatMutation.isPending}
                       onClick={() => sendPrompt(label)}
-                      className="rounded-xl border border-border-subtle bg-bg-canvas px-3 py-2 text-left text-xs text-text-subtle transition-colors hover:border-border-main hover:bg-nav-hover hover:text-text-main focus-ring"
+                      className="py-2.5 text-left text-[13px] text-text-subtle focus-ring hover:bg-row-hover hover:text-text-main"
                     >
                       {label}
                     </button>
@@ -232,19 +232,19 @@ export function AiMailChatPanel({
           turns.map(turn =>
             turn.role === 'user' ? (
               <div key={turn.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-xs leading-relaxed text-white">
+                <div className="max-w-[85%] rounded-md bg-block px-3 py-2 text-[13px] leading-relaxed text-block-ink">
                   {turn.content}
                 </div>
               </div>
             ) : (
-              <div key={turn.id} className="space-y-2.5 rounded-2xl border border-border-subtle bg-bg-canvas p-3">
-                <p className="text-xs leading-relaxed whitespace-pre-wrap text-text-main">
+              <div key={turn.id} className="space-y-3">
+                <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-text-main">
                   {turn.content}
                 </p>
 
                 {turn.citations && turn.citations.length > 0 ? (
                   <div className="space-y-1.5 pt-0.5">
-                    <p className="text-[10px] font-medium tracking-wide text-text-faint uppercase">
+                    <p className="label-mono text-text-muted">
                       {t('copilot.citationsLabel')}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -265,7 +265,7 @@ export function AiMailChatPanel({
                               receivedAt: citation.received_at,
                             })
                           }
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-border-main bg-bg-surface px-2.5 py-1 text-[11px] font-medium text-text-main transition-colors hover:border-brand/50 hover:bg-brand/5 focus-ring"
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border-main px-2 py-1 text-[11.5px] text-text-main hover:border-border-strong hover:bg-row-hover focus-ring"
                         >
                           <Mail className="size-3 shrink-0 text-brand" aria-hidden="true" />
                           <span className="truncate">{citation.subject}</span>
@@ -277,10 +277,10 @@ export function AiMailChatPanel({
 
                 {turn.suggestedDraft ? (
                   <div
-                    className="space-y-2 rounded-xl border border-brand/25 bg-bg-surface p-3"
+                    className="space-y-2 border-y border-border-main py-3"
                     data-copilot-draft=""
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-text-main">
+                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-text-main">
                       <PenLine className="size-3.5 text-brand" aria-hidden="true" />
                       {t('copilot.draftCard.title')}
                     </div>
@@ -305,11 +305,11 @@ export function AiMailChatPanel({
 
                 {turn.actionPreview ? (
                   <div
-                    className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/5 p-3"
+                    className="space-y-2 border-y border-border-main py-3"
                     data-copilot-archive-preview=""
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-text-main">
-                      <Archive className="size-3.5 text-amber-600" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-text-main">
+                      <Archive className="size-3.5 text-warning" aria-hidden="true" />
                       {t('copilot.archiveCard.title')}
                     </div>
                     <p className="text-xs text-text-subtle">{turn.actionPreview.summary}</p>
@@ -337,7 +337,7 @@ export function AiMailChatPanel({
 
                 {turn.actionApplied ? (
                   <Badge variant="secondary" className="gap-1 text-[11px]">
-                    <CheckCircle2 className="size-3 text-emerald-600" aria-hidden="true" />
+                    <CheckCircle2 className="size-3 text-success" aria-hidden="true" />
                     {t('copilot.archiveCard.applied', {
                       count: turn.actionApplied.applied_count,
                     })}
@@ -353,7 +353,7 @@ export function AiMailChatPanel({
         ) : null}
       </div>
 
-      <div className="shrink-0 border-t border-border-subtle p-3">
+      <div className="shrink-0 border-t border-border-main p-3">
         <div className="flex items-end gap-2">
           <Textarea
             value={input}

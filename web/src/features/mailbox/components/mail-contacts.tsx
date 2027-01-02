@@ -109,7 +109,6 @@ function ContactsWorkspace() {
           <ContactsTable
             query={contacts}
             lists={allLists}
-            selectedListId={listId}
             filtered={hasDeferredSearchOrStatus}
             onClearFilters={clearFilters}
             onEdit={contact => setEditing(contact)}

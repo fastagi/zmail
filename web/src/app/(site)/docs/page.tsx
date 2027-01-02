@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { DocsCodeTabs } from '@/components/features/site/docs-code-tabs';
+import { PageIntro } from '@/components/features/site/site-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
@@ -41,8 +42,11 @@ const STATUS_ITEMS = [
   { key: 'failed', variant: 'danger' },
 ] as const;
 
-const sectionClassName = 'scroll-mt-24 border-t border-divider py-10';
+const headingClassName =
+  'text-[26px] leading-8 font-medium tracking-[-0.035em] text-balance lg:text-[30px] lg:leading-9';
+const subheadClassName = 'text-base leading-6 font-medium tracking-[-0.015em]';
 const bodyClassName = 'text-[14.5px] leading-[23px] text-text-subtle';
+const listClassName = `mt-2 list-disc space-y-2 pl-5 marker:text-text-muted ${bodyClassName}`;
 
 export default async function DocsPage() {
   const t = await getT('docs');
@@ -83,15 +87,32 @@ export default async function DocsPage() {
   const teamSteps = ['step1', 'step2', 'step3'] as const;
 
   return (
-    <div className="container pt-8 lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-14">
-      <aside className="hidden lg:block">
-        <nav aria-label={t('toc.heading')} className="sticky top-24">
-          <ul className="space-y-3.5 text-sm text-text-muted">
+    <article className="grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="lg:col-span-2">
+        <PageIntro title={t('hero.title')} description={t('hero.description')}>
+          <Button asChild size="xl">
+            <Link href={ROUTES.CONSOLE.DEVELOPERS}>{t('hero.primaryCta')}</Link>
+          </Button>
+          <Link
+            href={ROUTES.CONSOLE.MAILBOXES}
+            className="focus-ring rounded-sm py-2.5 text-[15px] text-brand underline-offset-4 hover:underline"
+          >
+            {t('hero.secondaryCta')}
+          </Link>
+        </PageIntro>
+      </div>
+
+      <div className="border-t border-border-main lg:border-r">
+        <nav aria-label={t('toc.heading')} className="lg:sticky lg:top-14">
+          <ul className="px-5 py-3 text-sm leading-5 sm:px-8 lg:py-6 lg:pr-6 lg:pl-12">
             {tocItems.map(item => (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                className="border-b border-dashed border-border-main last:border-b-0"
+              >
                 <a
                   href={`#${item.id}`}
-                  className="focus-ring block rounded-sm hover:text-text-main"
+                  className="focus-ring block rounded-sm py-3 text-text-subtle hover:text-text-main"
                 >
                   {item.name}
                 </a>
@@ -99,41 +120,9 @@ export default async function DocsPage() {
             ))}
           </ul>
         </nav>
-      </aside>
+      </div>
 
-      <article className="min-w-0">
-        <header className="pb-10">
-          <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.03em]">
-            {t('hero.title')}
-          </h1>
-          <p className="mt-2 max-w-[640px] text-[14.5px] leading-[22px] text-text-muted">
-            {t('hero.description')}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Button asChild>
-              <Link href={ROUTES.CONSOLE.DEVELOPERS}>{t('hero.primaryCta')}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={ROUTES.CONSOLE.MAILBOXES}>{t('hero.secondaryCta')}</Link>
-            </Button>
-          </div>
-
-          <nav
-            aria-label={t('toc.heading')}
-            className="mt-7 flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-text-muted lg:hidden"
-          >
-            {tocItems.map(item => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className="focus-ring rounded-sm underline decoration-border underline-offset-[3px] hover:text-text-main"
-              >
-                {item.name}
-              </a>
-            ))}
-          </nav>
-        </header>
-
+      <div className="min-w-0">
         <DocsSection
           id="quickstart"
           title={t('quickstart.heading')}
@@ -215,12 +204,12 @@ export default async function DocsPage() {
           <Endpoint method="GET" url="https://zmail.im/v1/emails/{id}" />
           <p className={bodyClassName}>{t('status.queryDesc', { id: '{id}' })}</p>
           <div>
-            <h3 className="text-[15px] font-semibold">{t('status.lifecycleHeading')}</h3>
-            <dl className="mt-1">
+            <h3 className={subheadClassName}>{t('status.lifecycleHeading')}</h3>
+            <dl className="mt-3">
               {STATUS_ITEMS.map(({ key, variant }) => (
                 <div
                   key={key}
-                  className="flex flex-col gap-1.5 border-b border-divider py-3 sm:flex-row sm:gap-4"
+                  className="flex flex-col gap-1.5 border-t border-dashed border-border-main py-3 sm:flex-row sm:gap-4"
                 >
                   <dt className="w-24 shrink-0">
                     <Badge variant={variant} className="font-mono">
@@ -235,8 +224,8 @@ export default async function DocsPage() {
             </dl>
           </div>
           <div>
-            <h3 className="text-[15px] font-semibold">{t('status.idempotencyHeading')}</h3>
-            <ul className="mt-1.5 list-disc space-y-2 pl-5 text-[14.5px] leading-[23px] text-text-subtle marker:text-text-muted">
+            <h3 className={subheadClassName}>{t('status.idempotencyHeading')}</h3>
+            <ul className={listClassName}>
               {idempotencyPoints.map(key => (
                 <li key={key}>{t(`status.idempotencyPoints.${key}`)}</li>
               ))}
@@ -250,9 +239,9 @@ export default async function DocsPage() {
           summary={t('auth.summary')}
           aside={
             <div>
-              <h3 className="text-[15px] font-semibold">{t('auth.headersHeading')}</h3>
-              <dl className="mt-1">
-                <div className="border-b border-divider py-3">
+              <h3 className={subheadClassName}>{t('auth.headersHeading')}</h3>
+              <dl className="mt-3">
+                <div className="border-t border-dashed border-border-main py-3">
                   <dt className="flex flex-wrap items-center gap-2">
                     <code className="font-mono text-[12.5px] break-all">
                       {t('auth.bearerTitle')}
@@ -263,7 +252,7 @@ export default async function DocsPage() {
                     {t('auth.bearerDesc')}
                   </dd>
                 </div>
-                <div className="border-b border-divider py-3">
+                <div className="border-y border-dashed border-border-main py-3">
                   <dt>
                     <code className="font-mono text-[12.5px] break-all">
                       {t('auth.xApiKeyTitle')}
@@ -278,42 +267,48 @@ export default async function DocsPage() {
           }
         >
           <div>
-            <h3 className="text-[15px] font-semibold">{t('auth.orgScopeHeading')}</h3>
-            <ul className="mt-1.5 list-disc space-y-2 pl-5 text-[14.5px] leading-[23px] text-text-subtle marker:text-text-muted">
+            <h3 className={subheadClassName}>{t('auth.orgScopeHeading')}</h3>
+            <ul className={listClassName}>
               <li>{t('auth.orgBound')}</li>
               <li>{t('auth.legacyMultiOrg')}</li>
             </ul>
           </div>
           <div>
             <Point title={t('auth.grantHeading')} body={t('auth.grantDesc')} />
-            <Button asChild variant="link" className="mt-1 px-0">
-              <Link href={ROUTES.CONSOLE.ADMIN_MEMBERS}>
-                {t('auth.grantCta')}
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            </Button>
+            <Link
+              href={ROUTES.CONSOLE.ADMIN_MEMBERS}
+              className="focus-ring mt-2 inline-flex items-center gap-2 rounded-sm py-1 text-[15px] text-brand underline-offset-4 hover:underline"
+            >
+              {t('auth.grantCta')}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </DocsSection>
 
-        <section id="team-mail" className={sectionClassName}>
-          <h2 className="text-[19px] leading-6 font-semibold tracking-[-0.02em]">
-            {t('enterprise.heading')}
-          </h2>
-          <p className={`mt-2 max-w-[640px] ${bodyClassName}`}>{t('enterprise.summary')}</p>
-          <ol className="mt-6 grid gap-6 md:grid-cols-3">
+        <section id="team-mail" className="scroll-mt-14 border-t border-border-main">
+          <div className="px-5 py-10 sm:px-8 lg:px-10">
+            <h2 className={headingClassName}>{t('enterprise.heading')}</h2>
+            <p className={`mt-3 max-w-[640px] ${bodyClassName}`}>{t('enterprise.summary')}</p>
+          </div>
+          <ol className="grid border-t border-border-main md:grid-cols-3">
             {teamSteps.map((step, index) => (
-              <li key={step} className="min-w-0">
-                <h3 className="text-[15px] font-semibold">
-                  <span className="text-text-muted tabular-nums">{index + 1}. </span>
+              <li
+                key={step}
+                className="min-w-0 border-border-main px-5 py-6 not-last:border-b sm:px-8 md:not-last:border-r md:not-last:border-b-0 lg:px-10"
+              >
+                <span aria-hidden="true" className="label-mono text-brand">
+                  [0{index + 1}]
+                </span>
+                <h3 className={`mt-6 ${subheadClassName}`}>
                   {t(`enterprise.steps.${step}Title`)}
                 </h3>
-                <p className={`mt-1.5 ${bodyClassName}`}>{t(`enterprise.steps.${step}Desc`)}</p>
+                <p className={`mt-2 ${bodyClassName}`}>{t(`enterprise.steps.${step}Desc`)}</p>
               </li>
             ))}
           </ol>
         </section>
-      </article>
-    </div>
+      </div>
+    </article>
   );
 }
 
@@ -334,16 +329,18 @@ function DocsSection({
   return (
     <section
       id={id}
-      className={`${sectionClassName} grid gap-x-14 gap-y-7 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]`}
+      className="grid scroll-mt-14 border-t border-border-main xl:grid-cols-2"
     >
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-6 px-5 py-10 sm:px-8 lg:px-10">
         <div>
-          <h2 className="text-[19px] leading-6 font-semibold tracking-[-0.02em]">{title}</h2>
-          <p className={`mt-2 ${bodyClassName}`}>{summary}</p>
+          <h2 className={headingClassName}>{title}</h2>
+          <p className={`mt-3 ${bodyClassName}`}>{summary}</p>
         </div>
         {children}
       </div>
-      <div className="min-w-0 space-y-4">{aside}</div>
+      <div className="min-w-0 space-y-5 border-border-main px-5 pb-10 sm:px-8 lg:px-10 xl:border-l xl:pt-10">
+        {aside}
+      </div>
     </section>
   );
 }
@@ -351,7 +348,7 @@ function DocsSection({
 function Point({ title, body }: { title: string; body: string }) {
   return (
     <div>
-      <h3 className="text-[15px] font-semibold">{title}</h3>
+      <h3 className={subheadClassName}>{title}</h3>
       <p className={`mt-1 ${bodyClassName}`}>{body}</p>
     </div>
   );
@@ -359,9 +356,9 @@ function Point({ title, body }: { title: string; body: string }) {
 
 function Endpoint({ method, url }: { method: string; url: string }) {
   return (
-    <p className="rounded-xl bg-well px-3.5 py-2.5 font-mono text-[12.5px] leading-5 break-all">
+    <p className="border-y border-border-main py-3 font-mono text-[12.5px] leading-5 break-all">
       <code>
-        <span className="font-semibold">{method}</span> {url}
+        <span className="text-brand">{method}</span> {url}
       </code>
     </p>
   );

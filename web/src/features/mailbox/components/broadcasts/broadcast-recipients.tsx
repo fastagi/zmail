@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useLocale } from 'next-intl';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -15,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { StatusDot } from '@/features/mailbox/components/admin/parts';
 import {
   knownReason,
   reasonKey,
@@ -51,7 +51,7 @@ export function RecipientTable({
   return (
     <section className="space-y-4">
       <div className="space-y-2">
-        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">
+        <h2 className="text-[15px] font-medium tracking-[-0.015em] text-text-main">
           {t('broadcasts.recipients')}
         </h2>
         <Tabs
@@ -107,31 +107,31 @@ export function RecipientTable({
                   <TableRow key={recipient.id}>
                     <TableCell className="max-w-72 truncate">{recipient.email}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant={
+                      <StatusDot
+                        tone={
                           recipient.status === 'sent'
-                            ? 'success'
+                            ? 'good'
                             : recipient.status === 'failed'
-                              ? 'danger'
-                              : 'secondary'
+                              ? 'bad'
+                              : 'quiet'
                         }
                       >
                         {t(recipientKey[recipient.status])}
-                      </Badge>
+                      </StatusDot>
                     </TableCell>
                     <TableCell className="text-sm">
-                      <span className="flex flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-x-4 gap-y-1">
                         {recipient.last_event ? (
-                          <Badge
-                            variant={recipient.last_event === 'delivered' ? 'success' : 'warning'}
+                          <StatusDot
+                            tone={recipient.last_event === 'delivered' ? 'good' : 'waiting'}
                           >
                             {t(mailEventKey[recipient.last_event])}
-                          </Badge>
+                          </StatusDot>
                         ) : null}
                         {recipient.contact_status === 'unsubscribed' ? (
-                          <Badge variant="outline">{t('broadcasts.contactUnsubscribed')}</Badge>
+                          <StatusDot tone="quiet">{t('broadcasts.contactUnsubscribed')}</StatusDot>
                         ) : recipient.contact_status === 'suppressed' ? (
-                          <Badge variant="outline">{t('broadcasts.contactSuppressed')}</Badge>
+                          <StatusDot tone="bad">{t('broadcasts.contactSuppressed')}</StatusDot>
                         ) : null}
                       </span>
                     </TableCell>

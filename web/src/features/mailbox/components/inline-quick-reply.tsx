@@ -2,11 +2,10 @@
 
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookText, Forward, Maximize2, Reply, ReplyAll, Sparkles, X } from 'lucide-react';
+import { BookText, Forward, Maximize2, Reply, ReplyAll, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { AuthStoreContext } from '@/features/auth/store/auth-store';
 import { AiReplyIntentBar } from '@/features/mailbox/components/ai-reply-intent-bar';
 import { AiRewriteMenu } from '@/features/mailbox/components/ai-rewrite-menu';
@@ -15,6 +14,8 @@ import {
   replyAllRecipients,
   replyDraft,
 } from '@/features/mailbox/components/compose-drafts';
+import { ComposeIconButton } from '@/features/mailbox/components/compose-icon-button';
+import { composeRuleClassName } from '@/features/mailbox/components/compose-row';
 import { triageErrorKey } from '@/features/mailbox/components/inbox-triage-panel';
 import {
   quickReplyDraftKey,
@@ -43,9 +44,9 @@ function formatSender(from: MailMessage['from']): string {
 
 /**
  * Gmail-style bottom action row and expandable inline reply box for the unified inbox reading pane.
- * Collapsed, it offers pill buttons for Reply, Reply all (only when there are multiple recipients),
+ * Collapsed, it offers buttons for Reply, Reply all (only when there are multiple recipients),
  * and Forward. Clicking Reply or Reply all expands an inline reply composer right below the thread
- * with 1-click AI quick-intent pills, basis citations, and a Pop out button.
+ * with 1-click AI quick intents, basis citations, and a Pop out button.
  *
  * What the member types is never dropped without a way back: it is kept per message while they
  * move through the list, Pop out carries it into the full composer, and discarding it or letting
@@ -94,6 +95,7 @@ export function InlineQuickReply({
   const [hints, setHints] = useState<readonly string[]>(kept?.hints ?? []);
   const [unfilled, setUnfilled] = useState<readonly string[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   // Only a box the member opens takes focus. A restored draft does not: they arrived with j/k or a
   // click on the list, and focus in the box would swallow the next shortcut.
   const focusOnOpen = useRef(false);
@@ -108,6 +110,8 @@ export function InlineQuickReply({
     if (mode !== null && focusOnOpen.current) {
       focusOnOpen.current = false;
       textareaRef.current?.focus();
+      // Focus only brings the caret into view; the Send bar below it must show too.
+      rootRef.current?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [mode]);
 
@@ -268,113 +272,85 @@ export function InlineQuickReply({
 
     return (
       <div data-inline-quick-reply="expanded" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
-        <div className="rounded-[14px] bg-bg-surface px-1.5 pt-1 pb-1.5 shadow-hairline transition-all motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
-          <div className="flex items-start justify-between gap-2 px-2 pt-1.5 pb-1">
-            <div className="min-w-0 flex-1 text-xs text-text-muted">
-              <div className="flex items-center gap-1.5">
-                {mode === 'replyAll' ? (
-                  <ReplyAll className="size-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Reply className="size-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span className="truncate font-medium text-text-main">
-                  {mode === 'replyAll'
-                    ? t('quickReply.replyAllTo', { recipients: headerRecipient })
-                    : t('quickReply.replyTo', { recipient: headerRecipient })}
-                </span>
-              </div>
+        <div
+          ref={rootRef}
+          className="scroll-my-5 rounded-lg border border-border-main bg-bg-surface"
+        >
+          <div className="flex items-start gap-2 border-b border-border-main py-1 pr-1 pl-3">
+            <div className="min-w-0 flex-1 py-1.5 text-[13px] leading-5 text-text-muted">
+              <p className="truncate">
+                {mode === 'replyAll'
+                  ? t('quickReply.replyAllTo', { recipients: headerRecipient })
+                  : t('quickReply.replyTo', { recipient: headerRecipient })}
+              </p>
               {mode === 'replyAll' && allRecipients.cc.length > 0 ? (
-                <p className="mt-0.5 truncate pl-5 text-[11px] text-text-faint">
+                <p className="truncate text-xs">
                   {t('quickReply.cc', { recipients: allRecipients.cc.join(', ') })}
                 </p>
               ) : null}
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="gap-1 text-text-muted hover:text-text-main"
-                onClick={handlePopOut}
-              >
-                <Maximize2 className="size-3" aria-hidden="true" />
-                <span>{t('quickReply.popOut')}</span>
-              </Button>
-              <Button
-                type="button"
-                isIcon
-                size="xs"
-                variant="ghost"
-                aria-label={t('quickReply.discard')}
-                title={t('quickReply.discard')}
-                className="text-text-muted hover:text-text-main"
-                onClick={discard}
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </Button>
-            </div>
+            <ComposeIconButton
+              label={t('quickReply.popOut')}
+              icon={<Maximize2 className="size-3.5" aria-hidden="true" />}
+              onClick={handlePopOut}
+            />
           </div>
 
           {canDraft ? (
-            <div className="px-2 py-1.5">
+            <div className="border-b border-dashed border-border-main px-3 py-1.5">
               <AiReplyIntentBar
                 disabled={aiDraft.isPending || sendMail.isPending}
                 activeTone={activeTone}
                 onGenerate={handleGenerateAiDraft}
               />
               {basis.length > 0 ? (
-                <p className="mt-1.5 text-[11px] text-text-muted" data-inline-reply-basis="">
+                <p className="mt-1 text-xs text-text-muted" data-inline-reply-basis="">
                   {t('triage.draft.basis', {
                     items: basis.map(item => item.label || `#${item.id}`).join(' · '),
                   })}
                 </p>
               ) : null}
               {draftError ? (
-                <p role="alert" className="mt-1.5 text-[11px] text-error">
+                <p role="alert" className="mt-1 text-xs text-error">
                   {t(triageErrorKey(draftError))}
                 </p>
               ) : null}
             </div>
           ) : null}
 
-          <div className="px-1">
-            <Textarea
+          <div className={composeRuleClassName}>
+            <textarea
               ref={textareaRef}
               value={body}
-              rows={4}
+              rows={5}
               aria-label={t('quickReply.placeholder')}
               placeholder={
                 aiDraft.isPending ? t('triage.draft.generating') : t('quickReply.placeholder')
               }
               disabled={sendMail.isPending}
-              variant="ghost"
-              className="min-h-[88px] px-1 py-2 text-[13.5px] md:text-[13.5px]"
+              className="block min-h-28 w-full resize-none bg-transparent px-3 py-2.5 text-base leading-6 text-text-main outline-none placeholder:text-text-muted disabled:cursor-not-allowed disabled:opacity-50 md:text-sm md:leading-6"
               onChange={event => setBody(event.target.value)}
               onKeyDown={handleKeyDown}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 px-1 pt-1.5 pb-0.5">
+          <div className="flex items-center gap-0.5 px-3 py-2">
             <Button
               type="button"
               size="sm"
-              className="h-[30px] px-3 text-[12.5px]"
+              className="mr-1.5 max-sm:h-10"
+              title={t('quickReply.shortcutHint')}
               disabled={body.trim() === '' || sendMail.isPending}
               onClick={() => void handleSend()}
             >
-              <span>{sendMail.isPending ? t('quickReply.sending') : t('quickReply.send')}</span>
+              {sendMail.isPending ? t('quickReply.sending') : t('quickReply.send')}
             </Button>
             {canDraft ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-[30px] px-2.5 text-[12.5px]"
+              <ComposeIconButton
+                label={t('quickReply.draftWithAi')}
+                icon={<Sparkles className="size-4" aria-hidden="true" />}
                 disabled={aiDraft.isPending || sendMail.isPending}
                 onClick={() => handleGenerateAiDraft({})}
-              >
-                <Sparkles className="size-[13px]" aria-hidden="true" />
-                <span>{t('quickReply.draftWithAi')}</span>
-              </Button>
+              />
             ) : null}
             {canDraft && body.trim() !== '' ? (
               <AiRewriteMenu
@@ -400,31 +376,20 @@ export function InlineQuickReply({
                 }}
               />
             ) : (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-[30px] px-2.5 text-[12.5px]"
+              <ComposeIconButton
+                label={t('templates.replies.title')}
+                icon={<BookText className="size-4" aria-hidden="true" />}
                 disabled={sendMail.isPending}
                 onClick={() => void loadSavedReplies()}
-              >
-                <BookText className="size-[13px]" aria-hidden="true" />
-                <span>{t('templates.replies.title')}</span>
-              </Button>
+              />
             )}
-            <span className="ml-auto hidden text-[11.5px] text-text-muted sm:inline">
-              {t('quickReply.shortcutHint')}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-[30px] px-2.5 text-[12.5px]"
+            <ComposeIconButton
+              label={t('compose.discard')}
+              icon={<Trash2 className="size-4" aria-hidden="true" />}
+              className="ml-auto"
               disabled={sendMail.isPending}
               onClick={discard}
-            >
-              {t('actions.cancel')}
-            </Button>
+            />
           </div>
         </div>
         {savedReplies && unfilled.length > 0 ? (
@@ -441,7 +406,7 @@ export function InlineQuickReply({
 
   return (
     <div data-inline-quick-reply="collapsed" className="mt-6 w-full max-w-[760px] px-5 sm:px-7">
-      <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-5">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border-main pt-4">
         {replyTarget ? (
           <Button
             type="button"
@@ -449,7 +414,7 @@ export function InlineQuickReply({
             // Reply is what most messages call for, so it leads; the alternatives stay outlined.
             variant="default"
             aria-label={t('quickReply.replyAria')}
-            className="gap-1.5 rounded-full px-4"
+            className="gap-1.5 px-3.5 max-sm:h-10"
             onClick={() => open('reply')}
           >
             <Reply className="size-3.5" aria-hidden="true" />
@@ -462,7 +427,7 @@ export function InlineQuickReply({
             size="sm"
             variant="outline"
             aria-label={t('quickReply.replyAllAria')}
-            className="gap-1.5 rounded-full px-4"
+            className="gap-1.5 px-3.5 max-sm:h-10"
             onClick={() => open('replyAll')}
           >
             <ReplyAll className="size-3.5" aria-hidden="true" />
@@ -475,7 +440,7 @@ export function InlineQuickReply({
             size="sm"
             variant="outline"
             aria-label={t('quickReply.forwardAria')}
-            className="gap-1.5 rounded-full px-4"
+            className="gap-1.5 px-3.5 max-sm:h-10"
             onClick={() => onForward(forwardTarget)}
           >
             <Forward className="size-3.5" aria-hidden="true" />

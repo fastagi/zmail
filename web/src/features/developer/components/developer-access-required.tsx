@@ -15,10 +15,10 @@ export function DeveloperAccessRequired() {
       role="status"
       className="mx-auto flex max-w-md flex-col items-center px-4 py-16 text-center sm:py-24"
     >
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <span className="flex size-12 items-center justify-center rounded-md border border-border-strong text-text-main">
         <Code2 className="size-5" aria-hidden="true" />
       </span>
-      <h1 className="mt-5 text-lg font-semibold">{t('accessRequired.title')}</h1>
+      <h1 className="mt-5 text-lg font-medium tracking-[-0.02em]">{t('accessRequired.title')}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{t('accessRequired.description')}</p>
       <p className="mt-2 text-sm font-medium">{t('accessRequired.contactHint')}</p>
       <Button asChild variant="outline" className="mt-6">

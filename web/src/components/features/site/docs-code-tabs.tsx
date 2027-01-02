@@ -40,14 +40,10 @@ export function DocsCodeTabs({ tabs, copyLabel, copiedLabel, ariaLabel }: DocsCo
   }
 
   return (
-    <div className="overflow-hidden rounded-xl bg-[#1C1B20] text-[#EDEDEF]">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+    <div className="border border-border-main bg-bg-surface text-text-main">
+      <div className="flex min-h-10 items-stretch justify-between border-b border-border-main">
         {tabs.length > 1 ? (
-          <div
-            role="tablist"
-            aria-label={ariaLabel}
-            className="flex items-center gap-1 overflow-x-auto"
-          >
+          <div role="tablist" aria-label={ariaLabel} className="flex items-stretch overflow-x-auto">
             {tabs.map(tab => {
               const selected = tab.id === activeTab.id;
               return (
@@ -61,10 +57,10 @@ export function DocsCodeTabs({ tabs, copyLabel, copiedLabel, ariaLabel }: DocsCo
                     setCopied(false);
                   }}
                   className={cn(
-                    'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+                    'label-mono focus-ring shrink-0 border-r border-border-main px-3.5 focus-visible:-outline-offset-4!',
                     selected
-                      ? 'bg-white/15 text-white'
-                      : 'text-[#B4B4BA] hover:bg-white/10 hover:text-white'
+                      ? 'bg-block text-block-ink focus-visible:outline-current!'
+                      : 'text-text-muted hover:bg-row-hover hover:text-text-main'
                   )}
                 >
                   {tab.label}
@@ -73,7 +69,7 @@ export function DocsCodeTabs({ tabs, copyLabel, copiedLabel, ariaLabel }: DocsCo
             })}
           </div>
         ) : (
-          <span className="px-1 text-xs font-medium text-[#B4B4BA]">
+          <span className="label-mono flex items-center px-3.5 text-text-muted">
             {activeTab.label}
           </span>
         )}
@@ -82,21 +78,21 @@ export function DocsCodeTabs({ tabs, copyLabel, copiedLabel, ariaLabel }: DocsCo
           type="button"
           onClick={handleCopy}
           aria-label={copied ? copiedLabel : copyLabel}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-[#B4B4BA] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="label-mono focus-ring inline-flex shrink-0 items-center gap-1.5 border-l border-border-main px-3.5 text-text-muted hover:bg-row-hover hover:text-text-main focus-visible:-outline-offset-4!"
         >
           {copied ? (
-            <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
+            <Check className="size-3.5 text-success" aria-hidden="true" />
           ) : (
             <Copy className="size-3.5" aria-hidden="true" />
           )}
-          <span>{copied ? copiedLabel : copyLabel}</span>
+          <span className="max-sm:sr-only">{copied ? copiedLabel : copyLabel}</span>
         </button>
       </div>
 
       <pre
         tabIndex={0}
         aria-label={ariaLabel}
-        className="overflow-x-auto px-5 py-[18px] font-mono text-[12.5px] leading-5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none focus-visible:ring-inset"
+        className="focus-ring overflow-x-auto p-4 font-mono text-[12.5px] leading-5 focus-visible:-outline-offset-4! sm:px-5"
       >
         <code>{activeTab.code}</code>
       </pre>

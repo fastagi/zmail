@@ -8,7 +8,6 @@ import { toast } from 'sonner';
 
 import { PageNote, PageSection, SettingRow } from '@/components/common/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -187,13 +186,13 @@ function SpaceDevices({ space }: { space: Organization }) {
 
   return (
     <section aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-main pb-3">
         <div className="flex min-w-0 items-center gap-3">
           <SpaceTile name={name} id={space.id} personal={personal} />
           <div className="min-w-0">
             <h2
               id={headingId}
-              className="truncate text-[15px] font-semibold tracking-[-0.015em] text-text-main"
+              className="truncate text-[15px] font-medium tracking-[-0.015em] text-text-main"
             >
               {name}
             </h2>
@@ -223,7 +222,7 @@ function SpaceDevices({ space }: { space: Organization }) {
       ) : null}
 
       {addresses.length > 0 ? (
-        <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-divider py-3 text-[13px]">
+        <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-main py-3 text-[13px]">
           <dt className="text-text-muted">{account('signIn')}</dt>
           {addresses.map(address => (
             <dd key={address} className="flex min-w-0 items-center gap-1">
@@ -257,7 +256,7 @@ function SpaceDevices({ space }: { space: Organization }) {
           </AlertDescription>
         </Alert>
       ) : list && list.items.length === 0 ? (
-        <div className="border-b border-divider py-5">
+        <div className="border-b border-border-main py-5">
           <p className="text-sm font-medium text-text-main">{t('devices.emptyTitle')}</p>
           <p className="mt-[3px] text-[13px] leading-[19px] text-text-muted">
             {t('devices.emptyDescription')}
@@ -397,15 +396,15 @@ function DeviceList({
       {items.map(password => (
         <li
           key={password.id}
-          className="flex items-start justify-between gap-3 border-b border-divider py-3.5"
+          className="flex items-start justify-between gap-3 border-b border-dashed border-border-main py-3.5"
         >
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="break-words font-medium">{password.name}</span>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-medium break-words">{password.name}</span>
               {password.scopes.map(scope => (
-                <Badge key={scope} variant="outline">
+                <span key={scope} className="label-mono text-text-muted">
                   {t(`scopes.${scope}`)}
-                </Badge>
+                </span>
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -565,7 +564,7 @@ function CreateDeviceDialog({
                 <p className="text-sm font-medium">{t('secret.label')}</p>
                 <div className="flex items-center gap-2">
                   <code
-                    className="flex-1 rounded-md border bg-muted px-3 py-2 text-center font-mono text-lg tracking-wider break-all"
+                    className="flex-1 rounded-md border border-border-strong px-3 py-2 text-center font-mono text-lg tracking-wider break-all"
                     aria-live="polite"
                   >
                     {created.secret}

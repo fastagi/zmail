@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { ArrowRightLeft, AtSign, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -29,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import { AdminPage } from '@/features/mailbox/components/admin/admin-page';
 import { HandOverPlatformAccountsDialog } from '@/features/mailbox/components/admin/hand-over-platform-accounts-dialog';
 import { PlatformAccountDrawer } from '@/features/mailbox/components/admin/platform-account-drawer';
@@ -238,9 +238,11 @@ function PlatformAccounts() {
           <TableHeader>
             <TableRow>
               <TableHead>{t('platformAccounts.columns.platform')}</TableHead>
-              <TableHead>{t('platformAccounts.columns.mailbox')}</TableHead>
-              <TableHead>{t('platformAccounts.columns.role')}</TableHead>
-              <TableHead>{t('platformAccounts.columns.owner')}</TableHead>
+              <TableHead className="max-sm:hidden">
+                {t('platformAccounts.columns.mailbox')}
+              </TableHead>
+              <TableHead className="max-sm:hidden">{t('platformAccounts.columns.role')}</TableHead>
+              <TableHead className="max-sm:hidden">{t('platformAccounts.columns.owner')}</TableHead>
               <TableHead>{t('platformAccounts.columns.status')}</TableHead>
               <TableHead>
                 <span className="sr-only">{t('platformAccounts.columns.actions')}</span>
@@ -349,18 +351,20 @@ function FilterSelect({
   );
 }
 
-const statusVariants = {
-  invited: 'info',
-  awaiting_confirmation: 'info',
-  active: 'success',
-  timed_out: 'danger',
-  needs_review: 'warning',
-  retired: 'secondary',
-} as const satisfies Record<PlatformAccountStatus, string>;
+const statusTones: Record<PlatformAccountStatus, StatusTone> = {
+  invited: 'live',
+  awaiting_confirmation: 'live',
+  active: 'good',
+  timed_out: 'bad',
+  needs_review: 'waiting',
+  retired: 'quiet',
+};
 
 export function PlatformAccountStatusBadge({ status }: { status: PlatformAccountStatus }) {
   const t = useT('mailbox');
-  return <Badge variant={statusVariants[status]}>{t(`platformAccounts.statuses.${status}`)}</Badge>;
+  return (
+    <StatusDot tone={statusTones[status]}>{t(`platformAccounts.statuses.${status}`)}</StatusDot>
+  );
 }
 
 function AccountRow({
@@ -395,7 +399,7 @@ function AccountRow({
           )}
         </p>
       </TableCell>
-      <TableCell className="text-text-subtle">
+      <TableCell className="text-text-subtle max-sm:hidden">
         {account.mailbox_address ??
           (account.mailbox_id === null ? (
             none
@@ -403,8 +407,8 @@ function AccountRow({
             <span className="text-text-muted">{t('platformAccounts.hiddenMailbox')}</span>
           ))}
       </TableCell>
-      <TableCell className="text-text-subtle">{role ?? none}</TableCell>
-      <TableCell>
+      <TableCell className="text-text-subtle max-sm:hidden">{role ?? none}</TableCell>
+      <TableCell className="max-sm:hidden">
         {account.owner_user_id === null ? none : lookups.nameOf(account.owner_user_id)}
       </TableCell>
       <TableCell>

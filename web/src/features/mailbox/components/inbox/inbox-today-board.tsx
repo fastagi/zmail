@@ -18,7 +18,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SHOWN = 6;
 
 /**
- * "Today": the inbox's AI landing while nothing is open. Three cards count what needs a reply,
+ * "Today": the inbox's AI landing while nothing is open. Three joined cells count what needs a reply,
  * what has a deadline, and what is only for information; below, the mail waiting for a reply
  * (longest first), the nearest deadlines, and one line on the rest. Everything comes from the
  * triage results already on the rows; opening an item opens it in the reading pane.
@@ -75,32 +75,30 @@ export function InboxTodayBoard({
     <div className="@container h-full overflow-y-auto" data-today-board="">
       <div className="mx-auto flex max-w-[980px] flex-col gap-5 px-6 py-6 @3xl:px-9">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[20px] leading-tight font-semibold tracking-[-0.02em]">
-            <AiMark className="size-4" />
+          <h2 className="flex items-center gap-2 text-[28px] leading-tight font-medium tracking-[-0.03em]">
+            <AiMark className="size-4 [&_path]:fill-brand" />
             {t('assist.today.title')}
           </h2>
           <button
             type="button"
             onClick={onAsk}
-            className="flex h-9 w-full max-w-[300px] items-center gap-2 rounded-[10px] px-3 text-[13px] text-text-muted shadow-[0_0_0_1px_rgba(0,0,0,0.1)] transition-colors focus-ring hover:text-text-main dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
+            className="flex h-9 w-full max-w-[300px] items-center gap-2 rounded-md border border-border-main px-3 text-[13px] text-text-muted focus-ring hover:border-border-strong hover:text-text-main"
           >
-            <AiMark />
+            <AiMark className="size-3.5 [&_path]:fill-brand" />
             <span className="min-w-0 flex-1 truncate text-left">{t('assist.today.ask')}</span>
-            <span className="text-xs">⌘J</span>
+            <span className="label-mono">⌘J</span>
           </button>
         </header>
         <p className="-mt-2 text-[13px] text-text-muted">{t('assist.today.intro')}</p>
 
-        <div className="grid grid-cols-1 gap-2 @xs:grid-cols-3 @lg:gap-3">
-          <StatCard
-            dot="bg-[#C2410C]"
+        <div className="grid grid-cols-1 divide-y divide-border-main border-y border-border-main @xs:grid-cols-3 @xs:divide-x @xs:divide-y-0">
+          <StatCell
             label={t('assist.today.reply')}
             count={countOf(reply)}
             hint={t('assist.today.replyWaiting', { count: waitingLong })}
             emphasized
           />
-          <StatCard
-            dot="bg-[#1D4ED8]"
+          <StatCell
             label={t('assist.today.deadline')}
             count={countOf(deadline)}
             hint={
@@ -111,8 +109,7 @@ export function InboxTodayBoard({
                 : t('assist.today.deadlineNone')
             }
           />
-          <StatCard
-            dot="bg-[#8A8A8F]"
+          <StatCell
             label={t('assist.today.fyi')}
             count={countOf(fyi)}
             hint={t('assist.today.fyiHint')}
@@ -128,7 +125,7 @@ export function InboxTodayBoard({
         <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           <section aria-labelledby="today-reply">
             <div className="flex items-center justify-between pb-2">
-              <h3 id="today-reply" className="text-[15px] font-semibold tracking-[-0.015em]">
+              <h3 id="today-reply" className="text-[15px] font-medium">
                 {t('assist.today.reply')}
               </h3>
               <span className="text-xs text-text-muted">{t('assist.today.replyOrder')}</span>
@@ -136,7 +133,7 @@ export function InboxTodayBoard({
             {reply.pending ? (
               <RowsSkeleton />
             ) : waiting.length === 0 ? (
-              <p className="border-t border-divider py-3 text-[13px] text-text-muted">
+              <p className="border-t border-dashed border-border-main py-3 text-[13px] text-text-muted">
                 {t('assist.today.emptyReply')}
               </p>
             ) : (
@@ -144,7 +141,7 @@ export function InboxTodayBoard({
                 {waiting.slice(0, SHOWN).map(item => (
                   <li
                     key={item.id}
-                    className="flex items-start gap-3 border-t border-divider py-3"
+                    className="flex items-start gap-3 border-t border-dashed border-border-main py-3"
                     data-today-reply=""
                   >
                     <button
@@ -153,27 +150,27 @@ export function InboxTodayBoard({
                       className="min-w-0 flex-1 rounded-md text-left focus-ring"
                     >
                       <span className="flex items-baseline gap-2 text-[13px]">
-                        <span className="truncate font-semibold">{senderName(item)}</span>
+                        <span className="truncate font-medium">{senderName(item)}</span>
                         <span className="shrink-0 text-xs text-text-muted">
                           {item.mailbox_address.split('@')[0]}@
                         </span>
                         <span
                           className={cn(
-                            'ml-auto shrink-0 text-xs',
+                            'label-mono ml-auto shrink-0',
                             now - Date.parse(item.created_at) > DAY_MS
-                              ? 'text-[#B42318]'
+                              ? 'text-error'
                               : 'text-text-muted'
                           )}
                         >
                           {ago(item.created_at, now, locale)}
                         </span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[13px] font-medium">
+                      <span className="mt-0.5 block truncate text-[13px]">
                         {item.subject}
                       </span>
                       {item.triage?.reason ? (
-                        <span className="mt-1 flex items-center gap-1.5 text-xs text-[#4A4458] dark:text-text-subtle">
-                          <AiMark className="size-3 shrink-0" />
+                        <span className="mt-1 flex items-center gap-1.5 text-xs text-text-muted">
+                          <AiMark className="size-3 shrink-0 [&_path]:fill-brand" />
                           <span className="truncate">{item.triage.reason}</span>
                         </span>
                       ) : null}
@@ -182,7 +179,7 @@ export function InboxTodayBoard({
                       type="button"
                       size="xs"
                       variant="outline"
-                      icon={<AiMark className="size-3" />}
+                      icon={<AiMark className="size-3 [&_path]:fill-brand" />}
                       className="hidden shrink-0 @sm:inline-flex"
                       onClick={() => onOpen(item)}
                     >
@@ -196,13 +193,13 @@ export function InboxTodayBoard({
 
           <div className="flex flex-col gap-6">
             <section aria-labelledby="today-due">
-              <h3 id="today-due" className="pb-2 text-[15px] font-semibold tracking-[-0.015em]">
+              <h3 id="today-due" className="pb-2 text-[15px] font-medium">
                 {t('assist.today.deadline')}
               </h3>
               {deadline.pending ? (
                 <RowsSkeleton count={2} />
               ) : due.length === 0 ? (
-                <p className="border-t border-divider py-3 text-[13px] text-text-muted">
+                <p className="border-t border-dashed border-border-main py-3 text-[13px] text-text-muted">
                   {t('assist.today.emptyDue')}
                 </p>
               ) : (
@@ -210,17 +207,17 @@ export function InboxTodayBoard({
                   {due.slice(0, 4).map(item => {
                     const at = new Date(String(item.triage?.due_at));
                     return (
-                      <li key={item.id} className="border-t border-divider">
+                      <li key={item.id} className="border-t border-dashed border-border-main">
                         <button
                           type="button"
                           onClick={() => onOpen(item)}
                           className="flex w-full items-center gap-3.5 rounded-md py-3 text-left focus-ring"
                         >
                           <span className="w-11 shrink-0 text-center leading-none">
-                            <span className="block text-[11px] font-medium text-[#1F4B99] dark:text-[#93B4F0]">
+                            <span className="label-mono block text-text-muted">
                               {dayFormat.format(at)}
                             </span>
-                            <span className="mt-1 block text-[20px] font-semibold tracking-[-0.02em]">
+                            <span className="mt-1 block text-[20px] font-medium tracking-[-0.03em]">
                               {new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric' })
                                 .format(at)
                                 .replace(/\D/gu, '')}
@@ -245,11 +242,11 @@ export function InboxTodayBoard({
             {fyi.items.length > 0 ? (
               <section
                 aria-labelledby="today-fyi"
-                className="rounded-[14px] bg-[#F5F3FF] px-4 py-3.5 text-[#3B3548] dark:bg-white/[0.04] dark:text-text-main"
+                className="border-t border-border-main pt-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 id="today-fyi" className="flex items-center gap-1.5 text-sm font-semibold">
-                    <AiMark />
+                  <h3 id="today-fyi" className="flex items-center gap-1.5 text-[15px] font-medium">
+                    <AiMark className="size-3.5 [&_path]:fill-brand" />
                     {t('assist.today.fyi')} · {countOf(fyi)}
                   </h3>
                   {unreadFyi.length > 0 ? (
@@ -285,8 +282,8 @@ export function InboxTodayBoard({
                       }
                       onClick={() => setFeedback(value)}
                       className={cn(
-                        'inline-flex size-6 items-center justify-center rounded-md focus-ring hover:bg-white/70 dark:hover:bg-white/10',
-                        feedback === value && 'bg-white/80 dark:bg-white/10'
+                        'inline-flex size-6 items-center justify-center rounded-md focus-ring hover:bg-row-hover hover:text-text-main',
+                        feedback === value && 'bg-row-selected text-text-main'
                       )}
                     >
                       {value === 'up' ? (
@@ -319,38 +316,32 @@ function useTriageRows(organizationId: number, triage: MailTriageCategory[], tz:
   };
 }
 
-/** What a card counts: the rows its list holds, with "+" when more pages wait. */
+/** What a cell counts: the rows its list holds, with "+" when more pages wait. */
 function countOf(rows: { items: InboxItem[]; more: boolean; pending: boolean }): string {
   if (rows.pending) return '–';
   return rows.more ? `${rows.items.length}+` : String(rows.items.length);
 }
 
-function StatCard({
-  dot,
+function StatCell({
   label,
   count,
   hint,
   emphasized = false,
 }: {
-  dot: string;
   label: string;
   count: string;
   hint: string;
   emphasized?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-[14px] px-3 py-3 @lg:gap-1.5 @lg:px-4 @lg:py-3.5',
-        emphasized ? 'ring-[1.5px] ring-text-main' : 'bg-[#F7F7F8] dark:bg-white/[0.04]'
-      )}
-      data-today-stat=""
-    >
-      <span className="flex min-w-0 items-center gap-1.5 truncate text-[12.5px] font-medium @lg:gap-2 @lg:text-[13px]">
-        <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', dot)} />
-        {label}
-      </span>
-      <span className="text-[22px] leading-7 font-semibold @lg:text-[28px] @lg:leading-9 tracking-[-0.03em] tabular-nums">
+    <div className="flex min-w-0 flex-col gap-1 py-3 @xs:px-4 @xs:first:pl-0" data-today-stat="">
+      <span className="label-mono truncate text-text-muted">{label}</span>
+      <span
+        className={cn(
+          'text-[28px] leading-9 font-medium tracking-[-0.03em] tabular-nums',
+          emphasized && 'text-brand'
+        )}
+      >
         {count}
       </span>
       <span className="truncate text-xs text-text-muted">{hint}</span>
@@ -360,7 +351,7 @@ function StatCard({
 
 function RowsSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="space-y-3 border-t border-divider pt-3">
+    <div className="space-y-3 border-t border-dashed border-border-main pt-3">
       {Array.from({ length: count }, (_, index) => (
         <Skeleton key={index} className="h-10 w-full" />
       ))}

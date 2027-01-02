@@ -152,14 +152,15 @@ def main() -> int:
         failures,
         "web/src/components/features/site/site-header-nav.tsx",
         (
-            "buttonVariants({ variant: 'ghost', size: 'sm' })",
-            "'interactive rounded-md max-sm:hidden'",
+            "import { getTranslations } from 'next-intl/server';",
+            "export async function SiteHeaderNav()",
+            "<Link",
         ),
     )
     require_absent(
         failures,
         "web/src/components/features/site/site-header-nav.tsx",
-        ("<Button",),
+        ("<Button", "'use client'", '"use client"'),
     )
     require_all(
         failures,

@@ -38,6 +38,9 @@ vi.mock('@/features/mailbox/hooks/use-mailbox', () => ({
 vi.mock('@/features/mailbox/hooks/use-mail-organization', () => ({
   useChosenMemberFeatures: () => ({ templates: false }),
 }));
+vi.mock('@/features/mailbox/hooks/use-mail-triage', () => ({
+  useMailTriageSetting: () => ({ data: undefined }),
+}));
 vi.mock('@/features/mailbox/hooks/use-mail-templates', () => ({
   useMailTemplates: () => ({ data: [] }),
 }));
@@ -163,6 +166,8 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
 
   it('formats textarea selections via toolbar buttons and preserves cursor/selection', () => {
     const { dialog, body } = renderComposer();
+    expect(within(dialog).queryByRole('toolbar')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Formatting options' }));
     const toolbar = within(dialog).getByRole('toolbar', { name: 'Formatting' });
 
     fireEvent.change(body, { target: { value: 'Hello world' } });
@@ -285,10 +290,10 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
     fireEvent.paste(body, { clipboardData: { files: [huge], items: [] } });
     expect(within(dialog).queryByText('huge.png')).toBeNull();
     expect(state.toast.error).toHaveBeenCalledWith(
-      'Attach at most 10 non-empty files, 4 MB in total.'
+      'Attach at most 10 non-empty files, 25 MB in total.'
     );
     expect(
-      within(dialog).getByText('Attach at most 10 non-empty files, 4 MB in total.')
+      within(dialog).getByText('Attach at most 10 non-empty files, 25 MB in total.')
     ).toBeInTheDocument();
 
     // Dropping more than MAIL_MAX_ATTACHMENTS files is also rejected.
@@ -302,7 +307,7 @@ describe('Compose formatting toolbar, shortcuts, clipboard paste & drag-and-drop
     });
     expect(within(dialog).queryByText('file-1.txt')).toBeNull();
     expect(state.toast.error).toHaveBeenCalledWith(
-      'Attach at most 10 non-empty files, 4 MB in total.'
+      'Attach at most 10 non-empty files, 25 MB in total.'
     );
   });
 });

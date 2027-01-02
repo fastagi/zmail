@@ -399,7 +399,7 @@ export function MembersSection({
 
   return (
     <section className="space-y-3" aria-labelledby={ids.title}>
-      <h3 id={ids.title} className="text-sm font-semibold">
+      <h3 id={ids.title} className="text-sm font-medium">
         {t('access.members.title')}
       </h3>
       {members.isPending ? (
@@ -409,11 +409,11 @@ export function MembersSection({
       ) : list.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('access.members.empty')}</p>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
           {list.map(member => {
             const name = nameOf(member.user_id);
             return (
-              <li key={member.user_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <li key={member.user_id} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
                 <MailboxPermissionSelect
                   label={t('access.members.permission', { name })}
@@ -502,7 +502,7 @@ function WebhookSwitch({ mailbox, run }: { mailbox: Mailbox; run: Run }) {
   const setWebhooks = useSetMailboxWebhooks(useMailOrganizationId(), mailbox.id);
   const ids = { label: useId(), hint: useId() };
   return (
-    <section className="flex items-start justify-between gap-4 rounded-md border p-3">
+    <section className="flex items-start justify-between gap-4 border-t border-border-main pt-4">
       <div className="min-w-0 space-y-1">
         <Label id={ids.label} htmlFor={`${ids.label}-switch`}>
           {t('access.webhooks.label')}

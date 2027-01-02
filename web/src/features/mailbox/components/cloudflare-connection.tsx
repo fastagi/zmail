@@ -91,9 +91,9 @@ function CopyableValue({ label, value }: { label: string; value: string }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border-main py-2 text-xs">
       <div className="min-w-0 flex-1 space-y-0.5">
-        <span className="block font-medium text-muted-foreground">{label}</span>
+        <span className="label-mono block text-text-muted normal-case">{label}</span>
         <code className="block break-all font-mono text-foreground">{value}</code>
       </div>
       <Button
@@ -105,7 +105,7 @@ function CopyableValue({ label, value }: { label: string; value: string }) {
         onClick={() => void handleCopy()}
       >
         {copied ? (
-          <Check className="size-3.5 text-emerald-500" />
+          <Check className="size-3.5 text-success" />
         ) : (
           <Copy className="size-3.5 text-muted-foreground" />
         )}
@@ -148,21 +148,18 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
   const activeStep = row ? 3 : zones.length > 0 ? 2 : 1;
 
   return (
-    <section
-      className="space-y-4 rounded-[14px] bg-card p-5 shadow-hairline"
-      aria-labelledby="mail-cloudflare-title"
-    >
+    <section className="space-y-5" aria-labelledby="mail-cloudflare-title">
       {/* Header & Stepper */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Cloud className="size-4 text-primary" aria-hidden="true" />
-            <h3 id="mail-cloudflare-title" className="text-base font-semibold">
+            <h3 id="mail-cloudflare-title" className="text-sm font-medium text-text-main">
               {t('domain.cfTitle')}
             </h3>
             {row ? (
               <Badge variant="secondary" className="gap-1 text-xs">
-                <CheckCircle2 className="size-3 text-emerald-500" />
+                <CheckCircle2 className="size-3 text-success" />
                 {row.zone_name}
               </Badge>
             ) : null}
@@ -183,7 +180,10 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
       </div>
 
       {/* 3-Step Visual Progress */}
-      <ol className="grid grid-cols-3 gap-2 text-xs" aria-label="Cloudflare setup progress">
+      <ol
+        className="grid grid-cols-3 divide-x divide-border-main rounded-md border border-border-main text-[13px]"
+        aria-label="Cloudflare setup progress"
+      >
         {[
           { step: 1, label: t('domain.cfToken') },
           { step: 2, label: t('domain.cfZone') },
@@ -195,21 +195,14 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
             <li
               key={item.step}
               className={cn(
-                'flex items-center gap-2 rounded-md border px-2.5 py-1.5 transition-colors',
-                done && 'border-emerald-500/30 bg-emerald-500/5 text-foreground',
-                current && 'border-primary/50 bg-primary/5 font-medium text-foreground',
-                !done && !current && 'border-border/60 text-muted-foreground'
+                'flex min-w-0 items-center gap-2 px-3 py-2',
+                done && 'text-text-muted',
+                current && 'bg-block text-block-ink',
+                !done && !current && 'text-text-muted'
               )}
             >
-              <span
-                className={cn(
-                  'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                  done && 'bg-emerald-500 text-white',
-                  current && 'bg-primary text-primary-foreground',
-                  !done && !current && 'bg-muted text-muted-foreground'
-                )}
-              >
-                {done ? <Check className="size-3" /> : item.step}
+              <span className={cn('label-mono shrink-0', done && 'text-success')}>
+                {done ? <Check className="size-3.5" /> : `[0${item.step}]`}
               </span>
               <span className="truncate">{item.label}</span>
             </li>
@@ -226,7 +219,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
       ) : row ? (
         <div className="space-y-4">
           {/* Connected Zone & Permission Checks */}
-          <div className="space-y-3 rounded-md border bg-muted/20 p-3.5">
+          <div className="space-y-3 border-t border-border-main pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <Globe className="size-4 text-muted-foreground" />
@@ -251,16 +244,14 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
             </div>
 
             {checks && (
-              <div className="space-y-2 border-t pt-3 text-sm" role="status">
-                <div className="flex flex-wrap gap-2">
+              <div className="space-y-2 text-sm" role="status">
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
                   {(['dns', 'sending', 'receiving'] as const).map(key => (
                     <span
                       key={key}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
-                        checks[key]
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                          : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        'inline-flex items-center gap-1.5 text-[13px]',
+                        checks[key] ? 'text-success' : 'text-warning'
                       )}
                     >
                       {checks[key] ? (
@@ -279,10 +270,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
           </div>
 
           {/* Worker Details with One-Click Copy */}
-          <details
-            open={install ? true : undefined}
-            className="rounded-md border bg-muted/15 px-3.5 py-2.5"
-          >
+          <details open={install ? true : undefined} className="border-t border-border-main py-3">
             <summary className="cursor-pointer text-sm font-medium select-none">
               {t('domain.cfWorker')}
             </summary>
@@ -303,7 +291,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
           </details>
 
           {/* Connect Domain on Connected Zone */}
-          <div className="space-y-3 rounded-md border bg-muted/20 p-3.5">
+          <div className="space-y-3 border-t border-border-main pt-4">
             <div className="space-y-1.5">
               <Label htmlFor="cf-domain-name">{t('domain.cfDomain')}</Label>
               <Input
@@ -317,7 +305,11 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('domain.cfMode')}>
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              role="radiogroup"
+              aria-label={t('domain.cfMode')}
+            >
               {[
                 { value: 'send_only', label: t('domain.cfSend') },
                 { value: 'send_receive', label: t('domain.cfBoth') },
@@ -327,7 +319,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
                   className={cn(
                     'flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm transition-colors',
                     capability === option.value
-                      ? 'border-primary bg-primary/5 font-medium'
+                      ? 'border-border-strong bg-row-selected'
                       : 'hover:bg-muted/40'
                   )}
                 >
@@ -368,7 +360,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
           {/* Disconnect Control */}
           <div className="border-t pt-3">
             {confirm ? (
-              <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+              <div className="space-y-2">
                 <p className="text-xs text-error">{t('domain.cfDisconnectImpact')}</p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -399,12 +391,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
                 </div>
               </div>
             ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirm(true)}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirm(true)}>
                 <Unlink className="mr-1.5 size-3.5" />
                 {t('domain.cfDisconnect')}
               </Button>
@@ -414,7 +401,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
       ) : (
         <div className="space-y-4">
           {/* Required Permissions Reference */}
-          <div className="rounded-md border bg-muted/20 p-3 text-xs">
+          <div className="text-xs">
             <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground">
               <ShieldCheck className="size-3.5 text-primary" />
               Required Cloudflare Token Permissions
@@ -478,7 +465,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
 
           {/* Step 2: Select Zone & Bind */}
           {!!zones.length && (
-            <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+            <div className="space-y-2">
               <Label htmlFor="cf-zone-select">{t('domain.cfZone')}</Label>
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={zone} onValueChange={setZone}>
@@ -528,8 +515,7 @@ export function CloudflareConnectionForm({ organizationId }: { organizationId: n
           role="status"
           variant={messageKind === 'error' ? 'destructive' : 'default'}
           className={cn(
-            messageKind === 'success' &&
-              'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            messageKind === 'success' && 'border border-success/40 bg-transparent text-success'
           )}
         >
           <AlertDescription>{message}</AlertDescription>

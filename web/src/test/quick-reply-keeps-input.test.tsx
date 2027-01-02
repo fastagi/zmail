@@ -137,7 +137,7 @@ describe('quick reply keeps what the member typed', () => {
   it('offers Undo when a typed reply is discarded', () => {
     render(wrap(quickReply()));
     openAndType('Do not lose me');
-    fireEvent.click(screen.getByRole('button', { name: 'Close quick reply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
     expect(box()).not.toBeInTheDocument();
     expect(toast).toHaveBeenCalledWith('Reply discarded', expect.anything());
     act(() => undoOfLastToast()());
@@ -147,7 +147,7 @@ describe('quick reply keeps what the member typed', () => {
   it('closes an empty reply quietly', () => {
     render(wrap(quickReply()));
     fireEvent.click(screen.getByRole('button', { name: 'Reply inline' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
     expect(box()).not.toBeInTheDocument();
     expect(toast).not.toHaveBeenCalled();
   });

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { AtSign, Plus } from 'lucide-react';
 
 import { PageHeader, PageNote, PageSection, SettingRow } from '@/components/common/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -23,6 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { ROUTES } from '@/constants/routes';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import { ConnectedAccountDialog } from '@/features/mailbox/components/accounts/connected-account-dialog';
 import { PersonalSpaceBoundary } from '@/features/mailbox/components/accounts/personal-space-boundary';
 import { reconnectHref } from '@/features/mailbox/components/accounts/reconnect-href';
@@ -62,11 +62,11 @@ const MailboxAccessPanel = lazy(async () => ({
   default: (await import('@/features/mailbox/components/mailbox-access-panel')).MailboxAccessPanel,
 }));
 
-const STATUS_VARIANT = {
-  active: 'success',
-  needs_reconnect: 'warning',
-  revoked: 'secondary',
-} as const satisfies Record<ExternalMailConnectionStatus, string>;
+const STATUS_TONE: Record<ExternalMailConnectionStatus, StatusTone> = {
+  active: 'good',
+  needs_reconnect: 'waiting',
+  revoked: 'quiet',
+};
 
 /** The caller's own mail accounts: the outside ones they connected and their Zmail addresses. */
 export function AccountsPage() {
@@ -241,7 +241,7 @@ function AccountRow({
     <TableRow>
       <TableCell className="py-3 pl-0 whitespace-normal">
         <div className="flex items-center gap-3">
-          <ProviderMark id={mark} className="size-8 rounded-[9px] text-xs" />
+          <ProviderMark id={mark} className="size-8 rounded-sm text-xs" />
           <div className="min-w-0">
             <p className="text-sm font-medium break-all text-text-main">{address}</p>
             <p className="text-[12.5px] text-text-muted">{kind}</p>
@@ -353,9 +353,9 @@ function ConnectionRow({
         )
       }
       status={
-        <Badge variant={STATUS_VARIANT[connection.status]}>
+        <StatusDot tone={STATUS_TONE[connection.status]}>
           {t(`accounts.status.${connection.status}`)}
-        </Badge>
+        </StatusDot>
       }
       actions={
         <>
@@ -383,7 +383,7 @@ function ZmailRow({ mailbox, onManage }: { mailbox: Mailbox; onManage: () => voi
       kind={t(free ? 'accounts.freeAddress' : 'accounts.zmailAddress')}
       access={t(canComposeFrom(mailbox) ? 'accounts.access.readSend' : 'accounts.access.read')}
       synced={t('accounts.live')}
-      status={<Badge variant="success">{t('accounts.status.zmail')}</Badge>}
+      status={<StatusDot tone="good">{t('accounts.status.zmail')}</StatusDot>}
       actions={<ManageButton address={mailbox.address} onClick={onManage} />}
     />
   );

@@ -1,0 +1,304 @@
+/**
+ * Design Tokens: colour themes
+ *
+ * Each theme sets the same tokens in light and dark mode; light.css and dark.css derive the rest.
+ * The root layout puts data-palette on <html>. The attribute also works on a nested element, which
+ * is how the theme picker previews a theme that is not in use. Keep the list in step with
+ * src/config/palettes.ts; scripts/check-theme-contrast.mjs checks both, in both modes.
+ */
+
+/* Near-white canvas, ink text and cobalt; square corners. The default. */
+:root,
+[data-palette='blueprint'] {
+  --radius: 0px;
+  --bg-canvas: #FCFCFC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3F4F6;
+  --row-hover: #F6F7F9;
+  --row-selected: #ECEFF3;
+  --nav-hover: #EEF0F3;
+  --nav-selected: #E7EAEE;
+  --avatar-bg: #E9EBEE;
+  --text-main: #191C20;
+  --text-subtle: #43484E;
+  --text-muted: #575C63;
+  --text-faint: #61666D;
+  --border-main: #DFE2E5;
+  --border-subtle: #E9EBEE;
+  --border-strong: #C3C8CE;
+  --brand-main: #1B39C4;
+  --brand-subtle: #EBEFFE;
+  --brand-strong: #142C9C;
+  --block: #191C20;
+  --block-ink: #FFFFFF;
+}
+
+.dark,
+.dark[data-palette='blueprint'],
+.dark [data-palette='blueprint'] {
+  --bg-canvas: #101216;
+  --bg-surface: #15181D;
+  --bg-subtle: #1B1F25;
+  --row-hover: #1B1F25;
+  --row-selected: #232830;
+  --nav-hover: #1B1F25;
+  --nav-selected: #262B33;
+  --avatar-bg: #262B33;
+  --text-main: #ECEEF1;
+  --text-subtle: #C6CAD0;
+  --text-muted: #A3A9B1;
+  --text-faint: #9AA0A9;
+  --border-main: #2A2F37;
+  --border-subtle: #21252C;
+  --border-strong: #424954;
+  --brand-main: #8DA2FF;
+  --brand-subtle: #1A2247;
+  --brand-strong: #B0BFFF;
+  --block: #ECEEF1;
+  --block-ink: #101216;
+}
+
+/* Warm paper with rust accents. */
+[data-palette='paper'] {
+  --radius: 4px;
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFEFB;
+  --bg-subtle: #F1EEE8;
+  --row-hover: #F8F6F1;
+  --row-selected: #EFEBE3;
+  --nav-hover: #ECE8DF;
+  --nav-selected: #E9E4DA;
+  --avatar-bg: #E9E4DA;
+  --text-main: #1D1B16;
+  --text-subtle: #45413A;
+  --text-muted: #5C574E;
+  --text-faint: #645F55;
+  --border-main: #E2DDD2;
+  --border-subtle: #ECE8DF;
+  --border-strong: #C6BFB1;
+  --brand-main: #A3440F;
+  --brand-subtle: #FBEBDF;
+  --brand-strong: #7E340B;
+  --block: #1D1B16;
+  --block-ink: #FFFEFB;
+}
+
+.dark[data-palette='paper'],
+.dark [data-palette='paper'] {
+  --bg-canvas: #12110E;
+  --bg-surface: #1A1915;
+  --bg-subtle: #211F1B;
+  --row-hover: #211F1B;
+  --row-selected: #2A2823;
+  --nav-hover: #211F1B;
+  --nav-selected: #2C2A25;
+  --avatar-bg: #2C2A25;
+  --text-main: #EDEBE5;
+  --text-subtle: #C9C6BE;
+  --text-muted: #A8A49A;
+  --text-faint: #A09C92;
+  --border-main: #302D27;
+  --border-subtle: #26241F;
+  --border-strong: #4A4740;
+  --brand-main: #E9995F;
+  --brand-subtle: #3A2417;
+  --brand-strong: #F2B487;
+  --block: #EDEBE5;
+  --block-ink: #12110E;
+}
+
+/* Pale sage with pine green accents. */
+[data-palette='forest'] {
+  --radius: 4px;
+  --bg-canvas: #F6F9F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EDF2EE;
+  --row-hover: #F4F8F5;
+  --row-selected: #E7EFE9;
+  --nav-hover: #E8EFEA;
+  --nav-selected: #E0E9E2;
+  --avatar-bg: #E0E9E2;
+  --text-main: #14201A;
+  --text-subtle: #3B4A41;
+  --text-muted: #505F56;
+  --text-faint: #58665D;
+  --border-main: #D7E1DA;
+  --border-subtle: #E4ECE6;
+  --border-strong: #B4C4B9;
+  --brand-main: #17694A;
+  --brand-subtle: #E1F2E9;
+  --brand-strong: #0F4E37;
+  --block: #14402F;
+  --block-ink: #FFFFFF;
+}
+
+.dark[data-palette='forest'],
+.dark [data-palette='forest'] {
+  --bg-canvas: #0E1411;
+  --bg-surface: #141B17;
+  --bg-subtle: #1A231E;
+  --row-hover: #1A231E;
+  --row-selected: #223029;
+  --nav-hover: #1A231E;
+  --nav-selected: #243029;
+  --avatar-bg: #243029;
+  --text-main: #E8EFEA;
+  --text-subtle: #C0CCC4;
+  --text-muted: #9DABA2;
+  --text-faint: #97A59C;
+  --border-main: #28332D;
+  --border-subtle: #1F2823;
+  --border-strong: #405047;
+  --brand-main: #5CC297;
+  --brand-subtle: #14322A;
+  --brand-strong: #8AD8B6;
+  --block: #CDEBDD;
+  --block-ink: #0E1411;
+}
+
+/* Soft grey-violet with plum accents. */
+[data-palette='plum'] {
+  --radius: 8px;
+  --bg-canvas: #F9F7FA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2EEF4;
+  --row-hover: #F7F4F9;
+  --row-selected: #EDE7F1;
+  --nav-hover: #EEE9F1;
+  --nav-selected: #E8E1EC;
+  --avatar-bg: #E8E1EC;
+  --text-main: #211925;
+  --text-subtle: #4A4050;
+  --text-muted: #5F5466;
+  --text-faint: #665B6D;
+  --border-main: #E2DAE6;
+  --border-subtle: #ECE6EF;
+  --border-strong: #C6B9CD;
+  --brand-main: #7A2E8E;
+  --brand-subtle: #F5E8F9;
+  --brand-strong: #5C206C;
+  --block: #3A2145;
+  --block-ink: #FFFFFF;
+}
+
+.dark[data-palette='plum'],
+.dark [data-palette='plum'] {
+  --bg-canvas: #141017;
+  --bg-surface: #1B161F;
+  --bg-subtle: #231C28;
+  --row-hover: #231C28;
+  --row-selected: #2E2535;
+  --nav-hover: #231C28;
+  --nav-selected: #302737;
+  --avatar-bg: #302737;
+  --text-main: #F0EBF2;
+  --text-subtle: #CDC4D2;
+  --text-muted: #AFA4B5;
+  --text-faint: #A79CAE;
+  --border-main: #322939;
+  --border-subtle: #28202D;
+  --border-strong: #4F4358;
+  --brand-main: #D59BE6;
+  --brand-subtle: #38203F;
+  --brand-strong: #E5BDF0;
+  --block: #EBDDF0;
+  --block-ink: #141017;
+}
+
+/* Neutral grey without an accent colour. */
+[data-palette='graphite'] {
+  --radius: 2px;
+  --bg-canvas: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F2F2;
+  --row-hover: #F6F6F6;
+  --row-selected: #EBEBEB;
+  --nav-hover: #EDEDED;
+  --nav-selected: #E6E6E6;
+  --avatar-bg: #E8E8E8;
+  --text-main: #161616;
+  --text-subtle: #404040;
+  --text-muted: #565656;
+  --text-faint: #606060;
+  --border-main: #DEDEDE;
+  --border-subtle: #E9E9E9;
+  --border-strong: #C2C2C2;
+  --brand-main: #2B2B2B;
+  --brand-subtle: #EEEEEE;
+  --brand-strong: #111111;
+  --block: #161616;
+  --block-ink: #FFFFFF;
+}
+
+.dark[data-palette='graphite'],
+.dark [data-palette='graphite'] {
+  --bg-canvas: #0C0C0C;
+  --bg-surface: #141414;
+  --bg-subtle: #1B1B1B;
+  --row-hover: #1B1B1B;
+  --row-selected: #252525;
+  --nav-hover: #1B1B1B;
+  --nav-selected: #272727;
+  --avatar-bg: #272727;
+  --text-main: #EFEFEF;
+  --text-subtle: #C8C8C8;
+  --text-muted: #A6A6A6;
+  --text-faint: #9E9E9E;
+  --border-main: #2A2A2A;
+  --border-subtle: #202020;
+  --border-strong: #474747;
+  --brand-main: #DCDCDC;
+  --brand-subtle: #2A2A2A;
+  --brand-strong: #F5F5F5;
+  --block: #EFEFEF;
+  --block-ink: #0C0C0C;
+}
+
+/* The earlier look: grey tray, white cards, azure links, round corners. */
+[data-palette='classic'] {
+  --radius: 12px;
+  --bg-canvas: #F4F4F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F0F0F0;
+  --row-hover: #F7F7F8;
+  --row-selected: #F0F0F0;
+  --nav-hover: #ECECEC;
+  --nav-selected: #FFFFFF;
+  --avatar-bg: #ECECEC;
+  --text-main: #171717;
+  --text-subtle: #404040;
+  --text-muted: #5E5E5E;
+  --text-faint: #666666;
+  --border-main: #E6E6E8;
+  --border-subtle: #ECECEC;
+  --border-strong: #D4D4D8;
+  --brand-main: #0060E2;
+  --brand-subtle: #EAF2FF;
+  --brand-strong: #004FB8;
+  --block: #29272F;
+  --block-ink: #FFFFFF;
+}
+
+.dark[data-palette='classic'],
+.dark [data-palette='classic'] {
+  --bg-canvas: #111113;
+  --bg-surface: #19191B;
+  --bg-subtle: #1E1E21;
+  --row-hover: #222225;
+  --row-selected: #26262A;
+  --nav-hover: #222225;
+  --nav-selected: #26262A;
+  --avatar-bg: #26262A;
+  --text-main: #EDEDED;
+  --text-subtle: #C8C8CC;
+  --text-muted: #A1A1A6;
+  --text-faint: #9A9AA1;
+  --border-main: #2A2A2E;
+  --border-subtle: #222225;
+  --border-strong: #3A3A40;
+  --brand-main: #4D8DFF;
+  --brand-subtle: #13203A;
+  --brand-strong: #8CB6FF;
+  --block: #E4E4E7;
+  --block-ink: #121213;
+}

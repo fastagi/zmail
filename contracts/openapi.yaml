@@ -5399,7 +5399,7 @@ paths:
             schema:
               type: string
               format: binary
-              maxLength: 5242880
+              maxLength: 41943040
       responses:
         '200':
           description: The message was already stored by an earlier delivery.
@@ -5414,7 +5414,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InboundMailMessageResponse'
         '401':
-          description: The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`).
+          description: The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read.
           content:
             application/json:
               schema:
@@ -5426,7 +5426,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: The raw message exceeds 5 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
+          description: The raw message exceeds 40 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
           content:
             application/json:
               schema:
@@ -5438,8 +5438,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the
-            database is unavailable.
+          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the
+            inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`,
+            with `Retry-After`), or the database is unavailable.
           content:
             application/json:
               schema:
@@ -8393,7 +8394,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          $ref: '#/components/responses/RequestTooLarge'
+          description: The request body exceeds 36 MiB (`COMMON.REQUEST_TOO_LARGE`), or the message is larger than
+            any configured mail provider carries (`MAILBOX.MESSAGE_TOO_LARGE`); that message is kept with
+            status `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: A field failed validation, the recipients, subject, body, or reply reference are
             unusable (`MAILBOX.MESSAGE_INVALID`), the `Idempotency-Key` is not 1 to 255 printable
@@ -9570,7 +9577,7 @@ paths:
             schema:
               type: string
               format: binary
-              maxLength: 5242880
+              maxLength: 41943040
       responses:
         '200':
           description: The message was already stored by an earlier delivery.
@@ -9585,7 +9592,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/InboundMailMessageResponse'
         '401':
-          description: The signature is missing, stale, or wrong (`MAILBOX.INBOUND_SIGNATURE_INVALID`).
+          description: The signature is missing, malformed, stale, or wrong, or the recipient header is missing or not an address (`MAILBOX.INBOUND_SIGNATURE_INVALID`). All but a wrong signature are refused before the body is read.
           content:
             application/json:
               schema:
@@ -9597,7 +9604,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          description: The raw message exceeds 5 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
+          description: The raw message exceeds 40 MiB (`MAILBOX.INBOUND_TOO_LARGE`).
           content:
             application/json:
               schema:
@@ -9609,8 +9616,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), or the
-            database is unavailable.
+          description: Inbound mail has no shared secret configured (`MAILBOX.INBOUND_DISABLED`), the
+            inbound budget has no room for the body within 10 seconds (`COMMON.SERVICE_UNAVAILABLE`,
+            with `Retry-After`), or the database is unavailable.
           content:
             application/json:
               schema:
@@ -9684,7 +9692,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '413':
-          $ref: '#/components/responses/RequestTooLarge'
+          description: The request body exceeds 36 MiB (`COMMON.REQUEST_TOO_LARGE`), or the message is larger than
+            any configured mail provider carries (`MAILBOX.MESSAGE_TOO_LARGE`); that message is kept with
+            status `failed`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: A field failed validation, the message is unusable (`MAILBOX.MESSAGE_INVALID`), the
             `Idempotency-Key` is malformed (`MAILBOX.IDEMPOTENCY_KEY_INVALID`), or the template is
@@ -14877,6 +14891,7 @@ components:
         - MAILBOX.SEND_LIMIT_REACHED
         - MAILBOX.SENDING_PAUSED
         - MAILBOX.DELIVERY_FAILED
+        - MAILBOX.MESSAGE_TOO_LARGE
         - MAILBOX.SENDER_NOT_CONFIGURED
         - MAILBOX.INBOUND_DISABLED
         - MAILBOX.INBOUND_SIGNATURE_INVALID
@@ -22530,6 +22545,9 @@ components:
         cc:
           type: string
           maxLength: 4000
+        bcc:
+          type: string
+          maxLength: 4000
         subject:
           type: string
           maxLength: 998
@@ -22563,6 +22581,9 @@ components:
           type: string
         cc:
           type: string
+        bcc:
+          type: string
+          description: Absent when the draft has no blind copies.
         subject:
           type: string
         body:
@@ -22738,6 +22759,9 @@ components:
           type: string
         cc:
           type: string
+        bcc:
+          type: string
+          description: Absent when the draft has no blind copies.
         subject:
           type: string
         preview:
@@ -23832,7 +23856,7 @@ components:
           type: integer
           description: Size in bytes.
           minimum: 0
-          maximum: 4194304
+          maximum: 41943040
     MailAttachmentInput:
       type: object
       additionalProperties: false
@@ -23850,7 +23874,7 @@ components:
           maxLength: 127
         content:
           type: string
-          description: The file as standard base64. All files of a message decode to at most 4 MiB.
+          description: The file as standard base64. All files of a message decode to at most 25 MiB.
           minLength: 1
 
     MailBroadcastStatus:
@@ -25593,6 +25617,14 @@ components:
             type: string
             minLength: 3
             maxLength: 320
+        bcc:
+          type: array
+          description: Blind copies; no recipient sees them.
+          maxItems: 50
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
         subject:
           type: string
           minLength: 1
@@ -25833,6 +25865,14 @@ components:
             maxLength: 320
         cc:
           type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 3
+            maxLength: 320
+        bcc:
+          type: array
+          description: Blind copies; no recipient sees them.
           maxItems: 50
           items:
             type: string

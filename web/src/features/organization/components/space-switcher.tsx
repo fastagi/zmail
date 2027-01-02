@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ROUTES } from '@/constants/routes';
 import { SpaceTile } from '@/features/organization/components/space-tile';
 import type { Spaces } from '@/features/organization/hooks/use-spaces';
@@ -56,7 +57,6 @@ export function SpaceSwitcher({
   const tile = (space: Organization) => (
     <SpaceTile
       name={space.kind === 'personal' ? userName : space.name}
-      id={space.id}
       personal={space.kind === 'personal'}
     />
   );
@@ -68,7 +68,7 @@ export function SpaceSwitcher({
         rememberActiveOrganization(space.id);
         onNavigate?.();
       }}
-      className={cn('gap-3 rounded-[10px] px-2.5 py-2', space.id === active?.id && 'bg-tray')}
+      className={cn('gap-3 px-2.5 py-2', space.id === active?.id && 'bg-row-selected')}
     >
       <Link href={spaceHref(space)} aria-current={space.id === active?.id ? 'true' : undefined}>
         {tile(space)}
@@ -86,10 +86,10 @@ export function SpaceSwitcher({
       <div
         role="status"
         aria-label={t('space.loading')}
-        className={cn('flex h-11 items-center gap-2.5 rounded-xl bg-tray-strong/60 px-2', className)}
+        className={cn('flex h-14 items-center gap-2.5 px-3', className)}
       >
-        <span className="size-8 rounded-[9px] bg-tray-strong" />
-        <span className="h-3 w-24 rounded bg-tray-strong" />
+        <Skeleton className="size-8" />
+        <Skeleton className="h-3 w-24" />
       </div>
     );
   }
@@ -102,26 +102,26 @@ export function SpaceSwitcher({
             type="button"
             aria-label={t('space.switch', { space: nameOf(active) })}
             className={cn(
-              'flex w-full min-w-0 items-center gap-2.5 rounded-xl bg-[#EAEAEC] px-2 py-1.5 text-left transition-colors focus-ring hover:bg-[#E3E3E6] dark:bg-white/[0.06] dark:hover:bg-white/[0.1]',
+              'flex h-14 w-full min-w-0 items-center gap-2.5 px-3 text-left transition-colors focus-ring focus-inset hover:bg-nav-hover data-[state=open]:bg-nav-hover',
               className
             )}
           >
             {tile(active)}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13.5px] font-semibold tracking-[-0.015em] text-text-main">
+              <span className="block truncate text-[14px] leading-5 font-medium tracking-[-0.015em] text-text-main">
                 {nameOf(active)}
               </span>
-              <span className="block truncate text-xs text-text-muted">
+              <span className="block truncate text-xs leading-4 text-text-muted">
                 {active.kind === 'personal' ? t('space.personalHint') : t('space.team')}
               </span>
             </span>
             <ChevronsUpDown className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-80 rounded-2xl p-1.5">
+        <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-1.5rem)]">
           {personal ? (
             <>
-              <DropdownMenuLabel className="px-2.5 text-xs font-medium text-text-muted">
+              <DropdownMenuLabel className="px-2.5">
                 {t('space.yours')}
               </DropdownMenuLabel>
               {option(personal)}
@@ -130,7 +130,7 @@ export function SpaceSwitcher({
           ) : null}
           {teams.length > 0 ? (
             <>
-              <DropdownMenuLabel className="px-2.5 text-xs font-medium text-text-muted">
+              <DropdownMenuLabel className="px-2.5">
                 {t('space.teams')}
               </DropdownMenuLabel>
               {teams.map(option)}
@@ -138,13 +138,13 @@ export function SpaceSwitcher({
             </>
           ) : null}
           <DropdownMenuItem
-            className="h-9 gap-3 rounded-[10px] px-4 text-[13.5px]"
+            className="h-9 gap-3 px-4"
             onSelect={() => setCreating(true)}
           >
             <Plus className="size-4" aria-hidden="true" />
             {t('space.create')}
           </DropdownMenuItem>
-          <DropdownMenuItem asChild className="h-9 gap-3 rounded-[10px] px-4 text-[13.5px]">
+          <DropdownMenuItem asChild className="h-9 gap-3 px-4">
             <Link href={ROUTES.CONSOLE.ACCOUNT_SPACES} onClick={onNavigate}>
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               {t('space.manage')}

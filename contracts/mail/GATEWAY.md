@@ -131,7 +131,7 @@ moving, and expunging are refused.
 ### Message Sources
 
 A mail app downloads each message as RFC 5322. Inbound mail delivered after this release keeps its
-raw message byte for byte, at most 5 MiB, deleted with the message. Older mail and outbound mail
+raw message byte for byte, at most 40 MiB, deleted with the message. Older mail and outbound mail
 are rebuilt from the stored fields: `From`, `To`, `Cc`, `Subject`, `Date` (when Zmail stored it),
 `Message-ID`, `In-Reply-To`, `References`, the text and HTML bodies, and the attached files, with
 the header `X-Zmail-Reconstructed: 1`; `Reply-To`, the original `Date`, signatures, and inline image
@@ -157,10 +157,11 @@ checked again before each message; a revoked one gets `421 4.7.0` and the connec
   header, and stored as `bcc`. At most 50 different recipients (`452 4.5.3` from the 51st);
   repeating one counts once; an address that is not valid is `501 5.1.3`. A message with no `To`
   recipient (only `Cc` or blind copies) is `554 5.6.0`.
-- **Content.** At most 8 MiB (`SIZE 8388608`; larger is `552 5.3.4`). The limits of
+- **Content.** At most 40 MiB (`SIZE 41943040`; larger is `552 5.3.4`). The limits of
   [Send](INBOX.md#send) apply and are refused, never cut: a subject over 998 characters, a text or
-  HTML body over 256 KiB, more than 10 attachments, or attachments over 4 MiB in total answer
-  `552 5.3.4` naming the limit. A message without a subject is sent as `(no subject)`; one with only
+  HTML body over 256 KiB, more than 10 attachments, or attachments over 25 MiB in total answer
+  `552 5.3.4` naming the limit, and so does a message larger than any configured mail provider
+  carries (see [Attachments](INBOX.md#attachments)). A message without a subject is sent as `(no subject)`; one with only
   files gets a blank body. Images of a `multipart/related` body keep their `Content-ID` and stay
   inline. Zmail gives the message its own `Message-ID` and does not keep the submitted bytes.
 - **Retries.** A message is identified by its mailbox and `Message-ID` (by its exact bytes when it

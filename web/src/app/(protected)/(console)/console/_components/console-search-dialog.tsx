@@ -26,7 +26,7 @@ export function ConsoleSearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         hideCloseButton
-        className="top-[120px] max-w-[min(520px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0"
+        className="top-[120px] max-w-[min(520px,calc(100vw-2rem))] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0"
       >
         <DialogTitle className="sr-only">{t('search.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('search.description')}</DialogDescription>
@@ -75,7 +75,7 @@ function SearchBody({
 
   return (
     <>
-      <div className="flex items-center gap-2.5 border-b border-divider px-4 py-3">
+      <div className="flex items-center gap-2.5 border-b border-border-main px-4 py-3.5">
         <Search className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
         <input
           role="combobox"
@@ -94,7 +94,7 @@ function SearchBody({
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-[14px] text-text-main outline-none placeholder:text-text-faint"
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-text-main outline-none placeholder:text-text-faint"
         />
       </div>
       <ul id={listId} role="listbox" aria-label={t('search.title')} className="max-h-80 overflow-y-auto p-1.5">
@@ -107,13 +107,13 @@ function SearchBody({
             onMouseMove={() => setActive(index)}
             onClick={() => onGo(target.href)}
             className={cn(
-              'flex h-9 cursor-pointer items-center gap-2 rounded-[10px] px-2.5 text-[13.5px] text-text-main',
-              index === activeIndex && 'bg-tray dark:bg-white/[0.06]'
+              'flex h-9 cursor-pointer items-center gap-2 rounded-sm px-2.5 text-[13.5px] text-text-main',
+              index === activeIndex && 'bg-row-selected'
             )}
           >
             <span className="flex-1 truncate">{target.label}</span>
             {target.key ? (
-              <span aria-hidden="true" className="text-[11.5px] text-text-faint">
+              <span aria-hidden="true" className="font-mono text-[11.5px] text-text-faint">
                 {GO_KEYCAP} {target.key}
               </span>
             ) : null}

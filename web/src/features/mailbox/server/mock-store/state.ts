@@ -275,7 +275,9 @@ export class MockMailboxState {
       message.direction === 'outbound' ||
       (state.reads.get(message.id)?.has(viewer.userId) ?? false);
     const starred = state.stars.get(message.id)?.has(viewer.userId) ?? false;
-    return { ...message, read, starred };
+    const { bcc, ...rest } = message;
+    const own = bcc && state.blindCopySenders.get(message.id) === viewer.userId;
+    return { ...rest, ...(own ? { bcc } : {}), read, starred };
   }
 
   view(

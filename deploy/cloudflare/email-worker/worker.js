@@ -7,8 +7,9 @@
 //   MAILBOX_INBOUND_URL     variable  https://<api host>/v1/inbound-mail-messages
 //   MAILBOX_INBOUND_SECRET  secret    the same value as the API's MAILBOX_INBOUND_SECRET
 
-// The API accepts raw messages up to 5 MiB; larger ones are refused here before any upload.
-export const MAX_RAW_BYTES = 5 * 1024 * 1024;
+// Cloudflare Email Routing delivers messages up to 25 MiB, which is below the 40 MiB the API
+// accepts; anything larger is refused here before any upload.
+export const MAX_RAW_BYTES = 25 * 1024 * 1024;
 
 const encoder = new TextEncoder();
 

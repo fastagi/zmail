@@ -15,7 +15,6 @@ import {
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
@@ -42,6 +41,7 @@ import {
 } from '@/features/mailbox/hooks/use-mailbox';
 import type { MailMessage } from '@/features/mailbox/types';
 import { extractMagicLoginLink, type MagicLoginLink } from '@/features/mailbox/utils/magic-link';
+import { senderMonogram } from '@/features/mailbox/utils/sender-avatar';
 import { resolveMailboxErrorKey } from '@/features/mailbox/utils/mailbox-error';
 import { useT } from '@/i18n';
 import { cn } from '@/utils';
@@ -79,13 +79,14 @@ export interface ReaderProps {
 
 /**
  * How a reader lays out: `card` in a mailbox's workspace (its own back and previous/next bar, each
- * message framed with its actions), `article` in the unified inbox (§11.0: the pane owns the
- * toolbar; a 640px column with `kicker` above a serif subject, each message under its sender's
+ * message under its full headers with its actions), `article` in the unified inbox (§11.0: the pane
+ * owns the toolbar; one column with `kicker` under a large subject, each message under its sender's
  * avatar with only its star and mark-unread actions, replies and moves living in the toolbar).
+ * Both rule the messages of a thread apart with hairlines.
  */
 export interface ReaderLayout {
   variant?: 'card' | 'article';
-  /** The line above the subject in the `article` layout. */
+  /** The line under the subject in the `article` layout. */
   kicker?: string;
 }
 
@@ -108,15 +109,15 @@ function ReaderSubject({
   if (layout.variant !== 'article') {
     return (
       <>
-        <h3 className="text-lg font-semibold break-words">{subject || t('list.noSubject')}</h3>
+        <h3 className="text-[22px] leading-7 font-medium tracking-[-0.03em] break-words">{subject || t('list.noSubject')}</h3>
         {meta}
       </>
     );
   }
   // One quiet line under the subject: status, assignee and the mailbox, separated by dots.
   return (
-    <header className="mb-[14px]">
-      <h2 className="min-w-0 text-[22px] leading-7 font-semibold tracking-[-0.025em] break-words">
+    <header>
+      <h2 className="min-w-0 text-[28px] leading-[1.15] font-medium tracking-[-0.03em] text-balance break-words">
         {subject || t('list.noSubject')}
       </h2>
       {meta || layout.kicker ? (
@@ -134,7 +135,8 @@ function ReaderSubject({
   );
 }
 
-const articleClassName = 'w-full max-w-[760px] space-y-4 px-5 sm:px-7';
+// Fades in when a message replaces the one before it or its skeleton.
+const articleClassName = 'enter-fade w-full max-w-[760px] space-y-4 px-5 sm:px-7';
 
 /** The originals of the messages revealed in this reader, by message id. */
 type RevealedMessages = ReadonlyMap<number, MailMessage>;
@@ -195,7 +197,10 @@ export function ThreadView({
               reader={reader}
               threadId={threadId}
             />
-            <ol aria-label={t('thread.label')} className="space-y-2">
+            <ol
+              aria-label={t('thread.label')}
+              className="divide-y divide-dashed divide-border-main border-t border-border-main"
+            >
               {messages.map((message, index) => {
                 // A long thread keeps its first message and the one before the newest; the ones
                 // between fold into a single "N more" line until the reader asks for them.
@@ -267,14 +272,16 @@ export function MessageDetail({
             reader={reader}
             threadId={message.thread_id}
           />
-          <MessageCard
-            key={message.id}
-            message={message}
-            revealed={revealed.get(message.id) ?? null}
-            onRevealed={remember}
-            reader={reader}
-            variant={variant}
-          />
+          <div className="border-t border-border-main">
+            <MessageCard
+              key={message.id}
+              message={message}
+              revealed={revealed.get(message.id) ?? null}
+              onRevealed={remember}
+              reader={reader}
+              variant={variant}
+            />
+          </div>
           {reader.shared ? (
             <ThreadNotes
               key={`notes-${message.thread_id}`}
@@ -379,9 +386,9 @@ function ReaderToolbar({ reader }: { reader: ReaderProps }) {
 function SentMark() {
   const t = useT('mailbox');
   return (
-    <Badge variant="secondary" className="shrink-0">
+    <span className="label-mono shrink-0 border border-border-main px-1 text-text-muted">
       {t('thread.sent')}
-    </Badge>
+    </span>
   );
 }
 
@@ -395,21 +402,17 @@ function foldedRange(count: number, unfolded: boolean): { from: number; to: numb
   return { from: 1, to: count - 3 };
 }
 
-/** The folded middle of a long thread, as a line with the count across it. */
+/** The folded middle of a long thread, as one ruled row with the count. */
 function FoldedMessages({ count, onUnfold }: { count: number; onUnfold: () => void }) {
   const t = useT('mailbox');
   return (
     <button
       type="button"
       aria-expanded={false}
-      className="group flex w-full items-center gap-3 py-1 text-xs text-text-muted focus-ring"
+      className="dot-grid flex w-full justify-center py-1.5 text-text-muted focus-ring hover:text-text-main"
       onClick={onUnfold}
     >
-      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
-      <span className="rounded-full border border-border-subtle bg-bg-surface px-3 py-1 font-medium transition-colors group-hover:border-border group-hover:text-text-main">
-        {t('thread.more', { count })}
-      </span>
-      <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+      <span className="label-mono bg-bg-surface px-3 py-0.5">{t('thread.more', { count })}</span>
     </button>
   );
 }
@@ -424,10 +427,7 @@ function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpan
       type="button"
       aria-expanded={false}
       aria-label={t('thread.expand', { sender: senderName(message) })}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-md border border-border-subtle px-4 py-2.5 text-left text-sm transition-colors focus-ring hover:bg-row-hover',
-        message.direction === 'outbound' && 'border-l-2 border-l-primary/60'
-      )}
+      className="flex w-full items-center gap-3 py-2.5 text-left text-[13.5px] focus-ring hover:bg-row-hover"
       onClick={onExpand}
     >
       {/* Who and the start of what they said on one line, as a mail client lists a thread. */}
@@ -436,7 +436,7 @@ function CollapsedMessage({ message, onExpand }: { message: MailMessage; onExpan
         {message.direction === 'outbound' ? <SentMark /> : null}
       </span>
       <span className="min-w-0 flex-1 truncate text-text-muted">{snippet}</span>
-      <time dateTime={message.created_at} className="shrink-0 text-xs text-text-muted">
+      <time dateTime={message.created_at} className="label-mono shrink-0 text-text-muted normal-case!">
         {formatter.format(new Date(message.created_at))}
       </time>
     </button>
@@ -488,13 +488,7 @@ function MessageCard({
   const article = variant === 'article';
 
   return (
-    <div
-      className={cn(
-        article ? 'space-y-4' : 'space-y-3 rounded-md border p-4',
-        message.direction === 'outbound' && 'border-l-2 border-l-primary/60',
-        message.direction === 'outbound' && article && 'pl-4'
-      )}
-    >
+    <div className={article ? 'space-y-5 py-5' : 'space-y-4 py-4'}>
       {article ? (
         <SenderLine message={message} reader={reader} />
       ) : (
@@ -515,6 +509,9 @@ function MessageCard({
         </Alert>
       ) : null}
 
+      {/* What was lifted out of the mail, as thin ruled strips that share their lines. The box
+          vanishes when none of them found anything. */}
+      <div className="divide-y divide-dashed divide-border-main border-y border-border-main *:py-2.5 empty:hidden">
       {!isMasked &&
       VERIFICATION_HINT_RE.test(`${message.subject} ${message.text_body} ${message.html_body}`) ? (
         <Suspense fallback={null}>
@@ -565,27 +562,26 @@ function MessageCard({
       ) : null}
 
       {magicLink ? <MagicLinkBanner key={magicLink.url} link={magicLink} /> : null}
+      </div>
 
       {hasHtml && hasText ? (
-        <div role="group" aria-label={t('message.viewLabel')} className="flex gap-1">
-          <Button
-            type="button"
-            size="xs"
-            variant={showHtml ? 'secondary' : 'ghost'}
-            aria-pressed={showHtml}
-            onClick={() => setPlainText(false)}
-          >
-            {t('message.viewHtml')}
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant={showHtml ? 'ghost' : 'secondary'}
-            aria-pressed={!showHtml}
-            onClick={() => setPlainText(true)}
-          >
-            {t('message.viewText')}
-          </Button>
+        <div role="group" aria-label={t('message.viewLabel')} className="flex text-xs">
+          {([false, true] as const).map(plain => (
+            <button
+              key={String(plain)}
+              type="button"
+              aria-pressed={showHtml !== plain}
+              className={cn(
+                'h-7 border border-border-main px-2.5 focus-ring first:rounded-l-md last:-ml-px last:rounded-r-md focus-visible:z-10',
+                showHtml !== plain
+                  ? 'border-block bg-block text-block-ink'
+                  : 'text-text-muted hover:bg-row-hover hover:text-text-main'
+              )}
+              onClick={() => setPlainText(plain)}
+            >
+              {t(plain ? 'message.viewText' : 'message.viewHtml')}
+            </button>
+          ))}
         </div>
       ) : null}
 
@@ -597,7 +593,7 @@ function MessageCard({
         <pre
           className={cn(
             'font-sans break-words whitespace-pre-wrap',
-            article ? 'text-[15.5px] leading-[1.8] text-text-subtle' : 'text-sm'
+            article ? 'text-[15px] leading-[1.7] text-text-main' : 'text-sm'
           )}
         >
           <LinkifiedText text={message.text_body} />
@@ -615,7 +611,7 @@ function MessageHeaders({ message, reader }: { message: MailMessage; reader: Rea
   const formatter = useMailDateTimeFormat();
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <dl className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+      <dl className="grid min-w-0 grow basis-64 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t('message.from')}</dt>
         <dd className="break-words">
           {message.from.name
@@ -659,7 +655,7 @@ function MessageHeaders({ message, reader }: { message: MailMessage; reader: Rea
 }
 
 /**
- * The sender above a message in the article layout: a 34px avatar with the initial, the name and
+ * The sender above a message in the article layout: a 34px avatar with the monogram, the name and
  * address, the time, then the actions that stay with one message (star, mark unread). Replying
  * and moving belong to the pane's toolbar, so `send` is not passed on.
  */
@@ -670,21 +666,21 @@ function SenderLine({ message, reader }: { message: MailMessage; reader: ReaderP
     <div className="flex flex-wrap items-center gap-3">
       <span
         aria-hidden="true"
-        className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-avatar-bg font-semibold text-text-subtle"
+        className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-avatar-bg text-[13px] font-medium text-text-subtle"
       >
-        {Array.from(name)[0]?.toUpperCase() ?? ''}
+        {senderMonogram(name)}
       </span>
       {/* The min width keeps the sender readable: in a narrow pane the time and actions wrap below. */}
       <div className="min-w-40 flex-1">
         <p className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold">{name}</span>
+          <span className="truncate text-sm font-medium">{name}</span>
           {message.direction === 'outbound' ? <SentMark /> : null}
         </p>
         <p className="truncate text-xs text-text-muted">{message.from.address}</p>
         {message.direction === 'outbound' ? <RecipientLines message={message} /> : null}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-3">
-        <time dateTime={message.created_at} className="text-xs text-text-faint">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <time dateTime={message.created_at} className="label-mono text-text-muted normal-case!">
           {formatter.format(new Date(message.created_at))}
         </time>
         <MessageActions
@@ -713,11 +709,16 @@ function RecipientLines({ message }: { message: MailMessage }) {
           {t('thread.recipientsCc', { addresses: message.cc.join(', ') })}
         </p>
       ) : null}
+      {message.bcc && message.bcc.length > 0 ? (
+        <p className="truncate text-xs text-text-muted">
+          {t('thread.recipientsBcc', { addresses: message.bcc.join(', ') })}
+        </p>
+      ) : null}
     </>
   );
 }
 
-/** Quick-copy and open banner surfaced above emails containing a magic login link. */
+/** Quick-copy and open strip surfaced above emails containing a magic login link. */
 function MagicLinkBanner({ link }: { link: MagicLoginLink }) {
   const t = useT('mailbox');
   const [copied, setCopied] = useState(false);
@@ -750,25 +751,18 @@ function MagicLinkBanner({ link }: { link: MagicLoginLink }) {
       role="region"
       aria-label={t('message.magicLinkTitle')}
       data-magic-link-banner=""
-      className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2.5"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
-        >
-          <Link2 className="size-3.5" />
-        </span>
-        <span className="text-sm font-medium text-foreground">{t('message.magicLinkTitle')}</span>
-        <Badge variant="secondary" className="max-w-[200px] truncate font-mono text-[11px]">
-          {link.host}
-        </Badge>
+      <div className="flex min-w-0 items-center gap-3 text-[13px]">
+        <Link2 className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+        <span className="text-text-main">{t('message.magicLinkTitle')}</span>
+        <span className="min-w-0 truncate font-mono text-xs text-text-muted">{link.host}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button
           type="button"
           size="xs"
-          variant="default"
+          variant="outline"
           icon={
             copied ? (
               <Check className="size-3.5" aria-hidden="true" />

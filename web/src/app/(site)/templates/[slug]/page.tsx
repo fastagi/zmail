@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getLocale } from 'next-intl/server';
 
+import { siteGutter } from '@/components/features/site/site-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
@@ -19,6 +20,7 @@ import { defaultBrand } from '@/features/mailbox/utils/template-gallery/template
 import { renderTemplate } from '@/features/mailbox/utils/template-render';
 import { locales } from '@/i18n/locales';
 import { getT } from '@/i18n/server';
+import { cn } from '@/utils';
 
 /** Our own wording, but framed like any email: no scripts and nothing from the network. */
 const framePolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`;
@@ -59,20 +61,24 @@ export default async function TemplatePage(props: TemplatePageProps) {
   );
 
   return (
-    <div className="container pt-8 pb-6 md:pt-10">
-      <Button asChild size="sm" variant="ghost" className="-ml-3 text-text-muted max-sm:h-11">
-        <Link href={ROUTES.SITE.TEMPLATES}>
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {t('templates.all')}
-        </Link>
-      </Button>
-      <div className="mt-4 grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
-        <div className="space-y-6">
-          <div className="space-y-3">
-            <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.03em]">
+    <>
+      <Link
+        href={ROUTES.SITE.TEMPLATES}
+        className={cn(
+          siteGutter,
+          'label-mono focus-ring flex h-12 items-center gap-2 border-b border-border-main text-text-muted hover:bg-row-hover hover:text-text-main focus-visible:-outline-offset-4!'
+        )}
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        {t('templates.all')}
+      </Link>
+      <div className="grid lg:grid-cols-[420px_minmax(0,1fr)]">
+        <div className={cn(siteGutter, 'space-y-8 py-10 lg:py-14')}>
+          <div className="space-y-4">
+            <h1 className="text-[36px] leading-[1.08] font-medium tracking-[-0.04em] text-balance lg:text-[44px]">
               {content.name}
             </h1>
-            <p className="text-base leading-7 text-text-muted">{content.purpose}</p>
+            <p className="text-base leading-7 text-text-subtle">{content.purpose}</p>
             <div className="flex flex-wrap gap-1">
               {entry.uses.map(use => (
                 <Badge key={use} variant="secondary">
@@ -81,8 +87,8 @@ export default async function TemplatePage(props: TemplatePageProps) {
               ))}
             </div>
           </div>
-          <div className="space-y-2">
-            <Button asChild>
+          <div className="space-y-3">
+            <Button asChild size="lg">
               <Link href={libraryTemplateHref(entry.slug, locale)} prefetch={false}>
                 {tm('templates.gallery.use')}
               </Link>
@@ -90,12 +96,15 @@ export default async function TemplatePage(props: TemplatePageProps) {
             <p className="text-[13px] leading-5 text-text-muted">{t('templates.start')}</p>
           </div>
           <div>
-            <h2 className="text-[13px] font-medium text-text-muted">
+            <h2 className="label-mono border-b border-border-main pb-2.5 text-text-muted">
               {tm('templates.gallery.variables')}
             </h2>
             <dl className="text-sm">
               {Object.entries(content.samples).map(([name, sample]) => (
-                <div key={name} className="flex justify-between gap-4 border-b border-divider py-2">
+                <div
+                  key={name}
+                  className="flex justify-between gap-4 border-b border-dashed border-border-main py-2.5"
+                >
                   <dt className="shrink-0">{content.prompts[name] ?? name}</dt>
                   <dd className="min-w-0 text-right break-words text-text-muted">{sample}</dd>
                 </div>
@@ -108,16 +117,20 @@ export default async function TemplatePage(props: TemplatePageProps) {
             </p>
           ) : null}
         </div>
-        <section className="min-w-0 space-y-3 rounded-[20px] bg-well p-3 sm:p-6">
-          <h2 className="px-1 text-[15px] font-medium break-words">{email?.subject}</h2>
-          <iframe
-            sandbox=""
-            srcDoc={`${framePolicy}<style>body{margin:0;background:${design.settings.background}}</style>${email?.html ?? ''}`}
-            title={t('templates.preview')}
-            className="h-[560px] w-full rounded-lg bg-white"
-          />
+        <section className="dot-grid min-w-0 border-border-main px-5 py-8 max-lg:border-t sm:px-8 lg:border-l lg:p-12">
+          <div className="border border-border-strong bg-bg-surface">
+            <h2 className="border-b border-border-main px-4 py-3 text-[15px] leading-6 font-medium break-words sm:px-6">
+              {email?.subject}
+            </h2>
+            <iframe
+              sandbox=""
+              srcDoc={`${framePolicy}<style>body{margin:0;background:${design.settings.background}}</style>${email?.html ?? ''}`}
+              title={t('templates.preview')}
+              className="block h-[600px] w-full"
+            />
+          </div>
         </section>
       </div>
-    </div>
+    </>
   );
 }

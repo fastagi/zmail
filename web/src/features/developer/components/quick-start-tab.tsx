@@ -8,6 +8,7 @@ import { PageNote } from '@/components/common/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Segmented } from '@/components/ui/segmented';
 import { useApiKeys, useCreateApiKey } from '@/features/api-key/hooks/use-api-keys';
 import type { ApiKey } from '@/features/api-key/types';
 import {
@@ -223,15 +224,15 @@ export function QuickStartTab({
       <div className="min-w-0 space-y-5">
         <ol
           aria-label={t('start.steps')}
-          className="divide-y divide-divider border-b border-divider"
+          className="divide-y divide-dashed divide-border-main border-b border-border-main"
         >
           {steps.map((step, index) => (
             <li key={step.title} className="flex items-start gap-3 py-4 first:pt-0">
               <span
                 aria-hidden="true"
                 className={cn(
-                  'flex size-6 flex-none items-center justify-center rounded-full text-xs font-semibold',
-                  step.done ? 'bg-success-subtle text-success' : 'bg-muted text-muted-foreground'
+                  'flex size-6 flex-none items-center justify-center border font-mono text-[11.5px]',
+                  step.done ? 'border-success/35 text-success' : 'border-border-strong text-text-muted'
                 )}
               >
                 {step.done ? <Check className="size-3.5" /> : index + 1}
@@ -264,30 +265,15 @@ export function QuickStartTab({
         />
       </div>
       <div className="min-w-0 space-y-4">
-        <div
-          role="group"
-          aria-label={t('start.snippetMode')}
-          className="inline-flex rounded-xl bg-tray p-[3px]"
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant={snippetKind === 'direct' ? 'secondary' : 'ghost'}
-            aria-pressed={snippetKind === 'direct'}
-            onClick={() => setSnippetKind('direct')}
-          >
-            {t('start.directMode')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={snippetKind === 'template' ? 'secondary' : 'ghost'}
-            aria-pressed={snippetKind === 'template'}
-            onClick={() => setSnippetKind('template')}
-          >
-            {t('start.templateMode')}
-          </Button>
-        </div>
+        <Segmented
+          label={t('start.snippetMode')}
+          options={[
+            { value: 'direct', label: t('start.directMode') },
+            { value: 'template', label: t('start.templateMode') },
+          ]}
+          value={snippetKind}
+          onChange={setSnippetKind}
+        />
         {snippetKind === 'template' && items.length > 1 ? (
           <div className="flex items-center gap-2">
             <Label htmlFor="quick-start-template" className="text-xs text-muted-foreground">
@@ -406,12 +392,12 @@ function KeyPanel({
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl bg-well px-3">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md border border-border-main bg-bg-canvas px-3">
           <span className="flex-none text-xs text-muted-foreground">{t('start.keyLabel')}</span>
           <code className="min-w-0 flex-1 truncate font-mono text-sm" data-testid="quick-start-key">
             {shown}
           </code>
-          <span className="hidden flex-none rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary sm:inline">
+          <span className="hidden flex-none text-xs text-text-muted sm:inline">
             {t('start.keyScope')}
           </span>
         </div>
@@ -486,24 +472,12 @@ function CodeSamples({
   return (
     <section className="min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <div
-          role="group"
-          aria-label={t('start.language')}
-          className="inline-flex rounded-xl bg-tray p-[3px]"
-        >
-          {LANGUAGES.map(item => (
-            <Button
-              key={item}
-              type="button"
-              size="sm"
-              variant={language === item ? 'secondary' : 'ghost'}
-              aria-pressed={language === item}
-              onClick={() => setLanguage(item)}
-            >
-              {LANGUAGE_LABELS[item]}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label={t('start.language')}
+          options={LANGUAGES.map(item => ({ value: item, label: LANGUAGE_LABELS[item] }))}
+          value={language}
+          onChange={setLanguage}
+        />
         <Button
           type="button"
           size="sm"
@@ -519,7 +493,7 @@ function CodeSamples({
         aria-label={t('start.samples')}
         tabIndex={0}
         aria-busy={!snippets && !unavailable}
-        className="max-w-full overflow-x-auto rounded-xl bg-well p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
+        className="max-w-full overflow-x-auto rounded-md border border-border-main bg-bg-canvas p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground focus-ring"
       >
         {snippets ? (
           <code>{snippets[language]}</code>

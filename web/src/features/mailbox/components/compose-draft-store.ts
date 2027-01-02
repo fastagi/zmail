@@ -8,6 +8,8 @@ import type { ComposeDraft } from '@/features/mailbox/components/compose-drafts'
 export interface StoredComposeDraft {
   to: string;
   cc: string;
+  /** Absent when there are no blind copies. */
+  bcc?: string;
   subject: string;
   body: string;
   attachments?: string[];
@@ -192,7 +194,7 @@ export function readComposeDraft(key: string): StoredComposeDraft | null {
     if (raw === null) return null;
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { to, cc, subject, body, attachments, savedId, pending } = value as Record<
+    const { to, cc, bcc, subject, body, attachments, savedId, pending } = value as Record<
       string,
       unknown
     >;
@@ -211,6 +213,7 @@ export function readComposeDraft(key: string): StoredComposeDraft | null {
     return {
       to,
       cc,
+      ...(typeof bcc === 'string' && bcc !== '' ? { bcc } : {}),
       subject,
       body,
       ...(names.length > 0 ? { attachments: names } : {}),
@@ -245,12 +248,27 @@ export function draftToKeep(
   const hasFiles = (written.attachments?.length ?? 0) > 0;
   const empty =
     !hasFiles &&
-    [written.to, written.cc, written.subject, written.body].every(value => value.trim() === '');
+    [written.to, written.cc, written.bcc ?? '', written.subject, written.body].every(
+      value => value.trim() === ''
+    );
   const untouched =
     !hasFiles &&
     written.to === draft.to &&
     written.cc === (draft.cc ?? '') &&
+    (written.bcc ?? '') === (draft.bcc ?? '') &&
     written.subject === draft.subject &&
     written.body === (draft.body ?? '');
   return empty || untouched ? null : written;
+}
+
+/**
+ * Notes the API's id on the draft this browser kept, so closing again updates that draft; a draft
+ * written over in the meantime is left alone.
+ */
+export function rememberSavedDraft(draftKey: string, keep: StoredComposeDraft, savedId: number) {
+  const textOf = (value: StoredComposeDraft | null) =>
+    JSON.stringify({ ...value, savedId: undefined, pending: undefined });
+  if (textOf(readComposeDraft(draftKey)) === textOf(keep)) {
+    writeComposeDraft(draftKey, { ...keep, savedId });
+  }
 }

@@ -16,6 +16,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
 import { ROUTES } from '@/constants/routes';
 import { isWebFeatureEnabled } from '@/config/features';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -199,25 +200,12 @@ function ModeSwitch({
       <span className="text-xs text-text-muted">
         {t(mode === 'live' ? 'mode.liveHint' : 'mode.testHint')}
       </span>
-      <div
-        role="group"
-        aria-label={t('mode.label')}
-        className="inline-flex rounded-xl bg-tray p-[3px]"
-      >
-        {DEVELOPER_MODES.map(item => (
-          <Button
-            key={item}
-            type="button"
-            size="sm"
-            variant={mode === item ? 'secondary' : 'ghost'}
-            aria-pressed={mode === item}
-            className="h-7 px-3 text-xs"
-            onClick={() => onMode(item)}
-          >
-            {t(`mode.${item}`)}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label={t('mode.label')}
+        options={DEVELOPER_MODES.map(item => ({ value: item, label: t(`mode.${item}`) }))}
+        value={mode}
+        onChange={onMode}
+      />
     </div>
   );
 }

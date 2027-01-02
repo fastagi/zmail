@@ -117,7 +117,7 @@ function ReceiveFirst({ domain, mailbox, picker, go }: ScreenProps) {
       }
     >
       {picker}
-      <section className="space-y-3 rounded-2xl p-4 shadow-hairline">
+      <section className="space-y-3 border-y border-border-main py-4">
         <h2 className="text-sm font-medium break-words">
           {t('setup.test.receive', { address: mailbox.address })}
         </h2>
@@ -200,7 +200,7 @@ function Reply({ mailbox, item, go }: { mailbox: Mailbox; item: InboxItem; go: G
       }
       aside={<AskColleague mailbox={mailbox} messageId={item.id} />}
     >
-      <section className="space-y-1 rounded-2xl p-4 text-sm shadow-hairline">
+      <section className="space-y-1 border-y border-border-main py-4 text-sm">
         <p className="text-[13px] break-words text-text-muted">
           {t('setup.test.from', { sender: item.from.name || item.from.address })}
         </p>

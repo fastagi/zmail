@@ -88,24 +88,24 @@ export function ThreadNotes({
   return (
     <section
       aria-label={t('notes.label')}
-      className="space-y-3 rounded-[8px] border border-dashed border-border bg-muted/30 p-3 text-sm"
+      className="space-y-3 text-sm"
     >
-      <header className="flex items-center gap-2">
-        <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h3 className="font-medium">{t('notes.label')}</h3>
+      <header className="label-mono flex items-center gap-2 text-text-muted">
+        <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
+        <h3>{t('notes.label')}</h3>
         {notes.length > 0 ? (
-          <span className="text-muted-foreground">{t('notes.count', { count: notes.length })}</span>
+          <span>{t('notes.count', { count: notes.length })}</span>
         ) : null}
       </header>
       {notes.length === 0 ? (
         composing ? null : <p className="text-muted-foreground">{t('notes.empty')}</p>
       ) : (
-        <ol className="space-y-2">
+        <ol className="divide-y divide-dashed divide-border-main border-y border-border-main">
           {notes.map(note => (
-            <li key={note.id} className="group rounded-[6px] bg-background px-3 py-2">
+            <li key={note.id} className="py-2.5">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{authorOf(note.author_user_id)}</span>
-                <time dateTime={note.created_at}>
+                <time dateTime={note.created_at} className="label-mono">
                   {format.dateTime(new Date(note.created_at), {
                     dateStyle: 'medium',
                     timeStyle: 'short',

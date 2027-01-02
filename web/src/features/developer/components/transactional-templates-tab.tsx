@@ -156,8 +156,8 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
                   aria-current={active ? 'true' : undefined}
                   onClick={() => setChosenId(item.id)}
                   className={cn(
-                    'w-full rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-row-hover focus-ring',
-                    active && 'bg-tray'
+                    'w-full rounded-sm px-3 py-2.5 text-left transition-colors hover:bg-row-hover focus-ring',
+                    active && 'bg-row-selected'
                   )}
                 >
                   <span className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export function TransactionalTemplatesTab({ organization }: { organization: Mail
                       </Badge>
                     ) : null}
                     {hasSecrets(item) ? (
-                      <Badge className="bg-warning-subtle text-warning" variant="secondary">
+                      <Badge variant="warning">
                         {t('templates.containsSecrets')}
                       </Badge>
                     ) : null}
@@ -243,7 +243,7 @@ function TemplateDetail({
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{template.name}</h2>
+            <h2 className="truncate text-lg font-medium tracking-[-0.02em]">{template.name}</h2>
             <p className="truncate font-mono text-xs text-muted-foreground">{template.key}</p>
           </div>
           {template.outside_sending_scope ? (
@@ -261,21 +261,21 @@ function TemplateDetail({
           ) : null}
         </div>
         <section className="space-y-1">
-          <h3 className="text-xs text-muted-foreground">{t('templates.subject')}</h3>
-          <p className="rounded-xl bg-well px-3.5 py-2.5 text-sm break-words">{template.subject}</p>
+          <h3 className="label-mono text-text-muted">{t('templates.subject')}</h3>
+          <p className="rounded-md border border-border-main bg-bg-canvas px-3.5 py-2.5 text-sm break-words">{template.subject}</p>
         </section>
         <section className="space-y-1">
-          <h3 className="text-xs text-muted-foreground">{t('templates.body')}</h3>
+          <h3 className="label-mono text-text-muted">{t('templates.body')}</h3>
           {template.text_body.trim() === '' ? (
             <p className="text-sm text-muted-foreground">{t('templates.noText')}</p>
           ) : (
-            <p className="rounded-xl bg-well px-3.5 py-3 text-sm leading-relaxed break-words whitespace-pre-line">
+            <p className="rounded-md border border-border-main bg-bg-canvas px-3.5 py-3 text-sm leading-relaxed break-words whitespace-pre-line">
               {template.text_body}
             </p>
           )}
         </section>
         <section className="space-y-1.5">
-          <h3 className="text-xs text-muted-foreground">{t('templates.variables')}</h3>
+          <h3 className="label-mono text-text-muted">{t('templates.variables')}</h3>
           {definitions.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('templates.noVariables')}</p>
           ) : (
@@ -284,10 +284,10 @@ function TemplateDetail({
                 <li
                   key={definition.name}
                   className={cn(
-                    'inline-flex h-6 items-center rounded-full px-2.5 font-mono text-xs',
+                    'inline-flex h-6 items-center rounded-sm border px-1.5 font-mono text-xs',
                     definition.secret
-                      ? 'bg-warning-subtle text-warning'
-                      : 'bg-primary/10 text-primary'
+                      ? 'border-warning/35 text-warning'
+                      : 'border-border-main text-text-main'
                   )}
                 >
                   {definition.secret
@@ -298,13 +298,13 @@ function TemplateDetail({
             </ul>
           )}
         </section>
-        <p className="rounded-xl bg-warning-subtle px-3 py-2.5 text-xs leading-relaxed text-warning">
+        <p className="border-l-2 border-warning py-0.5 pl-3 text-xs leading-relaxed text-warning">
           {t('templates.sampleNote')}
         </p>
       </div>
       <section className="min-w-0 space-y-1.5">
-        <h3 className="text-xs text-muted-foreground">{t('templates.preview')}</h3>
-        <div className="overflow-hidden rounded-2xl bg-well">
+        <h3 className="label-mono text-text-muted">{t('templates.preview')}</h3>
+        <div className="overflow-hidden rounded-md border border-border-main">
           {sender ? (
             <p className="truncate border-b border-divider px-3 py-2 text-xs text-muted-foreground">
               {t('templates.from', { sender })}

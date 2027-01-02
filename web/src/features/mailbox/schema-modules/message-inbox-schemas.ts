@@ -1,4 +1,14 @@
-import { array, boolean, iso, literal, nullable, optional, strictObject, string, union } from 'zod/mini';
+import {
+  array,
+  boolean,
+  iso,
+  literal,
+  nullable,
+  optional,
+  strictObject,
+  string,
+  union,
+} from 'zod/mini';
 
 import {
   cursorPageMetaSchema,
@@ -35,8 +45,13 @@ export const MAIL_TRASH_RETENTION_DAYS = 30;
 export const MAIL_STATS_DEFAULT_DAYS = 7;
 export const MAIL_STATS_MAX_DAYS = 90;
 export const MAIL_MAX_ATTACHMENTS = 10;
-/** Decoded size of all attachments of one message. */
-export const MAIL_ATTACHMENTS_MAX_BYTES = 4 * 1_024 * 1_024;
+/** Decoded size of all attachments a sender puts on one message. */
+export const MAIL_ATTACHMENTS_MAX_BYTES = 25 * 1_024 * 1_024;
+/**
+ * The largest single file a message can hold: inbound mail is bounded by its raw size (40 MiB),
+ * not by the sender-side total, so a received file may be larger than what can be sent.
+ */
+export const MAIL_ATTACHMENT_DOWNLOAD_MAX_BYTES = 40 * 1_024 * 1_024;
 export const MAIL_ATTACHMENT_NAME_MAX_LENGTH = 255;
 export const MAIL_ATTACHMENT_TYPE_MAX_LENGTH = 127;
 
@@ -258,6 +273,7 @@ export const mailDayStatsListSchema = array(mailDayStatsSchema);
 export const sendMailMessageSchema = strictObject({
   to: array(string()),
   cc: optional(array(string())),
+  bcc: optional(array(string())),
   // Absent when `template` supplies the subject and bodies.
   subject: optional(string()),
   text: optional(string()),
@@ -322,7 +338,7 @@ export function base64DecodedLength(content: string): number | null {
 
 /**
  * The contract's limits for files to send: at most 10, each with a usable name and base64 content,
- * all together at most 4 MiB decoded. Returns false for files the API would answer with
+ * all together at most 25 MiB decoded. Returns false for files the API would answer with
  * `MAILBOX.MESSAGE_INVALID`.
  */
 export function attachmentsWithinLimits(
@@ -353,6 +369,7 @@ export function normalizeRecipient(raw: string): string | null {
 export interface NormalizedMailMessage {
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   text: string;
   html: string;
@@ -362,6 +379,7 @@ export interface NormalizedMailMessage {
 interface MailMessageDraft {
   to: readonly string[];
   cc?: readonly string[];
+  bcc?: readonly string[];
   subject: string;
   text?: string;
   html?: string;
@@ -369,30 +387,34 @@ interface MailMessageDraft {
 }
 
 /**
- * The contract's recipient rules alone: 1 to 50 bare addresses across `to` and `cc` after
- * duplicates are removed. Used when a template supplies the subject and body.
+ * The contract's recipient rules alone: 1 to 50 bare addresses across `to`, `cc`, and `bcc`
+ * after duplicates are removed. Used when a template supplies the subject and body.
  */
 export function normalizeRecipientLists(
   rawTo: readonly string[],
-  rawCc: readonly string[] = []
-): { to: string[]; cc: string[] } | null {
+  rawCc: readonly string[] = [],
+  rawBcc: readonly string[] = []
+): { to: string[]; cc: string[]; bcc: string[] } | null {
   const seen = new Set<string>();
   const to = uniqueRecipients(rawTo, seen);
   if (to === null || to.length === 0) return null;
   const cc = uniqueRecipients(rawCc, seen);
-  if (cc === null || to.length + cc.length > MAIL_MAX_RECIPIENTS) return null;
-  return { to, cc };
+  if (cc === null) return null;
+  // A blind copy also in `to` or `cc` is already delivered there.
+  const bcc = uniqueRecipients(rawBcc, seen);
+  if (bcc === null || to.length + cc.length + bcc.length > MAIL_MAX_RECIPIENTS) return null;
+  return { to, cc, bcc };
 }
 
 /**
- * Applies the contract's send rules: 1 to 50 bare recipients across `to` and `cc` after
- * duplicates are removed, a single-line subject, at least one body, and an optional Message-ID.
+ * Applies the contract's send rules: 1 to 50 bare recipients across `to`, `cc`, and
+ * `bcc` after duplicates are removed, a single-line subject, at least one body, and an optional Message-ID.
  * Returns null for a message the API would answer with `MAILBOX.MESSAGE_INVALID`.
  */
 export function normalizeMailMessage(draft: MailMessageDraft): NormalizedMailMessage | null {
-  const recipients = normalizeRecipientLists(draft.to, draft.cc ?? []);
+  const recipients = normalizeRecipientLists(draft.to, draft.cc ?? [], draft.bcc ?? []);
   if (recipients === null) return null;
-  const { to, cc } = recipients;
+  const { to, cc, bcc } = recipients;
 
   const subject = draft.subject.trim();
   if (
@@ -409,7 +431,7 @@ export function normalizeMailMessage(draft: MailMessageDraft): NormalizedMailMes
 
   const inReplyTo = normalizeMessageId(draft.in_reply_to ?? '');
   if (inReplyTo === null) return null;
-  return { to, cc, subject, text, html, in_reply_to: inReplyTo };
+  return { to, cc, bcc, subject, text, html, in_reply_to: inReplyTo };
 }
 
 /** Splits a recipient field on commas and line breaks, dropping blanks. */

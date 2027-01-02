@@ -75,6 +75,23 @@ describe('useInboxMessages polling', () => {
     expect(result.current.data?.pages).toHaveLength(2);
   });
 
+  it('loads the first rows ahead of the click, a thread as a thread, and only once', async () => {
+    const message = vi.spyOn(mailboxService, 'message').mockResolvedValue({} as never);
+    const getThread = vi.spyOn(mailboxService, 'getThread').mockResolvedValue({} as never);
+    firstPage = [row(1), { ...row(2), thread: { unread: false }, thread_id: 9 } as InboxItem];
+    const { result } = renderInbox();
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(1));
+
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(message).toHaveBeenCalledWith(10, 1, 1);
+    expect(getThread).toHaveBeenCalledWith(10, 1, 9);
+
+    // Later polls answer the same rows: nothing is asked for again.
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(message).toHaveBeenCalledTimes(1);
+    expect(getThread).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps polling the single loaded page as before', async () => {
     const { result } = renderInbox();
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(1));

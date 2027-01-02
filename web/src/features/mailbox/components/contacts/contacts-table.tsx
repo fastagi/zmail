@@ -2,7 +2,6 @@
 
 import { Plus, Search, Users, X } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -28,7 +27,6 @@ import { StatusBadge } from './contact-shared';
 export function ContactsTable({
   query,
   lists,
-  selectedListId,
   filtered,
   onClearFilters,
   onEdit,
@@ -37,7 +35,6 @@ export function ContactsTable({
 }: {
   query: ReturnType<typeof useMailContacts>;
   lists: MailContactList[];
-  selectedListId: number | undefined;
   filtered: boolean;
   onClearFilters: () => void;
   onEdit: (contact: MailContact) => void;
@@ -101,9 +98,9 @@ export function ContactsTable({
         <TableHeader>
           <TableRow>
             <TableHead>{t('contacts.person')}</TableHead>
-            <TableHead>{t('contacts.listsColumn')}</TableHead>
+            <TableHead className="max-sm:hidden">{t('contacts.listsColumn')}</TableHead>
             <TableHead>{t('contacts.status')}</TableHead>
-            <TableHead className="text-right">{t('contacts.added')}</TableHead>
+            <TableHead className="text-right max-xl:hidden">{t('contacts.added')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -112,7 +109,7 @@ export function ContactsTable({
             const assignedLists = contact.list_ids.filter(id => listNames.has(id));
             return (
               <TableRow key={contact.id}>
-                <TableCell className="max-w-72 truncate py-3">
+                <TableCell className="max-w-72 truncate py-3 max-sm:max-w-48">
                   <button
                     type="button"
                     className="max-w-full truncate rounded-xs text-left font-medium hover:underline focus-ring"
@@ -125,18 +122,10 @@ export function ContactsTable({
                     <div className="truncate text-xs text-text-muted">{contact.email}</div>
                   ) : null}
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-sm:hidden">
                   {assignedLists.length > 0 ? (
-                    <span className="flex flex-wrap gap-1">
-                      {assignedLists.map(id => (
-                        <Badge
-                          key={id}
-                          variant={selectedListId === id ? 'secondary' : 'outline'}
-                          className="max-w-40 truncate text-xs"
-                        >
-                          {listNames.get(id)}
-                        </Badge>
-                      ))}
+                    <span className="line-clamp-2 max-w-60 text-[13px] whitespace-normal text-text-subtle">
+                      {assignedLists.map(id => listNames.get(id)).join(', ')}
                     </span>
                   ) : (
                     <span className="text-muted-foreground" aria-hidden="true">
@@ -147,7 +136,7 @@ export function ContactsTable({
                 <TableCell>
                   <StatusBadge status={contact.status} />
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap text-muted-foreground">
+                <TableCell className="text-right whitespace-nowrap text-text-muted max-xl:hidden">
                   <time dateTime={contact.created_at}>
                     {formatter.format(new Date(contact.created_at))}
                   </time>

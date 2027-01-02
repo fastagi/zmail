@@ -189,7 +189,7 @@ export function BroadcastEditor({
         <form id={ids.form} onSubmit={editor.submit} className="min-w-0 space-y-6">
           <section className="space-y-3" aria-labelledby={ids.contentHeading}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={ids.contentHeading} className="text-[15px] font-semibold text-text-main">
+              <h2 id={ids.contentHeading} className="text-[15px] font-medium text-text-main">
                 {t('broadcasts.content')}
               </h2>
               {canWrite ? (
@@ -284,9 +284,9 @@ export function BroadcastEditor({
           </section>
           <section
             aria-labelledby={ids.peopleHeading}
-            className="space-y-4 border-t border-divider pt-5"
+            className="space-y-4 border-t border-border-main pt-5"
           >
-            <h2 id={ids.peopleHeading} className="text-[15px] font-semibold text-text-main">
+            <h2 id={ids.peopleHeading} className="text-[15px] font-medium text-text-main">
               {t('broadcasts.peopleSection')}
             </h2>
             {select(
@@ -313,7 +313,7 @@ export function BroadcastEditor({
                 .map(mailbox => ({ id: mailbox.id, label: mailbox.address }))
             )}
           </section>
-          <details className="group border-t border-divider pt-5">
+          <details className="group border-t border-border-main pt-5">
             <summary className="cursor-pointer text-sm font-medium text-text-subtle select-none">
               {t('broadcasts.moreSettings')}
             </summary>
@@ -431,9 +431,9 @@ export function BroadcastEditor({
           </details>
           <section
             aria-labelledby={ids.sendingHeading}
-            className="space-y-3 border-t border-divider pt-5"
+            className="space-y-3 border-t border-border-main pt-5"
           >
-            <h2 id={ids.sendingHeading} className="text-[15px] font-semibold text-text-main">
+            <h2 id={ids.sendingHeading} className="text-[15px] font-medium text-text-main">
               {t('broadcasts.sendingSection')}
             </h2>
             <p className="text-[13px] leading-[19px] text-text-muted">
@@ -482,7 +482,7 @@ export function BroadcastEditor({
             values={editor.variables}
           />
         ) : (
-          <p className="hidden min-h-72 items-center justify-center self-start rounded-2xl bg-well p-6 text-center text-sm text-text-muted lg:flex">
+          <p className="hidden min-h-72 items-center justify-center self-start rounded-lg border border-dashed border-border-main p-6 text-center text-sm text-text-muted lg:flex">
             {t('broadcasts.previewEmpty')}
           </p>
         )}

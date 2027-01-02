@@ -741,6 +741,7 @@ a mailbox's navigation:
 {
   "to": ["bob@example.com"],
   "cc": [],
+  "bcc": [],
   "subject": "Hello",
   "text": "Plain body",
   "html": "<p>HTML body</p>",
@@ -751,8 +752,10 @@ a mailbox's navigation:
 }
 ```
 
-- `to` has 1 to 50 bare addresses; `to` and `cc` together have at most 50 after duplicates are
-  removed. Addresses are lowercased. Display-name forms are rejected.
+- `to` has 1 to 50 bare addresses; `to`, `cc`, and `bcc` together have at most 50 after duplicates
+  are removed. Addresses are lowercased. Display-name forms are rejected.
+- `bcc` is optional: blind copies are delivered without being shown to any recipient. An address
+  also in `to` or `cc` is dropped from `bcc`. Only the member who sent the message reads them back.
 - `subject` is required, at most 998 characters, with no line breaks. Characters are Unicode code
   points counted after trimming and before encoding, so a CJK character and an ASCII letter count one each. RFC 5322's
   998 is a limit on the octets of a header line, and a non-ASCII subject is sent RFC 2047 encoded
@@ -775,6 +778,7 @@ answers:
 |---|---|---|
 | Provider accepted | `201` with the message | `sent` |
 | Provider rejected or was unreachable | `502 MAILBOX.DELIVERY_FAILED` | `failed`, with `failure_code` |
+| Message is larger than any configured provider carries | `413 MAILBOX.MESSAGE_TOO_LARGE` | `failed`, `failure_code` `transport.message_too_large` |
 | No provider configured | `503 MAILBOX.SENDER_NOT_CONFIGURED` | `failed` |
 | Organization's rolling 24-hour personal lane limit reached | `202` with the message | `queued`, `queued_reason` `send_limit` |
 | Limit reached and as many messages already waiting as the limit | `429 MAILBOX.SEND_LIMIT_REACHED` | nothing stored |
@@ -820,7 +824,7 @@ was lost (`failure_code` `transport.unreachable`); see [Idempotency](#idempotenc
 
 ### Attachments
 
-A message has at most 10 attachments, and together they are at most 4 MiB after decoding.
+A message has at most 10 attachments, and together they are at most 25 MiB after decoding.
 
 To send files, each entry of `attachments` has:
 
@@ -830,14 +834,36 @@ To send files, each entry of `attachments` has:
 | `content_type` | Optional media type. Anything that is not a plain `type/subtype` becomes `application/octet-stream`. |
 | `content` | Required, standard base64, not empty. |
 
-More than 10 files, more than 4 MiB in total, or an unusable entry is `422 MAILBOX.MESSAGE_INVALID`
-and nothing is stored or sent. The request body is also subject to the API's general body limit
-(10 MiB by default). Attachments are part of the [idempotency](#idempotency) fingerprint.
+More than 10 files, more than 25 MiB in total, or an unusable entry is `422 MAILBOX.MESSAGE_INVALID`
+and nothing is stored or sent. The send routes accept a request body of at most 36 MiB, whatever
+the API's general body limit is; a larger body is `413 COMMON.REQUEST_TOO_LARGE`. Attachments are
+part of the [idempotency](#idempotency) fingerprint.
 
-Inbound mail keeps its attached files under the same limits. Every leaf part that is not used as
-the text or HTML body is a file, including inline images. A part without a file name is named
-`attachment-N`. Because inbound mail is at most 5 MiB raw, its files always fit the size limit;
-parts after the tenth are not stored.
+The mail provider has its own limit on the whole encoded message, and base64 makes a file about
+37% larger on the wire: Amazon SES carries 40 MB, so the full 25 MiB of files; Cloudflare Email
+Sending carries 25 MiB, so about 18 MiB of files. A message that fits the limits above but that no
+configured provider can carry is stored as `failed` with `failure_code`
+`transport.message_too_large` and answers `413 MAILBOX.MESSAGE_TOO_LARGE`; it is not retried. With
+both providers configured the message goes to the one that can carry it.
+
+The API holds large request bodies in memory while it handles them, so it admits only as many
+sends at once as `MAILBOX_LARGE_BODY_BUDGET_MB` allows. A send with more than 1 MiB of body that
+waits 10 seconds for room answers `503 COMMON.SERVICE_UNAVAILABLE` with `Retry-After: 5`; nothing
+was stored, and the same request can be sent again. Inbound deliveries have a budget of their own
+(`MAILBOX_INBOUND_BODY_BUDGET_MB`, see [Inbound Delivery](DELIVERY.md#inbound-delivery)), so mail
+arriving from outside never makes a send wait.
+
+The API reads a request body for at most `SERVER_READ_TIMEOUT` (60 seconds by default). A client
+that calls the send routes directly must upload within that time: a message at the limit (about
+34 MiB as JSON) needs roughly 5 Mbit/s. Slower clients need a larger `SERVER_READ_TIMEOUT` on the
+API, or smaller attachments. The Zmail console is not affected by the speed of the browser's
+connection: it uploads to the Web server, which forwards to the API over the deployment's own
+network.
+
+Inbound mail keeps every attached file whole, up to its own limit of 40 MiB for the raw message,
+so a file from a sender whose provider allows more than 25 MiB is not cut. Every leaf part that is
+not used as the text or HTML body is a file, including inline images. A part without a file name
+is named `attachment-N`. Parts after the tenth are not stored.
 
 The message detail lists files as `{ "id", "filename", "content_type", "size" }` without content.
 Listings carry only `attachment_count`.
@@ -1038,15 +1064,16 @@ clients place it in what is written, where the writer can still change it.
 A draft is a message a member saved without sending; only its writer sees it, and an organization
 member keeps at most 200 (`409 MAILBOX.DRAFT_LIMIT_REACHED` beyond that). `GET /v1/mail-drafts`
 lists the caller's drafts in the organization, the latest change first, as
-`{ "id", "mailbox_id", "to", "cc", "subject", "preview", "in_reply_to", "created_at", "updated_at" }`,
+`{ "id", "mailbox_id", "to", "cc", "bcc", "subject", "preview", "in_reply_to", "created_at", "updated_at" }`,
 where `preview` is at most the first 200 characters of the body on one line.
 `GET /v1/mail-drafts/:draft_id` returns one draft with its whole `body` in place of `preview`.
 `POST` saves a new one and `PUT /v1/mail-drafts/:draft_id` replaces all of one with
-`{ "mailbox_id", "to", "cc", "subject", "body", "in_reply_to" }`. `mailbox_id` is the sender and
-needs `send` (`403`; `404 MAILBOX.NOT_FOUND` without any access). `to` and `cc` are kept as
+`{ "mailbox_id", "to", "cc", "bcc", "subject", "body", "in_reply_to" }`; a response leaves `bcc` out
+when it is empty. `mailbox_id` is the sender and
+needs `send` (`403`; `404 MAILBOX.NOT_FOUND` without any access). `to`, `cc`, and `bcc` are kept as
 written, one line each (a line break between addresses becomes `,`), and checked only when the
 message is sent; `body` line breaks become `\n`.
-Limits are 4000 characters for `to` and `cc`, 998 for `subject` and `in_reply_to`, and 100000 for
+Limits are 4000 characters for each of `to`, `cc`, and `bcc`, 998 for `subject` and `in_reply_to`, and 100000 for
 `body`, with no control characters other than tabs and body line breaks
 (`422 COMMON.VALIDATION_FAILED`). Another member's draft, or a deleted one, is
 `404 MAILBOX.DRAFT_NOT_FOUND`. Concurrent saves never take a member past 200. Deleting a mailbox deletes its drafts. Attachments stay in the

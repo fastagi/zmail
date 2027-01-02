@@ -250,23 +250,21 @@ function UnifiedInbox({ canManage, scope }: { canManage: boolean; scope: ReadySc
             onOpenRow={state.setOpenParam}
             onLoadMore={state.loadMore}
             heading={<InboxViewMenu {...state.viewMenu} />}
+            scope={<InboxMailboxPicker {...state.mailboxPicker} />}
             headerActions={
-              <>
-                <InboxMailboxPicker {...state.mailboxPicker} />
-                {state.compose ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    data-compose-trigger=""
-                    // The personal menu has its own Compose; below it, the menu is folded away.
-                    className={cn('shrink-0', personal && 'md:hidden')}
-                    icon={<PenLine className="size-3.5" />}
-                    onClick={state.compose}
-                  >
-                    {t('actions.compose')}
-                  </Button>
-                ) : null}
-              </>
+              state.compose ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-compose-trigger=""
+                  // The personal menu has its own Compose; below it, the menu is folded away.
+                  className={cn('ml-1.5 shrink-0', personal && 'md:hidden')}
+                  icon={<PenLine className="size-3.5" />}
+                  onClick={state.compose}
+                >
+                  {t('actions.compose')}
+                </Button>
+              ) : null
             }
             onReconnectWithPassword={state.openConnect}
             mailboxHref={state.mailboxHref}

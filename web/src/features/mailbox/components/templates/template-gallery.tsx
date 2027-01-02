@@ -127,12 +127,12 @@ export function TemplateGallery({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-well px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border-main py-2.5">
         {brand ? (
           <p className="flex min-w-0 items-center gap-2.5 text-sm text-text-main">
             <span
               aria-hidden="true"
-              className="size-4 shrink-0 rounded-full border border-divider"
+              className="size-4 shrink-0 rounded-sm border border-border-main"
               style={{ backgroundColor: brand.accent }}
             />
             <span className="truncate font-medium">{brand.name}</span>
@@ -163,7 +163,7 @@ export function TemplateGallery({
               key={category ?? 'all'}
               type="button"
               size="sm"
-              variant={params.category === category ? 'secondary' : 'ghost'}
+              variant={params.category === category ? 'default' : 'ghost'}
               aria-pressed={params.category === category}
               className="shrink-0 max-sm:h-11"
               onClick={() => params.setCategory(category)}
@@ -228,7 +228,7 @@ export function TemplateGallery({
       ) : !content || !wording ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
           {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-40 w-full rounded-2xl" />
+            <Skeleton key={index} className="h-40 w-full rounded-lg" />
           ))}
         </div>
       ) : (

@@ -5,9 +5,9 @@ import { AlertCircle, Bot, History, PenLine, Plus, ShieldOff } from 'lucide-reac
 import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusDot, type StatusTone } from '@/features/mailbox/components/admin/parts';
 import {
   MAIL_AGENT_GRANT_MAX_PER_MAILBOX,
   type MailAgentDraft,
@@ -38,10 +38,10 @@ const ComposeDialog = lazy(async () => ({
   default: (await import('@/features/mailbox/components/compose-dialog')).ComposeDialog,
 }));
 
-const statusVariant: Record<MailAgentGrantStatus, 'default' | 'secondary' | 'outline'> = {
-  active: 'default',
-  expired: 'secondary',
-  revoked: 'outline',
+const statusTone: Record<MailAgentGrantStatus, StatusTone> = {
+  active: 'good',
+  expired: 'waiting',
+  revoked: 'quiet',
 };
 
 /**
@@ -60,7 +60,7 @@ export function MailboxAgentsTab({ mailbox, canManage }: { mailbox: Mailbox; can
     <div className="space-y-6">
       <section className="space-y-2 text-sm">
         {canManage ? <p className="text-muted-foreground">{t('agents.intro')}</p> : null}
-        <p className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs">
+        <p className="flex items-start gap-2 text-xs text-text-subtle">
           <ShieldOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('agents.neverSends')}</span>
         </p>
@@ -123,7 +123,7 @@ function GrantsSection({
       <section className="space-y-3" aria-labelledby={titleId}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 id={titleId} className="text-sm font-semibold">
+            <h3 id={titleId} className="text-sm font-medium">
               {t('agents.grants.title')}
             </h3>
             {grants.data ? (
@@ -167,7 +167,10 @@ function GrantsSection({
             {t('agents.grants.empty')}
           </p>
         ) : (
-          <ul aria-labelledby={titleId} className="divide-y rounded-md border">
+          <ul
+            aria-labelledby={titleId}
+            className="divide-y divide-dashed divide-border-main border-y border-border-main"
+          >
             {activeGrants.map(grant => (
               <GrantRow
                 key={grant.id}
@@ -198,7 +201,7 @@ function GrantsSection({
               <ul
                 id={endedId}
                 aria-label={t('agents.grants.ended')}
-                className="divide-y rounded-md border"
+                className="divide-y divide-dashed divide-border-main border-y border-border-main"
               >
                 {endedGrants.map(grant => (
                   <GrantRow
@@ -275,7 +278,7 @@ function GrantRow({
   };
 
   return (
-    <li className="space-y-2 px-3 py-3">
+    <li className="space-y-2 py-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -283,22 +286,19 @@ function GrantRow({
             <span className="min-w-0 break-words">
               {t('agents.grants.key', { name, prefix: grant.api_key_prefix })}
             </span>
-            <Badge variant={statusVariant[grant.status]}>
+            <StatusDot tone={statusTone[grant.status]} className="font-normal">
               {t(`agents.status.${grant.status}`)}
-            </Badge>
+            </StatusDot>
           </p>
-          <ul className="flex flex-wrap gap-1.5" aria-label={t('agents.form.capabilities')}>
+          <ul
+            className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-text-subtle"
+            aria-label={t('agents.form.capabilities')}
+          >
             {grant.capabilities.map(capability => (
-              <li key={capability}>
-                <Badge variant="secondary">{t(`agents.capabilities.${capability}`)}</Badge>
-              </li>
+              <li key={capability}>{t(`agents.capabilities.${capability}`)}</li>
             ))}
             {grant.reveal_secrets ? (
-              <li>
-                <Badge variant="outline" className="border-warning/50 text-warning">
-                  {t('agents.capabilities.reveal')}
-                </Badge>
-              </li>
+              <li className="text-warning">{t('agents.capabilities.reveal')}</li>
             ) : null}
           </ul>
           <p className="text-xs text-muted-foreground">
@@ -419,8 +419,8 @@ function ActivityList({
   const titleId = useId();
 
   return (
-    <section aria-labelledby={titleId} className="space-y-2 rounded-md bg-muted/50 p-3">
-      <h4 id={titleId} className="text-xs font-semibold">
+    <section aria-labelledby={titleId} className="space-y-2 border-l border-border-strong pl-4">
+      <h4 id={titleId} className="text-xs font-medium">
         {t('agents.grants.activityLabel', { name })}
       </h4>
       <p className="text-xs text-muted-foreground">{t('agents.activity.description')}</p>
@@ -512,7 +512,7 @@ function DraftsSection({ mailbox, grants }: { mailbox: Mailbox; grants: MailAgen
   return (
     <section className="space-y-3" aria-labelledby={titleId}>
       <div>
-        <h3 id={titleId} className="text-sm font-semibold">
+        <h3 id={titleId} className="text-sm font-medium">
           {t('agents.drafts.title')}
         </h3>
         <p className="text-xs text-muted-foreground">{t('agents.drafts.description')}</p>
@@ -601,7 +601,7 @@ function DraftCard({
   const subject = message.data?.subject || t('agents.drafts.noSubject');
 
   return (
-    <li className="space-y-3 rounded-md border p-3">
+    <li className="space-y-3 border-t border-border-main pt-4">
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0 space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
@@ -630,7 +630,7 @@ function DraftCard({
             <span>{t('agents.drafts.by', { name: agent })}</span>
             <time dateTime={draft.updated_at}>{formatter.format(new Date(draft.updated_at))}</time>
           </p>
-          <p className="max-h-40 overflow-y-auto rounded-md bg-muted/50 p-2 text-sm whitespace-pre-wrap break-words">
+          <p className="max-h-40 overflow-y-auto border-l border-border-main pl-3 text-sm whitespace-pre-wrap break-words">
             {draft.text}
           </p>
         </div>

@@ -68,7 +68,8 @@ func newSES(cfg config.MailboxConfig, client httpDoer) *SES {
 		timeout = config.DefaultMailboxRequestTimeout
 	}
 	if client == nil {
-		client = &http.Client{Timeout: timeout}
+		// Every request carries its own deadline, which grows with the payload.
+		client = &http.Client{}
 	}
 	baseEndpoint := strings.TrimRight(strings.TrimSpace(cfg.SESEndpoint), "/")
 	if baseEndpoint == "" {
@@ -121,6 +122,9 @@ func (s *SES) Send(ctx context.Context, mail Message) (Result, error) {
 	rawMIME, err := BuildMIMEMessage(mail, rfcID, nowFn().UTC())
 	if err != nil {
 		return Result{}, fmt.Errorf("build MIME message: %w", err)
+	}
+	if len(rawMIME) > SESMaxMessageBytes {
+		return Result{}, tooLarge()
 	}
 
 	out, err := s.client.SendRawEmail(ctx, SESRawEmailInput{
@@ -193,11 +197,7 @@ func (c *sesHTTPClient) SendRawEmail(ctx context.Context, input SESRawEmailInput
 	reqBody := sesSendEmailRequest{
 		FromEmailAddress:     input.FromAddress,
 		ConfigurationSetName: input.ConfigurationSet,
-		Content: sesEmailContent{
-			Raw: &sesRawMessage{
-				Data: base64.StdEncoding.EncodeToString(input.RawMIME),
-			},
-		},
+		Content:              sesEmailContent{Raw: &sesRawMessage{}},
 	}
 	if len(input.To) > 0 || len(input.Cc) > 0 || len(input.Bcc) > 0 {
 		reqBody.Destination = &sesDestination{
@@ -207,12 +207,16 @@ func (c *sesHTTPClient) SendRawEmail(ctx context.Context, input SESRawEmailInput
 		}
 	}
 
-	payload, err := json.Marshal(reqBody)
+	envelope, err := json.Marshal(reqBody)
 	if err != nil {
 		return SESRawEmailOutput{}, fmt.Errorf("encode ses request: %w", err)
 	}
+	payload, err := sesPayload(envelope, input.RawMIME)
+	if err != nil {
+		return SESRawEmailOutput{}, err
+	}
 
-	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	reqCtx, cancel := context.WithTimeout(ctx, payloadTimeout(c.timeout, len(payload)))
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.endpoint, bytes.NewReader(payload))
@@ -368,4 +372,24 @@ func generateFallbackMessageID(fromAddress string) (string, error) {
 		}
 	}
 	return hex.EncodeToString(raw[:]) + "@" + domain, nil
+}
+
+// sesEmptyRawData is how the request envelope encodes the raw message before it is filled in. A
+// quote inside any JSON string is escaped, so this sequence appears exactly once.
+const sesEmptyRawData = `"Data":""`
+
+// sesPayload writes the base64 of the raw message straight into the request envelope. A large
+// message is then held once as base64 instead of once as a string and again inside the JSON.
+func sesPayload(envelope, rawMIME []byte) ([]byte, error) {
+	at := bytes.Index(envelope, []byte(sesEmptyRawData))
+	if at < 0 {
+		return nil, fmt.Errorf("encode ses request: raw message field is missing")
+	}
+	split := at + len(sesEmptyRawData) - 1
+	encodedLen := base64.StdEncoding.EncodedLen(len(rawMIME))
+	payload := make([]byte, len(envelope)+encodedLen)
+	copy(payload, envelope[:split])
+	base64.StdEncoding.Encode(payload[split:split+encodedLen], rawMIME)
+	copy(payload[split+encodedLen:], envelope[split:])
+	return payload, nil
 }

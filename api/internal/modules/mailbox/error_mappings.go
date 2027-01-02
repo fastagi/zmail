@@ -32,6 +32,7 @@ var mailboxErrorCodes = []struct {
 	{ErrMailSendLimitReached, http.StatusTooManyRequests, domain.CodeMailSendLimitReached},
 	{ErrMailSendingPaused, http.StatusForbidden, domain.CodeMailSendingPaused},
 	{ErrMailDeliveryFailed, http.StatusBadGateway, domain.CodeMailDeliveryFailed},
+	{ErrMailMessageTooLarge, http.StatusRequestEntityTooLarge, domain.CodeMailMessageTooLarge},
 	{ErrMailBotWebhookFailed, http.StatusBadGateway, domain.CodeMailDeliveryFailed},
 	{ErrMailBotTestRateLimited, http.StatusTooManyRequests, domain.CodeRateLimited},
 	{ErrMailIdempotencyConflict, http.StatusConflict, domain.CodeMailIdempotencyConflict},

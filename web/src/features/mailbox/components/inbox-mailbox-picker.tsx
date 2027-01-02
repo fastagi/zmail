@@ -95,14 +95,14 @@ export function InboxMailboxPicker(props: InboxMailboxPickerProps) {
           type="button"
           data-mailbox-picker=""
           aria-label={t('inbox.picker.label', { current })}
-          className="affect-field flex h-8 max-w-52 min-w-0 items-center gap-1.5 rounded-[10px] bg-bg-surface px-2.5 text-[13px] text-text-subtle focus-ring"
+          className="-ml-1.5 flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-[13px] text-text-muted focus-ring hover:bg-nav-hover hover:text-text-main"
         >
-          <span className="min-w-0 flex-1 truncate">{current}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+          <span className="min-w-0 truncate">{current}</span>
+          <ChevronsUpDown className="size-3 shrink-0" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align="start"
         onCloseAutoFocus={onCloseAutoFocus}
         className="max-h-[min(560px,var(--radix-popover-content-available-height))] w-[300px] overflow-y-auto p-1.5"
       >
@@ -288,11 +288,11 @@ function PickerContent({
                       onClick={() => chooseGroup(group)}
                     >
                       {group.role ? (
-                        <LabelDot color={group.role.color} className="size-[7px] rounded-[2px]" />
+                        <LabelDot color={group.role.color} className="size-[7px] rounded-xs" />
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="size-[7px] shrink-0 rounded-[2px] border border-text-faint"
+                          className="size-[7px] shrink-0 rounded-xs border border-text-faint"
                         />
                       )}
                       <span className="min-w-0 flex-1 truncate">{group.name}</span>
@@ -330,7 +330,7 @@ function PickerContent({
         <button
           type="button"
           data-slot="public-mailbox-cta"
-          className="mt-1 flex w-full items-start gap-2.5 rounded-[10px] px-3 py-2 text-left transition-colors focus-ring hover:bg-nav-hover"
+          className="mt-1 flex w-full items-start gap-2.5 rounded-md px-3 py-2 text-left transition-colors focus-ring hover:bg-nav-hover"
           onClick={choosing(publicMailbox.onClaim)}
         >
           <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -357,7 +357,7 @@ function PickerContent({
 /** A row of the picker: 32px, a grey fill when chosen. */
 export function pickerRowClass(selected: boolean): string {
   return cn(
-    'flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left text-[13px] transition-colors duration-150 focus-ring motion-reduce:transition-none',
+    'flex h-8 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-md px-3 text-left text-[13px] transition-colors duration-150 focus-ring motion-reduce:transition-none',
     selected
       ? 'bg-tray font-medium text-text-main'
       : 'text-text-subtle hover:bg-nav-hover hover:text-text-main'

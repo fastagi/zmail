@@ -35,7 +35,7 @@ export function MailboxSignatureEditor({
   const ids = { field: useId(), hint: useId() };
 
   return (
-    <section className="space-y-2 rounded-md border p-3">
+    <section className="space-y-2 border-t border-border-main pt-4">
       <div className="space-y-1">
         <Label htmlFor={ids.field}>{t('access.signature.label')}</Label>
         <p id={ids.hint} className="text-xs text-muted-foreground">
@@ -110,7 +110,7 @@ function SignatureForm({
       />
       <div className="flex items-center justify-between gap-2">
         <span
-          className={tooLong ? 'text-xs text-error' : 'text-xs text-muted-foreground'}
+          className={tooLong ? 'label-mono text-error' : 'label-mono text-text-muted'}
           aria-live="polite"
         >
           {t('access.signature.count', { count: length, max: MAIL_SIGNATURE_MAX_LENGTH })}

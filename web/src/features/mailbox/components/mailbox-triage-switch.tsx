@@ -51,7 +51,7 @@ export function MailboxTriageSwitch({
   if (!allowed || !setting.data?.available || !setting.data.enabled) return null;
 
   return (
-    <section className="flex items-start justify-between gap-4 rounded-md border p-3">
+    <section className="flex items-start justify-between gap-4 border-t border-border-main pt-4">
       <div className="min-w-0 space-y-1">
         <Label id={ids.label} htmlFor={`${ids.label}-switch`}>
           {t('access.triage.label')}

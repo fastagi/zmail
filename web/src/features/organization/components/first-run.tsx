@@ -3,16 +3,14 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Check, Users } from 'lucide-react';
+import { AlertCircle, User, Users, type LucideIcon } from 'lucide-react';
 
 import { EntryHeading, entryLinkClassName } from '@/components/features/site/entry-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { isWebFeatureEnabled } from '@/config/features';
 import { ROUTES } from '@/constants/routes';
-import { useCurrentUser } from '@/features/auth/store/auth-store';
 import { usePublicMailboxOptions } from '@/features/mailbox/hooks/use-public-mailbox';
-import { SpaceTile } from '@/features/organization/components/space-tile';
 import { TeamSetupForm } from '@/features/organization/components/team-setup-card';
 import { useEnsurePersonalOrganization } from '@/features/organization/hooks/use-organizations';
 import { resolveOrganizationErrorKey } from '@/features/organization/utils/organization-error';
@@ -26,7 +24,6 @@ import { useT } from '@/i18n';
 export function FirstRun() {
   const t = useT('organization');
   const router = useRouter();
-  const user = useCurrentUser();
   const personal = useEnsurePersonalOrganization();
   // The free address is offered only where the deployment gives them out.
   const publicMailbox = usePublicMailboxOptions({ enabled: isWebFeatureEnabled('mailbox') });
@@ -35,13 +32,15 @@ export function FirstRun() {
     personal.mutate(undefined, { onSuccess: space => router.push(spaceHref(space)) });
 
   return (
-    <div className="flex flex-col gap-[18px]">
-      <EntryHeading title={t('firstRun.title')} description={t('firstRun.description')} />
-      <div className="grid gap-5 md:grid-cols-2">
+    <>
+      <EntryHeading
+        title={t('firstRun.title')}
+        description={t('firstRun.description')}
+        className="px-5 py-12 sm:px-10 sm:pt-16"
+      />
+      <div className="grid border-y border-border-main md:grid-cols-2">
         <Choice
-          tile={
-            <SpaceTile personal name={user?.name || user?.email || 'Zmail'} className="size-10" />
-          }
+          icon={User}
           title={t('firstRun.personal.title')}
           description={t('firstRun.personal.description')}
           points={[
@@ -68,11 +67,7 @@ export function FirstRun() {
           </Button>
         </Choice>
         <Choice
-          tile={
-            <span className="flex size-10 items-center justify-center rounded-[11px] bg-[#E6EEF9] text-[#1F4B99] dark:bg-[#1F4B99]/30 dark:text-[#B9CFF3]">
-              <Users className="size-5" aria-hidden="true" />
-            </span>
-          }
+          icon={Users}
           title={t('firstRun.team.title')}
           description={t('firstRun.team.description')}
           points={[
@@ -87,39 +82,38 @@ export function FirstRun() {
           />
         </Choice>
       </div>
-      <p className="text-[13.5px] leading-5 text-text-muted">
+      <p className="px-5 py-6 text-sm leading-6 text-text-muted sm:px-10">
         {t('firstRun.invited')}{' '}
         <Link href={ROUTES.CONSOLE.ACCOUNT_SPACES} className={entryLinkClassName}>
           {t('firstRun.invitedLink')}
         </Link>
       </p>
-    </div>
+    </>
   );
 }
 
 function Choice({
-  tile,
+  icon: Icon,
   title,
   description,
   points,
   children,
 }: {
-  tile: ReactNode;
+  icon: LucideIcon;
   title: string;
   description: string;
   points: readonly string[];
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-w-0 flex-col gap-3.5 rounded-[18px] bg-bg-surface p-5 shadow-hairline sm:p-7">
-      {tile}
-      <h2 className="mt-1 text-[19px] leading-6 font-semibold tracking-[-0.02em]">{title}</h2>
-      <p className="text-sm leading-[21px] text-text-muted">{description}</p>
-      <ul className="mb-2 flex flex-col gap-2.5 text-[13.5px] leading-5">
+    <section className="flex min-w-0 flex-col border-border-main px-5 py-8 not-last:border-b sm:px-10 md:not-last:border-r md:not-last:border-b-0">
+      <Icon className="size-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
+      <h2 className="mt-6 text-2xl leading-8 font-medium tracking-[-0.03em]">{title}</h2>
+      <p className="mt-1.5 text-[15px] leading-6 text-text-muted">{description}</p>
+      <ul className="mt-6 mb-8 text-sm leading-5">
         {points.map(point => (
-          <li key={point} className="flex gap-2.5">
-            <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            <span>{point}</span>
+          <li key={point} className="border-t border-dashed border-border-main py-3">
+            {point}
           </li>
         ))}
       </ul>

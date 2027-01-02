@@ -200,7 +200,7 @@ function ImportBody({ onClose }: { onClose: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 flex-1 basis-60 space-y-2">
           <Label htmlFor={fileId}>{t('admin.importDialog.file')}</Label>
           <Input
             id={fileId}
@@ -227,7 +227,9 @@ function ImportBody({ onClose }: { onClose: () => void }) {
               ? `\u6b63\u5728\u5bfc\u5165 ${progress.completed} / ${progress.total}…`
               : `Importing ${progress.completed} / ${progress.total}…`
             : t(
-                step.kind === 'preview' ? 'admin.importDialog.creating' : 'admin.importDialog.checking'
+                step.kind === 'preview'
+                  ? 'admin.importDialog.creating'
+                  : 'admin.importDialog.checking'
               )}
         </p>
       ) : null}
@@ -256,7 +258,7 @@ function ImportBody({ onClose }: { onClose: () => void }) {
       ) : null}
 
       {failedRows.length > 0 ? (
-        <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+        <ul className="max-h-64 divide-y divide-dashed divide-border-main overflow-y-auto border-y border-border-main text-sm">
           {failedRows.map(row => (
             <li key={row.row} className="space-y-0.5 px-3 py-2">
               <p className="font-medium">

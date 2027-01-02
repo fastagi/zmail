@@ -112,7 +112,7 @@ export default function DoneStep({
         )
       }
     >
-      <ul className="divide-y divide-divider rounded-2xl px-4 shadow-hairline">
+      <ul className="divide-y divide-dashed divide-border-main border-y border-border-main">
         {results.map(result => (
           <li
             key={result.key}
@@ -126,10 +126,10 @@ export default function DoneStep({
               {result.done ? <Check className="size-4" /> : <Circle className="size-4" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{result.title}</p>
+              <p className="font-medium text-text-main">{result.title}</p>
               <p className="break-words text-text-muted">{result.note}</p>
             </div>
-            <span className="shrink-0 text-[13px] text-text-muted">
+            <span className="label-mono shrink-0 pt-0.5 text-text-muted">
               {t(result.done ? 'setup.done.stateDone' : 'setup.done.stateNot')}
             </span>
           </li>

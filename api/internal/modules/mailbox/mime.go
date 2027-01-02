@@ -56,7 +56,7 @@ func parseMail(raw []byte) (*parsedMail, error) {
 // too_large naming the limit, and a message that cannot be read one of kind invalid.
 func parseSubmission(raw []byte) (*parsedMail, error) {
 	if len(raw) > domain.MailClientMaxSubmissionBytes {
-		return nil, &domain.MailClientSubmitError{Kind: domain.MailClientSubmitTooLarge, Reason: "The message exceeds 8 MiB"}
+		return nil, &domain.MailClientSubmitError{Kind: domain.MailClientSubmitTooLarge, Reason: "The message exceeds 40 MiB"}
 	}
 	return readMail(raw, true)
 }
@@ -211,10 +211,16 @@ func (w *mimeWalker) attach(header partHeader, mediaType, filename string, inlin
 		}
 		return
 	}
-	remaining := domain.MaxMailAttachmentBytes - w.attachmentBytes
+	// A submission is held to what a sender may attach; inbound mail only to its raw size, so a
+	// delivered file is never cut.
+	limit := MaxInboundBytes
+	if w.strict {
+		limit = domain.MaxMailAttachmentBytes
+	}
+	remaining := limit - w.attachmentBytes
 	content, err := io.ReadAll(io.LimitReader(transferDecoder(header, body), int64(remaining)+1))
 	if w.strict && len(content) > remaining {
-		w.refuse("Attachments exceed 4 MiB in total")
+		w.refuse("Attachments exceed 25 MiB in total")
 		return
 	}
 	if (err != nil && len(content) == 0) || len(content) == 0 || len(content) > remaining {

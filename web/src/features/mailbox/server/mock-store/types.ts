@@ -80,6 +80,8 @@ export interface MailboxState {
   messages: Map<number, MailMessage>;
   /** Who read each inbound message, by user id. */
   reads: Map<number, Set<number>>;
+  /** Who sent each message with blind copies; nobody else reads them. */
+  blindCopySenders: Map<number, number>;
   /** Who starred each message, by user id. */
   stars: Map<number, Set<number>>;
   folders: Map<number, MailFolder>;

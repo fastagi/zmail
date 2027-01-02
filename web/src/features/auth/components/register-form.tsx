@@ -156,7 +156,6 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder={t.auth('enterEmail')}
                 required
                 disabled={isPending}
                 value={email}
@@ -182,7 +181,7 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
               </Button>
             </div>
             {codeSentTo && (
-              <p role="status" className="text-xs text-muted-foreground">
+              <p role="status" className="text-xs text-text-muted">
                 {t.auth('registrationCodeSent', { email: codeSentTo })}
               </p>
             )}
@@ -215,7 +214,6 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                   id="name"
                   name="name"
                   autoComplete="name"
-                  placeholder={t.auth('enterFullName')}
                   required
                   disabled={isPending}
                   value={name}
@@ -243,7 +241,7 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
                     clearMutationError();
                   }}
                 />
-                <p id="password-hint" className="text-[12.5px] leading-[18px] text-text-muted">
+                <p id="password-hint" className="text-xs text-text-muted">
                   {t.auth('passwordHint')}
                 </p>
               </div>
@@ -278,7 +276,8 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
 
               <Button
                 type="submit"
-                size="lg" className="w-full"
+                size="lg"
+                className="w-full"
                 disabled={consentRequired && !acceptedTerms}
                 loading={isPending}
               >
@@ -294,7 +293,7 @@ export function RegisterForm({ googleEnabled = false }: RegisterFormProps = {}) 
           </div>
         )}
       </div>
-      <p className="text-[13.5px] leading-5 text-text-muted">
+      <p className="text-sm leading-6 text-text-muted">
         {t.auth('hasAccount')}{' '}
         <Link
           href={withReturnUrl(authConfig.routes.login, returnUrl)}

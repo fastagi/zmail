@@ -57,7 +57,7 @@ export function StaleNotice({ message, className }: { message: string; className
 
 /**
  * An article reader while its mail loads, at the finished sizes (§11.0): the line above the
- * subject, the serif subject, the sender's avatar line, then the first lines of the body, so the
+ * subject, the large subject, the sender's avatar line, then the first lines of the body, so the
  * mail takes the same place when it arrives.
  */
 export function ReaderArticleSkeleton({ className }: { className?: string }) {
@@ -65,7 +65,7 @@ export function ReaderArticleSkeleton({ className }: { className?: string }) {
     <div aria-hidden="true" data-reader-skeleton="" className={className}>
       <div>
         <Skeleton className="h-3 w-44" />
-        <Skeleton className="mt-2 mb-[18px] h-[37px] w-3/4" />
+        <Skeleton className="mt-2 mb-[18px] h-8 w-3/4" />
       </div>
       <div className="space-y-4">
         <div className="flex items-center gap-3">
@@ -98,11 +98,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="animate-enter flex flex-col items-center rounded-md border border-dashed px-6 py-10 text-center">
-      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground transition-transform duration-200 hover:scale-105">
-        {icon}
+    <div className="animate-enter flex flex-col items-center px-6 py-10 text-center">
+      <div className="dot-grid flex h-16 w-40 items-center justify-center text-text-muted">
+        <span className="bg-bg-surface p-2">{icon}</span>
       </div>
-      <p className="mt-3 text-sm font-medium">{title}</p>
+      <p className="mt-4 text-sm font-medium">{title}</p>
       {description ? (
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
       ) : null}
@@ -138,7 +138,7 @@ export function useDateTimeFormat(timeZone?: string): Intl.DateTimeFormat {
 
 /** Native select styled like the text inputs; it keeps the platform's keyboard behavior. */
 export const nativeSelectClassName =
-  'affect-field h-9 min-w-0 rounded-[10px] bg-bg-surface px-3 text-sm focus-border disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30';
+  'affect-field h-9 min-w-0 rounded-md bg-bg-surface px-3 text-sm focus-border disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30';
 
 export function useRelativeTimeFormat(): Intl.RelativeTimeFormat {
   const locale = useLocale();

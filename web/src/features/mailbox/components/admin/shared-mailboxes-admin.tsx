@@ -1,21 +1,10 @@
 'use client';
 
 import { lazy, Suspense, useEffect, useState } from 'react';
-import {
-  ChevronDown,
-  Download,
-  Inbox,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Trash2,
-  Upload,
-  Users,
-} from 'lucide-react';
+import { ChevronDown, Download, Inbox, Pencil, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { PageNote } from '@/components/common/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -40,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { RowMenu, StatusDot } from '@/features/mailbox/components/admin/parts';
 import { AdminPage } from '@/features/mailbox/components/admin/admin-page';
 import { DeleteMailboxDialog } from '@/features/mailbox/components/admin/delete-mailbox-dialog';
 import { ExternalConnections } from '@/features/mailbox/components/admin/external-connections-admin';
@@ -230,10 +220,7 @@ function Mailboxes() {
             <SelectItem value="personal">{t('admin.types.personal')}</SelectItem>
           </SelectContent>
         </Select>
-        <p
-          className="text-[13px] text-text-muted tabular-nums sm:ml-auto"
-          title={t('admin.quotaHint')}
-        >
+        <p className="label-mono text-text-muted sm:ml-auto" title={t('admin.quotaHint')}>
           {meta
             ? t('admin.quota', { sent: meta.sent_last_24h, limit: meta.daily_send_limit })
             : null}
@@ -259,9 +246,9 @@ function Mailboxes() {
           <TableHeader>
             <TableRow>
               <TableHead>{t('admin.columns.name')}</TableHead>
-              <TableHead>{t('admin.columns.type')}</TableHead>
+              <TableHead className="max-sm:hidden">{t('admin.columns.type')}</TableHead>
               <TableHead>{t('admin.columns.members')}</TableHead>
-              <TableHead className="text-right">{t('admin.columns.sent')}</TableHead>
+              <TableHead className="text-right max-sm:hidden">{t('admin.columns.sent')}</TableHead>
               <TableHead>
                 <span className="sr-only">{t('admin.columns.actions')}</span>
               </TableHead>
@@ -367,59 +354,42 @@ function MailboxRow({
             mailbox.display_name
           )}
         </p>
-        <p className="text-[13px] text-text-muted">{mailbox.address}</p>
+        <p className="text-[13px] text-text-muted max-sm:break-all max-sm:whitespace-normal">
+          {mailbox.address}
+        </p>
       </TableCell>
-      <TableCell className="text-text-subtle">{t(`admin.types.${mailbox.type}`)}</TableCell>
+      <TableCell className="text-text-subtle max-sm:hidden">
+        {t(`admin.types.${mailbox.type}`)}
+      </TableCell>
       <TableCell className="text-text-subtle">
         {mailbox.awaiting_handover ? (
-          <Badge variant="warning">{t('admin.needsPerson')}</Badge>
+          <StatusDot tone="waiting">{t('admin.needsPerson')}</StatusDot>
         ) : mailbox.type === 'personal' ? (
           owner
         ) : (
           t('admin.memberCount', { count: mailbox.member_count })
         )}
       </TableCell>
-      <TableCell className="text-right tabular-nums">{mailbox.sent_last_24h}</TableCell>
+      <TableCell className="text-right font-mono text-[13px] text-text-muted max-sm:hidden">
+        {mailbox.sent_last_24h}
+      </TableCell>
       <TableCell className="text-right">
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            icon={<Pencil className="size-3.5" />}
-            aria-label={t('admin.editNameOf', { address: mailbox.address })}
-            onClick={() => onAction('rename')}
-          >
+        <RowMenu label={t('admin.moreActions', { address: mailbox.address })}>
+          {mailbox.type === 'shared' ? (
+            <DropdownMenuItem onSelect={() => onAction('members')}>
+              <Users />
+              {t('admin.manageMembers')}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onSelect={() => onAction('rename')}>
+            <Pencil />
             {t('admin.editName')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                isIcon
-                noScale
-                aria-label={t('admin.moreActions', { address: mailbox.address })}
-                title={t('admin.moreActions', { address: mailbox.address })}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {mailbox.type === 'shared' ? (
-                <DropdownMenuItem onSelect={() => onAction('members')}>
-                  <Users />
-                  {t('admin.manageMembers')}
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem variant="destructive" onSelect={() => onAction('delete')}>
-                <Trash2 />
-                {t('admin.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => onAction('delete')}>
+            <Trash2 />
+            {t('admin.delete')}
+          </DropdownMenuItem>
+        </RowMenu>
       </TableCell>
     </TableRow>
   );

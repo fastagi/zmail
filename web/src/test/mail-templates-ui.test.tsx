@@ -98,7 +98,7 @@ describe('mail templates console', () => {
     renderTemplates();
     expect(screen.getByRole('button', { name: 'Edit Welcome' })).toBeInTheDocument();
     expect(screen.getByText('Welcome, {{first_name|friend}}')).toBeInTheDocument();
-    expect(screen.getByText('code')).toBeInTheDocument();
+    expect(screen.getByText('code · first_name')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New template' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Browse templates' })).toBeInTheDocument();
   });

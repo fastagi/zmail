@@ -50,14 +50,14 @@ const pluginNavItems: NavItem[] = [
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-tray text-text-main md:flex-row">
+    <div className="flex h-screen flex-col overflow-hidden bg-bg-surface text-text-main md:flex-row">
       {/* Which space is open can come from the query string, so the menu renders in the browser. */}
-      <Suspense fallback={<div className="h-14 shrink-0 md:h-auto md:w-[232px]" />}>
+      <Suspense fallback={<div className="h-14 shrink-0 border-b border-border-main bg-bg-canvas md:h-auto md:w-[232px] md:border-r md:border-b-0" />}>
         <ConsoleNavigation />
       </Suspense>
       <main
         key={pathname}
-        className="animate-enter m-2 min-h-0 min-w-0 flex-1 overflow-y-auto rounded-2xl bg-bg-surface shadow-card max-md:mt-0 md:ml-0"
+        className="animate-enter min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg-surface"
       >
         {children}
       </main>
@@ -148,7 +148,7 @@ function ConsoleNavigation() {
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-1 px-3 md:hidden">
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border-main bg-bg-canvas px-3 md:hidden">
         <Button
           ref={mobileNavTriggerRef}
           variant="ghost"
@@ -165,13 +165,13 @@ function ConsoleNavigation() {
           <Menu className="h-5 w-5" aria-hidden="true" />
           <span className="sr-only">{t('console.openNavigation')}</span>
         </Button>
-        <p className="min-w-0 flex-1 truncate text-[14.5px] font-semibold tracking-[-0.02em]">
+        <p className="min-w-0 flex-1 truncate text-[15px] font-medium tracking-[-0.02em]">
           {heading}
         </p>
         {isWebFeatureEnabled('notification') ? <ConsoleNotifications /> : null}
       </header>
 
-      <aside className="hidden w-[232px] shrink-0 overflow-y-auto px-2.5 py-3 md:block">
+      <aside className="hidden w-[232px] shrink-0 border-r border-border-main bg-bg-canvas md:block">
         <ConsoleSidebar {...sidebar} />
       </aside>
 

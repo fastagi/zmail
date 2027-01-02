@@ -116,7 +116,12 @@ function TeamOverviewContent({
       </PageHeader>
       {setupFirst ? <OnboardingChecklist /> : null}
       <Attention organizationId={id} canManage={canManage} />
-      <div className={cn('grid gap-5', canManage && 'lg:grid-cols-[1.5fr_1fr]')}>
+      <div
+        className={cn(
+          'grid divide-y divide-border-main rounded-md border border-border-main',
+          canManage && 'lg:grid-cols-[1.5fr_1fr] lg:divide-x lg:divide-y-0'
+        )}
+      >
         <WeekChart organizationId={id} />
         {canManage ? <TeamUsage organizationId={id} /> : null}
       </div>
@@ -255,7 +260,7 @@ function Attention({ organizationId, canManage }: { organizationId: number; canM
         {items.map(item => (
           <li
             key={item.key}
-            className="flex flex-col items-start gap-3 border-b border-divider py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5"
+            className="flex flex-col items-start gap-3 border-b border-dashed border-border-main py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5"
           >
             <div className="min-w-0">
               <p className="text-sm font-medium break-words text-text-main">{item.title}</p>
@@ -270,7 +275,7 @@ function Attention({ organizationId, canManage }: { organizationId: number; canM
     );
   } else if (failed.length === 0) {
     body = (
-      <p className="border-b border-divider py-3.5 text-sm text-text-muted">
+      <p className="border-b border-border-main py-3.5 text-sm text-text-muted">
         {t('home.overview.attention.clear')}
       </p>
     );
@@ -290,7 +295,7 @@ function Attention({ organizationId, canManage }: { organizationId: number; canM
   );
 }
 
-/** A framed part of the overview, under its own heading. */
+/** One cell of the overview; neighbouring cells share a line. */
 function Panel({
   title,
   action,
@@ -301,9 +306,9 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="min-w-0 rounded-2xl px-5 py-[18px] shadow-hairline">
+    <section aria-label={title} className="min-w-0 px-5 py-[18px]">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-text-main">{title}</h2>
+        <h2 className="label-mono text-text-muted">{title}</h2>
         {action}
       </div>
       {children}
@@ -341,13 +346,13 @@ function WeekChart({ organizationId }: { organizationId: number }) {
         <div role="img" aria-label={label} title={label} className="flex min-h-0 flex-1 items-end">
           <span
             className={cn(
-              'w-full rounded-md',
-              index === (days?.length ?? 0) - 1 ? 'bg-text-main' : 'bg-border-strong'
+              'w-full',
+              index === (days?.length ?? 0) - 1 ? 'bg-block' : 'bg-border-strong'
             )}
             style={{ height: day.sent === 0 ? 2 : `${Math.max(4, (day.sent / peak) * 100)}%` }}
           />
         </div>
-        <span className="truncate text-xs text-text-muted" aria-hidden="true">
+        <span className="label-mono truncate text-text-muted" aria-hidden="true">
           {format.weekday.format(date)}
         </span>
       </div>
@@ -454,7 +459,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
     <div>
       <div className="flex justify-between gap-3 text-[13.5px]">
         <span className="text-text-main">{label}</span>
-        <span className="text-text-muted tabular-nums">{value}</span>
+        <span className="label-mono text-text-muted">{value}</span>
       </div>
       <div
         role="progressbar"
@@ -463,10 +468,10 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         aria-valuemax={limit}
         aria-valuenow={Math.min(used, limit)}
         aria-valuetext={value}
-        className="mt-2 h-[5px] overflow-hidden rounded-full bg-tray-strong"
+        className="mt-2 h-1 bg-border-main"
       >
         <div
-          className={cn('h-full rounded-full', used >= limit ? 'bg-error' : 'bg-text-main')}
+          className={cn('h-full', used >= limit ? 'bg-error' : 'bg-block')}
           style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
         />
       </div>

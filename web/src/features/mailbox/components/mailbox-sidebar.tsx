@@ -122,8 +122,10 @@ export function MailboxSidebar({
           type="button"
           aria-current={current ? 'page' : undefined}
           className={cn(
-            'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-ring hover:bg-accent',
-            current ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground'
+            'flex w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-[13.5px] transition-colors focus-ring focus-inset',
+            current
+              ? 'bg-block font-medium text-block-ink'
+              : 'text-text-subtle hover:bg-nav-hover hover:text-text-main'
           )}
           onClick={() => onSelect(target)}
         >
@@ -133,8 +135,8 @@ export function MailboxSidebar({
             <span
               aria-label={countLabel}
               className={cn(
-                'shrink-0 text-xs tabular-nums',
-                current ? '' : 'font-semibold text-foreground'
+                'shrink-0 font-mono text-[11.5px] tabular-nums',
+                !current && 'text-text-muted'
               )}
             >
               {count > 999 ? '999+' : count}
@@ -150,7 +152,7 @@ export function MailboxSidebar({
 
   return (
     <nav aria-label={t('views.label')} className="space-y-4">
-      <ul className="space-y-0.5">
+      <ul className="space-y-px">
         {item(
           inboxView,
           <Inbox className={iconClass} aria-hidden="true" />,
@@ -237,7 +239,7 @@ function SidebarSection({
   return (
     <section className="space-y-1">
       <div className="flex items-center justify-between gap-2 px-2.5">
-        <h3 className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <h3 className="label-mono text-text-muted">
           {title}
         </h3>
         {manageLabel ? (
@@ -254,7 +256,7 @@ function SidebarSection({
           </Button>
         ) : null}
       </div>
-      <ul className="space-y-0.5">{children}</ul>
+      <ul className="space-y-px">{children}</ul>
     </section>
   );
 }

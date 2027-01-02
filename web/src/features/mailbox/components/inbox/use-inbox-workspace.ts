@@ -46,6 +46,7 @@ import type {
 } from '@/features/mailbox/components/inbox-mailbox-picker';
 import type { InboxViewMenuProps } from '@/features/mailbox/components/inbox-view-menu';
 import { useMailOrganizationId } from '@/features/mailbox/components/mail-organization';
+import { rowUnread } from '@/features/mailbox/components/message-rows';
 import { useDateTimeFormat } from '@/features/mailbox/components/mail-shared';
 import {
   COMPOSE_DRAFTS,
@@ -478,6 +479,7 @@ export function useInboxWorkspace({
             ...emptyDraft,
             to: saved.to,
             cc: saved.cc,
+            bcc: saved.bcc ?? '',
             subject: saved.subject,
             body: saved.body,
             inReplyTo: saved.in_reply_to,
@@ -544,6 +546,20 @@ export function useInboxWorkspace({
       if (triageCounts !== null && openItem?.direction === 'inbound') setTriageMenuOpen(true);
     },
     star: () => paneActions.current?.star(),
+    // Closing at once keeps the reader from marking the mail read again.
+    markUnread: () => {
+      if (!openItem || (openItem.direction !== 'inbound' && !openItem.thread)) return;
+      if (!rowUnread(openItem)) void rowActions.runQuickAction(openItem, 'toggleRead');
+      setOpenParam(null);
+    },
+    select: () => {
+      if (openItem) rowActions.toggleSelect(openItem.id);
+    },
+    goInbox: () => onView('all'),
+    goSnoozed: () => onView('snoozed'),
+    goSent: () => onView('sent'),
+    goArchive: () => onView('archive'),
+    goDrafts: () => openDrafts(),
     compose: compose ?? (() => toast.error(t('inbox.noSendableMailbox'))),
     search: () => searchRef.current?.focus(),
     help: showHelp,
@@ -600,8 +616,7 @@ export function useInboxWorkspace({
     view: urlState.view,
     views: counts.data?.views,
     onView,
-    drafts:
-      sendable.length > 0 ? { count: savedDrafts.data?.length, onOpen: openDrafts } : null,
+    drafts: sendable.length > 0 ? { count: savedDrafts.data?.length, onOpen: openDrafts } : null,
     onBriefing: copilot.openBriefing,
     onShortcuts: showHelp,
   };

@@ -95,13 +95,13 @@ export function ConsoleSearchTrigger({
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       className={cn(
-        'focus-ring interactive-no-scale flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] text-text-muted hover:bg-nav-hover hover:text-text-main',
+        'focus-ring focus-inset interactive-no-scale flex h-9 w-full shrink-0 items-center gap-2.5 rounded-sm border border-border-main bg-bg-surface px-2.5 text-[13.5px] text-text-muted hover:border-border-strong hover:text-text-main',
         className
       )}
     >
       <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex-1 truncate text-left">{label}</span>
-      <span aria-hidden="true" className="text-xs">
+      <span aria-hidden="true" className="font-mono text-[11.5px]">
         {SEARCH_KEYCAP}
       </span>
     </button>
